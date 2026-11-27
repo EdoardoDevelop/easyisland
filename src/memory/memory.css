@@ -1160,6 +1160,29 @@ svg {
   margin-top: 4px;
 }
 
+/* «Condividi…»: what the colleagues will see (share.ts). */
+.mem-share {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline, rgba(127, 127, 127, 0.25));
+}
+
+.mem-share-text {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.1);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .mem-panel .mem-search {
   flex: none;
   max-width: none;

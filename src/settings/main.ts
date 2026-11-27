@@ -28,6 +28,7 @@ import "./settings-windows.css";
 import "./settings-studio.css";
 import "./settings-light.css";
 import "../core/search-line.css";
+import { shareSections } from "./condivisione";
 import { ensureIndex, gotoEntry, indexIsCurrent, resultsView, searchField, searching, setupSearch, watchCtrlF } from "./search";
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -7518,6 +7519,11 @@ function pages(b: NonNullable<typeof boot>): Page[] {
       id: "notizie", label: t("Notizie"), icon: "globe", color: "#38BDF8", title: t("Notizie"),
       intro: t("Fonti delle notizie e argomenti seguiti, proposti dalla memoria o aggiunti a mano."),
       sections: () => newsSections(),
+    },
+    {
+      id: "condivisione", label: t("Condivisione"), icon: "cloud", color: "#2DD4BF", title: t("Condivisione"),
+      intro: t("easymemory: memoria personale sincronizzata tra i tuoi PC e memoria condivisa con i colleghi."),
+      sections: () => shareSections(),
     },
     {
       id: "backup", label: t("Backup"), icon: "cloud", color: "#A78BFA", title: t("Backup e trasferimento"),

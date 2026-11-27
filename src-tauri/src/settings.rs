@@ -1041,6 +1041,10 @@ pub struct Settings {
     /// notification area, at sign-in, after a restart and from its icon alike.
     #[serde(default)]
     pub launcher_open_at_start: bool,
+    /// The address of easymemory, the group's memory service (easymemory.rs);
+    /// the token is in Gestione credenziali. Empty = not linked.
+    #[serde(default)]
+    pub easymemory_url: String,
     /// Options of the integrations that run as checks (PROBE_INTEGRATIONS).
     #[serde(default)]
     pub integration_config: IntegrationConfig,
@@ -1352,6 +1356,7 @@ impl Default for Settings {
             start_menu: true,
             launcher: true,
             launcher_open_at_start: false,
+            easymemory_url: String::new(),
             integration_config: IntegrationConfig::default(),
             pending_secrets: Vec::new(),
         }

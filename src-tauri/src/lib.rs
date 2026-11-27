@@ -125,6 +125,9 @@ mod tasks;
 mod team;
 mod telegram;
 mod agentchat;
+mod easymemory;
+mod easymemory_personale;
+mod easymemory_condivisa;
 mod agentchat_map;
 mod i18n;
 mod webview_profile;
@@ -2506,6 +2509,94 @@ fn telegram_unlink(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn telegram_restart() {
     telegram::restart();
+}
+
+/// Impostazioni → Condivisione: the link to easymemory (easymemory.rs).
+#[tauri::command]
+fn easymemory_info(app: AppHandle) -> easymemory::Info {
+    easymemory::info(&app)
+}
+
+#[tauri::command]
+async fn easymemory_create(app: AppHandle, url: String, code: String, group: String, person: String, pc: String) -> Result<(), String> {
+    easymemory::create_group(&app, &url, &code, &group, &person, &pc).await
+}
+
+#[tauri::command]
+async fn easymemory_join(app: AppHandle, url: String, code: String, name: String, pc: String) -> Result<(), String> {
+    easymemory::join(&app, &url, &code, &name, &pc).await
+}
+
+#[tauri::command]
+async fn easymemory_invite(app: AppHandle, kind: String, name: String) -> Result<serde_json::Value, String> {
+    easymemory::invite(&app, &kind, &name).await
+}
+
+#[tauri::command]
+async fn easymemory_invites(app: AppHandle) -> Result<serde_json::Value, String> {
+    easymemory::invites(&app).await
+}
+
+#[tauri::command]
+async fn easymemory_invite_cancel(app: AppHandle, id: String) -> Result<(), String> {
+    easymemory::invite_cancel(&app, &id).await
+}
+
+/// An empty id = this PC.
+#[tauri::command]
+async fn easymemory_unlink(app: AppHandle, id: String) -> Result<(), String> {
+    easymemory::unlink(&app, &id).await
+}
+
+#[tauri::command]
+async fn easymemory_remove_person(app: AppHandle, id: String) -> Result<(), String> {
+    easymemory::remove_person(&app, &id).await
+}
+
+#[tauri::command]
+async fn easymemory_panel(app: AppHandle) -> Result<(), String> {
+    easymemory::panel(&app).await
+}
+
+/// The memory window's «Condividi»: what would go up (easymemory_condivisa.rs).
+#[tauri::command]
+fn easymemory_share_preview(kind: String, key: String) -> Result<easymemory_condivisa::Preview, String> {
+    easymemory_condivisa::preview(&kind, &key)
+}
+
+#[tauri::command]
+async fn easymemory_share(kind: String, key: String) -> Result<easymemory_condivisa::Preview, String> {
+    easymemory_condivisa::share(&kind, &key).await
+}
+
+#[tauri::command]
+async fn easymemory_unshare(id: String, force: bool) -> Result<(), String> {
+    easymemory_condivisa::unshare(&id, force).await
+}
+
+#[tauri::command]
+fn easymemory_shared() -> easymemory_condivisa::Listing {
+    easymemory_condivisa::listing()
+}
+
+#[tauri::command]
+async fn easymemory_notes() -> Result<serde_json::Value, String> {
+    easymemory_condivisa::notes().await
+}
+
+#[tauri::command]
+async fn easymemory_note_send(id: String, text: String) -> Result<(), String> {
+    easymemory_condivisa::note_send(&id, &text).await
+}
+
+#[tauri::command]
+async fn easymemory_note_done(note_id: String, entry: String, text: String, merge: bool) -> Result<(), String> {
+    easymemory_condivisa::note_done(&note_id, &entry, &text, merge).await
+}
+
+#[tauri::command]
+fn easymemory_restart() {
+    easymemory::restart();
 }
 
 /// Impostazioni → Integrazioni → Agent Chat: who EasyIsland is there, errors, limits.
@@ -6217,6 +6308,23 @@ pub fn run() {
             telegram_unlink,
             telegram_restart,
             agentchat_info,
+            easymemory_info,
+            easymemory_create,
+            easymemory_join,
+            easymemory_invite,
+            easymemory_invites,
+            easymemory_invite_cancel,
+            easymemory_unlink,
+            easymemory_remove_person,
+            easymemory_panel,
+            easymemory_restart,
+            easymemory_share_preview,
+            easymemory_share,
+            easymemory_unshare,
+            easymemory_shared,
+            easymemory_notes,
+            easymemory_note_send,
+            easymemory_note_done,
             agentchat_restart,
             agentchat_resume,
             agentchat_owner_send,
@@ -6380,6 +6488,7 @@ pub fn run() {
             local_model::init(&handle);
             telegram::spawn(handle.clone());
             agentchat::spawn(handle.clone());
+            easymemory::spawn(handle.clone());
             tasks::init(&handle);
             custom::spawn(handle.clone());
             custom::watch(handle.clone());

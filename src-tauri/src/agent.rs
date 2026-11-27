@@ -204,7 +204,16 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "remote_status" => crate::remote::status(),
         "pc_check" => crate::pccheck::run(args).await,
         "remote_run" => crate::remote::run(arg(args, "command"), args.get("timeout").and_then(Value::as_u64)).await,
-        "memory_search" => crate::memshare::search(app, arg(args, "query"), arg(args, "month")).await,
+        "memory_search" => crate::memshare::search(app, arg(args, "query"), arg(args, "month")).await.map(|own| {
+            // Then the group's shared memory (easymemory_condivisa.rs), read only.
+            match crate::easymemory_condivisa::search(arg(args, "query")) {
+                Some(shared) if own == crate::i18n::t("Niente in memoria su questo.") => shared,
+                Some(shared) => format!("{own}
+
+{shared}"),
+                None => own,
+            }
+        }),
         "memory_note" if args.get("shared").and_then(Value::as_bool) == Some(true) => crate::memshare::note(app, arg(args, "text")).await,
         "memory_note" => crate::brain::changed(app, crate::memory::note(arg(args, "text"))),
         "memory_page" if args.get("brief").and_then(Value::as_bool) == Some(true) => crate::brain::tool_brief(arg(args, "title")).or_else(|e| crate::memshare::brief(app, arg(args, "title")).ok_or(e)),

@@ -33,6 +33,8 @@ pub const KNOWN_KEYS: &[&str] = &[
     "agentchat-url",
     "agentchat-token",
     "agentchat-owner-token",
+    // easymemory (easymemory.rs): this PC's link to the group's memory service.
+    "easymemory-token",
     // Devolutions Cloud / Hub (dvc.rs): workspace address, Application Key and Secret.
     "dvc-url",
     "dvc-key",

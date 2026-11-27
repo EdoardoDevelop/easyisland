@@ -7,6 +7,7 @@
 // l'IA» / «Controlla» to hand the agent the sources, the links and the fixes.
 
 import "./memory.css";
+import { shareButton } from "./share";
 import { Bridge, IS_TAURI, onEvent } from "../core/bridge";
 import { syncLanguage, t } from "../core/i18n";
 import { applyUiStyle } from "../core/uistyle";
@@ -726,6 +727,12 @@ function renderPanel() {
     open.addEventListener("click", () => void Bridge.memoryNodeOpen(n.id).catch(fail));
     row.append(open);
   }
+  // Into the group's shared memory (easymemory): this PC's pages and notes only.
+  const shareInto = h("div", {});
+  if (!originOf(n.id) && (n.kind === "page" || n.kind === "note")) {
+    const share = n.kind === "page" ? shareButton("pagina", n.id.replace(/^p:/, ""), shareInto) : shareButton("nota", n.text, shareInto);
+    if (share) row.append(share);
+  }
   const back = h("button", { text: t("Riepilogo"), title: t("Il riepilogo della memoria in questo pannello") }) as HTMLButtonElement;
   back.addEventListener("click", () => select(null));
   row.append(back);
@@ -734,7 +741,7 @@ function renderPanel() {
     toDash.addEventListener("click", () => show("dashboard"));
     row.append(toDash);
   }
-  panel.append(row, feedback);
+  panel.append(row, shareInto, feedback);
 }
 
 let overviewBucket: NodeKind | null = null;

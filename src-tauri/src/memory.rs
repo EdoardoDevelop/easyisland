@@ -303,7 +303,10 @@ pub(crate) fn write_whole(path: &std::path::Path, text: &str) -> Result<(), Stri
     std::fs::write(&temp, text).and_then(|()| std::fs::rename(&temp, path)).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         e.to_string()
-    })
+    })?;
+    // To the person's other PCs (easymemory_personale.rs; a no-op when not linked).
+    crate::easymemory_personale::nudge();
+    Ok(())
 }
 
 /// After an answered question (lib.rs chat_turn): one line in this month's diary.

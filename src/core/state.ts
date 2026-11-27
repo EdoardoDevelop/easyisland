@@ -914,6 +914,8 @@ export interface Settings {
   launcher?: boolean;
   /** With the Launcher: its window opened when EasyIsland starts (off: it waits in the notification area). */
   launcherOpenAtStart?: boolean;
+  /** easymemory, the group's memory service (Impostazioni → Condivisione); the token is in Gestione credenziali. */
+  easymemoryUrl?: string;
   /** Opened by the user: it stays open as with 📌. */
   stayOpenByUser?: boolean;
   /** The compact view follows the cursor too (the open island always does). */

@@ -61,6 +61,55 @@ export interface TelegramInfo {
   error: string | null;
 }
 
+/** Impostazioni → Condivisione: the link to easymemory (easymemory.rs `Info`). */
+export interface EasymemoryInfo {
+  /** The address as typed. */
+  url: string;
+  token: boolean;
+  connected: boolean;
+  error: string | null;
+  group: string;
+  person: { id: string; name: string };
+  link: { id: string; pc: string };
+  people: { id: string; name: string; left?: unknown }[];
+  myLinks: { id?: string; pc?: string; [k: string]: unknown }[];
+  pcDefault: string;
+}
+
+export interface EasymemoryInvite {
+  id?: string;
+  codice?: string;
+  tipo?: string;
+  nome?: string;
+  scade?: string;
+}
+
+export interface EasymemoryPreview {
+  id: string;
+  tipo: "pagina" | "nota";
+  fonte: string;
+  titolo: string;
+  alias: string[];
+  riassunto: string;
+  testo: string;
+  /** Lines taken out (1-based): they look like passwords or keys. */
+  tolte: number[];
+  condivisa: boolean;
+}
+
+export interface EasymemoryShared {
+  mine: { id: string; tipo: string; fonte: string; titolo: string; versione: number }[];
+  others: { id: string; autore: { id: string; name: string }; autore_uscito: boolean; tipo: string; titolo: string; riassunto: string; versione: number; aggiornata: string }[];
+}
+
+export interface EasymemoryNote {
+  id: string;
+  voce: string;
+  da: { id: string; nome: string };
+  testo: string;
+  creata: string;
+}
+
 /** Impostazioni → Integrazioni → Agent Chat (agentchat.rs `Info`). */
 export interface AgentchatInfo {
   url: boolean;
@@ -949,6 +998,23 @@ export const Bridge = {
   telegramUnlink: () => callOrThrow<void>("telegram_unlink"),
   telegramRestart: () => call<void>("telegram_restart"),
   agentchatInfo: () => call<AgentchatInfo>("agentchat_info"),
+  easymemoryInfo: () => call<EasymemoryInfo>("easymemory_info"),
+  easymemoryCreate: (url: string, code: string, group: string, person: string, pc: string) => callOrThrow<void>("easymemory_create", { url, code, group, person, pc }),
+  easymemoryJoin: (url: string, code: string, name: string, pc: string) => callOrThrow<void>("easymemory_join", { url, code, name, pc }),
+  easymemoryInvite: (kind: "persona" | "pc", name: string) => callOrThrow<EasymemoryInvite>("easymemory_invite", { kind, name }),
+  easymemoryInvites: () => callOrThrow<EasymemoryInvite[] | { inviti?: EasymemoryInvite[] }>("easymemory_invites"),
+  easymemoryInviteCancel: (id: string) => callOrThrow<void>("easymemory_invite_cancel", { id }),
+  /** An empty id = this PC. */
+  easymemoryUnlink: (id: string) => callOrThrow<void>("easymemory_unlink", { id }),
+  easymemoryRemovePerson: (id: string) => callOrThrow<void>("easymemory_remove_person", { id }),
+  easymemoryPanel: () => callOrThrow<void>("easymemory_panel"),
+  easymemorySharePreview: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share_preview", { kind, key }),
+  easymemoryShare: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share", { kind, key }),
+  easymemoryUnshare: (id: string, force = false) => callOrThrow<void>("easymemory_unshare", { id, force }),
+  easymemoryShared: () => call<EasymemoryShared>("easymemory_shared"),
+  easymemoryNotes: () => callOrThrow<EasymemoryNote[] | { note?: EasymemoryNote[] }>("easymemory_notes"),
+  easymemoryNoteSend: (id: string, text: string) => callOrThrow<void>("easymemory_note_send", { id, text }),
+  easymemoryNoteDone: (noteId: string, entry: string, text: string, merge: boolean) => callOrThrow<void>("easymemory_note_done", { noteId, entry, text, merge }),
   agentchatRestart: () => call<void>("agentchat_restart"),
   agentchatResume: () => call<void>("agentchat_resume"),
   /** The card's field: a message as the owner (owner token, the name from the settings; agentchat.rs owner_send). */
