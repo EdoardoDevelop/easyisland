@@ -1734,3 +1734,37 @@ html[data-scheme="light"] .settings-hit-path {
 /* Isola ⇄ Launcher: the restart asked before it happens (main.ts launcherRow). */
 .launcher-confirm { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .launcher-confirm[hidden] { display: none; }
+
+/* Impostazioni → Condivisione → Catalogo (catalogo.ts). */
+.catalog-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catalog-warn {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+
+.catalog-diff {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.1);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

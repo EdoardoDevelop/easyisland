@@ -79,7 +79,8 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 27/11 — easymemory dal lato EasyIsland (ramo `claude/easymemory`)
 - Impostazioni → **Condivisione** (`src/settings/condivisione.ts`, `easymemory.rs`): collegamento al servizio del gruppo (crea il gruppo, entra con un invito, inviti, scollega, fai uscire, pannello), ascolto di `/eventi`. Indirizzo in `easymemoryUrl`, gettone `easymemory-token`.
 - Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei colleghi in `memoria-master/`, cercata da `memory_search`, note per l'autore.
-- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `--ignored`); da provare nell'app vera e sulla VPS. Agent Chat e `memshare` restano.
+- Catalogo del gruppo (`easymemory_catalogo.rs`, `src/settings/catalogo.ts`): pubblica abilità, integrazioni personali, ricette, server MCP; installa e aggiorna dopo la scheda e le differenze. Chiavi solo come nomi.
+- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS. Agent Chat e `memshare` restano.
 
 ### 27/11 — Pagine con l'aspetto dell'isola, grafici in chat, Launcher che parte chiuso
 - Pagine delle integrazioni: `custom_page_ui.css` entra da solo in ogni pagina (stile di HTML semplice e pezzi `ei-…`, peso zero); Chart.js prende colori, carattere e tema dal ponte; regole di UI/UX per i motori in `custom_create`/`custom_update`. Librerie `/lib/chart.js` e `/lib/preact.js`. `docs/integrazioni.md` → Pagina.

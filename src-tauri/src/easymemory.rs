@@ -215,6 +215,56 @@ pub(crate) async fn call(srv: &Server, method: reqwest::Method, path: &str, body
     out
 }
 
+/// A file of the catalogue, as bytes.
+pub(crate) async fn call_bytes(srv: &Server, path: &str, max: usize) -> Result<Vec<u8>, ApiError> {
+    let resp = client(120)?
+        .get(format!("{}{path}", srv.url))
+        .bearer_auth(&srv.token)
+        .header("X-EasyIsland-Versione", version())
+        .send()
+        .await
+        .map_err(|e| net_error(&e))?;
+    if !resp.status().is_success() {
+        return Err(answer(resp).await.err().unwrap_or_else(|| ApiError::net(t("easymemory: risposta inattesa.").into())));
+    }
+    let bytes = resp.bytes().await.map_err(|e| net_error(&e))?;
+    if bytes.len() > max {
+        return Err(ApiError::net(t("easymemory: file troppo grande.").into()));
+    }
+    Ok(bytes.to_vec())
+}
+
+const CRLF: &str = "\r\n";
+
+/// A `multipart/form-data` body made here (reqwest without its multipart
+/// feature): JSON parts and file parts.
+pub(crate) async fn call_multipart(srv: &Server, method: reqwest::Method, path: &str, parts: &[(String, Option<String>, Vec<u8>)]) -> Result<Value, ApiError> {
+    let boundary = format!("easyisland-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    let mut body: Vec<u8> = Vec::new();
+    for (name, file, bytes) in parts {
+        body.extend_from_slice(format!("--{boundary}{CRLF}").as_bytes());
+        match file {
+            Some(f) => body.extend_from_slice(
+                format!("Content-Disposition: form-data; name=\"{name}\"; filename=\"{f}\"{CRLF}Content-Type: application/octet-stream{CRLF}{CRLF}").as_bytes(),
+            ),
+            None => body.extend_from_slice(format!("Content-Disposition: form-data; name=\"{name}\"{CRLF}Content-Type: application/json{CRLF}{CRLF}").as_bytes()),
+        }
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(CRLF.as_bytes());
+    }
+    body.extend_from_slice(format!("--{boundary}--{CRLF}").as_bytes());
+    let resp = client(300)?
+        .request(method, format!("{}{path}", srv.url))
+        .bearer_auth(&srv.token)
+        .header("X-EasyIsland-Versione", version())
+        .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| net_error(&e))?;
+    answer(resp).await
+}
+
 /// A call without a token (`/entra`, `/gruppo`).
 async fn call_open(url: &str, path: &str, body: &Value) -> Result<Value, ApiError> {
     let resp = client(20)?
@@ -477,6 +527,11 @@ fn changed(srv: &Server, area: Option<&str>) {
         Some("nota") => {
             if let Some(app) = APP.get() {
                 let _ = app.emit("easymemory-note", ());
+            }
+        }
+        Some("catalogo") => {
+            if let Some(app) = APP.get() {
+                let _ = app.emit("easymemory-catalogo", ());
             }
         }
         _ => {}

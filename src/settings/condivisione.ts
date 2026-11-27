@@ -7,6 +7,7 @@
 import { Bridge, onEvent, type EasymemoryInfo, type EasymemoryInvite, type EasymemoryNote } from "../core/bridge";
 import { t } from "../core/i18n";
 import { h, clear } from "../views/dom";
+import { catalogSection } from "./catalogo";
 
 const errText = (err: unknown) => String(err).replace(/^Error:\s*/, "");
 
@@ -361,7 +362,7 @@ export function shareSections(): HTMLElement[] {
       host.append(linkSection(info, () => void draw()));
       return;
     }
-    host.append(statusSection(info, () => void draw()), entriesSection(), peopleSection(info, () => void draw()), invitesSection());
+    host.append(statusSection(info, () => void draw()), entriesSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
   };
   if (!listening) {
     listening = true;

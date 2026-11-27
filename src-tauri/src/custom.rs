@@ -338,7 +338,7 @@ pub fn dir() -> PathBuf {
     crate::settings::config_dir().join("integrazioni")
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 

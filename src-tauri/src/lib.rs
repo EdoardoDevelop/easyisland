@@ -128,6 +128,7 @@ mod agentchat;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;
+mod easymemory_catalogo;
 mod agentchat_map;
 mod i18n;
 mod webview_profile;
@@ -2592,6 +2593,47 @@ async fn easymemory_note_send(id: String, text: String) -> Result<(), String> {
 #[tauri::command]
 async fn easymemory_note_done(note_id: String, entry: String, text: String, merge: bool) -> Result<(), String> {
     easymemory_condivisa::note_done(&note_id, &entry, &text, merge).await
+}
+
+/// Impostazioni → Condivisione → Catalogo (easymemory_catalogo.rs).
+#[tauri::command]
+fn easymemory_catalog_own() -> Vec<easymemory_catalogo::Own> {
+    easymemory_catalogo::own()
+}
+
+#[tauri::command]
+fn easymemory_catalog_publish_preview(kind: String, key: String, mcp: Option<easymemory_catalogo::McpDesc>) -> Result<easymemory_catalogo::PublishPreview, String> {
+    easymemory_catalogo::publish_preview(&kind, &key, mcp)
+}
+
+#[tauri::command]
+async fn easymemory_catalog_publish(kind: String, key: String, mcp: Option<easymemory_catalogo::McpDesc>, note: String) -> Result<easymemory_catalogo::Local, String> {
+    easymemory_catalogo::publish(&kind, &key, mcp, &note).await
+}
+
+#[tauri::command]
+async fn easymemory_catalog_withdraw(id: String, force: bool) -> Result<(), String> {
+    easymemory_catalogo::withdraw(&id, force).await
+}
+
+#[tauri::command]
+async fn easymemory_catalog_list() -> Result<Vec<easymemory_catalogo::Item>, String> {
+    easymemory_catalogo::list().await
+}
+
+#[tauri::command]
+async fn easymemory_catalog_preview(id: String) -> Result<easymemory_catalogo::InstallPreview, String> {
+    easymemory_catalogo::install_preview(&id).await
+}
+
+#[tauri::command]
+async fn easymemory_catalog_install(app: AppHandle, id: String, version: i64, keys: serde_json::Map<String, serde_json::Value>) -> Result<String, String> {
+    easymemory_catalogo::install(&app, &id, version, keys).await
+}
+
+#[tauri::command]
+async fn easymemory_catalog_uninstall(app: AppHandle, id: String) -> Result<(), String> {
+    easymemory_catalogo::uninstall(&app, &id).await
 }
 
 #[tauri::command]
@@ -6318,6 +6360,14 @@ pub fn run() {
             easymemory_remove_person,
             easymemory_panel,
             easymemory_restart,
+            easymemory_catalog_own,
+            easymemory_catalog_publish_preview,
+            easymemory_catalog_publish,
+            easymemory_catalog_withdraw,
+            easymemory_catalog_list,
+            easymemory_catalog_preview,
+            easymemory_catalog_install,
+            easymemory_catalog_uninstall,
             easymemory_share_preview,
             easymemory_share,
             easymemory_unshare,

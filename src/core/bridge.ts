@@ -110,6 +110,50 @@ export interface EasymemoryNote {
   creata: string;
 }
 
+export interface CatalogCard {
+  id: string;
+  tipo: "abilita" | "integrazione" | "ricetta" | "mcp";
+  nome: string;
+  descrizione: string;
+  versione: number;
+  file: { nome: string; hash: string; dimensione: number }[];
+  esegue: { comandi: string[]; script: string[] };
+  /** As the author declares them. */
+  server: string[];
+  /** Names only: the values are asked when installing. */
+  chiavi: string[];
+  cartelle: string[];
+  note_versione: string;
+  autore?: { id: string; nome: string };
+}
+
+export interface CatalogMcp {
+  nome: string;
+  descrizione: string;
+  comando: string;
+  argomenti: string[];
+  chiavi: string[];
+  server: string[];
+}
+
+export interface CatalogLocal { id: string; tipo: string; locale: string; versione: number; mio: boolean }
+
+export interface CatalogOwn { tipo: string; locale: string; nome: string; descrizione: string; pubblicata: CatalogLocal | null }
+
+export interface CatalogItem {
+  id: string;
+  tipo: string;
+  nome: string;
+  descrizione: string;
+  autore: { id: string; nome: string } | string;
+  autore_uscito?: boolean;
+  versione: number;
+  aggiornata?: string;
+  installazioni?: number;
+  installata: number | null;
+  mia: boolean;
+}
+
 /** Impostazioni → Integrazioni → Agent Chat (agentchat.rs `Info`). */
 export interface AgentchatInfo {
   url: boolean;
@@ -1014,6 +1058,14 @@ export const Bridge = {
   easymemoryShared: () => call<EasymemoryShared>("easymemory_shared"),
   easymemoryNotes: () => callOrThrow<EasymemoryNote[] | { note?: EasymemoryNote[] }>("easymemory_notes"),
   easymemoryNoteSend: (id: string, text: string) => callOrThrow<void>("easymemory_note_send", { id, text }),
+  catalogOwn: () => call<CatalogOwn[]>("easymemory_catalog_own"),
+  catalogPublishPreview: (kind: string, key: string, mcp?: CatalogMcp) => callOrThrow<{ scheda: CatalogCard; sospette: string[] }>("easymemory_catalog_publish_preview", { kind, key, mcp: mcp ?? null }),
+  catalogPublish: (kind: string, key: string, note: string, mcp?: CatalogMcp) => callOrThrow<CatalogLocal>("easymemory_catalog_publish", { kind, key, note, mcp: mcp ?? null }),
+  catalogWithdraw: (id: string, force = false) => callOrThrow<void>("easymemory_catalog_withdraw", { id, force }),
+  catalogList: () => callOrThrow<CatalogItem[]>("easymemory_catalog_list"),
+  catalogPreview: (id: string) => callOrThrow<{ scheda: CatalogCard; installata: number | null; differenze: unknown; conflitto: string | null }>("easymemory_catalog_preview", { id }),
+  catalogInstall: (id: string, version: number, keys: Record<string, string>) => callOrThrow<string>("easymemory_catalog_install", { id, version, keys }),
+  catalogUninstall: (id: string) => callOrThrow<void>("easymemory_catalog_uninstall", { id }),
   easymemoryNoteDone: (noteId: string, entry: string, text: string, merge: boolean) => callOrThrow<void>("easymemory_note_done", { noteId, entry, text, merge }),
   agentchatRestart: () => call<void>("agentchat_restart"),
   agentchatResume: () => call<void>("agentchat_resume"),
