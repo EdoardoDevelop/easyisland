@@ -3,7 +3,8 @@
 // behind each person's own login). The integrations the panel turned on for
 // the browser, each with the very card of the app (views/custom.ts): new
 // record, saved records, preview, PDF; records are the group's shared ones.
-// A menu of chips on top, the card under it; on a phone the chips scroll.
+// A menu of chips on top (on its own; in the panel its submenu chooses), the
+// card under it; on a phone the chips scroll.
 
 import "../style.css";
 import "../style-light.css";
@@ -60,6 +61,8 @@ async function start() {
   State.customs = all;
 
   const menu = h("nav", { class: "web-menu", "aria-label": "Integrazioni" });
+  // Inside the panel its menu chooses (a submenu under «Integrazioni», with #id): no chips here.
+  if (window.top !== window) menu.style.display = "none";
   const area = h("main", { class: "web-area" });
   root.append(menu, area);
   if (!list.integrazioni.length) {
@@ -96,6 +99,10 @@ async function start() {
     });
     menu.append(b);
   }
+  window.addEventListener("hashchange", () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id !== current && definitions.has(id) && list.integrazioni.some((x) => x.id === id)) show(id);
+  });
   const wanted = decodeURIComponent(location.hash.slice(1));
   show(list.integrazioni.some((x) => x.id === wanted) ? wanted : list.integrazioni[0].id);
 }
