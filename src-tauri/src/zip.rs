@@ -94,6 +94,19 @@ pub(crate) async fn powershell(script: &str, env: &[(&str, &str)], timeout: Dura
     Ok(String::from_utf8_lossy(&out.stdout).trim().trim_start_matches('\u{feff}').to_string())
 }
 
+const PACK: &str = r#"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+if (Test-Path -LiteralPath $env:EI_ZIP) { Remove-Item -LiteralPath $env:EI_ZIP -Force }
+[IO.Compression.ZipFile]::CreateFromDirectory($env:EI_DIR, $env:EI_ZIP, [IO.Compression.CompressionLevel]::Optimal, $true)"#;
+
+/// A folder into `dest` (a .zip, replaced if there), the folder itself inside it.
+pub async fn pack(dir: &str, dest: &str) -> Result<(), String> {
+    powershell(PACK, &[("EI_DIR", dir), ("EI_ZIP", dest)], Duration::from_secs(900))
+        .await
+        .map(|_| ())
+        .map_err(|e| tf("Compressione non riuscita: {e}", &[("e", &e)]))
+}
+
 /// What is inside the archive: number of files, total size, the first names.
 pub async fn list(path: &str) -> Result<ZipInfo, String> {
     let text = powershell(LIST, &[("EI_ZIP", path)], Duration::from_secs(20))

@@ -1649,6 +1649,8 @@ class AppState {
   }
 
   uploadProgress = 0;
+  /** «Invia…» on a dropped file or Explorer's menu: the Vassoio opens with the send box for these paths (views/upload.ts). */
+  sendFiles: string[] | null = null;
   uploadDuration = 2.4;
   fileDragOver = false;
   /** A file of the tray is being dragged out: the island ignores it (no drop view, no drop). */
@@ -1658,7 +1660,7 @@ class AppState {
   /** `source`: where the file was dropped from (the copy is in `path`). */
   droppedFile: { name: string; path: string; source?: string } | null = null;
   /** The tray ("Vassoio"): the inbox, as last listed. */
-  inbox: { name: string; path: string; size: number; at: number; kept?: boolean }[] | null = null;
+  inbox: { name: string; path: string; size: number; at: number; kept?: boolean; from?: string; note?: string }[] | null = null;
   /** The zone just put in the tray by "Riquadra e chiedi": lit, with Chiedi and Copia at hand. */
   trayFresh: { name: string; until: number } | null = null;
   /** "Estrai…" on a dropped ZIP: what is inside, and how the extraction went. */

@@ -9,6 +9,7 @@ import { t } from "../core/i18n";
 import { h, clear } from "../views/dom";
 import { catalogSection } from "./catalogo";
 import { sharedIntegrationsSection } from "./schede-condivise";
+import { filesSection } from "./file-condivisi";
 
 const errText = (err: unknown) => String(err).replace(/^Error:\s*/, "");
 
@@ -378,7 +379,7 @@ export function shareSections(): HTMLElement[] {
       host.append(linkSection(info, () => void draw()));
       return;
     }
-    host.append(statusSection(info, () => void draw()), entriesSection(), sharedIntegrationsSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
+    host.append(statusSection(info, () => void draw()), entriesSection(), filesSection(info), sharedIntegrationsSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
   };
   if (!listening) {
     listening = true;

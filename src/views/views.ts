@@ -60,6 +60,8 @@ export interface ViewActions extends ActionHandlers, RewriteHandlers, RememberHa
   setView(v: IslandViewName): void;
   /** The tray ("Vassoio"): the files dropped since EasyIsland started. */
   openFiles(): void;
+  /** «Invia…» on the dropped file: the Vassoio with the send box (views/upload.ts). */
+  sendDropped(): void;
   /** "Annulla" on a dropped file: forget it and go back. */
   cancelDrop(): void;
   refreshFiles(): void;

@@ -83,6 +83,20 @@ pub fn ico_of(png: &[u8]) -> Vec<u8> {
 
 /// Makes the folder match `items` (or empties what was made here, `on` false).
 /// Returns how many integrations are in it.
+/// The item's icon as a .ico in %LOCALAPPDATA%\EasyIsland\start (written only
+/// when it changed), for the Start menu and the taskbar's menu (jumplist.rs).
+pub fn icon_file(it: &Item) -> Option<PathBuf> {
+    let png = crate::backup::base64_decode(&it.png).filter(|b| b.starts_with(b"\x89PNG"))?;
+    std::fs::create_dir_all(icons_dir()).ok()?;
+    let safe: String = it.id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let path = icons_dir().join(format!("{safe}.ico"));
+    let bytes = ico_of(&png);
+    if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
+        std::fs::write(&path, &bytes).ok()?;
+    }
+    Some(path)
+}
+
 pub fn sync(items: &[Item], on: bool) -> Result<usize, String> {
     let dir = folder().ok_or("APPDATA non trovata")?;
     let exe = local_path(&std::env::current_exe().map_err(|e| e.to_string())?);
@@ -99,15 +113,7 @@ pub fn sync(items: &[Item], on: bool) -> Result<usize, String> {
             if want.contains_key(&name) {
                 name = file_name(&format!("{} ({})", it.name, it.id));
             }
-            let icon = crate::backup::base64_decode(&it.png).filter(|b| b.starts_with(b"\x89PNG")).and_then(|png| {
-                let safe: String = it.id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
-                let path = icons_dir().join(format!("{safe}.ico"));
-                let bytes = ico_of(&png);
-                if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
-                    std::fs::write(&path, &bytes).ok()?;
-                }
-                Some(path)
-            });
+            let icon = icon_file(it);
             let args = format!("--do \"integrazione:{}\"", it.id.replace('"', ""));
             want.insert(name, (it.id.clone(), args, crate::i18n::tf("{name} in una finestra di EasyIsland", &[("name", &it.name)]), icon));
         }

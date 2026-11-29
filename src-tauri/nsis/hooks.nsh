@@ -13,6 +13,9 @@
 !macro NSIS_HOOK_PREUNINSTALL
   ; The Windows taskbar back, if EasyIsland hid it (taskbar_hide.rs).
   ExecWait '"$INSTDIR\easyisland.exe" --ripristina-barra'
+  ; «EasyIsland» out of Explorer's right-click menu (shell_menu.rs). The certificate
+  ; stays in Trusted People: taking it out needs the administrator again.
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage -Name EasyIsland.ShellMenu | Remove-AppxPackage"'
   RMDir /r "$LOCALAPPDATA\EasyIsland\bin"
   RMDir /r "$LOCALAPPDATA\EasyIsland\inbox"
   Delete "$LOCALAPPDATA\EasyIsland\easyisland.log"

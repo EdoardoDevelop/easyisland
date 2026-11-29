@@ -2,6 +2,32 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 27/11 — Agent Chat tolta, «Condividi» dalla chat
+- Agent Chat fuori da EasyIsland (Edoardo): via `agentchat.rs`, `agentchat_map.rs`, `memshare.rs`, scheda, impostazioni, strumenti `agentchat_*`, `memory_note` con `shared`. Restano `consult.rs` (`consult_engines`, `clean_reply`). Container `agentchat` fermato sulla VPS (dati in `/opt/agentchat`). `docs/integrazioni.md` → Agent Chat — tolta.
+- Chat: «🔗 Condividi la pagina/nota» sotto la risposta quando la chat scrive nella memoria e il PC è collegato (`memory-saved`); nota condivisa poi modificata resta la stessa voce (`changed_note`). `docs/chat.md` → easymemory.
+- Icona di «Backup» nelle Impostazioni: archivio (era la nuvola, uguale a «Condivisione»).
+- Skill di Claude Code nel catalogo (cartella intera, ripubblicata da sola se cambia; i collaboratori aggiornano a mano). «Collaboratore» al posto di «collega».
+- Finestra Memoria: «La mia / Gruppo / Claude Code / Tutte» (gruppo da `memoria-master`, «Lascia una nota»), segno «condivisa», conflitti «(da pc)» da scegliere (`conflicts.ts` → `easymemory_personale::resolve`). `docs/chat.md`.
+- Mappa della memoria condivisa nel pannello di easymemory (28/11): la finestra Memoria compilata per il web (`npm run mappa-web` → `easymemory/web/mappa/`), dati da `easymemory/src/mappa.rs`, Panoramica con i collaboratori come satelliti. Provata in locale; da pubblicare sulla VPS.
+- Memoria, chat e integrazioni collegate (28/11, «fai tutto» sulla revisione critica):
+  - schede delle integrazioni in `memory_search`, `memory_page` e nel pannello della pagina;
+  - righe nuove delle pagine condivise trattenute fino a «Controlla e invia…»;
+  - pagine «Modificabili da tutti»: il server con `aperta`/`ultimo` è da pubblicare sulla VPS (bloccato dal controllo dei permessi, chiedere a Edoardo);
+  - conflitti della memoria personale senza copie che si accumulano;
+  - cache delle schede;
+  - ripubblicazione delle integrazioni condivise.
+  - pagine delle integrazioni nella finestra a sé: ogni chiamata restava senza risposta, corretto e provato nell'app (info, ricerca, strumenti in lettura, rete, CDN, ask, salvataggio). Da provare con l'utente: strumenti con Consenti/Nega, pickFile/saveFile, fotocamera.
+- Schede delle integrazioni condivise con il gruppo (`easymemory_schede.rs`, rotte `/schede` di easymemory): interruttore in Impostazioni (con controllo prima di unire), unione campo per campo, «da sistemare», contatori unici, eliminazione per tutti con recupero, versioni; sezione «Integrazioni condivise» in Condivisione; avvisi del catalogo; ultima sincronizzazione con «Sincronizza ora». Server pubblicato sulla VPS il 28/11. `docs/integrazioni.md` → Schede condivise.
+- Pagine delle integrazioni come app (`custom_page_api.rs`): `ask` che risponde, `tool` = ogni strumento della chat con Consenti/Nega, `query` su tutte le schede (50.000), `pickFile`/`saveFile`, CDN e rete https, fotocamera e microfono, «Versioni…» con ripristino. `docs/integrazioni.md` → Pagina.
+- Scheda «Condivisione» della finestra Memoria (`sharing.ts`): tre colonne a righe virtuali, suggerimenti, editor diretto (`entry_save`), condivisione di più voci, «Smetti di condividere», «Invia ora», «Da sistemare» per la stessa pagina da più persone (`clashes`). Password riconosciute con la regola del server (`secret_line`), non più per parola.
+- Finestra «Condividi con il gruppo» (`condivisione.html`): riepilogo, pagine collegate suggerite, testo modificabile (`a_mano`), conferma. Panoramica in «Tutte»: globo = condiviso, collaboratori satelliti, colonna = questo PC. Pagine citate dal gruppo e non condivise non più «da scrivere». Catalogo senza controllo delle chiavi (anche sul server).
+
+### 27/11 — easymemory dal lato EasyIsland (ramo `claude/easymemory`)
+- Impostazioni → **Condivisione** (`src/settings/condivisione.ts`, `easymemory.rs`): collegamento al servizio del gruppo (crea il gruppo, entra con un invito, inviti, scollega, fai uscire, pannello), ascolto di `/eventi`. Indirizzo in `easymemoryUrl`, gettone `easymemory-token`.
+- Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei collaboratori in `memoria-master/`, cercata da `memory_search`, note per l'autore.
+- Catalogo del gruppo (`easymemory_catalogo.rs`, `src/settings/catalogo.ts`): pubblica abilità, integrazioni personali, ricette, server MCP; installa e aggiorna dopo la scheda e le differenze. Chiavi solo come nomi.
+- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS.
+
 ### 27/11 — Pagine con l'aspetto dell'isola, grafici in chat, Launcher che parte chiuso
 - Pagine delle integrazioni: `custom_page_ui.css` entra da solo in ogni pagina (stile di HTML semplice e pezzi `ei-…`, peso zero); Chart.js prende colori, carattere e tema dal ponte; regole di UI/UX per i motori in `custom_create`/`custom_update`. Librerie `/lib/chart.js` e `/lib/preact.js`. `docs/integrazioni.md` → Pagina.
 - Chat: blocchi ```chart (solo JSON di dati) disegnati con Chart.js (`src/core/chart.ts`, Copia PNG su bianco, Dati); Mermaid resta per gli schemi. Diagramma ingrandito: l'anteprima agganciata si nasconde (`Bridge.previewCover`).

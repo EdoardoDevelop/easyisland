@@ -217,7 +217,7 @@ Fatti creare, compilare, leggere `.docx` con immagini, Word → PDF, lettura, un
 - immagini al posto di un segnaposto in mezzo al testo;
 - PDF più difficili: font Type3, codifiche CJK senza ToUnicode, LZW e ASCII85.
 
-## Recapiti tra due EasyIsland (25/10, da valutare)
+## Recapiti tra due EasyIsland (25/10, superata il 29/11 dai file via easymemory, `docs/decisioni.md`)
 Casa (sempre acceso) e notebook, due account Claude: uno lavora per l'altro senza mischiare le memorie.
 - Compito con «consegna a: l'altro PC»: il risultato è un **pacco** (.md, PDF, riassunto) che l'altro ritira in `da-leggere` e impara col suo motore. Mai memoria, chat o chiavi condivise.
 - Bidirezionale; il collegamento sa solo consegnare documenti e chiedere un compito (approvato se non consentito). Mai comandi o lettura dei dati altrui.
@@ -313,10 +313,9 @@ Notebook spesso spento; VPS con Windows 11 in Docker sempre accesa con un second
 
 ## Altro
 - **Scheda esatta di Windows Terminal** per «Apri» (titolo della console + UI Automation): per ora non serve.
-- **Clic destro in Esplora file** (deciso l'11/10): voce in `HKCU\Software\Classes\*\shell` scritta dopo conferma; in Windows 11 sotto «Mostra altre opzioni» (il menu nuovo vuole MSIX con `IExplorerCommand`).
 - **Personaggi rimandati:** polpo, rana, granchio (prove dell'8/10 venute male); pose di Goccia (saluto con la mano, salto, caduta, onda).
 - **opencode:** nella chat `question` è negato (`opencode.rs`): riusare la card dell'agente (`opencode_agent.rs`); il menu dei motori non controlla se Ollama/LM Studio rispondono.
-- **Decisioni aperte:** firma del codice (Authenticode o Azure Trusted Signing); tag `windows-latest` creato per sbaglio; funzioni del Mac mai portate (invio di un file per email).
+- **Decisioni aperte:** firma dell'installer (SmartScreen; il pacchetto del clic destro usa il certificato nostro, `docs/decisioni.md`); tag `windows-latest` creato per sbaglio; funzioni del Mac mai portate (invio di un file per email).
 - **Nota a mano con freccia (6/11, da decidere se usarla):** freccia sottile disegnata a mano, verde acqua, con una nota breve in scrittura a mano accanto al punto indicato. Aspetto: freccia misurata sul disegno di riferimento, praticamente identica; font molto simile (prima quelli di Windows, altrimenti scritte fisse disegnate nel codice). Niente evidenziatore, niente dipendenze. Usi possibili: funzioni nuove nell'interfaccia (punto fisso, il più utile) o dubbi nelle risposte della chat (più estetico: il testo scorre e la colonna è stretta).
 - **Da valutare:** TeamViewer (cosa serve, da chiarire); libreria di comandi PowerShell/cmd con conferma; casa (promemoria, Home Assistant); integrazioni proposte il 2/10: Windows Update, stampanti bloccate, Docker, Git locali, WSL, IMAP, DNS/blacklist, pagine di stato, CISA KEV, RSS, ntfy, Uptime Kuma, Proxmox, Synology/TrueNAS, UniFi, Pi-hole, GLPI.
 

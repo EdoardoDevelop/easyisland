@@ -1,9 +1,9 @@
 [workspace]
-members = ["src-tauri", "hook"]
+members = ["src-tauri", "hook", "shell"]
 resolver = "2"
 
 [workspace.package]
-version = "1.0.59"
+version = "1.0.60"
 edition = "2021"
 license = "MIT"
 

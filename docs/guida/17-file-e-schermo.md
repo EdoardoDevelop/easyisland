@@ -9,11 +9,17 @@ Trascina un file sull'isola (si apre anche se è impostata «solo con un clic»)
 
 ![Il personaggio diventa una scatola](../media/drop.png)
 
+## Clic destro in Esplora file
+Attivalo in **Impostazioni → Generale → Clic destro in Esplora file**: la prima volta Windows chiede il permesso di amministratore per fidarsi del certificato di EasyIsland. Poi, cliccando con il destro su uno o più file o cartelle, nel menu di Windows 11 c'è **EasyIsland** con:
+- **Chiedi alla chat**: si apre una chat nuova con quei file già allegati;
+- **Invia a un collaboratore…** (con easymemory collegato): si apre il Vassoio con la scelta delle persone; una cartella parte come ZIP.
+
 ## Il Vassoio
 I file rilasciati, le zone dello schermo, le esportazioni della chat, i documenti delle integrazioni personali, i file arrivati da Telegram: tutto passa dal **Vassoio**, in elenco o a griglia.
 - Trascina un file del Vassoio in un'altra app (mail, chat, cartella).
 - **Chiedi alla chat** e **Apri** sono sulla riga; nel menu **⋯** ci sono **Mostra nella cartella**, **Sposta nella cartella di lavoro**, **Fissa nel Vassoio** e **Togli dal vassoio**. A griglia, sulla tessera c'è solo **⋯** e anche Chiedi e Apri sono lì.
 - **Fissa nel Vassoio**: il file prende la puntina e resta dopo il riavvio e con **Svuota**; gli altri si svuotano a ogni avvio. **Togli la puntina** lo rimette come gli altri.
+- **Invia a un collaboratore…** (nel menu **⋯**, o **Invia…** nella card che compare quando rilasci un file, con EasyIsland collegato a easymemory in Impostazioni → Condivisione): scegli una o più persone del gruppo, **I miei PC** (per averlo sugli altri tuoi PC) o **Tutto il gruppo**, una nota se vuoi, e **Invia**. Chi lo riceve lo trova nel suo **Vassoio già fissato**, con «da Edoardo» sulla riga e un avviso nell'isola, anche se aveva il PC spento: resta finché non lo toglie lui. I file sopra 25 MB arrivano dopo un clic su **Scarica**. Al massimo 200 MB per file; sul servizio del gruppo restano 14 giorni. In **Impostazioni → Condivisione → File** vedi i ricevuti e gli inviati, chi li ha già scaricati, **Invia un file…** ed **Elimina per tutti**. Anche dalla chat: «manda il preventivo a Mario». I file passano dal server del gruppo non cifrati da un capo all'altro.
 
 Sono copie: gli originali non vengono toccati.
 

@@ -454,6 +454,7 @@ export class Island {
       runSuggestion: (sg, app) => void this.runSuggestion(sg, app),
       extractZip: (place) => void this.extractZip(place),
       openFiles: () => void this.openFiles(),
+      sendDropped: () => this.sendDropped(),
       cancelDrop: () => this.cancelDrop(),
       refreshFiles: () => void this.refreshFiles(),
       askAboutFile: (f) => this.askAboutFile(f),
@@ -610,6 +611,7 @@ export class Island {
       },
       cancel: () => this.cancelDrop(),
       tray: () => void this.openFiles(),
+      send: () => this.sendDropped(),
       runAction: (a) => void this.runAction(a),
     });
 
@@ -887,7 +889,10 @@ export class Island {
 
   /** True while the drop sequence owns the island body. */
   private get uploadActive(): boolean {
-    return State.mode === "expanded" && UploadSeq.isActive && UPLOAD_VIEWS.has(State.view);
+    // The Launcher's window is not the island's 640 × 176: there the ordinary
+    // views (buildUploading, buildChoose) take the drop, and their buttons are
+    // ordinary buttons (the drawn card in a black box did not take clicks, 29/11).
+    return State.mode === "expanded" && UploadSeq.isActive && UPLOAD_VIEWS.has(State.view) && !this.launcherMode;
   }
 
   /**
@@ -1982,6 +1987,40 @@ ${note}` : text };
     State.notify();
   }
 
+  /** «Invia…» on a dropped file: the Vassoio with the send box open for it (views/upload.ts). */
+  sendDropped() {
+    State.sendFiles = State.droppedFile ? [State.droppedFile.path] : null;
+    UploadSeq.deactivate();
+    this.engine.animateMorph(0);
+    void this.openFiles();
+  }
+
+  /**
+   * Explorer's right-click menu (src-tauri/src/shell_menu.rs): «Chiedi alla
+   * chat» attaches files and folders to a new question, as a drop on the chat;
+   * «Invia a un collaboratore…» opens the Vassoio with the send box for them.
+   */
+  async fromShell(kind: string, paths: string[]) {
+    if (!paths.length) return;
+    this.openedByUser = true;
+    if (kind === "invia") {
+      State.inbox = await Bridge.inboxList() ?? [];
+      State.sendFiles = paths;
+      this.alert("files");
+      return;
+    }
+    freshChat();
+    this.alert("prompt");
+    void Bridge.focusWindow(true);
+    try {
+      State.addAttachments(await Bridge.chatAttach(paths));
+      State.notify();
+    } catch (err) {
+      State.noteMessage = String(err).replace(/^Error:\s*/, "");
+      this.setView("note");
+    }
+  }
+
   /** The tray ("Vassoio"): list the inbox and show it. */
   async openFiles() {
     State.inbox = await Bridge.inboxList() ?? [];
@@ -2879,14 +2918,18 @@ ${note}` : text };
     const dur = State.uploadDuration;
     const p = Math.max(0, Math.min(1, (since - PRE_PROGRESS) / dur));
 
+    // The ordinary «uploading» view (Launcher) shows the same bar.
+    State.uploadProgress = p;
     const tens = Math.floor(p * 10);
     if (tens > this.uploadTens && tens < 10) {
       this.uploadTens = tens;
+      if (this.launcherMode) State.notify();
       Sound.play("tick");
     }
 
     if (!this.uploadDone && since >= PRE_PROGRESS + dur) {
       this.uploadDone = true;
+      if (this.launcherMode) State.notify();
       Sound.play("approve");
       this.engine.triggerEmote("happy");
     }

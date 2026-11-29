@@ -83,5 +83,8 @@ The island opens on its own when needed, following the notification rules:
 
 Every shortcut can be changed in Settings → Quick actions. With the mouse the island doesn't take the keyboard, so it never steals it from the app you're using.
 
+## Right-click on the taskbar icon
+Your quick actions, then **Integrations**: the ones that are on, each with its logo, open in a window of their own. At the bottom **Open the island**, **Ask the chat**, **Box and ask** and **Settings…**. If recently opened items are off in Windows, actions and integrations sit with the other entries.
+
 ## The notification area icon
 Open, Settings…, **Do not disturb** (only permission requests open the island and sound), **In front of a client**, Weekly recap, **Pause** (stops checks, automations and alerts) and Quit.

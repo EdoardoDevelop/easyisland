@@ -29,6 +29,7 @@ const clock = document.getElementById("clock")!;
 const canvas = new UploadCanvas({
   ask: () => (clock.textContent = "ASK clicked"),
   cancel: () => (clock.textContent = "CANCEL clicked"),
+  send: () => (clock.textContent = "SEND clicked"),
   runAction: (a) => (clock.textContent = `ACTION ${a.name} clicked`),
   tray: () => (clock.textContent = "TRAY clicked"),
 });

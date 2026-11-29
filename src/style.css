@@ -4208,6 +4208,30 @@ html[data-scheme="light"] .md-run { color: #15803d; background: rgba(21, 128, 61
   color: var(--dim-4);
 }
 
+/* Files from collaborators waiting for «Scarica», and the send box: across
+   the whole Vassoio, above its list (also when the list is a grid). */
+.files-pending:empty,
+.files-send:empty { display: none; }
+.files-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 4px;
+}
+.files-pending-head,
+.files-send-title {
+  font: 600 calc(12px + var(--fs-up, 0px)) var(--font);
+  color: var(--ink);
+}
+.files-pending-row { cursor: default; }
+.files-send {
+  margin: 6px 0 8px;
+  padding: 8px 10px 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-scheme="light"] .files-send { background: rgba(0, 0, 0, 0.04); }
+
 .files-title {
   margin: 0;
   font: 600 calc(15px + var(--fs-up, 0px)) var(--font);
@@ -5525,6 +5549,7 @@ html[data-scheme="light"] .md-run { color: #15803d; background: rgba(21, 128, 61
   align-content: start;
   gap: 6px;
 }
+.files-list.grid > .ei-empty { grid-column: 1 / -1; }
 .files-list.grid .files-row {
   position: relative;
   flex-direction: column;

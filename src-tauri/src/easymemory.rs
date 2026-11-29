@@ -158,6 +158,11 @@ pub(crate) fn person_name() -> String {
     STATUS.lock().unwrap().person.name.clone()
 }
 
+/// The people of the group (still in it): (id, name).
+pub(crate) fn status_people() -> Vec<(String, String)> {
+    STATUS.lock().unwrap().people.iter().filter(|p| p.left.is_none()).map(|p| (p.id.clone(), p.name.clone())).collect()
+}
+
 pub(crate) fn app() -> Option<&'static AppHandle> {
     APP.get()
 }
@@ -246,6 +251,24 @@ pub(crate) async fn call_bytes(srv: &Server, path: &str, max: usize) -> Result<V
         return Err(ApiError::net(t("easymemory: file troppo grande.").into()));
     }
     Ok(bytes.to_vec())
+}
+
+/// Raw bytes up (a part of a file sent to collaborators, easymemory_file.rs).
+pub(crate) async fn call_raw(srv: &Server, method: reqwest::Method, path: &str, bytes: Vec<u8>, secs: u64) -> Result<Value, ApiError> {
+    let resp = client(secs)?
+        .request(method, format!("{}{path}", srv.url))
+        .bearer_auth(&srv.token)
+        .header("X-EasyIsland-Versione", version())
+        .header("Content-Type", "application/octet-stream")
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|e| net_error(&e))?;
+    let out = answer(resp).await;
+    if matches!(&out, Err(e) if e.status == 401) {
+        refused();
+    }
+    out
 }
 
 const CRLF: &str = "\r\n";
@@ -538,6 +561,10 @@ fn changed(srv: &Server, area: Option<&str>) {
         crate::easymemory_schede::reset(srv);
         // What was published while this PC was off.
         tauri::async_runtime::spawn(crate::easymemory_catalogo::announce());
+        // Files sent to this PC while it was off.
+        if let Some(app) = APP.get() {
+            tauri::async_runtime::spawn(crate::easymemory_file::pull(app.clone()));
+        }
     }
     match area {
         None | Some("personale" | "condivisa") => crate::easymemory_personale::nudge(),
@@ -657,6 +684,17 @@ async fn on_event(srv: &Server, ev: &Value) {
         }
         "persone" => {
             let _ = hello(srv).await;
+        }
+        // A file for this person (easymemory_file.rs), or one sent that was taken or removed.
+        "file" => {
+            if let Some(app) = APP.get() {
+                tauri::async_runtime::spawn(crate::easymemory_file::pull(app.clone()));
+            }
+        }
+        "file_preso" | "file_tolto" => {
+            if let Some(app) = APP.get() {
+                let _ = app.emit("easymemory-file", json!({ "state": "elenco" }));
+            }
         }
         _ => {}
     }
