@@ -6134,6 +6134,14 @@ function customsSection(): HTMLElement {
     list);
 }
 
+// Made or changed elsewhere (the chat's custom_create, an artifact imported from the chat, the catalogue).
+void onEvent<Custom[]>("customs-changed", (l) => {
+  customItems = l ?? [];
+  // Not under the caret (a description being edited as JSON).
+  if (document.getElementById("customs-list")?.contains(document.activeElement)) return;
+  paintCustoms();
+});
+
 function paintCustoms() {
   const list = document.getElementById("customs-list");
   if (!list) return;

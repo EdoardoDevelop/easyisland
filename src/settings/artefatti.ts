@@ -46,14 +46,23 @@ export function artifactImport(created: (c: Custom) => void): HTMLElement {
     });
     const pasteBtn = h("button", { text: t("Incolla il codice") }) as HTMLButtonElement;
     pasteBtn.addEventListener("click", () => showPaste());
+    const again = h("button", { text: t("Cerca di nuovo") }) as HTMLButtonElement;
+    again.addEventListener("click", () => void scan());
     box.append(
       h("div", { class: "hint", text: t("Quelli del tuo account claude.ai non si vedono da qui: scaricali (⋯ → Scarica) o copiane il codice. Qui sotto quelli trovati in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code.") }),
-      h("div", { class: "row" }, pick, pasteBtn),
+      h("div", { class: "row" }, pick, pasteBtn, h("span", { class: "spacer" }), again),
       list, feedback, chosen);
     void scan();
   }
 
+  // Back on the window (an artifact just downloaded or written by Claude Code): the list read again.
+  let scannedAt = 0;
+  addEventListener("focus", () => {
+    if (shown && wrap.isConnected && Date.now() - scannedAt > 2000) void scan();
+  });
+
   async function scan() {
+    scannedAt = Date.now();
     clear(list);
     list.append(h("div", { class: "hint", text: t("Cerco sul PC…") }));
     const found = (await Bridge.artifactScan()) ?? [];
