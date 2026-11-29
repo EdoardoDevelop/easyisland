@@ -464,13 +464,13 @@ fn part_path(file: &Path) -> PathBuf {
 }
 
 /// SHA-256 fed piece by piece (Windows' CNG: no new dependency).
-struct Sha256(windows::Win32::Security::Cryptography::BCRYPT_HASH_HANDLE);
+pub(crate) struct Sha256(windows::Win32::Security::Cryptography::BCRYPT_HASH_HANDLE);
 
 // A CNG hash object may move between threads; it is never used by two at once.
 unsafe impl Send for Sha256 {}
 
 impl Sha256 {
-    fn new() -> Result<Self, String> {
+    pub(crate) fn new() -> Result<Self, String> {
         use windows::Win32::Security::Cryptography::{BCryptCreateHash, BCRYPT_HASH_HANDLE, BCRYPT_SHA256_ALG_HANDLE};
         let mut h = BCRYPT_HASH_HANDLE::default();
         let status = unsafe { BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &mut h, None, None, 0) };
@@ -480,13 +480,13 @@ impl Sha256 {
         Ok(Self(h))
     }
 
-    fn update(&mut self, data: &[u8]) {
+    pub(crate) fn update(&mut self, data: &[u8]) {
         unsafe {
             let _ = windows::Win32::Security::Cryptography::BCryptHashData(self.0, data, 0);
         }
     }
 
-    fn hex(self) -> String {
+    pub(crate) fn hex(self) -> String {
         let mut out = [0u8; 32];
         unsafe {
             let _ = windows::Win32::Security::Cryptography::BCryptFinishHash(self.0, &mut out, 0);

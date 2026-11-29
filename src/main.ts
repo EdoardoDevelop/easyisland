@@ -229,6 +229,12 @@ async function main() {
     State.customVersion += 1;
     State.notify();
   });
+  // A file arrived from a collaborator (easymemory_file.rs): the Vassoio shows it.
+  await onEvent<null>("inbox-changed", () => void island.refreshFiles());
+  // Explorer's right-click menu (shell_menu.rs): now, and what it asked before the island was up.
+  const fromShell = () => void Bridge.shellMenuTake().then((got) => { if (got) void island.fromShell(got[0], got[1]); });
+  await onEvent<null>("shell-menu", fromShell);
+  fromShell();
   await onEvent<{ id: string }>("custom-records", ({ id }) => {
     forgetRecords(id);
     // An integration with its own page: the page is told («records») and the

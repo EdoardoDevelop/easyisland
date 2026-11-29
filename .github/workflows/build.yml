@@ -72,8 +72,9 @@ jobs:
           if ($tag -ne $cargo) { $bad += "Cargo.toml says $cargo" }
           if ($bad) { throw "tag says $tag but $($bad -join '; ')" }
 
-      # `npm run build` (run by tauri as beforeBuildCommand) builds easyisland-hook
-      # first, which tauri.conf.json then bundles as a resource. `pack` then
+      # `npm run build` (run by tauri as beforeBuildCommand) builds easyisland-hook,
+      # easyisland-shell and its signed package first, which tauri.conf.json then
+      # bundles as resources. `pack` then
       # copies the installer out of target/ under its shipping name.
       - name: Build and pack the installer
         id: pack
@@ -81,6 +82,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # The package of Explorer's right-click menu (scripts/shell-pack.mjs).
+          EASYISLAND_SHELL_PFX: ${{ secrets.EASYISLAND_SHELL_PFX }}
+          EASYISLAND_SHELL_PFX_PASSWORD: ${{ secrets.EASYISLAND_SHELL_PFX_PASSWORD }}
           RELEASE_NOTES: EasyIsland ${{ github.ref_name }}
         run: |
           # Release tags with the signing key also make the updater artifacts.

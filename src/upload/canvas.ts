@@ -80,6 +80,8 @@ export interface UploadCanvasActions {
   cancel(): void;
   /** "Vassoio": the file stays there, the tray opens. */
   tray(): void;
+  /** «Invia…»: to collaborators through easymemory, from the Vassoio. */
+  send(): void;
   /** One of the user's file actions (a saved prompt applied to the file). */
   runAction(a: QuickAction): void;
 }
@@ -339,13 +341,16 @@ export class UploadCanvas {
    */
   private layoutChoose(ctx: CanvasRenderingContext2D): ChooseButton[] {
     const list = fileActions();
-    const key = JSON.stringify(list.map((a) => [a.id, a.name, a.color, a.prompt]));
+    const linked = !!State.settings.easymemoryUrl;
+    const key = JSON.stringify([linked, list.map((a) => [a.id, a.name, a.color, a.prompt])]);
     if (key === this.buttonsKey) return this.buttons;
     this.buttonsKey = key;
 
     const ask = { label: t("Fai una domanda"), hint: t("Fai una domanda su questo file"), run: this.actions.ask };
     const cancel = { label: t("Annulla"), hint: t("Annulla"), run: this.actions.cancel };
     const tray = { label: t("Vassoio"), hint: t("Tieni il file nel vassoio"), run: this.actions.tray };
+    // With easymemory linked: to collaborators, from the Vassoio's send box.
+    const send = { label: t("Invia…"), hint: t("Invia a un collaboratore"), run: this.actions.send };
     const out: ChooseButton[] = [];
 
     {
@@ -368,6 +373,7 @@ export class UploadCanvas {
       const askW = width(ask.label);
       const cancelW = width(cancel.label);
       const trayW = width(tray.label);
+      const sendW = linked ? width(send.label) + gap : 0;
       const more = {
         label: t("Altre…"),
         hint: t("Altre azioni sul file"),
@@ -381,7 +387,7 @@ export class UploadCanvas {
       // Split the actions into pages that fit the row; with more than one page,
       // "Altre…" steps through them.
       const room = (withMore: boolean) =>
-        right - 114 - askW - gap - trayW - gap - cancelW - (withMore ? moreW + gap : 0);
+        right - 114 - askW - gap - sendW - trayW - gap - cancelW - (withMore ? moreW + gap : 0);
       const pages: (typeof items)[] = [];
       const all = items.reduce((s, it) => s + it.w + gap, 0);
       if (all <= room(false)) {
@@ -416,6 +422,10 @@ export class UploadCanvas {
       if (pages.length > 1) {
         out.push({ ...more, x, w: moreW, style: "secondary", dot: null });
         x += moreW + gap;
+      }
+      if (linked) {
+        out.push({ ...send, x, w: sendW - gap, style: "secondary", dot: null });
+        x += sendW;
       }
       out.push({ ...tray, x, w: trayW, style: "secondary", dot: null });
       x += trayW + gap;

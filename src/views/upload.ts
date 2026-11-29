@@ -14,7 +14,8 @@ import { ICONS } from "./icons";
 import { State } from "../core/state";
 import { fileActions } from "./actions";
 import { renderActionIcon } from "./action-icons";
-import { Bridge } from "../core/bridge";
+import { Bridge, onEvent } from "../core/bridge";
+import { sendBox } from "./file-send";
 import type { ViewActions, ViewHost } from "./views";
 import { locale, t } from "../core/i18n";
 
@@ -131,7 +132,8 @@ export function buildChoose(actions: ViewActions): ViewHost {
 
       // The user's file actions sit between the question and the way out.
       const list = fileActions();
-      const k = JSON.stringify(list.map((a) => [a.id, a.name]));
+      const linked = !!State.settings.easymemoryUrl;
+      const k = JSON.stringify([linked, list.map((a) => [a.id, a.name])]);
       if (k === rowKey) return;
       rowKey = k;
       clear(row);
@@ -147,6 +149,12 @@ export function buildChoose(actions: ViewActions): ViewHost {
           title: a.prompt,
           onclick: () => actions.runAction(a),
         })),
+        ...(linked ? [h("button", {
+          class: "btn secondary",
+          text: t("Invia…"),
+          title: t("Invia a un collaboratore"),
+          onclick: () => actions.sendDropped(),
+        })] : []),
         h("button", {
           class: "btn secondary",
           text: t("Vassoio"),
@@ -299,6 +307,65 @@ export function buildFiles(actions: ViewActions): ViewHost {
   const head = h("div", { class: "files-head" },
     h("b", { text: t("Vassoio") }), count, h("span", { class: "files-head-gap" }), layoutBtn, clearAll);
   const list = h("div", { class: "files-list" });
+  // «Invia a un collaboratore…»: across the whole section, above the list (in
+  // a tile of the grid it was squeezed into a column, 29/11).
+  const sendHost = h("div", { class: "files-send" });
+  const openSend = (paths: string[], name: string) => void Bridge.easymemoryInfo().then((info) => {
+    clear(sendHost);
+    if (!info?.token) {
+      sendHost.append(h("div", { class: "files-err", text: t("Collega EasyIsland a easymemory in Impostazioni → Condivisione.") }));
+      return;
+    }
+    sendHost.append(
+      h("div", { class: "files-send-title" }, h("span", { text: t("Invia «{name}»", { name }) })),
+      sendBox(info, () => paths, "btn primary", () => { clear(sendHost); State.notify(); }));
+    State.notify();
+    sendHost.scrollIntoView({ block: "nearest" });
+  });
+  // Files from collaborators not taken yet (above 25 MB they wait for a click,
+  // easymemory_file.rs): here too, not only in Impostazioni → Condivisione → File.
+  const pending = h("div", { class: "files-pending" });
+  let pendingBusy = false;
+  const loadPending = async () => {
+    if (pendingBusy) return;
+    if (!State.settings.easymemoryUrl) {
+      clear(pending);
+      return;
+    }
+    pendingBusy = true;
+    try {
+      const [info, got] = await Promise.all([Bridge.easymemoryInfo(), Bridge.easymemoryFiles().catch(() => null)]);
+      clear(pending);
+      const me = info?.person?.id ?? "";
+      const todo = (got?.file ?? []).filter((f) => !f.mio && !f.preso_qui && (f.da.id !== me || f.a.some((x) => x.id === me)));
+      if (!todo.length) return;
+      pending.append(h("div", { class: "files-pending-head", text: t("Da scaricare") }));
+      for (const f of todo) {
+        const err = h("span", { class: "files-err" });
+        const get = h("button", { class: "btn primary", text: t("Scarica") }) as HTMLButtonElement;
+        get.addEventListener("click", () => {
+          get.disabled = true;
+          err.textContent = "";
+          void Bridge.easymemoryFileTake(f.id)
+            .then(() => { actions.refreshFiles(); void loadPending(); })
+            .catch((e) => { get.disabled = false; err.textContent = String(e).replace(/^Error:\s*/, ""); });
+        });
+        pending.append(h("div", { class: "files-row files-pending-row", title: f.nota || "" },
+          fileBadge(f.nome, f.nome, {}),
+          h("div", { class: "files-info" },
+            h("span", { class: "files-name", text: f.nome, title: f.nome }),
+            h("span", { class: "files-meta", text: `${t("da {who}", { who: f.da.nome })} · ${size(f.dimensione)}${f.nota ? ` · «${f.nota}»` : ""}` }),
+            err),
+          h("span", { class: "files-tools" }, get)));
+      }
+    } finally {
+      pendingBusy = false;
+      State.notify();
+    }
+  };
+  void onEvent("easymemory-file", () => void loadPending());
+  void onEvent("inbox-changed", () => void loadPending());
+  let wasShown = false;
   showLayout();
   const note = h("div", { class: "files-note",
     text: t("Copie dei file rilasciati: trascinale in un'altra app, gli originali restano dove sono. Al riavvio il Vassoio si svuota, tranne i file fissati.") });
@@ -313,7 +380,7 @@ export function buildFiles(actions: ViewActions): ViewHost {
   const body = h("div", { class: "files-body" },
     h("h1", { class: "files-title", text: t("File e schermo") }),
     h("div", { class: "files-tiles" }, dropTile, captureTile),
-    h("section", { class: "files-section" }, head, list, note),
+    h("section", { class: "files-section" }, head, pending, sendHost, list, note),
     work.el,
     collect.el,
     recorder.el);
@@ -370,6 +437,17 @@ export function buildFiles(actions: ViewActions): ViewHost {
       recorder.sync();
       collect.sync();
       work.sync();
+      // Opened: the files waiting for a click, read again.
+      const shown = State.view === "files" && State.mode === "expanded";
+      if (shown && !wasShown) void loadPending();
+      wasShown = shown;
+      // «Invia…» on a dropped file (island.sendDropped).
+      if (State.sendFiles?.length) {
+        const paths = State.sendFiles;
+        State.sendFiles = null;
+        const names = paths.map((p) => p.replace(/[\/]+$/, "").split(/[\/]/).pop() ?? p);
+        openSend(paths, names.length > 3 ? t("{n} elementi", { n: names.length }) : names.join(", "));
+      }
       // The tray's «Sposta nella cartella di lavoro» appears with a work folder.
       const workHere = work.current();
       const workKey = workHere === null ? "-" : workHere;
@@ -410,6 +488,8 @@ export function buildFiles(actions: ViewActions): ViewHost {
             // The pin the note speaks of: a fixed file stays after a restart and «Svuota».
             f.kept ? h("span", { class: "files-pin", title: t("Fissato: resta anche dopo il riavvio e «Svuota»"),
               "aria-label": t("Fissato") }, svg(ICONS.pin, 10)) : null,
+            // Received from a collaborator (easymemory_file.rs): who, and the note on hover.
+            f.from ? h("span", { class: "files-from", title: f.note || "", text: `${t("da {who}", { who: f.from })} · ` }) : null,
             `${size(f.size)} · ${ago(f.at)}`),
           err),
         h("span", { class: "files-tools" },
@@ -426,6 +506,8 @@ export function buildFiles(actions: ViewActions): ViewHost {
               label: workHere ? t("Sposta nella cartella di lavoro, in «{dir}»", { dir: workHere }) : t("Sposta nella cartella di lavoro"),
               run: () => void Bridge.inboxToWork(f.name, workHere, false).then(() => { actions.refreshFiles(); work.reload(); }).catch(fail),
             }]),
+            // To collaborators through easymemory: the box opens under the row.
+            { label: t("Invia a un collaboratore…"), run: () => openSend([f.path], f.name) },
             { label: f.kept ? t("Togli la puntina") : t("Fissa nel Vassoio"),
               run: () => void Bridge.inboxKeep(f.name, !f.kept).then(() => actions.refreshFiles()).catch(fail) },
             { label: t("Togli dal vassoio"), sep: true, danger: true,

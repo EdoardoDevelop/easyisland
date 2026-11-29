@@ -114,6 +114,8 @@ pub(crate) async fn add_to_tray(app: &AppHandle, args: &Value) -> Result<(String
     }
     let file = tauri::async_runtime::spawn_blocking(move || crate::files::ingest(&path)).await.map_err(|e| e.to_string())??;
     crate::moments::emit(app, json!({ "kind": "tray", "name": file.name, "path": file.path, "size": file.size }));
+    // The Vassoio open on screen shows it at once.
+    let _ = app.emit("inbox-changed", ());
     Ok((format!("«{}» è nel Vassoio di EasyIsland ({}).", file.name, file.path), file.name))
 }
 
@@ -273,6 +275,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
             tauri::async_runtime::spawn_blocking(move || crate::artifacts::tool_list(&app)).await.map_err(|e| e.to_string())
         }
         "artifact_import" => crate::artifacts::tool_import(app, args),
+        "easymemory_send_file" => crate::easymemory_file::tool_send(app, args).await,
         "custom_get" => crate::custom::tool_get(arg(args, "id"), arg(args, "part")),
         "custom_preview" => crate::custom::tool_preview(app, args).await,
         "custom_records" => crate::custom::tool_records(arg(args, "id"), arg(args, "query"), args.get("limit").and_then(Value::as_u64).unwrap_or(30) as usize),

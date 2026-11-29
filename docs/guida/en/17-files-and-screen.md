@@ -9,11 +9,17 @@ Drag a file onto the island (it opens even when set to "only with a click"): the
 
 ![The character becomes a box](../media/drop.png)
 
+## Right-click in File Explorer
+Turn it on in **Settings → General → Right-click in File Explorer**: the first time Windows asks for administrator permission to trust EasyIsland's certificate. Then, right-clicking one or more files or folders, Windows 11's menu has **EasyIsland** with:
+- **Ask the chat**: a new chat opens with those files already attached;
+- **Send to a collaborator…** (with easymemory linked): the Tray opens with the choice of people; a folder goes as a ZIP.
+
 ## The Tray
 Dropped files, screen areas, chat exports, custom integrations' documents, files from Telegram: everything goes through the **Tray**, as a list or a grid.
 - Drag a file from the Tray into another app (mail, chat, folder).
 - **Ask the chat** and **Open** are on the row; the **⋯** menu holds **Show in folder**, **Move to the working folder**, **Pin in the Tray** and **Remove from the Tray**. As a grid, a tile shows only **⋯**, and Ask and Open are in it too.
 - **Pin in the Tray**: the file gets the pin and stays after a restart and **Empty**; the others are cleared at every start. **Unpin** puts it back with the others.
+- **Send to a collaborator…** (in the **⋯** menu, or **Send…** on the card that appears when you drop a file, with EasyIsland linked to easymemory in Settings → Sharing): pick one or more people of the group, **My PCs** (to have it on your other PCs) or **The whole group**, a note if you like, and **Send**. Whoever receives it finds it in their **Tray already pinned**, with "from Edoardo" on the row and a notice on the island, even if their PC was off: it stays until they remove it. Files above 25 MB arrive after a click on **Download**. At most 200 MB per file; they stay 14 days on the group's service. In **Settings → Sharing → Files** you see received and sent ones, who already downloaded them, **Send a file…** and **Delete for everyone**. From the chat too: "send the quote to Mario". Files go through the group's server, not end-to-end encrypted.
 
 They are copies: the originals are never touched.
 

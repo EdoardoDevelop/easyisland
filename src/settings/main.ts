@@ -4050,8 +4050,41 @@ function generalSection(): HTMLElement {
       h("label", { text: t("Avvia con Windows") }),
       toggle(settings.autostart, (v) => { settings.autostart = v; void save(); }),
     ),
+    shellMenuRow(),
     languageRow(),
   );
+}
+
+/**
+ * «EasyIsland» in Explorer's right-click menu, the new one of Windows 11
+ * (src-tauri/src/shell_menu.rs): on after a click, with the one UAC prompt
+ * that makes Windows trust EasyIsland's certificate said beforehand.
+ */
+function shellMenuRow(): HTMLElement {
+  const note = h("span", { class: "hint note" });
+  const box = h("span", {});
+  const paint = (s: { available: boolean; on: boolean; current: boolean } | null) => {
+    clear(box);
+    if (!s?.available) {
+      note.textContent = t("Disponibile con EasyIsland installato dall'installer.");
+      return;
+    }
+    note.textContent = s.on
+      ? t("Clic destro su file e cartelle → «EasyIsland»: «Chiedi alla chat» e «Invia a un collaboratore…».")
+      : t("Attivandolo, Windows chiede una volta il permesso di amministratore per fidarsi del certificato di EasyIsland.");
+    box.append(toggle(s.on, (v) => {
+      note.textContent = v ? t("Attivo la voce…") : t("Tolgo la voce…");
+      void Bridge.shellMenuSet(v).then(paint).catch((err) => {
+        // The state as it is, then why it did not change (after: paint rewrites the note).
+        void Bridge.shellMenuStatus().then((st) => {
+          paint(st);
+          note.textContent = String(err).replace(/^Error:\s*/, "");
+        });
+      });
+    }));
+  };
+  void Bridge.shellMenuStatus().then(paint);
+  return h("div", { class: "row" }, h("label", { text: t("Clic destro in Esplora file") }), box, note);
 }
 
 /**

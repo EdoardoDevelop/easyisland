@@ -966,6 +966,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "easyisland-shell"
+version = "1.0.59"
+dependencies = [
+ "windows 0.61.3",
+ "windows-core 0.61.2",
+]
+
+[[package]]
 name = "embed-resource"
 version = "3.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"

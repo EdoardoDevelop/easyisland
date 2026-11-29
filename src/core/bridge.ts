@@ -76,6 +76,24 @@ export interface EasymemoryInfo {
   pcDefault: string;
 }
 
+/** A file sent to or by this person (easymemory `src/file.rs`). */
+export interface EasymemoryFile {
+  id: string;
+  nome: string;
+  dimensione: number;
+  nota: string;
+  creato: string;
+  scade: string;
+  da: { id: string; nome: string };
+  a: { id: string; nome: string }[];
+  /** Sent from this PC. */
+  mio: boolean;
+  preso_qui: boolean;
+  presi: { persona: string; pc: string; quando: string }[];
+}
+
+export interface EasymemoryFiles { file: EasymemoryFile[]; usati: number; limite_file: number; limite_gruppo: number; giorni: number }
+
 export interface EasymemoryInvite {
   id?: string;
   codice?: string;
@@ -733,7 +751,7 @@ export const Bridge = {
   flowPending: () => call<string>("flow_pending"),
   automationRunNow: (id: string) => callOrThrow<void>("automation_run_now", { id }),
   /** The tray ("Vassoio"): the copies of dropped files, kept until EasyIsland restarts. */
-  inboxList: () => call<{ name: string; path: string; size: number; at: number; kept?: boolean }[]>("inbox_list"),
+  inboxList: () => call<{ name: string; path: string; size: number; at: number; kept?: boolean; from?: string; note?: string }[]>("inbox_list"),
   inboxDelete: (name: string) => callOrThrow<void>("inbox_delete", { name }),
   /** "Svuota": every file that is not pinned. */
   inboxClear: () => call<number>("inbox_clear"),
@@ -1099,6 +1117,16 @@ export const Bridge = {
   telegramUnlink: () => callOrThrow<void>("telegram_unlink"),
   telegramRestart: () => call<void>("telegram_restart"),
   easymemoryInfo: () => call<EasymemoryInfo>("easymemory_info"),
+  /** Files to collaborators (easymemory_file.rs). */
+  easymemoryFiles: () => callOrThrow<EasymemoryFiles>("easymemory_files"),
+  easymemoryFileSend: (paths: string[], to: string[], note: string) => callOrThrow<void>("easymemory_file_send", { paths, to, note }),
+  easymemoryFileTake: (id: string) => callOrThrow<string>("easymemory_file_take", { id }),
+  easymemoryFileRemove: (id: string) => callOrThrow<void>("easymemory_file_remove", { id }),
+  easymemoryFilePick: () => callOrThrow<string[]>("easymemory_file_pick"),
+  /** «EasyIsland» in Explorer's right-click menu (shell_menu.rs). */
+  shellMenuStatus: () => call<{ available: boolean; on: boolean; current: boolean }>("shell_menu_status"),
+  shellMenuSet: (on: boolean) => callOrThrow<{ available: boolean; on: boolean; current: boolean }>("shell_menu_set", { on }),
+  shellMenuTake: () => call<[string, string[]]>("shell_menu_take"),
   easymemoryCreate: (url: string, code: string, group: string, person: string, pc: string) => callOrThrow<void>("easymemory_create", { url, code, group, person, pc }),
   easymemoryJoin: (url: string, code: string, name: string, pc: string) => callOrThrow<void>("easymemory_join", { url, code, name, pc }),
   easymemoryInvite: (kind: "persona" | "pc", name: string) => callOrThrow<EasymemoryInvite>("easymemory_invite", { kind, name }),

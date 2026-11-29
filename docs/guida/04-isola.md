@@ -83,5 +83,8 @@ L'isola si apre da sola quando serve, rispettando le regole di notifica:
 
 Tutte le scorciatoie si cambiano in Impostazioni → Azioni rapide. Con il mouse l'isola non prende la tastiera, per non rubarla all'app che stai usando.
 
+## Clic destro sull'icona nella barra delle applicazioni
+Le tue azioni rapide, poi **Integrazioni**: quelle accese, ciascuna con il suo logo, si aprono in una finestra a sé. In fondo **Apri l'isola**, **Chiedi alla chat**, **Riquadra e chiedi** e **Impostazioni…**. Se in Windows hai spento gli elementi aperti di recente, azioni e integrazioni stanno insieme alle altre voci.
+
 ## L'icona nell'area di notifica
 Apri, Impostazioni…, **Non disturbare** (solo le richieste di permesso aprono l'isola e suonano), **Davanti al cliente**, Riepilogo settimanale, **Pausa** (ferma controlli, automazioni e avvisi) ed Esci.

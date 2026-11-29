@@ -64,7 +64,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
   - test front end con `node --test`, prima `expr.ts`, `markdown.ts`, `calc.ts`;
   - 170 testi inglesi «inutilizzati» di `check:i18n`: alcuni sono composti al momento, guardarli uno per uno.
 - [ ] **Inglese lingua principale nell'app** (27/10): oggi chiavi in italiano e avvio in italiano. Da decidere: solo lingua predefinita delle nuove installazioni o anche chiavi in inglese.
-- [ ] **Da decidere con Edoardo:** firma del codice, tag `windows-latest`, nota a mano con freccia (`docs/idee.md`, `docs/decisioni.md`).
+- [ ] **Da decidere con Edoardo:** firma dell'installer (SmartScreen), tag `windows-latest`, nota a mano con freccia (`docs/idee.md`, `docs/decisioni.md`).
 
 ## Problemi noti
 - **Sopra la barra:** cliccando la barra o aprendo Start il personaggio va dietro; torna davanti al cambio di finestra. Verificare con Start aperto.
@@ -75,6 +75,16 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
+
+### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
+- «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
+- Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
+- Da fare: portatile, prima release con il pacchetto firmato in CI.
+
+### 29/11 — File ai collaboratori tramite easymemory
+- Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.
+- Pubblicato sulla VPS e provato tra i due PC (file piccolo ok, anche dopo il riavvio). Poi: riquadro di invio a tutta larghezza, «Invia…» nella card del rilascio, «Da scaricare» in «File e schermo»; nel Launcher il rilascio usa le viste normali (`uploadActive` falso), perché la card disegnata 640×176 non prendeva i clic.
+- Da fare: provare il rilascio nel Launcher con «Invia…» e un file grande con «Scarica».
 
 ### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
 - Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
@@ -87,29 +97,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 28/11 — Stile «Carta»
 - Nuovo stile in Aspetto → Tema → Stile: colori del pannello di easymemory (crema e corallo nel chiaro, nero caldo e corallo nello scuro, titoli serif) con la disposizione dell'isola di Monolite. `src/style-carta.css`, `src/settings/settings-carta.css`, `memory.css`; `docs/architettura.md` → Stile.
 - Provato nell'anteprima (`?ui=carta`, `&scheme=light`: Panoramica, chat, Impostazioni, Memoria), build e smoke rapido senza errori. Da guardare nell'app vera, anche barra fissa e finestre staccate.
-
-### 27/11 — Agent Chat tolta, «Condividi» dalla chat
-- Agent Chat fuori da EasyIsland (Edoardo): via `agentchat.rs`, `agentchat_map.rs`, `memshare.rs`, scheda, impostazioni, strumenti `agentchat_*`, `memory_note` con `shared`. Restano `consult.rs` (`consult_engines`, `clean_reply`). Container `agentchat` fermato sulla VPS (dati in `/opt/agentchat`). `docs/integrazioni.md` → Agent Chat — tolta.
-- Chat: «🔗 Condividi la pagina/nota» sotto la risposta quando la chat scrive nella memoria e il PC è collegato (`memory-saved`); nota condivisa poi modificata resta la stessa voce (`changed_note`). `docs/chat.md` → easymemory.
-- Icona di «Backup» nelle Impostazioni: archivio (era la nuvola, uguale a «Condivisione»).
-- Skill di Claude Code nel catalogo (cartella intera, ripubblicata da sola se cambia; i collaboratori aggiornano a mano). «Collaboratore» al posto di «collega».
-- Finestra Memoria: «La mia / Gruppo / Claude Code / Tutte» (gruppo da `memoria-master`, «Lascia una nota»), segno «condivisa», conflitti «(da pc)» da scegliere (`conflicts.ts` → `easymemory_personale::resolve`). `docs/chat.md`.
-- Mappa della memoria condivisa nel pannello di easymemory (28/11): la finestra Memoria compilata per il web (`npm run mappa-web` → `easymemory/web/mappa/`), dati da `easymemory/src/mappa.rs`, Panoramica con i collaboratori come satelliti. Provata in locale; da pubblicare sulla VPS.
-- Memoria, chat e integrazioni collegate (28/11, «fai tutto» sulla revisione critica):
-  - schede delle integrazioni in `memory_search`, `memory_page` e nel pannello della pagina;
-  - righe nuove delle pagine condivise trattenute fino a «Controlla e invia…»;
-  - pagine «Modificabili da tutti»: il server con `aperta`/`ultimo` è da pubblicare sulla VPS (bloccato dal controllo dei permessi, chiedere a Edoardo);
-  - conflitti della memoria personale senza copie che si accumulano;
-  - cache delle schede;
-  - ripubblicazione delle integrazioni condivise.
-  - pagine delle integrazioni nella finestra a sé: ogni chiamata restava senza risposta, corretto e provato nell'app (info, ricerca, strumenti in lettura, rete, CDN, ask, salvataggio). Da provare con l'utente: strumenti con Consenti/Nega, pickFile/saveFile, fotocamera.
-- Schede delle integrazioni condivise con il gruppo (`easymemory_schede.rs`, rotte `/schede` di easymemory): interruttore in Impostazioni (con controllo prima di unire), unione campo per campo, «da sistemare», contatori unici, eliminazione per tutti con recupero, versioni; sezione «Integrazioni condivise» in Condivisione; avvisi del catalogo; ultima sincronizzazione con «Sincronizza ora». Server pubblicato sulla VPS il 28/11. `docs/integrazioni.md` → Schede condivise.
-- Pagine delle integrazioni come app (`custom_page_api.rs`): `ask` che risponde, `tool` = ogni strumento della chat con Consenti/Nega, `query` su tutte le schede (50.000), `pickFile`/`saveFile`, CDN e rete https, fotocamera e microfono, «Versioni…» con ripristino. `docs/integrazioni.md` → Pagina.
-- Scheda «Condivisione» della finestra Memoria (`sharing.ts`): tre colonne a righe virtuali, suggerimenti, editor diretto (`entry_save`), condivisione di più voci, «Smetti di condividere», «Invia ora», «Da sistemare» per la stessa pagina da più persone (`clashes`). Password riconosciute con la regola del server (`secret_line`), non più per parola.
-- Finestra «Condividi con il gruppo» (`condivisione.html`): riepilogo, pagine collegate suggerite, testo modificabile (`a_mano`), conferma. Panoramica in «Tutte»: globo = condiviso, collaboratori satelliti, colonna = questo PC. Pagine citate dal gruppo e non condivise non più «da scrivere». Catalogo senza controllo delle chiavi (anche sul server).
-
-### 27/11 — easymemory dal lato EasyIsland (ramo `claude/easymemory`)
-- Impostazioni → **Condivisione** (`src/settings/condivisione.ts`, `easymemory.rs`): collegamento al servizio del gruppo (crea il gruppo, entra con un invito, inviti, scollega, fai uscire, pannello), ascolto di `/eventi`. Indirizzo in `easymemoryUrl`, gettone `easymemory-token`.
-- Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei collaboratori in `memoria-master/`, cercata da `memory_search`, note per l'autore.
-- Catalogo del gruppo (`easymemory_catalogo.rs`, `src/settings/catalogo.ts`): pubblica abilità, integrazioni personali, ricette, server MCP; installa e aggiorna dopo la scheda e le differenze. Chiavi solo come nomi.
-- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS.

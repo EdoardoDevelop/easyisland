@@ -56,7 +56,10 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "resources": { "../target/release/easyisland-hook.exe": "easyisland-hook.exe" },
+    "resources": { "../target/release/easyisland-hook.exe": "easyisland-hook.exe",
+      "../target/release/easyisland_shell.dll": "easyisland_shell.dll",
+      "../target/release/easyisland-shell.msix": "easyisland-shell.msix",
+      "../target/release/easyisland.cer": "easyisland.cer" },
     "copyright": "© 2026 Edoardo Monti (MIT)",
     "category": "DeveloperTool",
     "shortDescription": "Slime vive in cima al tuo schermo",

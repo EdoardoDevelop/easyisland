@@ -792,6 +792,16 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             false,
         ),
         (
+            "easymemory_send_file",
+            "Invia un file ai collaboratori del gruppo easymemory: lo ricevono nel Vassoio di EasyIsland, fissato. path: percorso del file sul PC o nome di un file del Vassoio; to: i nomi delle persone del gruppo, «i miei PC» (gli altri PC dell'utente) o «gruppo» (tutti); note: una riga per chi lo riceve. Al massimo 200 MB; resta sul servizio 14 giorni. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "path": { "type": "string" },
+                "to": { "type": "array", "items": { "type": "string" } },
+                "note": { "type": "string" }
+            }, "required": ["path", "to"] }),
+            false,
+        ),
+        (
             "artifact_list",
             "Gli artefatti di Claude trovati su questo PC (pagine .html e componenti .jsx/.tsx in Download, Desktop, Documenti, cartella di lavoro e pagine scritte da Claude Code), dal più recente: titolo, tipo e percorso. Quelli dell'account claude.ai non si vedono da qui: l'utente li scarica o ne incolla il codice.",
             none.clone(),

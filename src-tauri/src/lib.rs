@@ -2,6 +2,7 @@
 
 mod actions;
 mod barshadow;
+mod shell_menu;
 mod fgwin;
 mod gitbranch;
 mod appmenu;
@@ -130,6 +131,7 @@ mod easymemory_personale;
 mod easymemory_condivisa;
 mod easymemory_catalogo;
 mod easymemory_schede;
+mod easymemory_file;
 mod i18n;
 mod webview_profile;
 mod recap;
@@ -3665,7 +3667,18 @@ async fn chat_image_save(request: tauri::ipc::Request<'_>) -> Result<files::Chat
 async fn start_menu_sync(shared: State<'_, Shared>, items: Vec<startmenu::Item>) -> Result<usize, String> {
     let on = shared.settings.lock().unwrap().start_menu;
     let asked = items.len();
-    let done = tauri::async_runtime::spawn_blocking(move || startmenu::sync(&items, on)).await.map_err(|e| e.to_string())?;
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        // The taskbar's menu has them too, with the same icons (jumplist.rs).
+        let list = items
+            .iter()
+            .filter(|it| it.id != "chat")
+            .map(|it| (it.id.clone(), it.name.clone(), startmenu::icon_file(it)))
+            .collect();
+        jumplist::set_integrations(list);
+        startmenu::sync(&items, on)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     log::line(match &done {
         Ok(n) => format!("menu Start: {n} integrazioni (chieste {asked}, acceso {on})"),
         Err(e) => format!("menu Start non aggiornato: {e}"),
@@ -5581,6 +5594,67 @@ fn custom_page_integrations() -> serde_json::Value {
     custom_page_api::integrations()
 }
 
+/// Files to collaborators through easymemory (easymemory_file.rs).
+#[tauri::command]
+async fn easymemory_files() -> Result<serde_json::Value, String> {
+    easymemory_file::list().await
+}
+
+/// Sends files; each goes on in the background, `easymemory-file` tells how it goes.
+#[tauri::command]
+async fn easymemory_file_send(app: AppHandle, paths: Vec<String>, to: Vec<String>, note: String) -> Result<(), String> {
+    if paths.is_empty() || to.is_empty() {
+        return Err(i18n::t("Scegli il file e a chi inviarlo.").into());
+    }
+    if easymemory::connected().is_none() {
+        return Err(i18n::t("Questo PC non è collegato a easymemory: collegalo in Impostazioni → Condivisione.").into());
+    }
+    for p in paths {
+        let (app, to, note) = (app.clone(), to.clone(), note.clone());
+        tauri::async_runtime::spawn(async move {
+            let name = std::path::Path::new(&p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            match easymemory_file::send(&app, &p, &to, &note).await {
+                Ok(_) => automations::notice(&app, &i18n::t("File inviato"), &i18n::tf("«{name}» è arrivato a easymemory: lo ricevono appena accendono EasyIsland.", &[("name", &name)]), "ok"),
+                Err(e) => automations::notice(&app, &i18n::tf("«{name}» non inviato", &[("name", &name)]), &e, "error"),
+            }
+        });
+    }
+    Ok(())
+}
+
+/// Impostazioni → Generale: «EasyIsland» in Explorer's right-click menu (shell_menu.rs).
+#[tauri::command]
+async fn shell_menu_status() -> shell_menu::Status {
+    shell_menu::status().await
+}
+
+#[tauri::command]
+async fn shell_menu_set(on: bool) -> Result<shell_menu::Status, String> {
+    shell_menu::set(on).await
+}
+
+/// What the menu asked for: ("chiedi" | "invia", paths), once.
+#[tauri::command]
+fn shell_menu_take() -> Option<(String, Vec<String>)> {
+    shell_menu::take()
+}
+
+#[tauri::command]
+async fn easymemory_file_take(app: AppHandle, id: String) -> Result<String, String> {
+    easymemory_file::take_id(&app, &id).await
+}
+
+#[tauri::command]
+async fn easymemory_file_remove(id: String) -> Result<(), String> {
+    easymemory_file::remove(&id).await
+}
+
+/// «Invia un file…»: any file of the PC.
+#[tauri::command]
+async fn easymemory_file_pick() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| crate::workdir::pick_paths_titled(false, &i18n::t("Scegli i file da inviare"))).await.map_err(|e| e.to_string())?
+}
+
 /// Impostazioni → Integrazioni → «Importa un artefatto» (artifacts.rs).
 #[tauri::command]
 async fn artifact_scan(app: AppHandle) -> Vec<artifacts::Found> {
@@ -6067,13 +6141,26 @@ pub fn run() {
     } else if let Some(what) = jumplist::requested(&launch_args).filter(|w| w != "open") {
         *LAUNCH_DO.lock().unwrap() = Some(what);
     }
+    // Explorer's right-click menu with EasyIsland closed (shell_menu.rs): the island takes them once up.
+    if let Some((kind, paths)) = shell_menu::args(&launch_args) {
+        shell_menu::keep(kind, paths);
+    }
 
     tauri::Builder::default()
         // An integration's own page (custom.rs `page_response`), in a sandboxed frame of the island.
         .register_uri_scheme_protocol(custom::PAGE_SCHEME, |_ctx, req| custom::page_response(req.uri().path()))
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Explorer's right-click menu (shell_menu.rs): chat or send with those paths.
+            if let Some((kind, paths)) = shell_menu::args(&argv) {
+                if let Some(win) = island::window(app) {
+                    let _ = win.unminimize();
+                }
+                if island::launcher() {
+                    island::set_want_focus(true);
+                }
+                shell_menu::deliver(app, kind, paths);
             // `easyisland.exe /search` or `--search` or `--do search` opens the standalone search bar.
-            if is_search_arg(&argv) || jumplist::requested(&argv).as_deref() == Some("search") {
+            } else if is_search_arg(&argv) || jumplist::requested(&argv).as_deref() == Some("search") {
                 island::prepare_search_focus(app);
                 let _ = app.emit_to(island::WINDOW_LABEL, "hotkey", "search");
             // `easyisland.exe --settings` opens the settings window (a shortcut can use it).
@@ -6169,6 +6256,14 @@ pub fn run() {
             custom_page_integrations,
             custom_page_pick,
             artifact_scan,
+            easymemory_files,
+            easymemory_file_send,
+            easymemory_file_take,
+            shell_menu_status,
+            shell_menu_set,
+            shell_menu_take,
+            easymemory_file_remove,
+            easymemory_file_pick,
             artifact_read,
             artifact_analyse,
             artifact_preview,
@@ -6656,6 +6751,8 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             tray::build(&handle)?;
+            // A new version: the right-click menu's package follows it (shell_menu.rs).
+            tauri::async_runtime::spawn(shell_menu::refresh());
             // The island's window is in tauri.conf.json with "create": false:
             // built here so it can take the spare WebView2 profile.
             if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == island::WINDOW_LABEL).cloned() {

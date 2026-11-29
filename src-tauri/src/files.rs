@@ -230,6 +230,34 @@ pub struct InboxFile {
     pub at: u64,
     /// Pinned by the user: survives restarts and "Svuota".
     pub kept: bool,
+    /// Received from a collaborator (easymemory_file.rs): who sent it, and the note.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub from: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+fn received_file() -> PathBuf {
+    settings::local_dir().join("inbox-received.json")
+}
+
+/// Who sent the files received through easymemory (name in lower case → {from, note}).
+fn received() -> std::collections::HashMap<String, (String, String)> {
+    std::fs::read_to_string(received_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// A file of the tray came from a collaborator.
+pub fn set_received(name: &str, from: &str, note: &str) -> Result<(), String> {
+    inbox_path(name)?;
+    let mut all = received();
+    // Only the files still in the tray.
+    let here: HashSet<String> = std::fs::read_dir(inbox_dir())
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect())
+        .unwrap_or_default();
+    all.retain(|k, _| here.contains(k));
+    all.insert(name.to_lowercase(), (from.to_string(), note.to_string()));
+    let json = serde_json::to_string(&all).map_err(|e| e.to_string())?;
+    crate::settings::write_atomic(&received_file(), json.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn kept_file() -> PathBuf {
@@ -266,6 +294,7 @@ pub fn set_kept(name: &str, keep: bool) -> Result<(), String> {
 /// Every copy in the inbox, newest first.
 pub fn list_inbox() -> Vec<InboxFile> {
     let kept = kept_names();
+    let from = received();
     let Ok(entries) = std::fs::read_dir(inbox_dir()) else { return Vec::new() };
     let mut out: Vec<InboxFile> = entries
         .flatten()
@@ -281,7 +310,10 @@ pub fn list_inbox() -> Vec<InboxFile> {
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
             let name = e.file_name().to_string_lossy().to_string();
+            let (sender, note) = from.get(&name.to_lowercase()).cloned().unwrap_or_default();
             Some(InboxFile {
+                from: sender,
+                note,
                 kept: kept.contains(&name.to_lowercase()),
                 name,
                 path: e.path().to_string_lossy().to_string(),
