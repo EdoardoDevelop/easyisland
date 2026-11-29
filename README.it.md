@@ -80,10 +80,10 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
 
 ## Ultime versioni
 
+- **1.0.60** — **file ai collaboratori** tramite il servizio del gruppo, ricevuti fissati nel Vassoio; **clic destro in Esplora file** (menu nuovo di Windows 11) per chiedere alla chat o inviare; **integrazioni nel menu della barra delle applicazioni** con il loro logo.
 - **1.0.59** — **memoria con il gruppo** (uguale su tutti i tuoi PC, condivisa con i collaboratori, catalogo del gruppo e schede delle integrazioni condivise); **artefatti di Claude in integrazioni**; pagine delle integrazioni come app; lo stile **«Carta»**.
 - **1.0.58** — **modalità Launcher** (l'isola come finestra di Windows, parte chiusa); **integrazioni nel menu Start** con una pagina curata da sola; **grafici** in chat e tutti i diagrammi Mermaid; **bozze di mail in Outlook**; un solo insieme di impostazioni al posto dei profili; suggerimenti che spariscono subito.
 - **1.0.57** — **modifiche ai file come in un editor** (righe tolte e aggiunte, affiancate, anche nella richiesta Consenti/Nega); **versioni** delle domande modificate (‹ 2/2 ›); **Chiedi su questo** su un pezzo di risposta; **mappa** della conversazione; pulsanti con sfondo pieno e pannelli che si chiudono puliti.
-- **1.0.56** — **chat più bella**: risposte che entrano fluide, riquadri colorati, tabelle con barre e stati, **diagrammi**, **procedure da spuntare** e comandi con i campi, conversazioni a schede, Ctrl+F, avviso a risposta finita, bozze per conversazione; 23 disegni per la chat vuota; barra fissa con riduci nell'icona, download, unità rimovibili e cestino.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).
 
 ---

@@ -79,7 +79,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
 - «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
 - Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
-- Da fare: portatile, prima release con il pacchetto firmato in CI.
+- Installato sul portatile; rilasciato nella 1.0.60 (prima release con il pacchetto firmato in CI). Il test `ingest_copies_and_never_overwrites` ora usa un Vassoio suo (`TEST_INBOX`): usava quello vero e a volte falliva.
 
 ### 29/11 — File ai collaboratori tramite easymemory
 - Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.

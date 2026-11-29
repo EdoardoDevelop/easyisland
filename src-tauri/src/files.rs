@@ -114,7 +114,18 @@ pub fn folder_outline(root: &Path) -> String {
 }
 
 pub fn inbox_dir() -> PathBuf {
+    #[cfg(test)]
+    if let Some(dir) = TEST_INBOX.with(|d| d.borrow().clone()) {
+        return dir;
+    }
     settings::local_dir().join("inbox")
+}
+
+// A test's own tray: the user's real one is never touched, and nothing running
+// next to the test (the app, other tests) can empty it halfway.
+#[cfg(test)]
+thread_local! {
+    static TEST_INBOX: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 pub fn ingest(source: &str) -> Result<DroppedFile, String> {
@@ -395,6 +406,8 @@ mod tests {
     fn ingest_copies_and_never_overwrites() {
         let tmp = std::env::temp_dir().join(format!("easyisland-test-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
+        let inbox = std::env::temp_dir().join(format!("easyisland-test-inbox-{}", std::process::id()));
+        super::TEST_INBOX.with(|d| *d.borrow_mut() = Some(inbox.clone()));
         let source = tmp.join("note.txt");
         std::fs::write(&source, b"hello").unwrap();
 
@@ -434,6 +447,8 @@ mod tests {
         let _ = std::fs::remove_file(&first.path);
         let _ = std::fs::remove_file(&second.path);
         let _ = std::fs::remove_dir_all(&tmp);
+        let _ = std::fs::remove_dir_all(&inbox);
+        super::TEST_INBOX.with(|d| *d.borrow_mut() = None);
     }
 }
 
