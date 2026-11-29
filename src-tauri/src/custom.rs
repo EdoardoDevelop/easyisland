@@ -1486,7 +1486,7 @@ pub async fn http(id: &str, method: &str, url: &str, headers: &Map<String, Value
 // Since 28 Nov 2026 (Edoardo: «senza limitazioni»): libraries from the usual
 // CDNs, pictures, sounds and data from the web; still no forms sent, no frames.
 const PAGE_CSP: &str = "default-src 'none'; \
-script-src 'unsafe-inline' http://eipage.localhost https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; \
+script-src 'unsafe-inline' blob: http://eipage.localhost https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://cdn.tailwindcss.com; \
 style-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; \
 img-src data: blob: https:; media-src data: blob: https:; font-src data: https:; connect-src https:; \
 form-action 'none'; base-uri 'none'; frame-src 'none'; worker-src blob:";
@@ -1514,10 +1514,14 @@ const PAGE_LIBS: &[(&str, &[u8])] = &[
 pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
     // A library of PAGE_LIBS: the same for every page, kept by the frame.
     if let Some(name) = path.strip_prefix("/lib/") {
+        // "/lib/ui.js?v=…": the query only tells a new version from the one kept.
+        let name = name.split(['?', '#']).next().unwrap_or_default();
         let lib = PAGE_LIBS.iter().find(|(n, _)| *n == name);
         let builder = tauri::http::Response::builder()
             .header("Content-Type", "text/javascript; charset=utf-8")
             .header("Cache-Control", "max-age=86400")
+            // The frame's origin is opaque: a module (ui.js) loads only with CORS.
+            .header("Access-Control-Allow-Origin", "*")
             .header("X-Content-Type-Options", "nosniff");
         return match lib {
             Some((_, bytes)) => builder.status(200).body(bytes.to_vec()).unwrap_or_default(),
@@ -1525,7 +1529,15 @@ pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
         };
     }
     let id = path.trim_matches('/').split(['/', '?', '#']).next().unwrap_or_default();
-    let page = if valid_id(id) { get(id).map(|c| c.page).unwrap_or_default() } else { String::new() };
+    // «Importa un artefatto» in Impostazioni: the page before it is created.
+    let preview = id == crate::artifacts::PREVIEW_ID;
+    let page = if preview {
+        crate::artifacts::preview_page()
+    } else if valid_id(id) {
+        get(id).map(|c| c.page).unwrap_or_default()
+    } else {
+        String::new()
+    };
     let builder = tauri::http::Response::builder()
         .header("Content-Type", "text/html; charset=utf-8")
         .header("Content-Security-Policy", PAGE_CSP)
@@ -1534,13 +1546,33 @@ pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
     if page.trim().is_empty() {
         return builder.status(404).body(Vec::new()).unwrap_or_default();
     }
-    builder.status(200).body(with_bridge(&page).into_bytes()).unwrap_or_default()
+    let full = if crate::artifacts::is_artifact(&page) { with_artifact(id, &page, preview) } else { with_bridge(&page) };
+    builder.status(200).body(full.into_bytes()).unwrap_or_default()
+}
+
+/// A page made from an artifact: the bridge and claude.ai's storage, Claude and
+/// look in place of EasyIsland's kit (the artifact has its own look).
+fn with_artifact(id: &str, page: &str, preview: bool) -> String {
+    put_first(page, &format!("<script>{PAGE_BRIDGE}</script>{}", crate::artifacts::compat_for(id, preview, page)))
 }
 
 /// The page with the bridge's script as the first thing in it (after `<head>`
 /// when there is one, so a doctype stays first).
 pub fn with_bridge(page: &str) -> String {
-    let script = format!("<style id=\"ei-ui\">{PAGE_UI}</style><script>{PAGE_BRIDGE}</script>");
+    put_first(page, &format!("<style id=\"ei-ui\">{PAGE_UI}</style><script>{PAGE_BRIDGE}</script>"))
+}
+
+#[cfg(test)]
+pub fn put_first_for_test(page: &str, script: &str) -> String {
+    put_first(page, script)
+}
+#[cfg(test)]
+pub fn bridge_for_test() -> &'static str {
+    PAGE_BRIDGE
+}
+
+/// `script` as the first thing in the page (after `<head>` when there is one).
+fn put_first(page: &str, script: &str) -> String {
     let lower = page.to_ascii_lowercase();
     if let Some(at) = lower.find("<head").and_then(|i| lower.get(i..).and_then(|r| r.find('>')).map(|j| i + j + 1)) {
         let (a, b) = (page.get(..at).unwrap_or_default(), page.get(at..).unwrap_or_default());
@@ -2203,6 +2235,7 @@ pub fn about(query: &str, limit: usize) -> (Vec<Found>, usize) {
     }
     let all: Vec<(Custom, Vec<(Record, String)>)> = list()
         .into_iter()
+        .filter(|c| !crate::artifacts::is_artifact(&c.page))
         .map(|c| {
             let rs = records(&c.id).into_iter().map(|r| { let text = Value::Object(r.values.clone()).to_string().to_lowercase(); (r, text) }).collect();
             (c, rs)

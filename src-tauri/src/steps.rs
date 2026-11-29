@@ -87,6 +87,8 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "custom_create" => t("Crea un'integrazione personale"),
         "custom_update" => t("Modifica un'integrazione personale"),
         "custom_list" => t("Guarda le integrazioni personali"),
+        "artifact_list" => t("Cerca gli artefatti sul PC"),
+        "artifact_import" => t("Converte un artefatto in integrazione"),
         "custom_get" => t("Legge un'integrazione personale"),
         "custom_preview" => t("Prova il documento di un'integrazione"),
         "custom_records" => t("Legge i dati di un'integrazione"),

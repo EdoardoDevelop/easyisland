@@ -89,6 +89,14 @@ Restano le tue conferme:
 
 Ogni volta che la descrizione cambia, quella di prima resta tra le **Versioni…** (Impostazioni → Integrazioni → Create da te), da dove la ripristini con un clic.
 
+### Da un artefatto di Claude
+Le pagine e le piccole app che Claude ti fa (gli **artefatti**) diventano integrazioni: **Impostazioni → Integrazioni → Create da te → Importa un artefatto…**. EasyIsland elenca quelli che trova sul PC (Download, Desktop, Documenti, cartella di lavoro e pagine scritte da Claude Code); quelli del tuo account claude.ai li scarichi prima (⋯ → Scarica) oppure ne incolli il codice. Per ognuno vedi cosa carica, cosa viene adattato e cosa non funzionerà, l'**Anteprima**, poi nome, icona e **Crea l'integrazione**: è nel menu dell'isola e nello Start.
+
+- Una **pagina HTML** resta com'è; un **componente React** (JSX) viene compilato all'apertura, con React e le librerie da internet e i componenti dell'interfaccia rifatti da EasyIsland con lo stesso aspetto.
+- I **dati che salva** (come su claude.ai) vanno nelle schede dell'integrazione: restano, finiscono nel backup e, se la condividi, arrivano al gruppo.
+- Le **domande a Claude** della pagina passano dal motore della chat di EasyIsland.
+- Anche dalla chat: «converti in integrazione l'artefatto delle spese» oppure incolla il codice e chiedilo.
+
 ### Chiavi
 Le chiavi e i token dei servizi si scrivono come `{{secret:nome}}` e si inseriscono in **Impostazioni → Integrazioni → Create da te**: vanno in Gestione credenziali, le legge solo EasyIsland al momento della chiamata e **né l'isola né la chat le vedono mai**.
 

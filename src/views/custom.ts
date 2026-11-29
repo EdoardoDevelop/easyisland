@@ -803,6 +803,10 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
         const bytes = Array.isArray(args.bytes) ? (args.bytes as number[]) : null;
         return await Bridge.customPageSave(text("name"), bytes ? null : text("text"), bytes);
       }
+      // A page made from an artifact keeps its data (artifacts.rs `keep`).
+      case "kv":
+        await Bridge.artifactKeep(c!.id, text("key"), args.value == null ? null : String(args.value));
+        return true;
       case "open": {
         const url = text("url");
         if (!/^https?:\/\//i.test(url)) throw new Error(t("Indirizzo non valido."));

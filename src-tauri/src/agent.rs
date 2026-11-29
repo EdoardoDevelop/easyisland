@@ -268,6 +268,11 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "custom_create" => crate::custom::tool_create(app, args),
         "custom_update" => crate::custom::tool_update(app, args),
         "custom_list" => Ok(crate::custom::tool_list()),
+        "artifact_list" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || crate::artifacts::tool_list(&app)).await.map_err(|e| e.to_string())
+        }
+        "artifact_import" => crate::artifacts::tool_import(app, args),
         "custom_get" => crate::custom::tool_get(arg(args, "id"), arg(args, "part")),
         "custom_preview" => crate::custom::tool_preview(app, args).await,
         "custom_records" => crate::custom::tool_records(arg(args, "id"), arg(args, "query"), args.get("limit").and_then(Value::as_u64).unwrap_or(30) as usize),

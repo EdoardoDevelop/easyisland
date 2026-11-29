@@ -31,6 +31,7 @@ import "./settings-carta.css";
 import "../core/search-line.css";
 import { shareSections } from "./condivisione";
 import { sharedSwitch, statusText } from "./schede-condivise";
+import { artifactImport } from "./artefatti";
 import { ensureIndex, gotoEntry, indexIsCurrent, resultsView, searchField, searching, setupSearch, watchCtrlF } from "./search";
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -6125,6 +6126,11 @@ function customsSection(): HTMLElement {
       t("Integrazioni costruite a parole nella chat, con campi, tabelle, calcoli e modelli di documento."),
       t("Esempio in chat: «crea un'integrazione per i preventivi, con cliente, voci con quantità e prezzo, IVA e totale, e un pulsante che crea il PDF». Puoi chiedere alla chat di modificarle o aggiornare la descrizione qui."),
     ),
+    // Claude's artifacts made into integrations (artefatti.ts).
+    artifactImport((c) => {
+      customItems = [...customItems.filter((x) => x.id !== c.id), c];
+      paintCustoms();
+    }),
     list);
 }
 

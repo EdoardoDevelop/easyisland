@@ -872,6 +872,14 @@ export const Bridge = {
   customPageTool: (id: string, name: string, args: unknown) => callOrThrow<string>("custom_page_tool", { id, name, args: args ?? {} }),
   customPageQuery: (id: string, opts: unknown) => callOrThrow<{ total: number; items: unknown[] }>("custom_page_query", { id, opts: opts ?? {} }),
   customPageIntegrations: () => call<unknown[]>("custom_page_integrations"),
+  /** Claude's artifacts made into integrations (artifacts.rs). */
+  artifactScan: () => call<ArtifactFound[]>("artifact_scan"),
+  artifactRead: (path: string) => callOrThrow<{ source: string; kind: "html" | "jsx"; title: string; analysis: ArtifactAnalysis }>("artifact_read", { path }),
+  artifactAnalyse: (source: string, kind: string, name: string) => callOrThrow<ArtifactAnalysis>("artifact_analyse", { source, kind, name }),
+  artifactPreview: (source: string, kind: string, title: string) => callOrThrow<string>("artifact_preview", { source, kind, title }),
+  artifactImport: (source: string, kind: string, name: string, icon: string, from: string) => callOrThrow<Custom>("artifact_import", { source, kind, name, icon, from }),
+  artifactKeep: (id: string, key: string, value: string | null) => callOrThrow<void>("artifact_keep", { id, key, value }),
+  artifactPick: () => callOrThrow<string | null>("artifact_pick"),
   customPagePick: (accept: string[]) => callOrThrow<{ name: string; path: string; size: number; type: string; base64: string } | null>("custom_page_pick", { accept }),
   customPageSave: (name: string, text: string | null, bytes: number[] | null) => callOrThrow<string | null>("custom_page_save", { name, text, bytes }),
   customVersionsOf: (id: string) => call<{ stamp: string; size: number; page: number; name: string }[]>("custom_versions", { id }),
@@ -1871,3 +1879,8 @@ export interface FlowRun {
   ended: number;
   trace: { node: string; kind: string; what: string; ok: boolean; out: string; at: number }[];
 }
+
+/** An artifact found on the PC (artifacts.rs `scan`). */
+export interface ArtifactFound { path: string; name: string; place: string; kind: "html" | "jsx"; title: string; size: number; modified: number }
+/** What an artifact loads and what EasyIsland adapts (artifacts.rs `analyse`). */
+export interface ArtifactAnalysis { kind: "html" | "jsx"; title: string; size: number; libraries: string[]; network: string[]; adapted: string[]; missing: string[] }

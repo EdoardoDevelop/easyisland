@@ -5,19 +5,7 @@ _27 novembre 2026. **1.0.58** in `main` (tag `v1.0.58`): modalità Launcher (par
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 
 ## Da fare
-- [ ] **Artefatti di Claude convertiti in integrazioni** (28/11, Edoardo: «mettilo nelle cose da fare»).
-  - Dove: Impostazioni → Integrazioni → «Importa un artefatto».
-  - Sorgenti, perché gli artefatti dell'account claude.ai non si elencano da un'altra app:
-    - elenco dei `.html`/`.jsx` trovati sul PC: pagine scritte da Claude Code, Download, cartella di lavoro;
-    - trascina o incolla il codice.
-  - Per ognuno: Anteprima, poi «Converti…» con riepilogo (cosa carica da internet, cosa è adattato, dove salva i dati), nome e icona, poi «Crea».
-  - Conversione: HTML così com'è; JSX compilato una volta, con React da esm.sh.
-  - Strato di compatibilità nel ponte (`custom_page_bridge.js`):
-    - salvataggio dei dati dell'artefatto → spazio dati dell'integrazione (condivisibile con il gruppo);
-    - domande a Claude → `easyisland.ask`;
-    - `localStorage` persistente.
-  - Anche dalla chat: «converti questo artefatto in integrazione».
-  - Prima prova su un artefatto vero di Edoardo.
+- [ ] **Artefatti in integrazioni** (29/11, `docs/integrazioni.md` → Da un artefatto di Claude): provati nell'app un React (shadcn, lucide, Recharts, dati) e un HTML (localStorage, domanda a Claude). Da provare: un artefatto vero di Edoardo, `artifact_import` dalla chat, un JSX con librerie meno comuni (three, d3, mathjs), l'artefatto condiviso con il gruppo.
 - [ ] **Launcher** (26/11, `docs/architettura.md` → Launcher, guida «Isola o Launcher»): provato dal vivo qui (finestra con l'isola dentro, Panoramica e Chat, ✕ che lascia l'app nell'area di notifica, riapertura dal secondo avvio e nel punto in cui era chiusa, chat e Meteo dallo Start in primo piano, isola e personaggio mai in alto). Da guardare con l'uso: permessi e avvisi a finestra chiusa, avvio con Windows chiuso (voce `--autostart`), icona sul desktop.
 - [ ] **Integrazioni nel menu Start** (26/11, `docs/integrazioni.md` → Menu Start): cartella EasyIsland con chat e integrazioni accese, ognuna in una finestra sua. Test Rust e tipi passati; da guardare nell'app: icone nello Start, apertura con EasyIsland spento e acceso, integrazione spenta che sparisce. 
 - [ ] **Via i profili** (26/11, `docs/integrazioni.md` → Niente profili, `decisioni.md`): test Rust (anche il passaggio di un file con i profili e «Concentrazione» attivo), tipi, guida e smoke passati; da provare nell'app al primo avvio dopo l'aggiornamento: impostazioni rimaste quelle del profilo attivo, `settings-con-profili.json` accanto a `settings.json`, «Non disturbare» nel menu dell'area di notifica. Poi: «solo chat» da ragionare con Edoardo (`idee.md` → Memoria master).
@@ -88,6 +76,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 29/11 — Artefatti di Claude in integrazioni
+- Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
+- Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
+
 ### 29/11 — Proposte dalle abitudini tolte
 - Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
 - Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.
@@ -121,9 +113,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei collaboratori in `memoria-master/`, cercata da `memory_search`, note per l'autore.
 - Catalogo del gruppo (`easymemory_catalogo.rs`, `src/settings/catalogo.ts`): pubblica abilità, integrazioni personali, ricette, server MCP; installa e aggiorna dopo la scheda e le differenze. Chiavi solo come nomi.
 - Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS.
-
-### 27/11 — Pagine con l'aspetto dell'isola, grafici in chat, Launcher che parte chiuso
-- Pagine delle integrazioni: `custom_page_ui.css` entra da solo in ogni pagina (stile di HTML semplice e pezzi `ei-…`, peso zero); Chart.js prende colori, carattere e tema dal ponte; regole di UI/UX per i motori in `custom_create`/`custom_update`. Librerie `/lib/chart.js` e `/lib/preact.js`. `docs/integrazioni.md` → Pagina.
-- Chat: blocchi ```chart (solo JSON di dati) disegnati con Chart.js (`src/core/chart.ts`, Copia PNG su bianco, Dati); Mermaid resta per gli schemi. Diagramma ingrandito: l'anteprima agganciata si nasconde (`Bridge.previewCover`).
-- Launcher di serie per le installazioni nuove; all'avvio resta nell'area di notifica, «Apri la finestra all'avvio» in Generale (`launcher_open_at_start`). Da provare nell'app: avvio chiuso, grafici in chat, `previewCover` con l'anteprima vera.
-- Dalle chat del portatile (24–27/11): messaggio scritto a fine turno non più perso (`--replay-user-messages`, `live_turn` legge il turno in più; `docs/chat.md`); testo scritto con una domanda aperta = risposta (`answerOpenQuestion`); layout: `integration:<id>` nei pulsanti, `click` sui valori del footer, schede nascoste dal menu, `agents`/`actions` tolti; `mail_draft` (bozza in Outlook, mai inviata); Telegram senza rete con attese crescenti; `memory_page_write` rifiutato porta la pagina com'è ora. Da provare nell'app: `mail_draft` con Outlook aperto, messaggio a fine turno con Claude Code vero.

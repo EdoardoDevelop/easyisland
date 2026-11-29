@@ -175,6 +175,8 @@
     },
     /** A link opened in the browser. */
     open: (url) => call("open", { url: String(url) }),
+    /** Pages made from an artifact (artifacts.rs): keeps a value by key (null forgets it), no question asked. */
+    kv: (key, value) => call("kv", { key: String(key), value: value == null ? null : String(value) }),
     /** "theme" ({ scheme, vars }), "records" (saved records changed). */
     on: (name, fn) => {
       if (!listeners.has(name)) listeners.set(name, []);

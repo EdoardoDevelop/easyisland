@@ -32,6 +32,7 @@ mod local_agent;
 mod toolhint;
 mod pccheck;
 mod agent_settings;
+mod artifacts;
 mod automations;
 mod flows;
 mod apps;
@@ -5580,6 +5581,53 @@ fn custom_page_integrations() -> serde_json::Value {
     custom_page_api::integrations()
 }
 
+/// Impostazioni → Integrazioni → «Importa un artefatto» (artifacts.rs).
+#[tauri::command]
+async fn artifact_scan(app: AppHandle) -> Vec<artifacts::Found> {
+    tauri::async_runtime::spawn_blocking(move || artifacts::scan(&app)).await.unwrap_or_default()
+}
+
+#[tauri::command]
+fn artifact_read(path: String) -> Result<serde_json::Value, String> {
+    let (source, kind, title) = artifacts::read(&path)?;
+    let analysis = artifacts::analyse(&kind, &source, &title);
+    Ok(serde_json::json!({ "source": source, "kind": kind, "title": title, "analysis": analysis }))
+}
+
+#[tauri::command]
+fn artifact_analyse(source: String, kind: String, name: String) -> artifacts::Analysis {
+    let kind = if kind == "html" || kind == "jsx" { kind } else { artifacts::kind_of("", &source) };
+    let title = if name.trim().is_empty() { artifacts::title_of(&kind, &source, "") } else { name };
+    artifacts::analyse(&kind, &source, &title)
+}
+
+#[tauri::command]
+fn artifact_preview(source: String, kind: String, title: String) -> Result<String, String> {
+    artifacts::set_preview(&kind, &source, &title)
+}
+
+#[tauri::command]
+fn artifact_import(app: AppHandle, source: String, kind: String, name: String, icon: String, from: String) -> Result<custom::Custom, String> {
+    artifacts::import(&app, &kind, &source, &name, &icon, &from)
+}
+
+/// A page made from an artifact keeps a value (window.storage, localStorage).
+#[tauri::command]
+fn artifact_keep(app: AppHandle, id: String, key: String, value: Option<String>) -> Result<(), String> {
+    artifacts::keep(&app, &id, &key, value.as_deref())
+}
+
+/// «Scegli un file…»: an .html, .jsx or .tsx.
+#[tauri::command]
+async fn artifact_pick() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let exts: Vec<String> = ["html", "htm", "jsx", "tsx"].iter().map(|s| s.to_string()).collect();
+        crate::workdir::pick_file_of(&i18n::t("Scegli un artefatto"), &i18n::t("Artefatti"), &exts).map(|v| v.into_iter().next())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn custom_page_pick(accept: Vec<String>) -> Result<Option<serde_json::Value>, String> {
     tauri::async_runtime::spawn_blocking(move || custom_page_api::pick_file(&accept)).await.map_err(|e| e.to_string())?
@@ -6120,6 +6168,13 @@ pub fn run() {
             custom_page_query,
             custom_page_integrations,
             custom_page_pick,
+            artifact_scan,
+            artifact_read,
+            artifact_analyse,
+            artifact_preview,
+            artifact_import,
+            artifact_keep,
+            artifact_pick,
             custom_page_save,
             custom_versions,
             custom_restore,

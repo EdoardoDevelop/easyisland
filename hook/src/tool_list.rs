@@ -792,6 +792,24 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             false,
         ),
         (
+            "artifact_list",
+            "Gli artefatti di Claude trovati su questo PC (pagine .html e componenti .jsx/.tsx in Download, Desktop, Documenti, cartella di lavoro e pagine scritte da Claude Code), dal più recente: titolo, tipo e percorso. Quelli dell'account claude.ai non si vedono da qui: l'utente li scarica o ne incolla il codice.",
+            none.clone(),
+            true,
+        ),
+        (
+            "artifact_import",
+            "Converte un artefatto di Claude in un'integrazione personale con la sua pagina, nel menu dell'isola e nello Start. path: il file (da artifact_list), oppure code: il codice incollato dall'utente (kind \"html\" o \"jsx\", si capisce da solo). name e icon (un'emoji) facoltativi. Funziona come su claude.ai: window.storage e localStorage salvano nelle schede dell'integrazione, window.claude.complete e l'API di Claude passano dal motore della chat, i componenti @/components/ui li rifà EasyIsland, React e le librerie arrivano da esm.sh. Risponde con cosa è stato adattato e cosa non funziona. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "path": { "type": "string" },
+                "code": { "type": "string" },
+                "kind": { "type": "string", "enum": ["html", "jsx"] },
+                "name": { "type": "string" },
+                "icon": { "type": "string" }
+            } }),
+            false,
+        ),
+        (
             "custom_list",
             "Le integrazioni personali dell'utente: nome, id, descrizione, quanti campi e quante schede.",
             none.clone(),

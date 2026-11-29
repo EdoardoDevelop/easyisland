@@ -89,6 +89,14 @@ Your confirmations stay:
 
 Every time the description changes, the previous one stays among the **Versions…** (Settings → Integrations → Made by you), where you restore it with a click.
 
+### From a Claude artifact
+The pages and small apps Claude makes for you (**artifacts**) become integrations: **Settings → Integrations → Made by you → Import an artifact…**. EasyIsland lists the ones it finds on the PC (Downloads, Desktop, Documents, the working folder and the pages written by Claude Code); the ones in your claude.ai account you download first (⋯ → Download) or paste their code. For each you see what it loads, what is adapted and what won't work, the **Preview**, then name, icon and **Create the integration**: it's in the island's menu and in Start.
+
+- An **HTML page** stays as it is; a **React component** (JSX) is compiled when it opens, with React and the libraries from the internet and the interface components remade by EasyIsland with the same look.
+- The **data it saves** (as on claude.ai) goes into the integration's records: it stays, goes into the backup and, if you share it, reaches the group.
+- The page's **questions to Claude** go through EasyIsland's chat engine.
+- From the chat too: "turn the expenses artifact into an integration", or paste the code and ask.
+
 ### Keys
 Services' keys and tokens are written as `{{secret:name}}` and entered in **Settings → Integrations → Made by you**: they go into the Credential Manager, only EasyIsland reads them at call time and **neither the island nor the chat ever sees them**.
 

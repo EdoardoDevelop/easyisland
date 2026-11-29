@@ -231,6 +231,10 @@ async function main() {
   });
   await onEvent<{ id: string }>("custom-records", ({ id }) => {
     forgetRecords(id);
+    // An integration with its own page: the page is told («records») and the
+    // card is not rebuilt, or the frame would reload and the page lose its
+    // state at every save (an artifact saves at every change).
+    if (State.customs.find((x) => x.id === id)?.page?.trim()) return;
     State.customVersion += 1;
     State.notify();
   });
