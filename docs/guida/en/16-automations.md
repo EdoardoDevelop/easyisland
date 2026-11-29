@@ -1,6 +1,6 @@
 # Automations
 > section: Getting things done
-> summary: Also flows with branches, questions and agents, in the Flows page. "When… if… then…" rules, created in Settings, in plain words in the chat or suggested from your habits.
+> summary: Also flows with branches, questions and agents, in the Flows page. "When… if… then…" rules, created in Settings or in plain words in the chat.
 
 ![Settings, Automations page](../media/settings-automations.png)
 
@@ -62,16 +62,3 @@ Every automation is a **flow** and is built in the **Flows** window (Settings �
 ## In plain words, in the chat
 "Every weekday at 9 open Outlook and the management software", "when I plug in a USB stick run the backup", "if the client's site goes down tell me": the chat prepares the automation and the island shows it to you (When… / Then…) with **Allow / Deny**. Confirming creates and turns it on.
 
-## Suggestions from your habits
-If you turn it on (**Automations → Suggest automations**, off by default), EasyIsland notes when you open programs (only the name, never titles or contents), when you start or unlock the PC, the Wi-Fi, USB sticks and quick actions. Everything stays on this PC, 45 days at most, and is erased with one click.
-
-After a few weeks it suggests, at most once a day, only **complete routines**, never "open one program at a time":
-- *"Shall I set up your Start of the day?"*: the first time you start or unlock the PC in the usual slot, it opens together the programs you always open at that time and, in the morning, gives you the day at a glance (appointments, mail, tickets, to-dos). Once a day;
-- on a place's network: the programs you open as soon as you arrive;
-- groups: *"When you open the management software, shall I get Excel and Word ready too?"* (only with at least two);
-- a quick action when you plug in a USB stick;
-- turning off an automation you no longer use.
-
-Answer **Create**, **Not now** (it asks again in a month) or **No, never** (you'll find it among the *Rejected suggestions*). In **Programs not to watch** you list the ones to ignore.
-
-![A suggestion from your habits](../media/suggestion.png)

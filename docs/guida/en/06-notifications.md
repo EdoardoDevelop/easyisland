@@ -26,6 +26,6 @@ What it does: **hides the character and mutes sounds**, or just mutes. Permissio
 
 ## Backup and transfer
 **Settings → Backup**:
-- **Export…** saves to a JSON file in the Documents folder every setting, the chat's memory, skills, tasks, custom integrations, the chat history and the habits.
+- **Export…** saves to a JSON file in the Documents folder every setting, the chat's memory, skills, tasks, custom integrations, and the chat history.
 - **Import…** loads them on another PC. Nothing that was there is deleted: each folder is set aside (`… .prima-del-ripristino-<date>`), then EasyIsland restarts.
 - Keys are never in the file: they must be entered again. The Notion map and the recipes, encrypted for this PC, are rebuilt by themselves.

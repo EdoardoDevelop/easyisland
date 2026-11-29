@@ -36,7 +36,6 @@ const INTEGRATIONS: &[&str] = &[
     "integration_calcom", "integration_stripe", "integration_system", "integration_security", "integration_network",
     "integration_weather", "integration_outlook", "integration_zammad", "integration_claude_usage", "integration_clipboard",
     "integration_media", "integration_3cx", "integration_rdm", "integration_teams", "integration_recorder", "integration_remote", "integration_telegram",
-    "integration_agentchat",
 ];
 
 const CHAT: &str = "Chat";
@@ -60,10 +59,9 @@ const ENTRIES: &[Entry] = &[
     Entry { key: "contextActions", section: CHAT, what: "scheda ⚡ con le azioni per l'app in primo piano", kind: Kind::Bool },
     Entry { key: "searchBar", section: CHAT, what: "barra di ricerca in alto nell'isola aperta", kind: Kind::Bool },
     Entry { key: "integrations", section: INTEGR, what: "integrations.<id> = true/false accende o spegne un'integrazione (id come integration_weather)", kind: Kind::Integration },
-    Entry { key: "habitsEnabled", section: INTEGR, what: "osservare le abitudini per proporre automazioni", kind: Kind::Bool },
     Entry { key: "language", section: ISLAND, what: "lingua: it, en, o vuoto = quella di Windows", kind: Kind::Choice(&["", "it", "en"]) },
     Entry { key: "theme.character", section: ISLAND, what: "personaggio: drop (Goccia), slime, cube (EasyTech), gecko, flame (Fiamma), magma, stone (Pietra), rock (Roccia), leaf (Foglia)", kind: Kind::Choice(CHARACTERS) },
-    Entry { key: "theme.style", section: ISLAND, what: "stile di isola e impostazioni: monolith (Monolite), titanium (Titanio), editorial (Vetro), windows (Windows 11) o classic (Classico)", kind: Kind::Choice(&["monolith", "titanium", "editorial", "windows", "classic"]) },
+    Entry { key: "theme.style", section: ISLAND, what: "stile di isola e impostazioni: monolith (Monolite), titanium (Titanio), editorial (Vetro), carta (Carta, crema e corallo), windows (Windows 11) o classic (Classico)", kind: Kind::Choice(&["monolith", "titanium", "editorial", "carta", "windows", "classic"]) },
     Entry { key: "notify", section: ISLAND, what: "il personaggio si fa vedere per: all = tutto, alerts = solo avvisi, permissions = solo permessi", kind: Kind::Choice(&["all", "alerts", "permissions"]) },
     Entry { key: "alertsOpen", section: ISLAND, what: "permessi e chiamate aprono l'isola da soli", kind: Kind::Bool },
     Entry { key: "soundEnabled", section: ISLAND, what: "suoni", kind: Kind::Bool },

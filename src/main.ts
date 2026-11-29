@@ -6,6 +6,7 @@ import "./style.css";
 import "./style-windows.css";
 import "./style-studio.css";
 import "./style-light.css";
+import "./style-carta.css";
 import "./core/search-line.css";
 import "./chat-cards.css";
 import "./character/roster";
@@ -81,9 +82,9 @@ async function main() {
     State.settings = { ...State.settings, ...overrides } as Settings;
     const who = params.get("character");
     if (who) State.settings.theme = { ...State.settings.theme, character: who };
-    // ?ui=classic|windows|monolith|titanium|editorial
+    // ?ui=classic|windows|monolith|titanium|editorial|carta
     const uiParam = params.get("ui");
-    if (uiParam === "classic" || uiParam === "windows" || uiParam === "monolith" || uiParam === "titanium" || uiParam === "editorial") {
+    if (uiParam === "classic" || uiParam === "windows" || uiParam === "monolith" || uiParam === "titanium" || uiParam === "editorial" || uiParam === "carta") {
       State.settings.theme = { ...State.settings.theme, style: uiParam };
     }
     // ?scheme=light: the light mode.
@@ -197,10 +198,6 @@ async function main() {
   await onEvent<null>("island-blurred", () => island.onWindowBlurred());
   // An automation reached a quick action that needs the island (a script
   // asking for confirmation, a question to Claude).
-  // A habit worth an automation: offered once, with Crea / Non ora / No, mai.
-  await onEvent<{ fp: string; title: string; text: string; accept: string }>("habit-suggestion", (g) => {
-    island.showNotice({ title: g.title, text: g.text, level: "info", url: "", suggestion: g.fp, suggestionAccept: g.accept });
-  });
   await onEvent<string>("automation-action", (id) => {
     const a = (State.settings.actions ?? []).find((x) => x.id === id);
     if (a) void island.runAction(a);
@@ -234,6 +231,10 @@ async function main() {
   });
   await onEvent<{ id: string }>("custom-records", ({ id }) => {
     forgetRecords(id);
+    // An integration with its own page: the page is told («records») and the
+    // card is not rebuilt, or the frame would reload and the page lose its
+    // state at every save (an artifact saves at every change).
+    if (State.customs.find((x) => x.id === id)?.page?.trim()) return;
     State.customVersion += 1;
     State.notify();
   });

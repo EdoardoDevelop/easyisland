@@ -16,6 +16,7 @@ App Windows 10/11: un personaggio animato in un'isola in alto mostra le sessioni
 - `docs/sviluppo.md`: build, test, anteprime, installazione qui, rilascio.
 - `docs/anteprima-browser.md`: query string di `npm run dev`.
 - `docs/decisioni.md`: decisioni ed esclusioni; controllalo prima di proporre una funzione.
+- `docs/scenari.md`: scenari d'uso e buchi trovati, proposte da scegliere.
 - `docs/idee.md`: progetti non fatti. `docs/prove-dal-vivo.md`: cosa provare con i servizi veri.
 - `docs/guida/` (+ `en/`): guida utente, una pagina per argomento → `site/guida/` con `node scripts/guida.mjs`. Se cambia una funzione visibile, aggiorna la pagina e rigenera.
 - `README.md` (EN, principale), `README.it.md`, `site/index.html` (EN), `site/it/index.html`, `docs/en/`, `CONTRIBUTING.en.md`: aggiornali insieme a ciò che descrivono.
@@ -37,7 +38,7 @@ Rust solo su Windows (MSVC). Test: `cargo test --workspace` in `src-tauri/`.
 - Nessuna telemetria. Rete solo verso servizi configurati dall'utente, controllo aggiornamenti GitHub (`updates.rs`, disattivabile) e, dopo un clic, il modello della ricerca per significato da Hugging Face (`meaning_local.rs`, impronta verificata). Aggiornamenti solo dopo un clic, firma verificata; chiave privata mai nel repo.
 - Mai bloccare un agente: se l'app non risponde entro il timeout, l'hook esce con 0.
 - Mai sovrascrivere `%USERPROFILE%\.claude\settings.json` né le configurazioni degli altri agenti: backup datato, unione, diff, scrittura dopo conferma.
-- Mai inviare email o approvare permessi senza clic esplicito. Eccezioni di Edoardo: «Automatica» di Telegram (chiede comunque per le cancellazioni); «Automatica» della chat in Modalità terminale accesa di serie (12/11/2026; spenta = «Manuale»; le azioni delicate chiedono comunque); «Autonomi» di Agent Chat (2/11/2026: nessuna domanda; con la scelta «chat» chiede all'owner «sì/no codice» per eliminare, inviare a nome dell'utente, cambiare il sistema, PC remoto; `docs/integrazioni.md`).
+- Mai inviare email o approvare permessi senza clic esplicito. Eccezioni di Edoardo: «Automatica» di Telegram (chiede comunque per le cancellazioni); «Automatica» della chat in Modalità terminale accesa di serie (12/11/2026; spenta = «Manuale»; le azioni delicate chiedono comunque).
   - Gli strumenti di `agent.rs` non eseguono comandi arbitrari, non inviano email, non eliminano; eccezioni: `notion_delete_row` (cestino di Notion dopo il sì in chat), `quick_action_delete` (Consenti/Nega) e `remote_run` (solo sul PC di «Accesso remoto», Consenti/Nega per comando, password solo in memoria).
   - Integrazioni personali (`custom.rs`): descrizioni e azioni da elenco fisso. Unica azione con codice `script` (Edoardo, 7/11/2026): comandi mostrati e clic su «Esegui» a ogni pressione, valori della scheda solo in un JSON (`EASYISLAND_SCHEDA`), mai nel testo, mai da `custom_call`.
   - Devolutions Cloud (`dvc.rs`): password solo negli appunti privati (svuotati dopo 30 s), mai a schermo, nel log o ai motori; dalla chat la password si chiede solo nella finestra di Windows (CredUI); scritture solo dopo anteprima e clic (o Consenti), rilette e verificate; mai eliminazioni.

@@ -2,13 +2,14 @@
 // - "monolith": Monolite, high contrast
 // - "titanium": Titanio, anodized hardware (recessed panels, tactile keycaps, tabular telemetry)
 // - "editorial": Vetro, deep glass
+// - "carta": Carta, the easymemory panel palette (cream and coral; style-carta.css)
 // - "windows": Windows 11 (the default)
 // - "classic": the original black island
 // The page carries it as <html data-ui="…">.
 
 import { Bridge } from "./bridge";
 
-export type UiStyle = "windows" | "classic" | "monolith" | "titanium" | "editorial";
+export type UiStyle = "windows" | "classic" | "monolith" | "titanium" | "editorial" | "carta";
 export type SearchBarLine = "waves" | "horizon" | "comet" | "prism" | "emerald" | "amber" | "steady" | "off";
 export type SearchBarLineMode = "focus" | "loop" | "both" | "fade";
 
@@ -23,10 +24,10 @@ export function applySearchLine(s?: { searchBarLine?: string; searchBarLineMode?
   doc.documentElement.dataset.searchLineMode = mode;
 }
 
-const STUDIO_STYLES: ReadonlySet<UiStyle> = new Set<UiStyle>(["monolith", "titanium", "editorial"]);
+const STUDIO_STYLES: ReadonlySet<UiStyle> = new Set<UiStyle>(["monolith", "titanium", "editorial", "carta"]);
 
 export function uiStyle(style: string | undefined): UiStyle {
-  if (style === "classic" || style === "monolith" || style === "titanium" || style === "editorial") {
+  if (style === "classic" || style === "monolith" || style === "titanium" || style === "editorial" || style === "carta") {
     return style;
   }
   return "windows";
@@ -37,7 +38,7 @@ export function windowsLook(): boolean {
   return document.documentElement.dataset.ui !== "classic";
 }
 
-/** True while one of the three Studio themes (Monolite, Titanio, Vetro) is active. */
+/** True while a Studio theme (Monolite, Titanio, Vetro, or Carta with Monolite's layout) is active. */
 export function studioLook(style?: string): boolean {
   const current = (style ? uiStyle(style) : (document.documentElement.dataset.ui as UiStyle | undefined)) ?? "windows";
   return STUDIO_STYLES.has(current);
@@ -49,6 +50,7 @@ const DARK_ISLAND: Record<UiStyle, string> = {
   monolith: "#0b0c0e",
   titanium: "#111215",
   editorial: "#0d0f14",
+  carta: "#181715",
 };
 
 const LIGHT_ISLAND: Record<UiStyle, string> = {
@@ -57,6 +59,7 @@ const LIGHT_ISLAND: Record<UiStyle, string> = {
   monolith: "#f7f7f8",
   titanium: "#ededf0",
   editorial: "#f4f6f9",
+  carta: "#faf9f5",
 };
 
 /**

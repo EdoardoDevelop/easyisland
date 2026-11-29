@@ -46,7 +46,6 @@ export function momentHeadline(m: Moment): [string, string] {
     case "server": return [t("Server di sviluppo avviato."), `localhost:${m.port}`];
     case "call": return [m.incoming ? t("Chiamata ricevuta.") : t("Chiamata fatta."), m.name || m.number];
     case "ticket": return [t("Ticket assegnato a te."), m.title];
-    case "agentchat": return [t("Novità da Agent Chat."), m.title];
     case "card": {
       const head = m.level === "error" ? t("Claude Code segnala un problema.")
         : m.level === "warn" ? t("Claude Code chiede attenzione.") : t("Claude Code ti scrive.");
@@ -139,16 +138,6 @@ export function buildMoment(actions: ViewActions & MomentActions): ViewHost {
           row: [
             btn(t("Prepara"), "primary", () => { State.moment = null; actions.prepareTicket(m); }),
             btn(t("Apri"), "secondary", () => { actions.openUrl(m.url); done(); }),
-            btn(t("Non ora"), "secondary", done),
-          ],
-        };
-      case "agentchat":
-        return {
-          who: "Agent Chat",
-          title: m.title,
-          text: m.text,
-          row: [
-            btn(t("Apri la chat"), "primary", () => { actions.openUrl(m.url); done(); }),
             btn(t("Non ora"), "secondary", done),
           ],
         };

@@ -1,0 +1,154 @@
+/* "Carta" look of the island (theme.style = "carta"): the palette of the
+   easymemory panel ("Claude Editorial"): warm cream and coral in light mode,
+   warm near-black and coral in dark mode, serif titles; the layout of
+   Monolite (Edoardo, 28/11/2026): it is a Studio style (studioLook: the
+   character as the small core in the header), shares the Studio foundation
+   in style-studio.css and copies Monolite's rail, flush cards and hairline
+   Panoramica here. Loaded after style-light.css and not run through
+   scripts/light-css.mjs: both schemes are written here by hand. */
+
+/* ── Dark ──────────────────────────────────────────────────────────────── */
+
+html[data-ui="carta"] {
+  --carta-serif: "Cormorant Garamond", "EB Garamond", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --accent: #d9876b;
+  --on-accent: #141413;
+  --ink: #faf9f5;
+  --ink-2: #ece8e0;
+  --dim: #cfcac0;
+  --dim-2: #aca89f;
+  --dim-3: #9a968d;
+  --dim-4: #86827a;
+  --dim-5: #66635d;
+  --layer: #1f1e1b;
+  --card: #252320;
+  --card-flat: #1f1e1b;
+  --tab-on: rgba(250, 249, 245, 0.07);
+  --hairline: rgba(250, 249, 245, 0.07);
+  --stroke: rgba(250, 249, 245, 0.09);
+  --link: #e39c82;
+  --carta-row: #1f1e1b;
+  --carta-row-hover: #2a2825;
+  --carta-field: rgba(250, 249, 245, 0.035);
+  --carta-field-on: #141311;
+}
+
+html[data-ui="carta"] #island:not(.bare) {
+  box-shadow:
+    inset 0 1px 0 0 rgba(250, 249, 245, 0.1),
+    inset 0 0 0 1px rgba(250, 249, 245, 0.08);
+}
+
+/* Serif titles, unless a title font is chosen in Aspetto → Font. */
+html[data-ui="carta"]:not([data-font-title]) :is(.title, .chat-title, .today-title, .recap-title, .int-head b, .history-title, .news-title, .moment-title) {
+  font-family: var(--carta-serif);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* Monolite's layout. */
+html[data-ui="carta"] #island.railed #rail.compact { padding: 2px 4px 6px; }
+html[data-ui="carta"] #island.railed #rail {
+  border-right: 1px solid var(--hairline);
+  border-radius: 0;
+  padding: 2px 8px 6px 2px;
+}
+html[data-ui="carta"] .rail-item {
+  border-radius: 6px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+html[data-ui="carta"] .rail-item.on::before {
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  background: var(--accent);
+}
+
+/* No boxes inside boxes: the view card blends into the island, Panoramica is a hairline matrix. */
+html[data-ui="carta"] #island.railed .card {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+}
+html[data-ui="carta"] .summary {
+  gap: 1px;
+  background: var(--hairline);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  overflow: hidden;
+}
+html[data-ui="carta"] .summary-row {
+  border: 0;
+  border-radius: 0;
+  background: var(--carta-row);
+  min-height: 68px;
+  padding: 10px 12px;
+}
+html[data-ui="carta"] .summary-row:hover { background: var(--carta-row-hover); }
+
+html[data-ui="carta"] .search-bar {
+  border-radius: 6px;
+  background: var(--carta-field);
+  border: 1px solid var(--stroke);
+}
+html[data-ui="carta"] .search-bar:focus-within {
+  background: var(--carta-field-on);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+html[data-ui="carta"] .btn {
+  border-radius: 6px;
+  font-weight: 500;
+}
+html[data-ui="carta"] .btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+html[data-ui="carta"] .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+
+/* The Studio strip's green button is ink on dark: here the coral. */
+html[data-ui="carta"] .strip-btn.green {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+html[data-ui="carta"] ::selection { background: rgba(217, 135, 107, 0.35); }
+
+/* ── Light ─────────────────────────────────────────────────────────────── */
+
+html[data-ui="carta"][data-scheme="light"] {
+  --accent: #a9583e;
+  --on-accent: #ffffff;
+  --ink: #141413;
+  --ink-2: #252523;
+  --dim: #3d3d3a;
+  --dim-2: #5f5d57;
+  --dim-3: #6c6a64;
+  --dim-4: #8e8b82;
+  --dim-5: #b5b0a6;
+  --layer: #f5f0e8;
+  --card: #ffffff;
+  --card-flat: #fffdf9;
+  --tab-on: rgba(20, 20, 19, 0.05);
+  --hairline: #ebe6df;
+  --stroke: #e6dfd8;
+  --link: #a9583e;
+  --carta-row: #fffdf9;
+  --carta-row-hover: #f5f0e8;
+  --carta-field: #fffdf9;
+  --carta-field-on: #ffffff;
+}
+
+html[data-ui="carta"][data-scheme="light"] #island:not(.bare) {
+  box-shadow: inset 0 0 0 1px #e6dfd8;
+}
+html[data-ui="carta"][data-scheme="light"] #island.pop:not(.bare) { box-shadow: var(--pop-shadow); }
+html[data-ui="carta"][data-scheme="light"] .btn.primary:hover { background: #95492f; }
+html[data-ui="carta"][data-scheme="light"] .strip-btn.red {
+  background: #fbeeeb;
+  color: #8b2e2e;
+  box-shadow: inset 0 0 0 1px #efcdc7;
+}
+html[data-ui="carta"][data-scheme="light"] ::selection { background: #f8e3dc; color: #141413; }

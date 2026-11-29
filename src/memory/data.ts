@@ -37,8 +37,22 @@ export interface MemGraph {
   check: string[];
   inbox: string[];
   folder: string;
-  /** The other PCs whose memory is copied here (Agent Chat → «Memoria di un altro PC»). */
+  /** The other memories the window may show: Claude Code's notes, the group's («gruppo»). */
   sources?: string[];
+  /** Nodes of this memory shared with the group (easymemory, brain::shared_nodes). */
+  shared?: string[];
+  /** Two versions of a file the sync could not merge (brain::conflicts). */
+  conflicts?: MemConflict[];
+}
+
+/** «<nome> (da <pc>).md» beside «<nome>.md», relative to the memory folder. */
+export interface MemConflict {
+  file: string;
+  original: string;
+  pc: string;
+  /** The pages' nodes ("" for MEMORIA.md or the diary). */
+  node: string;
+  originalNode: string;
 }
 
 export const KIND_COLOR: Record<NodeKind, string> = {
@@ -188,14 +202,15 @@ export function freshness(date: string): number {
   return Math.max(0.08, Math.exp(-days / 45));
 }
 
-/** Where a note came from, read from its text («(Agent Chat)», «(da casa)»…). */
+/** Where a note came from, read from its text («(da casa)»: another PC of the
+ * person; «(Agent Chat)» only in notes written before it was removed). */
 export type Provenance = "chat" | "agentchat" | "pc" | "ticket" | "mail" | "call" | "telegram" | "file";
 
 export function provenanceName(p: Provenance): string {
   switch (p) {
     case "chat": return t("Chat");
     case "agentchat": return t("Agent Chat");
-    case "pc": return t("Altro PC");
+    case "pc": return t("Altri tuoi PC");
     case "ticket": return t("Ticket");
     case "mail": return t("Mail");
     case "call": return t("Chiamate");

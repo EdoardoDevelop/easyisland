@@ -1,0 +1,46 @@
+/* "Carta" look of the settings window (theme.style = "carta"): the easymemory
+   panel palette, dark and light, on top of the Windows 11 rules. Loaded after
+   settings-light.css and not run through scripts/light-css.mjs. */
+
+html[data-ui="carta"] {
+  --carta-serif: "Cormorant Garamond", "EB Garamond", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --accent: #d9876b;
+  --on-accent: #141413;
+  --ink: #faf9f5;
+  --dim: #cfcac0;
+  --dim-2: #aca89f;
+  --bg: #181715;
+  --card: #252320;
+  --hairline: rgba(250, 249, 245, 0.07);
+  --stroke: rgba(250, 249, 245, 0.09);
+}
+
+html[data-ui="carta"] .page {
+  background: #1f1e1b;
+  border-top-left-radius: 12px;
+}
+
+html[data-ui="carta"] section {
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+}
+
+html[data-ui="carta"]:not([data-font-title]) :is(h1, .page-head) {
+  font-family: var(--carta-serif);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+html[data-ui="carta"][data-scheme="light"] {
+  --accent: #a9583e;
+  --on-accent: #ffffff;
+  --ink: #141413;
+  --dim: #3d3d3a;
+  --dim-2: #6c6a64;
+  --bg: #f5f0e8;
+  --card: #ffffff;
+  --hairline: #ebe6df;
+  --stroke: #e6dfd8;
+}
+
+html[data-ui="carta"][data-scheme="light"] .page { background: #faf9f5; }

@@ -44,8 +44,6 @@ const GROUPS: &[(&[&str], &[&str])] = &[
     // Things that run by themselves.
     (&["ogni giorno", "ogni mattina", "ogni sera", "ogni settimana", "automazion", "compito"],
      &["list_automations", "create_automation", "task_create", "task_list"]),
-    (&["agent chat"],
-     &["agentchat_read", "agentchat_send", "agentchat_topic"]),
 ];
 
 const MAX_TOOLS: usize = 10;

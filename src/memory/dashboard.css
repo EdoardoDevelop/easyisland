@@ -111,6 +111,10 @@
   color: #22c55e;
 }
 
+.dash-status.warn {
+  font-weight: 600;
+}
+
 .dash-numbers {
   display: flex;
   gap: 4px;

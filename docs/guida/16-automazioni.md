@@ -1,6 +1,6 @@
 # Automazioni
 > sezione: Fare le cose
-> in breve: Flussi «quando… allora…» con rami, domande e agenti, costruiti trascinando i blocchi nella finestra Flussi, a parole in chat o proposti dalle tue abitudini.
+> in breve: Flussi «quando… allora…» con rami, domande e agenti, costruiti trascinando i blocchi nella finestra Flussi o a parole in chat.
 
 ![Impostazioni, pagina Automazioni](../media/settings-automations.png)
 
@@ -66,16 +66,3 @@ Ogni automazione è un **flusso** e si costruisce nella finestra **Flussi** (Imp
 ## A parole, in chat
 «Ogni giorno feriale alle 9 apri Outlook e il gestionale», «quando colleghi una chiavetta lancia il backup», «se il sito del cliente va giù avvisami»: la chat prepara l'automazione e l'isola te la mostra (Quando… / Allora…) con **Consenti / Nega**. Confermando, viene creata e accesa.
 
-## Proposte dalle tue abitudini
-Se lo accendi (**Automazioni → Proponimi automazioni**, spento di serie), EasyIsland annota quando apri i programmi (solo il nome, mai titoli o contenuti), quando accendi o sblocchi il PC, la Wi-Fi, le chiavette e le azioni rapide. Tutto resta su questo PC, al massimo 45 giorni, e si cancella con un clic.
-
-Dopo qualche settimana propone, al massimo una volta al giorno, solo **routine complete**, mai «apro un programma a un'ora»:
-- *«Preparo il tuo Inizio giornata?»*: la prima volta che accendi o sblocchi il PC nella solita fascia, apre insieme i programmi che apri sempre a quell'ora e, al mattino, ti fa il punto della giornata (appuntamenti, posta, ticket, attività). Una volta al giorno;
-- sulla rete di un luogo: i programmi che apri appena arrivi;
-- gruppi: *«Quando apri il gestionale, preparo anche Excel e Word?»* (solo se sono almeno due);
-- un'azione rapida quando colleghi una chiavetta;
-- di spegnere un'automazione che non usi più.
-
-Rispondi **Crea**, **Non ora** (te la ripropone tra un mese) o **No, mai** (la ritrovi tra le *Proposte rifiutate*). In **Programmi da non osservare** indichi quelli da ignorare.
-
-![Una proposta dalle abitudini](../media/suggestion.png)

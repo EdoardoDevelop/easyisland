@@ -7,6 +7,7 @@
 // calls to the declared hosts (checked and keyed in Rust), its own actions (a
 // script still waits for «Esegui»), notices.
 
+import { Bridge } from "../core/bridge";
 import { h } from "./dom";
 import { PALETTE } from "../core/diagram";
 import type { Custom } from "../core/state";
@@ -78,6 +79,8 @@ export function pageFrame(c: Custom, serve: PageServe, onFocus: (on: boolean, el
   const frame = h("iframe", { class: "custom-page", title: c.name }) as HTMLIFrameElement;
   // Scripts only: an opaque origin (nothing of the island's), no popups, no navigation of the island.
   frame.setAttribute("sandbox", "allow-scripts allow-forms");
+  // As an artifact may (Edoardo, 28 Nov 2026): camera, microphone, position, screen, clipboard, full screen.
+  frame.setAttribute("allow", "camera; microphone; geolocation; display-capture; clipboard-read; clipboard-write; fullscreen");
   frame.setAttribute("referrerpolicy", "no-referrer");
   frameSource(frame, c);
   const send = (event: string, value: unknown) => frame.contentWindow?.postMessage({ ei: 1, event, value }, "*");
@@ -107,20 +110,60 @@ export function pageFrame(c: Custom, serve: PageServe, onFocus: (on: boolean, el
       reply({ ok: false, error: String(err instanceof Error ? err.message : err).replace(/^Error:\s*/, "") });
     }
   };
-  window.addEventListener("message", onMessage);
+  // The page talks to the window its frame is in: the island's, or the
+  // integration's own window (popout.ts moves the card there). Listening only
+  // on the island's window, the calls from a popped-out page never arrived
+  // (found trying it in the app, 28 Nov 2026). The move is seen by `gone`
+  // below as a microtask, before the moved frame loads its page again.
+  // By document, not by window: the popped-out window swaps its blank page
+  // once (popout.ts), same window object, new page, and a listener on the old
+  // page is gone with it.
+  let host: Window | null = null;
+  let hostDoc: Document | null = null;
+  const watched = new Set<Document>();
+  const attach = () => {
+    const doc = frame.ownerDocument;
+    const w = doc?.defaultView ?? null;
+    if (!w || doc === hostDoc) return;
+    try {
+      host?.removeEventListener("message", onMessage);
+    } catch {
+      // The old page is gone.
+    }
+    w.addEventListener("message", onMessage);
+    host = w;
+    hostDoc = doc;
+    if (doc !== document) void Bridge.log(`pagina ${c.id}: ascolto nella finestra staccata`).catch(() => {});
+    if (doc.body && !watched.has(doc)) {
+      watched.add(doc);
+      gone.observe(doc.body, { childList: true, subtree: true });
+    }
+  };
   // The theme follows the island's (light, dark, styles).
   const look = new MutationObserver(() => send("theme", theme()));
   look.observe(document.documentElement, { attributes: true, attributeFilter: ["data-scheme", "class", "style"] });
   // Gone with its card: no listener left behind.
   let shown = false;
   const gone = new MutationObserver(() => {
-    if (frame.isConnected) shown = true;
-    else if (shown) {
-      window.removeEventListener("message", onMessage);
+    if (frame.isConnected) {
+      shown = true;
+      attach();
+    } else if (shown) {
+      host?.removeEventListener("message", onMessage);
+      host = null;
       look.disconnect();
       gone.disconnect();
     }
   });
-  queueMicrotask(() => gone.observe(document.body, { childList: true, subtree: true }));
+  // Also when it loads: created in one document and laid in another one.
+  frame.addEventListener("load", attach);
+  queueMicrotask(() => {
+    watched.add(document);
+    gone.observe(document.body, { childList: true, subtree: true });
+    attach();
+  });
+  window.addEventListener("message", onMessage);
+  host = window;
+  hostDoc = document;
   return { el: frame, send };
 }

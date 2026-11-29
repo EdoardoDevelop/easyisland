@@ -803,8 +803,6 @@ async fn send_now(app: &AppHandle, chat: &Chat, model: &str, query: String, cont
     let o = &with_agent(o);
     if o.telegram {
         run_turn(chat, model, query, context, on_text, Telegram(app.clone()), o).await
-    } else if chat.channel() == "agentchat" {
-        run_turn(chat, model, query, context, on_text, AgentChat(app.clone()), o).await
     } else {
         let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let reply = run_turn(chat, model, query, context, on_text, Island(app.clone(), asked.clone()), o).await;
@@ -813,17 +811,6 @@ async fn send_now(app: &AppHandle, chat: &Chat, model: &str, query: String, cont
             crate::pipe::release(app, &id);
         }
         reply
-    }
-}
-
-/// A turn of Agent Chat: «Permessi in Agent Chat» (agentchat::decide).
-#[derive(Clone)]
-struct AgentChat(AppHandle);
-
-impl Ask for AgentChat {
-    fn decide(&self, payload: Value) -> Decision {
-        let app = self.0.clone();
-        Box::pin(async move { crate::agentchat::decide(&app, payload).await })
     }
 }
 

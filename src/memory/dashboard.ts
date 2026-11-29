@@ -12,6 +12,7 @@ import { t, tn } from "../core/i18n";
 
 import { h, clear, svg } from "../views/dom";
 import { Bridge, IS_TAURI } from "../core/bridge";
+import { WEB } from "./web";
 import { GROUP_COLORS, KIND_COLOR, alpha, freshness, kindName, shortDate, type MemGraph, type MemNode, type Model, type NodeKind } from "./data";
 import { animateIdle, type Colouring } from "./stage";
 import { pal } from "./theme";
@@ -46,10 +47,18 @@ export interface DashState {
   hidden: NodeKind[];
   sure: boolean;
   colours: Colouring;
-  /** The copy of another PC (or Claude Code's notes): read only, no jobs. */
+  /** The group's shared memory or Claude Code's notes: read only, no jobs. */
   copy: boolean;
+  /** What the status says when `copy`. */
+  copyText?: string;
   /** «Tutte» or Claude Code: no «Collega». */
   noLink: boolean;
+  /**
+   * «Tutte»: the nucleus is the memory shared with the group, the
+   * collaborators are satellites around it, the feed is this PC's own
+   * (Edoardo, 28 Nov 2026).
+   */
+  all?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -143,6 +152,7 @@ export class Dashboard {
     this.core = new Nucleus(stage, {
       pick: (id) => this.showCard(id),
       group: (lead) => host.openGroup(lead),
+      openSet: (ids) => host.openSet(ids),
       tip: (text, sub, x, y) => this.showTip(text, sub, x, y),
       feedRows: () => this.feedRows(stage),
       hoverNode: (id) => this.lightRow(id),
@@ -221,7 +231,8 @@ export class Dashboard {
       }
     });
     this.askLine("note", t("rispondo solo con quello che c'è nella memoria: chi è, dove sta, cosa dice una pagina…"));
-    const termRow = h("div", { class: "dash-term-row" }, termBox, askBox);
+    // On the web the AI is on the PCs, not on the server: no «Chiedi alla memoria».
+    const termRow = h("div", { class: "dash-term-row" }, termBox, ...(WEB ? [] : [askBox]));
     const cmpBox = h("div", { class: "dash-box dash-compare" }, this.periods);
     this.el.append(head, feedBox, coreBox, stagesBox, tokensBox, termRow, cmpBox);
     new ResizeObserver(() => {
@@ -245,7 +256,7 @@ export class Dashboard {
   update(s: DashState) {
     const first = !this.state;
     this.state = s;
-    this.core.setData(s.model, s.colours, new Set(this.feedEvents(s).map((e) => this.nodeOf(s, e)).filter(Boolean)));
+    this.core.setData(s.model, s.colours, new Set(this.feedEvents(s).map((e) => this.nodeOf(s, e)).filter(Boolean)), s.all ? new Set(s.full.shared ?? []) : null);
     this.renderTop(s);
     this.renderFeed(s);
     this.renderCore(s);
@@ -310,21 +321,33 @@ export class Dashboard {
     const fresh = g.nodes.filter((n) => n.kind !== "day" && days(n.date) <= 7);
     const lonely = s.model.lonely();
     const todo = lonely.length + count(["missing"]) + g.check.length;
-    this.status.textContent = s.copy ? t("copia di un altro PC · si legge soltanto")
-      : g.inbox.length || todo ? [g.inbox.length && t("{n} da leggere", { n: g.inbox.length }), todo && t("{n} da sistemare", { n: todo })].filter(Boolean).join(" · ")
+    // Two versions of a file from the sync between this person's PCs: first, they need a choice.
+    const versions = s.copy ? 0 : g.conflicts?.length ?? 0;
+    this.status.textContent = s.copy ? s.copyText ?? t("si legge soltanto")
+      : versions || g.inbox.length || todo ? [versions && tn("{n} file con due versioni da scegliere", "{n} file con due versioni da scegliere", versions), g.inbox.length && t("{n} da leggere", { n: g.inbox.length }), todo && t("{n} da sistemare", { n: todo })].filter(Boolean).join(" · ")
       : t("tutto in ordine");
-    this.status.classList.toggle("ok", !g.inbox.length && !todo);
+    this.status.classList.toggle("ok", !versions && !g.inbox.length && !todo);
+    this.status.classList.toggle("warn", !!versions);
     clear(this.numbers);
     const big = (value: number, label: string, sub: string, title: string, run: () => void, tone = "") => {
       const b = h("button", { class: `dash-number ${tone}`, title }, h("b", { text: String(value) }), h("span", { text: label }), h("small", { text: sub })) as HTMLButtonElement;
       b.addEventListener("click", run);
       this.numbers.append(b);
     };
+    // Two versions of a file: the first number, a click goes to the choice.
+    const first = versions ? g.conflicts![0] : null;
+    if (first) {
+      big(versions, t("versioni da scegliere"), t("da {pc}", { pc: first.pc }), t("Scegli quale versione tenere"),
+        () => (first.originalNode ? this.host.open(first.originalNode) : this.host.openSet([])), "warn");
+    }
     const things = g.nodes.filter((n) => n.kind !== "day" && n.kind !== "missing");
     big(things.length, t("pagine · note · fonti"), tn("{n} collegamento", "{n} collegamenti", g.edges.length), t("Apri il grafo"), () => this.host.openSet([]));
     big(fresh.length, t("nuove in 7 giorni"), fresh.length ? t("ultima: {d}", { d: shortDate(fresh.map((n) => n.date).sort().pop() ?? "") }) : t("niente di nuovo"),
       t("Clic per vederle nel grafo"), () => this.host.openSet(fresh.map((n) => n.id)), "accent");
-    big(g.inbox.length, t("da leggere"), g.inbox.length ? (g.inbox[0] ?? "") : t("cartella vuota"), t("Apri la cartella dei file da far imparare"), () => this.host.openInbox(), g.inbox.length ? "warn" : "");
+    if (WEB) {
+      const people = new Set(g.nodes.map((n) => n.origin).filter(Boolean)).size;
+      big(people, tn("collaboratore", "collaboratori", people), t("che condividono"), t("Apri il grafo"), () => this.host.openSet([]));
+    } else big(g.inbox.length, t("da leggere"), g.inbox.length ? (g.inbox[0] ?? "") : t("cartella vuota"), t("Apri la cartella dei file da far imparare"), () => this.host.openInbox(), g.inbox.length ? "warn" : "");
     big(lonely.length, t("note sole"), lonely.length ? t("senza collegamenti") : t("tutte collegate"), t("Clic per vederle nel grafo"),
       () => this.host.openSet(lonely.map((n) => n.id)), lonely.length ? "bad" : "");
   }
@@ -348,14 +371,17 @@ export class Dashboard {
     }
     // A memory just begun: what will come here, under the few rows there are.
     if (events.length + this.live.length < 8) {
-      this.feed.append(h("div", { class: "dash-empty", text: t("Qui arrivano le note scritte dalla chat, le pagine nuove e i file letti, i più recenti in alto.") }));
+      this.feed.append(h("div", { class: "dash-empty", text: WEB ? t("Qui arrivano le pagine e le note che i collaboratori condividono, le più recenti in alto.") : t("Qui arrivano le note scritte dalla chat, le pagine nuove e i file letti, i più recenti in alto.") }));
     }
     this.core.wake();
   }
 
   /** The newest events, as the feed shows them. */
   private feedEvents(s: DashState) {
-    return [...s.model.g.events].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    // «Tutte»: the column is this PC's (the collaborators are the satellites).
+    // On the web everything is the group's: the column keeps all of it.
+    const mine = s.all && !WEB ? s.model.g.events.filter((e) => !e.node.startsWith(GROUP_ID)) : s.model.g.events;
+    return [...mine].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
   }
 
   /**
@@ -508,10 +534,10 @@ export class Dashboard {
     };
     clear(this.stages);
     const hot = g.inbox.length ? 1 : missing ? 2 : lonely ? 3 : g.check.length ? 4 : -1;
-    stage({ icon: LINE.inbox, color: "#f5a524", name: t("Da leggere"), sub: t("file in da-leggere"), value: String(g.inbox.length), bar: g.inbox.length / Math.max(1, g.inbox.length + sources), hot: hot === 1,
+    if (!WEB) stage({ icon: LINE.inbox, color: "#f5a524", name: t("Da leggere"), sub: t("file in da-leggere"), value: String(g.inbox.length), bar: g.inbox.length / Math.max(1, g.inbox.length + sources), hot: hot === 1,
       button: [t("Leggi adesso"), () => this.host.read(), !g.inbox.length], open: () => this.host.openInbox(),
       empty: g.inbox.length ? "" : t("Metti qui articoli, appunti o mail: l'agente ne fa pagine.") });
-    stage({ icon: LINE.source, color: "#22c55e", name: t("Fonti lette"), sub: t("file già imparati"), value: String(sources), bar: sources / Math.max(1, sources + g.inbox.length),
+    if (!WEB) stage({ icon: LINE.source, color: "#22c55e", name: t("Fonti lette"), sub: t("file già imparati"), value: String(sources), bar: sources / Math.max(1, sources + g.inbox.length),
       open: sources ? () => this.host.openSet(g.nodes.filter((n) => n.kind === "source").map((n) => n.id)) : undefined,
       empty: sources ? "" : t("Nessun file letto finora.") });
     stage({ icon: LINE.page, color: "#7c9cff", name: t("Pagine"), sub: missing ? tn("{n} citata ma da scrivere", "{n} citate ma da scrivere", missing) : t("tutte scritte"), value: `${pages} / ${pages + missing}`, bar: pages / Math.max(1, pages + missing), hot: hot === 2,
@@ -918,6 +944,8 @@ function hashOf(id: string): number {
 interface NucleusHost {
   pick(id: string): void;
   group(lead: string): void;
+  /** A satellite or an arc of «Tutte»: the graph with those nodes lit. */
+  openSet(ids: string[]): void;
   tip(text: string | null, sub?: string, x?: number, y?: number): void;
   /** Where the feed's rows are, with their node, for the lines that come from them. */
   feedRows(): { y: number; id: string }[];
@@ -950,7 +978,11 @@ class Nucleus {
   private h = 0;
   private parts: Particle[] = [];
   private shown: { x: number; y: number; r: number; id: string }[] = [];
-  private arcs: { a0: number; a1: number; lead: string; name: string; size: number; color: string; parts?: { size: number; color: string }[] }[] = [];
+  private arcs: { a0: number; a1: number; lead: string; name: string; size: number; color: string; parts?: { size: number; color: string }[]; ids?: string[] }[] = [];
+  /** «Tutte»: the nucleus holds only what is shared, the collaborators orbit it. */
+  private all = false;
+  private sats: { name: string; color: string; ids: string[] }[] = [];
+  private satShown: { x: number; y: number; r: number; name: string; ids: string[] }[] = [];
   private fresh = 0;
   /** How many groups the memory has (the arcs put the small ones together). */
   private groupCount = 0;
@@ -985,6 +1017,8 @@ class Nucleus {
       if (hit?.id) {
         const n = this.model?.byId.get(hit.id);
         this.host.tip(n?.label ?? "", n ? [kindName(n.kind), shortDate(n.date)].filter(Boolean).join(" · ") : "", p.x, p.y);
+      } else if (hit?.ids) {
+        this.host.tip(hit.name ?? "", tn("{n} voce condivisa · clic per vederla", "{n} voci condivise · clic per vederle", hit.ids.length), p.x, p.y);
       } else if (hit?.lead) {
         this.host.tip(hit.name ?? "", tn("gruppo · {n} cosa · clic per vederlo", "gruppo · {n} cose · clic per vederlo", hit.size ?? 0), p.x, p.y);
       } else this.host.tip(null);
@@ -1005,6 +1039,7 @@ class Nucleus {
       const p = this.point(e);
       const hit = this.hit(p.x, p.y);
       if (hit?.id) this.host.pick(hit.id);
+      else if (hit?.ids) this.host.openSet(hit.ids);
       else if (hit?.lead) this.host.group(hit.lead);
     });
     document.addEventListener("visibilitychange", () => this.wake());
@@ -1063,8 +1098,11 @@ class Nucleus {
   }
 
   /** `prefer`: the feed's nodes, always among the particles so their lines have an end. */
-  setData(model: Model, colours: Colouring, prefer = new Set<string>()) {
+  setData(model: Model, colours: Colouring, prefer = new Set<string>(), shared: Set<string> | null = null) {
     this.model = model;
+    this.all = !!shared;
+    if (shared) return this.setShared(model, shared);
+    this.sats = [];
     // Every node is a particle, the days of chat too (the feed's chat lines end on them).
     const nodes = model.g.nodes;
     const score = (n: MemNode) => (prefer.has(n.id) ? 1e6 : 0) + n.weight + freshness(n.date) * 3;
@@ -1139,6 +1177,72 @@ class Nucleus {
       return { x: Math.cos(a) * s * r, y: u * r, z: Math.sin(a) * s * r, color: colors[i % colors.length] };
     });
     const dated = nodes.filter((n) => n.kind !== "day" && days(n.date) !== Infinity);
+    this.fresh = dated.length ? dated.filter((n) => days(n.date) <= 30).length / dated.length : 0;
+    this.wake();
+  }
+
+  /**
+   * «Tutte»: the particles are the entries shared with the group, this PC's
+   * and the collaborators'; each collaborator a satellite with its entries
+   * clustered on its side of the sphere, one arc each on the ring.
+   */
+  private setShared(model: Model, shared: Set<string>) {
+    const nodes = model.g.nodes.filter((n) => shared.has(n.id) || n.id.startsWith(GROUP_ID));
+    const people = new Map<string, string[]>();
+    for (const n of nodes) {
+      if (!n.id.startsWith(GROUP_ID)) continue;
+      const who = n.origin || "?";
+      people.set(who, [...(people.get(who) ?? []), n.id]);
+    }
+    this.sats = [...people].sort((a, b) => a[0].localeCompare(b[0])).map(([name, ids], i) => ({ name, ids, color: GROUP_COLORS[(i + 1) % GROUP_COLORS.length] }));
+    const mineIds = nodes.filter((n) => !n.id.startsWith(GROUP_ID)).map((n) => n.id);
+    const colorOf = new Map<string, string>();
+    const dirOf = new Map<string, { x: number; y: number; z: number }>();
+    this.sats.forEach((s, i) => {
+      const a = satAngle(i, this.sats.length);
+      for (const id of s.ids) {
+        colorOf.set(id, s.color);
+        dirOf.set(id, { x: Math.cos(a), y: Math.sin(a) * 0.85, z: 0.35 });
+      }
+    });
+    // This PC's shared entries: on the side of the feed.
+    for (const id of mineIds) {
+      colorOf.set(id, GROUP_COLORS[0]);
+      dirOf.set(id, { x: -1, y: 0, z: 0.35 });
+    }
+    const old = new Map(this.parts.map((p) => [p.id, p]));
+    this.parts = nodes.slice(0, MAX_PARTICLES).map((n) => {
+      let seed = hash(n.id);
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const d = dirOf.get(n.id) ?? { x: 0, y: 0, z: 1 };
+      const x = d.x + (rnd() - 0.5) * 1.1, y = d.y + (rnd() - 0.5) * 1.1, z = d.z + (rnd() - 0.5) * 1.1;
+      const len = Math.hypot(x, y, z) || 1;
+      const depth = isPage(n) ? 0.3 + rnd() * 0.45 : 0.45 + Math.cbrt(rnd()) * 0.55;
+      return { id: n.id, x: (x / len) * depth, y: (y / len) * depth, z: (z / len) * depth, r: isPage(n) ? 2.8 + Math.min(3, Math.sqrt(n.weight) * 0.5) : 2, color: colorOf.get(n.id) ?? GROUP_COLORS[0], lit: old.get(n.id)?.lit ?? 0 };
+    });
+    // The ring: one arc for this PC, one for each collaborator, as long as what each shares.
+    const ringed = [{ name: t("tu · questo PC"), ids: mineIds, color: GROUP_COLORS[0] }, ...this.sats].filter((r) => r.ids.length);
+    this.groupCount = ringed.length;
+    const total = ringed.reduce((s, r) => s + r.ids.length, 0) || 1;
+    const gap = ringed.length > 1 ? 0.035 : 0;
+    let a = -Math.PI / 2;
+    this.arcs = ringed.map((r) => {
+      const span = (r.ids.length / total) * (Math.PI * 2 - gap * ringed.length);
+      const arc = { a0: a, a1: a + span, lead: "", name: r.name, size: r.ids.length, color: r.color, ids: r.ids };
+      a += span + gap;
+      return arc;
+    });
+    let seed = 99991;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const colors = ringed.length ? ringed.map((r) => r.color) : [GROUP_COLORS[0]];
+    this.dust = Array.from({ length: Math.max(300, 900 - this.parts.length) }, (_, i) => {
+      const u = rnd() * 2 - 1;
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.cbrt(rnd()) * 0.98;
+      const s = Math.sqrt(1 - u * u);
+      return { x: Math.cos(ang) * s * r, y: u * r, z: Math.sin(ang) * s * r, color: colors[i % colors.length] };
+    });
+    const dated = nodes.filter((n) => days(n.date) !== Infinity);
     this.fresh = dated.length ? dated.filter((n) => days(n.date) <= 30).length / dated.length : 0;
     this.wake();
   }
@@ -1294,6 +1398,8 @@ class Nucleus {
     for (const row of rows) {
       if (!row.id) continue;
       const end = this.at.get(row.id);
+      // «Tutte»: only what this PC shares has a thread into the shared nucleus.
+      if (this.all && !end) continue;
       const color = colorOf.get(row.id) ?? KIND_COLOR.note;
       const lit = focus === row.id;
       const dim = this.match && !this.match.has(row.id);
@@ -1339,8 +1445,11 @@ class Nucleus {
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
 
+    // «Tutte»: the collaborators' threads, from each satellite to its entries in the nucleus.
+    if (this.all) this.drawSats(now, pts, focus);
+
     // Lines out to the «collegate» circle: from the real linked notes nearest to it.
-    if (wide && this.model) {
+    if (wide && this.model && !this.all) {
       const m = this.model;
       const linked = pts.filter((q) => isNote(m.byId.get(q.p.id) ?? ({} as MemNode)) && m.neighbours(q.p.id).length > 0 && q.z > -0.2)
         .sort((a, b) => b.sx - a.sx).slice(0, 8);
@@ -1425,7 +1534,9 @@ class Nucleus {
     }
 
     // The chip on top: how many groups.
-    const chip = this.groupCount ? tn("{n} gruppo", "{n} gruppi", this.groupCount) : t("nessun gruppo ancora");
+    const chip = this.all
+      ? (this.parts.length ? tn("{n} voce condivisa", "{n} voci condivise", this.parts.length) : t("niente di condiviso ancora"))
+      : this.groupCount ? tn("{n} gruppo", "{n} gruppi", this.groupCount) : t("nessun gruppo ancora");
     ctx.font = `600 11px ${MONO}`;
     const cw = ctx.measureText(chip).width + 20;
     const chipY = cy - R * 1.27 - 12;
@@ -1440,8 +1551,11 @@ class Nucleus {
     ctx.textBaseline = "middle";
     ctx.fillText(chip, cx, chipY);
 
+    // «Tutte»: the satellites over their threads.
+    if (this.all) this.drawSatBodies();
+
     // The «collegate» circle with its ✓.
-    if (wide && this.model) {
+    if (wide && this.model && !this.all) {
       const notes = this.model.g.nodes.filter(isNote);
       const linked = notes.length - this.model.lonely().length;
       ctx.fillStyle = P.light ? "#ffffff" : P.bg;
@@ -1473,7 +1587,121 @@ class Nucleus {
     ctx.textBaseline = "alphabetic";
   }
 
-  private hit(x: number, y: number): { id?: string; lead?: string; name?: string; size?: number } | null {
+  /** Where the satellites go: on an orbit around the nucleus, on its right (the feed's threads come from the left). */
+  private satPlaces() {
+    const { cx, cy, R } = this.geo;
+    const area = this.w >= 640 ? this.w - 250 : this.w;
+    const n = this.sats.length;
+    const D = R * 1.75;
+    return this.sats.map((s, i) => {
+      const a = satAngle(i, n);
+      const x = Math.max(40, Math.min(area - 44, cx + Math.cos(a) * D));
+      const y = Math.max(34, Math.min(this.h - 56, cy + Math.sin(a) * D * 0.82));
+      return { s, x, y, r: 22 };
+    });
+  }
+
+  private drawSats(now: number, pts: { p: Particle; sx: number; sy: number; z: number }[], focus: string | null) {
+    const ctx = this.ctx;
+    const P = pal();
+    const { cx, cy, R } = this.geo;
+    // The orbit, faint and dashed.
+    ctx.strokeStyle = P.light ? "rgba(20,24,32,0.12)" : "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 5]);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, R * 1.75, R * 1.75 * 0.82, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const byId = new Map(pts.map((q) => [q.p.id, q]));
+    for (const { s, x, y } of this.satPlaces()) {
+      const lit = this.hover != null && s.ids.includes(this.hover);
+      // To its entries in sight, the front ones; none in sight: one thread to the edge.
+      const ends = s.ids.map((id) => byId.get(id)).filter((q): q is NonNullable<typeof q> => !!q && q.z > -0.35)
+        .sort((a, b) => b.z - a.z).slice(0, 14).map((q) => ({ x: q.sx, y: q.sy, id: q.p.id }));
+      if (!ends.length) {
+        const ang = Math.atan2(y - cy, x - cx);
+        ends.push({ x: cx + Math.cos(ang) * R * 1.08, y: cy + Math.sin(ang) * R * 1.08, id: "" });
+      }
+      for (const e of ends) {
+        const on = lit || (focus != null && focus === e.id);
+        const mx = (x + e.x) / 2, my = (y + e.y) / 2 - (y - cy) * 0.12;
+        ctx.strokeStyle = alpha(s.color, on ? 0.9 : P.light ? 0.35 : 0.28);
+        ctx.lineWidth = on ? 1.5 : 1;
+        if (!e.id) ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(mx, my, e.x, e.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // A point running down the thread, from the satellite into the nucleus.
+        const seed = hashOf(s.name + e.id);
+        const u = animateIdle() ? (now * (0.00008 + (seed % 5) * 0.00001) + (seed % 997) / 997) % 1 : (seed % 997) / 997;
+        const v = 1 - u;
+        ctx.globalAlpha = Math.min(1, u * 8, (1 - u) * 6);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(v * v * x + 2 * v * u * mx + u * u * e.x, v * v * y + 2 * v * u * my + u * u * e.y, on ? 2.2 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  private drawSatBodies() {
+    const ctx = this.ctx;
+    const P = pal();
+    this.satShown = [];
+    const places = this.satPlaces();
+    for (const { s, x, y, r } of places) {
+      const lit = this.hover != null && s.ids.includes(this.hover);
+      const grd = ctx.createRadialGradient(x, y, 0, x, y, r * 2);
+      grd.addColorStop(0, alpha(s.color, P.light ? 0.18 : 0.3));
+      grd.addColorStop(1, alpha(s.color, 0));
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = P.light ? "#ffffff" : P.bg;
+      ctx.strokeStyle = alpha(s.color, 0.95);
+      ctx.lineWidth = lit ? 2.6 : 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = alpha(s.color, 0.35);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = s.color;
+      ctx.font = `700 15px ${MONO}`;
+      ctx.fillText((s.name.trim()[0] ?? "?").toUpperCase(), x, y + 1);
+      ctx.fillStyle = P.ink;
+      ctx.font = `600 11px ${MONO}`;
+      ctx.fillText(s.name, x, y + r + 16);
+      ctx.fillStyle = P.dim;
+      ctx.font = `500 10px ${MONO}`;
+      ctx.fillText(tn("{n} voce", "{n} voci", s.ids.length), x, y + r + 30);
+      this.satShown.push({ x, y, r: r + 6, name: s.name, ids: s.ids });
+    }
+    // No collaborator yet: what will come there.
+    if (!places.length) {
+      const { cx, cy, R } = this.geo;
+      const area = this.w >= 640 ? this.w - 250 : this.w;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = P.dim;
+      ctx.font = `500 11px ${MONO}`;
+      ctx.fillText(t("i collaboratori compaiono qui"), Math.min(area - 90, cx + R * 1.75), cy);
+    }
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  }
+
+  private hit(x: number, y: number): { id?: string; lead?: string; name?: string; size?: number; ids?: string[] } | null {
     // The nearest particle within its reach, the front ones first.
     let best: { id: string; d: number } | null = null;
     for (let i = this.shown.length - 1; i >= 0; i--) {
@@ -1482,16 +1710,30 @@ class Nucleus {
       if (d <= s.r && (!best || d < best.d)) best = { id: s.id, d };
     }
     if (best) return { id: best.id };
+    if (this.all) {
+      const s = this.satShown.find((q) => Math.hypot(q.x - x, q.y - y) <= q.r);
+      if (s) return { name: s.name, ids: s.ids };
+    }
     const { cx, cy, R } = this.geo;
     const d = Math.hypot(x - cx, y - cy);
     if (d >= R * 1.12 && d <= R * 1.28) {
       let a = Math.atan2(y - cy, x - cx);
       if (a < -Math.PI / 2) a += Math.PI * 2;
       const arc = this.arcs.find((r) => a >= r.a0 && a <= r.a1);
-      if (arc) return { lead: arc.lead, name: arc.name, size: arc.size };
+      if (arc) return arc.ids ? { name: arc.name, ids: arc.ids } : { lead: arc.lead, name: arc.name, size: arc.size };
     }
     return null;
   }
+}
+
+/** The ids of the group's entries (brain.rs group_graph: «g:<persona>|…»). */
+const GROUP_ID = "g:";
+
+/** A satellite's angle on the orbit: on the right half, from top to bottom (0 = right). */
+function satAngle(i: number, n: number): number {
+  if (n <= 1) return -0.2;
+  const span = Math.min(3.4, 1.1 * (n - 1));
+  return -span / 2 + (span * i) / (n - 1);
 }
 
 const MONO = 'ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace';

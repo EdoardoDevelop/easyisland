@@ -77,7 +77,7 @@ fn target(source: &str) -> (PathBuf, PathBuf) {
         let dir = crate::memory::dir();
         (dir.clone(), dir.join(FILE))
     } else {
-        let dir = crate::memshare::copy_dir(source);
+        let dir = crate::settings::config_dir().join("memoria-condivise").join(source);
         let file = beside(&dir);
         (dir, file)
     }

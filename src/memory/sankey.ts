@@ -1,5 +1,5 @@
-// Da dove arriva: flows from where the memory is fed — the chat, Agent Chat,
-// another PC, tickets, mail, calls, Telegram, the files read — to the pages
+// Da dove arriva: flows from where the memory is fed — the chat, the person's
+// other PCs, tickets, mail, calls, Telegram, the files read — to the pages
 // they end up in. A note counts towards each page it is linked to; a file read
 // towards the pages that cite it. The biggest twelve pages, the rest together.
 

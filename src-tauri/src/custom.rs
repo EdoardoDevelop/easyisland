@@ -29,7 +29,8 @@ use crate::i18n::{t, tf};
 
 const MAX_FIELDS: usize = 60;
 const MAX_ACTIONS: usize = 12;
-const MAX_RECORDS: usize = 2000;
+/// Records of one integration (pages query them in Rust, custom_page_api::query).
+const MAX_RECORDS: usize = 50_000;
 const MAX_TEMPLATE: usize = 40_000;
 /// A page with its scripts (`page`).
 const MAX_PAGE: usize = 300_000;
@@ -323,6 +324,9 @@ pub struct Custom {
     /// More services its page may call ("https://api.example.com"), besides the
     /// hosts of its actions and sources.
     pub hosts: Vec<String>,
+    /// Records shared with the easymemory group (easymemory_schede.rs): only
+    /// from the switch in Impostazioni, never from the chat.
+    pub shared: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -332,14 +336,48 @@ pub struct Record {
     pub created: String,
     pub updated: String,
     pub values: Map<String, Value>,
+    /// Shared records: who made it and who changed it last (names in the group).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub editor: String,
+    /// Shared records: fields a collaborator changed differently, «da sistemare».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clash: Option<Clash>,
 }
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Clash {
+    /// The collaborator.
+    pub by: String,
+    pub fields: Vec<ClashField>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ClashField {
+    pub field: String,
+    pub label: String,
+    pub mine: Value,
+    pub theirs: Value,
+}
+
+/// One writer of the records at a time: the island, the page, the chat and
+/// the sync of shared records (which reads, waits for the server, writes).
+pub(crate) static RECORDS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub fn dir() -> PathBuf {
     crate::settings::config_dir().join("integrazioni")
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// A record's id as made here ("202611281015-a1b2") or by a collaborator's PC.
+pub(crate) fn valid_record_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 60 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 fn key_ok(id: &str) -> bool {
@@ -351,7 +389,7 @@ fn key_of(label: &str) -> String {
     crate::skills::slug(label).replace('-', "_")
 }
 
-fn now() -> String {
+pub(crate) fn now() -> String {
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     format!("{:04}-{:02}-{:02} {:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute)
 }
@@ -749,6 +787,12 @@ pub fn save(app: &AppHandle, c: Custom, create: bool) -> Result<Custom, String> 
     }
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
     let bytes = serde_json::to_vec_pretty(&c).map_err(|e| e.to_string())?;
+    // The one there was goes among the versions first («Versioni…», «Ripristina»).
+    if let Ok(old) = std::fs::read(def_file(&c.id)) {
+        if old != bytes {
+            crate::custom_page_api::keep_version(&c.id, &old);
+        }
+    }
     crate::settings::write_atomic(&def_file(&c.id), &bytes).map_err(|e| e.to_string())?;
     crate::log::line(format!("integrazioni personali: salvata {}", c.id));
     changed(app);
@@ -766,16 +810,48 @@ pub fn delete(app: &AppHandle, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The records read last, per integration, with the file's time and size:
+/// read again only when the file changed (also by hand). With tens of
+/// thousands of records parsing is most of a save's time (review of 28 Nov 2026).
+type Cached = (std::time::SystemTime, u64, std::sync::Arc<Vec<Record>>);
+use std::collections::HashMap;
+static RECORDS_CACHE: std::sync::Mutex<Option<HashMap<String, Cached>>> = std::sync::Mutex::new(None);
+
+fn stamp_of(path: &Path) -> Option<(std::time::SystemTime, u64)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+
+fn cache_put(id: &str, all: std::sync::Arc<Vec<Record>>) {
+    let Some((at, len)) = stamp_of(&records_file(id)) else { return };
+    let mut c = RECORDS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let map = c.get_or_insert_with(HashMap::new);
+    if map.len() > 16 {
+        map.clear();
+    }
+    map.insert(id.to_string(), (at, len, all));
+}
+
 pub fn records(id: &str) -> Vec<Record> {
     if !valid_id(id) {
         return Vec::new();
     }
-    std::fs::read(records_file(id)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    let file = records_file(id);
+    let Some((at, len)) = stamp_of(&file) else { return Vec::new() };
+    if let Some((_, _, all)) = RECORDS_CACHE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(id)).filter(|c| c.0 == at && c.1 == len) {
+        return (**all).clone();
+    }
+    let all: Vec<Record> = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    cache_put(id, std::sync::Arc::new(all.clone()));
+    all
 }
 
-fn write_records(id: &str, all: &[Record]) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(all).map_err(|e| e.to_string())?;
-    crate::settings::write_atomic(&records_file(id), &bytes).map_err(|e| e.to_string())
+/// Readable (indented) while small; compact above 2.000 records, a third of the size.
+pub(crate) fn write_records(id: &str, all: &[Record]) -> Result<(), String> {
+    let bytes = if all.len() > 2_000 { serde_json::to_vec(all) } else { serde_json::to_vec_pretty(all) }.map_err(|e| e.to_string())?;
+    crate::settings::write_atomic(&records_file(id), &bytes).map_err(|e| e.to_string())?;
+    cache_put(id, std::sync::Arc::new(all.to_vec()));
+    Ok(())
 }
 
 /// The graphic controls (slider, switch, segmented, progress, stat): their
@@ -858,6 +934,7 @@ pub fn save_record(app: &AppHandle, id: &str, record: &str, values: Map<String, 
             return Err(tf("Manca «{l}».", &[("l", &f.label)]));
         }
     }
+    let _lock = RECORDS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = records(&c.id);
     // A counter is given here, once, when it is still empty.
     for f in c.fields.iter().filter(|f| f.kind == "counter") {
@@ -867,10 +944,25 @@ pub fn save_record(app: &AppHandle, id: &str, record: &str, values: Map<String, 
         }
     }
     let stamp = now();
+    // Shared: who wrote it; saving it is also the user's answer to «da sistemare».
+    let me = if c.shared { crate::easymemory::person_name() } else { String::new() };
     let saved = match all.iter_mut().find(|r| !record.is_empty() && r.id == record) {
         Some(r) => {
+            // Shared: values of fields this PC's description does not have yet
+            // (a collaborator's newer version) stay, or saving would wipe them for everyone.
+            if c.shared {
+                for (k, v) in &r.values {
+                    if !c.fields.iter().any(|f| &f.id == k) {
+                        kept.entry(k.clone()).or_insert_with(|| v.clone());
+                    }
+                }
+            }
             r.values = kept;
             r.updated = stamp;
+            r.clash = None;
+            if !me.is_empty() {
+                r.editor = me;
+            }
             r.clone()
         }
         None => {
@@ -879,6 +971,9 @@ pub fn save_record(app: &AppHandle, id: &str, record: &str, values: Map<String, 
                 created: stamp.clone(),
                 updated: stamp,
                 values: kept,
+                author: me.clone(),
+                editor: me,
+                clash: None,
             };
             all.push(r.clone());
             r
@@ -889,11 +984,15 @@ pub fn save_record(app: &AppHandle, id: &str, record: &str, values: Map<String, 
     }
     write_records(&c.id, &all)?;
     let _ = app.emit("custom-records", json!({ "id": c.id }));
+    if c.shared {
+        crate::easymemory_personale::nudge();
+    }
     Ok(saved)
 }
 
-/// Only from a click in the island or in Impostazioni.
+/// Only from a click in the island or in Impostazioni. Shared: for everyone.
 pub fn delete_record(app: &AppHandle, id: &str, record: &str) -> Result<(), String> {
+    let _lock = RECORDS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = records(id);
     let before = all.len();
     all.retain(|r| r.id != record);
@@ -902,7 +1001,43 @@ pub fn delete_record(app: &AppHandle, id: &str, record: &str) -> Result<(), Stri
     }
     write_records(id, &all)?;
     let _ = app.emit("custom-records", json!({ "id": id }));
+    crate::easymemory_personale::nudge();
     Ok(())
+}
+
+/// «Da sistemare»: the value picked for each field (mine, the collaborator's or
+/// typed), then the record goes to the group.
+pub fn resolve_clash(app: &AppHandle, id: &str, record: &str, picked: Map<String, Value>) -> Result<(), String> {
+    let _lock = RECORDS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = records(id);
+    let r = all.iter_mut().find(|r| r.id == record).ok_or(t("Scheda non trovata."))?;
+    let clash = r.clash.take().ok_or(t("Questa scheda non ha niente da sistemare."))?;
+    for f in &clash.fields {
+        if let Some(v) = picked.get(&f.field) {
+            r.values.insert(f.field.clone(), v.clone());
+        }
+    }
+    r.updated = now();
+    let me = crate::easymemory::person_name();
+    if !me.is_empty() {
+        r.editor = me;
+    }
+    write_records(id, &all)?;
+    let _ = app.emit("custom-records", json!({ "id": id }));
+    crate::easymemory_personale::nudge();
+    Ok(())
+}
+
+/// The switch «Schede condivise con il gruppo» (a click in Impostazioni).
+pub fn set_shared(app: &AppHandle, id: &str, on: bool) -> Result<Custom, String> {
+    let mut c = get(id).filter(|c| c.id == id).ok_or(t("Integrazione non trovata."))?;
+    if on && crate::easymemory::connected().is_none() {
+        return Err(t("Collega prima questo PC a easymemory (Impostazioni → Memoria).").into());
+    }
+    c.shared = on;
+    let c = save(app, c, false)?;
+    crate::easymemory_personale::nudge();
+    Ok(c)
 }
 
 /// A title or a file's name of a description: not too long, and only fields it has,
@@ -1303,8 +1438,11 @@ pub async fn http(id: &str, method: &str, url: &str, headers: &Map<String, Value
         .chain(c.sources.iter().map(|s| s.url.as_str()))
         .filter_map(host_of).chain(c.hosts.iter().cloned()).collect();
     let host = host_of(url).ok_or(t("Indirizzo non valido."))?;
-    if !allowed.contains(&host) {
-        return Err(tf("{h} non è tra i servizi di questa integrazione.", &[("h", &host)]));
+    // Any host (Edoardo, 28 Nov 2026: «accesso senza limitazioni»); the keys
+    // only go to the hosts the description declares.
+    let keyed = [url, body].iter().any(|x| x.contains("{{secret:")) || headers.values().any(|v| v.to_string().contains("{{secret:"));
+    if keyed && !allowed.contains(&host) {
+        return Err(tf("Le chiavi vanno solo ai servizi dichiarati: aggiungi {h} a «hosts» dell'integrazione.", &[("h", &host)]));
     }
     let url = with_secrets(&c.id, url)?;
     let method = reqwest::Method::from_bytes(method_of(method)?.as_bytes()).map_err(|e| e.to_string())?;
@@ -1345,8 +1483,13 @@ pub async fn http(id: &str, method: &str, url: &str, headers: &Map<String, Value
 /// What the frame of a page may do: its own scripts and styles, pictures and
 /// sounds made in the page; no request anywhere (EasyIsland makes them,
 /// custom-page.ts), no forms sent, no other page.
-const PAGE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' http://eipage.localhost; style-src 'unsafe-inline'; img-src data: blob:; \
-media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; frame-src 'none'; worker-src 'none'";
+// Since 28 Nov 2026 (Edoardo: «senza limitazioni»): libraries from the usual
+// CDNs, pictures, sounds and data from the web; still no forms sent, no frames.
+const PAGE_CSP: &str = "default-src 'none'; \
+script-src 'unsafe-inline' blob: http://eipage.localhost https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://cdn.tailwindcss.com; \
+style-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; \
+img-src data: blob: https:; media-src data: blob: https:; font-src data: https:; connect-src https:; \
+form-action 'none'; base-uri 'none'; frame-src 'none'; worker-src blob:";
 
 /// The bridge the page's scripts use (`easyisland.…`): messages to the island, answered by id.
 const PAGE_BRIDGE: &str = include_str!("custom_page_bridge.js");
@@ -1371,10 +1514,14 @@ const PAGE_LIBS: &[(&str, &[u8])] = &[
 pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
     // A library of PAGE_LIBS: the same for every page, kept by the frame.
     if let Some(name) = path.strip_prefix("/lib/") {
+        // "/lib/ui.js?v=…": the query only tells a new version from the one kept.
+        let name = name.split(['?', '#']).next().unwrap_or_default();
         let lib = PAGE_LIBS.iter().find(|(n, _)| *n == name);
         let builder = tauri::http::Response::builder()
             .header("Content-Type", "text/javascript; charset=utf-8")
             .header("Cache-Control", "max-age=86400")
+            // The frame's origin is opaque: a module (ui.js) loads only with CORS.
+            .header("Access-Control-Allow-Origin", "*")
             .header("X-Content-Type-Options", "nosniff");
         return match lib {
             Some((_, bytes)) => builder.status(200).body(bytes.to_vec()).unwrap_or_default(),
@@ -1382,7 +1529,15 @@ pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
         };
     }
     let id = path.trim_matches('/').split(['/', '?', '#']).next().unwrap_or_default();
-    let page = if valid_id(id) { get(id).map(|c| c.page).unwrap_or_default() } else { String::new() };
+    // «Importa un artefatto» in Impostazioni: the page before it is created.
+    let preview = id == crate::artifacts::PREVIEW_ID;
+    let page = if preview {
+        crate::artifacts::preview_page()
+    } else if valid_id(id) {
+        get(id).map(|c| c.page).unwrap_or_default()
+    } else {
+        String::new()
+    };
     let builder = tauri::http::Response::builder()
         .header("Content-Type", "text/html; charset=utf-8")
         .header("Content-Security-Policy", PAGE_CSP)
@@ -1391,13 +1546,33 @@ pub fn page_response(path: &str) -> tauri::http::Response<Vec<u8>> {
     if page.trim().is_empty() {
         return builder.status(404).body(Vec::new()).unwrap_or_default();
     }
-    builder.status(200).body(with_bridge(&page).into_bytes()).unwrap_or_default()
+    let full = if crate::artifacts::is_artifact(&page) { with_artifact(id, &page, preview) } else { with_bridge(&page) };
+    builder.status(200).body(full.into_bytes()).unwrap_or_default()
+}
+
+/// A page made from an artifact: the bridge and claude.ai's storage, Claude and
+/// look in place of EasyIsland's kit (the artifact has its own look).
+fn with_artifact(id: &str, page: &str, preview: bool) -> String {
+    put_first(page, &format!("<script>{PAGE_BRIDGE}</script>{}", crate::artifacts::compat_for(id, preview, page)))
 }
 
 /// The page with the bridge's script as the first thing in it (after `<head>`
 /// when there is one, so a doctype stays first).
 pub fn with_bridge(page: &str) -> String {
-    let script = format!("<style id=\"ei-ui\">{PAGE_UI}</style><script>{PAGE_BRIDGE}</script>");
+    put_first(page, &format!("<style id=\"ei-ui\">{PAGE_UI}</style><script>{PAGE_BRIDGE}</script>"))
+}
+
+#[cfg(test)]
+pub fn put_first_for_test(page: &str, script: &str) -> String {
+    put_first(page, script)
+}
+#[cfg(test)]
+pub fn bridge_for_test() -> &'static str {
+    PAGE_BRIDGE
+}
+
+/// `script` as the first thing in the page (after `<head>` when there is one).
+fn put_first(page: &str, script: &str) -> String {
     let lower = page.to_ascii_lowercase();
     if let Some(at) = lower.find("<head").and_then(|i| lower.get(i..).and_then(|r| r.find('>')).map(|j| i + j + 1)) {
         let (a, b) = (page.get(..at).unwrap_or_default(), page.get(at..).unwrap_or_default());
@@ -1525,7 +1700,8 @@ fn parse_def(args: &Value) -> Result<Custom, String> {
 }
 
 pub fn tool_create(app: &AppHandle, args: &Value) -> Result<String, String> {
-    let c = parse_def(args)?;
+    let mut c = parse_def(args)?;
+    c.shared = false;
     check_links(&normalize(c.clone())?)?;
     let c = save(app, c, true)?;
     Ok(tf("Integrazione «{name}» creata: è nel menu dell'isola con {n} campi. Puoi cambiarla con custom_update.", &[("name", &c.name), ("n", &c.fields.len().to_string())]))
@@ -1555,6 +1731,8 @@ fn updated(args: &Value) -> Result<(Custom, Custom), String> {
     }
     c.id = old.id.clone();
     c.enabled = old.enabled;
+    // Sharing only from the switch in Impostazioni, never from the chat.
+    c.shared = old.shared;
     Ok((old, c))
 }
 
@@ -1984,9 +2162,125 @@ pub fn tool_records(id: &str, query: &str, limit: usize) -> Result<String, Strin
     let rows: Vec<Value> = records(&c.id).into_iter().rev()
         .filter(|r| q.is_empty() || Value::Object(r.values.clone()).to_string().to_lowercase().contains(&q))
         .take(limit.clamp(1, 200))
-        .map(|r| json!({ "id": r.id, "updated": r.updated, "values": r.values }))
+        .map(|r| {
+            let mut o = json!({ "id": r.id, "updated": r.updated, "values": r.values });
+            // Shared: who made it and changed it («quali DDT ha fatto Mario?»).
+            if !r.author.is_empty() {
+                o["author"] = json!(r.author);
+            }
+            if !r.editor.is_empty() && r.editor != r.author {
+                o["editor"] = json!(r.editor);
+            }
+            if r.clash.is_some() {
+                o["da_sistemare"] = json!(true);
+            }
+            o
+        })
         .collect();
     serde_json::to_string(&rows).map_err(|e| e.to_string())
+}
+
+/// A value as text for a line: tables count their rows, the rest as written.
+fn value_text(v: &Value) -> String {
+    match v {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => (if *b { "sì" } else { "no" }).into(),
+        Value::Array(a) if a.iter().all(Value::is_string) => a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "),
+        Value::Array(a) => tf("{n} righe", &[("n", &a.len().to_string())]),
+        x => x.to_string(),
+    }
+}
+
+/// How a record reads in a list: the description's `title` with {{campi}},
+/// else its title field (or the first text or counter field), else the date.
+pub fn record_title(c: &Custom, r: &Record) -> String {
+    if !c.title.trim().is_empty() {
+        let mut out = c.title.clone();
+        for f in &c.fields {
+            out = out.replace(&format!("{{{{{}}}}}", f.id), &r.values.get(&f.id).map(value_text).unwrap_or_default());
+        }
+        let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        let out = out.trim_matches(|ch: char| ch.is_whitespace() || "·,;:|–—-".contains(ch)).to_string();
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    let f = c.fields.iter().find(|f| f.id == c.title_field).or_else(|| c.fields.iter().find(|f| f.kind == "text" || f.kind == "counter"));
+    f.and_then(|f| r.values.get(&f.id)).map(value_text).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| r.created.clone())
+}
+
+/// A record found by `about`.
+#[derive(Clone, Serialize)]
+pub struct Found {
+    pub integration: String,
+    pub name: String,
+    pub icon: String,
+    pub record: String,
+    pub title: String,
+    pub updated: String,
+    pub author: String,
+    /// A few of its values, «Campo: valore · …».
+    pub line: String,
+}
+
+/// The records of every integration about something (a customer, a word):
+/// for the memory search, the chat's page reads and the memory window
+/// (Edoardo, 28 Nov 2026: memory, chat and integrations must talk). All the
+/// words when some record has them all, else the rarest single word.
+pub fn about(query: &str, limit: usize) -> (Vec<Found>, usize) {
+    let words: Vec<String> = query.split(|ch: char| !ch.is_alphanumeric()).filter(|w| w.chars().count() >= 3).map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return (Vec::new(), 0);
+    }
+    let all: Vec<(Custom, Vec<(Record, String)>)> = list()
+        .into_iter()
+        .filter(|c| !crate::artifacts::is_artifact(&c.page))
+        .map(|c| {
+            let rs = records(&c.id).into_iter().map(|r| { let text = Value::Object(r.values.clone()).to_string().to_lowercase(); (r, text) }).collect();
+            (c, rs)
+        })
+        .collect();
+    let hits = |ws: &[String]| -> Vec<(&Custom, &Record)> {
+        all.iter().flat_map(|(c, rs)| rs.iter().filter(|(_, text)| ws.iter().all(|w| text.contains(w.as_str()))).map(move |(r, _)| (c, r))).collect()
+    };
+    let mut found = hits(&words);
+    if found.is_empty() && words.len() > 1 {
+        found = words.iter().map(|w| hits(std::slice::from_ref(w))).filter(|h| !h.is_empty()).min_by_key(Vec::len).unwrap_or_default();
+    }
+    found.sort_by(|a, b| b.1.updated.cmp(&a.1.updated));
+    let total = found.len();
+    let out = found
+        .into_iter()
+        .take(limit)
+        .map(|(c, r)| {
+            let line = c.fields.iter()
+                .filter(|f| !shows_only(&f.kind) && f.kind != "file")
+                .filter_map(|f| r.values.get(&f.id).map(value_text).filter(|v| !v.trim().is_empty()).map(|v| format!("{}: {}", f.label, v.chars().take(60).collect::<String>())))
+                .take(5)
+                .collect::<Vec<_>>()
+                .join(" · ");
+            Found { integration: c.id.clone(), name: c.name.clone(), icon: c.icon.clone(), record: r.id.clone(), title: record_title(c, r), updated: r.updated.clone(), author: r.author.clone(), line }
+        })
+        .collect();
+    (out, total)
+}
+
+/// `about` as text for the chat: a heading, one line per record.
+pub fn about_text(query: &str, limit: usize) -> Option<String> {
+    let (found, total) = about(query, limit);
+    if found.is_empty() {
+        return None;
+    }
+    let mut out = vec![t("Dalle integrazioni (schede salvate):").to_string()];
+    for f in &found {
+        let who = if f.author.is_empty() { String::new() } else { format!(", {}", f.author) };
+        out.push(format!("- «{}» {} ({}{who}) — {}", f.name, f.title, f.updated, f.line));
+    }
+    if total > found.len() {
+        out.push(tf("…e altre {n}: custom_records con l'id dell'integrazione per vederle.", &[("n", &(total - found.len()).to_string())]));
+    }
+    Some(out.join("\n"))
 }
 
 /// custom_fetch: what a source of an integration says now (its approved address).
@@ -2111,6 +2405,62 @@ pub fn tool_add_record(app: &AppHandle, args: &Value) -> Result<String, String> 
 
 #[cfg(test)]
 mod tests {
+
+    /// Many records: what a save and a read cost, and `about` finding them.
+    /// cargo test --release custom::tests::many_records -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn many_records() {
+        let _lock = crate::memory::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!("easyisland-schede-{}", std::process::id()));
+        std::env::set_var("APPDATA", &temp);
+        std::env::set_var("LOCALAPPDATA", temp.join("local"));
+        std::fs::create_dir_all(dir()).unwrap();
+        let def = Custom {
+            id: "ddt".into(),
+            name: "DDT".into(),
+            title: "{{numero}} · {{cliente}}".into(),
+            fields: vec![
+                Field { id: "numero".into(), label: "Numero".into(), kind: "counter".into(), prefix: "D-".into(), digits: 5, ..Default::default() },
+                Field { id: "cliente".into(), label: "Cliente".into(), kind: "text".into(), ..Default::default() },
+                Field { id: "note".into(), label: "Note".into(), kind: "textarea".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        std::fs::write(dir().join("ddt.json"), serde_json::to_vec(&def).unwrap()).unwrap();
+        let all: Vec<Record> = (0..50_000)
+            .map(|i| Record {
+                id: format!("r{i}"),
+                created: "2026-11-28 10:00".into(),
+                updated: format!("2026-11-{:02} 10:00", 1 + i % 28),
+                values: json!({ "numero": format!("D-{i:05}"), "cliente": if i % 1000 == 0 { "Rossi Srl".to_string() } else { format!("Cliente {i}") }, "note": "Consegna al magazzino, due colli, firma del ricevente." }).as_object().cloned().unwrap(),
+                ..Default::default()
+            })
+            .collect();
+        let t = std::time::Instant::now();
+        write_records("ddt", &all).unwrap();
+        let w = t.elapsed();
+        let size = std::fs::metadata(records_file("ddt")).unwrap().len();
+        let t = std::time::Instant::now();
+        let back = records("ddt");
+        let r1 = t.elapsed();
+        let t = std::time::Instant::now();
+        let back2 = records("ddt");
+        let r2 = t.elapsed();
+        let t = std::time::Instant::now();
+        for _ in 0..20 {
+            let _ = get("ddt");
+        }
+        let g = t.elapsed() / 20;
+        let t = std::time::Instant::now();
+        let (found, total) = about("rossi", 10);
+        let a = t.elapsed();
+        eprintln!("50.000 schede: file {} KB, scrittura {w:?}, prima lettura {r1:?}, seconda {r2:?}, get {g:?}, about {a:?}", size / 1024);
+        assert_eq!((back.len(), back2.len()), (50_000, 50_000));
+        assert_eq!(total, 50);
+        assert_eq!(found[0].title.split(" · ").nth(1), Some("Rossi Srl"));
+        let _ = std::fs::remove_dir_all(&temp);
+    }
     use super::*;
 
     #[test]

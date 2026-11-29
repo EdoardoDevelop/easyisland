@@ -6,7 +6,8 @@ import { ICONS } from "./icons";
 import { ICON_PLAY_MS, clipIcon, lensIcon, planeIcon, playIcon } from "./anim-icons";
 import { Bridge, onEvent, type ChatContext, type ChatSummary, type PathInfo } from "../core/bridge";
 import { Sound } from "../core/sound";
-import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type TeamRow, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt } from "../core/state";
+import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type TeamRow, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
+import { shareButton } from "../memory/share";
 import { calculate, formatResult, plainResult } from "../core/calc";
 import { renderMarkdown } from "../core/markdown";
 import { editCard } from "../core/md-diff";
@@ -1446,7 +1447,10 @@ export function buildPrompt(
       const command = (reply as { command?: ChatCommand | null }).command ?? undefined;
       const meaning = (reply as { meaning?: [string, number][] }).meaning;
       const memory = (reply as { memory?: string[] }).memory;
-      c.history.push({ id: nextId++, role: "assistant", content: afterCut(reply.text, c.streamCut), engine: session ? undefined : sent, usage, direct: direct || undefined, command, meaning: meaning?.length ? meaning : undefined, memory: memory?.length ? memory : undefined });
+      const saved = c.savedSoon?.length ? c.savedSoon : undefined;
+      c.savedSoon = undefined;
+      c.savedUntil = Date.now() + 3 * 60_000;
+      c.history.push({ id: nextId++, role: "assistant", content: afterCut(reply.text, c.streamCut), engine: session ? undefined : sent, usage, direct: direct || undefined, command, meaning: meaning?.length ? meaning : undefined, memory: memory?.length ? memory : undefined, saved });
       Sound.play("finish");
       takeReplyHook()?.(reply.text);
       doneNotice(c, began, true);
@@ -2036,6 +2040,18 @@ export function buildPrompt(
     if (m.role === "assistant" && m.usage) bar.append(usageMark(m.usage));
     row.classList.add("with-actions");
     row.append(bar);
+    // What this answer put in the memory: «Condividi» with the group (src/memory/share.ts).
+    if (m.role === "assistant" && m.saved?.length) {
+      const box = h("div", { class: "msg-share-box" });
+      for (const s of m.saved) {
+        const b = shareButton(s.kind, s.key, box, `🔗 ${s.kind === "pagina" ? t("Condividi la pagina «{l}»", { l: s.label }) : t("Condividi la nota «{l}»", { l: s.label })}`);
+        if (b) {
+          b.classList.add("msg-act");
+          bar.append(b);
+        }
+      }
+      row.append(box);
+    }
     return row;
   }
 
@@ -3439,6 +3455,22 @@ export function buildPrompt(
     const target = e.target as Node;
     if (engineMenu.style.display !== "none" && !composer.contains(target)) engineMenu.style.display = "none";
     if (moreMenu.style.display !== "none" && !moreMenu.contains(target) && !moreBtn.contains(target)) closeMoreMenu();
+  });
+  // The chat put something in the memory (easymemory_condivisa.rs saved): under the answer of the
+  // conversation on screen that is answering, or that answered a moment ago.
+  void onEvent<MemorySaved>("memory-saved", (p) => {
+    const c = State.chat;
+    const same = (x: MemorySaved) => x.kind === p.kind && x.key === p.key;
+    if (c.sending) {
+      if (!c.savedSoon?.some(same)) (c.savedSoon ??= []).push(p);
+      return;
+    }
+    const last = c.history[c.history.length - 1];
+    if (last?.role !== "assistant" || (c.savedUntil ?? 0) < Date.now()) return;
+    if (last.saved?.some(same)) return;
+    (last.saved ??= []).push(p);
+    renderedCount = -1;
+    State.notify();
   });
   void onEvent<{ sid?: string; text: string }>("chat-stream", (p) => {
     const c = State.chats.find((x) => x.sid === p.sid);

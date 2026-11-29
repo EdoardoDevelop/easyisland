@@ -15,7 +15,6 @@ import { RDM, rdmCard } from "./rdm";
 import { TEAMS, teamsCard } from "./teams";
 import { RECORDER, recorderCard } from "./recorder";
 import { REMOTE, remoteCard } from "./remote";
-import { AGENTCHAT, agentchatCard } from "./agentchat";
 import { ZAMMAD, zammadCard, type TicketAsk } from "./zammad";
 import { weatherCard } from "./weather";
 import { notionPageActive, notionPageCard, openNotionPage, type NotionRefLite } from "./notionpage";
@@ -1124,10 +1123,6 @@ export function renderIntegrationCard(task: AgentTask, hooks: IntegrationCardHoo
   if (task.id === REMOTE) {
     ensureLoaded(REMOTE);
     return remoteCard(hooks.openSettings, hooks.openChat);
-  }
-  if (task.id === AGENTCHAT) {
-    ensureLoaded(AGENTCHAT);
-    return agentchatCard(hooks.openSettings);
   }
   if (task.id === ZAMMAD) return zammadCard(hooks.openSettings, hooks.prepareTicket);
   if (task.id === "integration_weather") {

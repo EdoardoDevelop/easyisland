@@ -27,7 +27,7 @@
 - Cartella di lavoro: `workLayout` (elenco/griglia), `workSort` (nome/data), cartelle prima; in `localStorage`.
 
 ## Backup (`backup.rs`)
-- Impostazioni → Backup: JSON con impostazioni (`export_json`), memoria, abilità, compiti, integrazioni personali, `chats.json`, `habits.jsonl` (base64 se binari; oltre 20 MB no). Fuori: chiavi e file cifrati per questo PC (mappa di Notion, ricette).
+- Impostazioni → Backup: JSON con impostazioni (`export_json`), memoria, abilità, compiti, integrazioni personali, `chats.json` (base64 se binari; oltre 20 MB no). Fuori: chiavi e file cifrati per questo PC (mappa di Notion, ricette).
 - Importazione (anche vecchi file di sole impostazioni): sposta ogni area in `<nome>.prima-del-ripristino-<data>`, accetta solo percorsi interni (`safe_join`), poi riavvia l'app.
 
 ## Altri strumenti

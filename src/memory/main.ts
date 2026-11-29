@@ -7,8 +7,11 @@
 // l'IA» / «Controlla» to hand the agent the sources, the links and the fixes.
 
 import "./memory.css";
+import { groupNoteBox, shareButton } from "./share";
+import { conflictBox, conflictName } from "./conflicts";
 import { Bridge, IS_TAURI, onEvent } from "../core/bridge";
-import { syncLanguage, t } from "../core/i18n";
+import { WEB, webGraph } from "./web";
+import { syncLanguage, t, tn } from "../core/i18n";
 import { applyUiStyle } from "../core/uistyle";
 import { applyMotion, watchWindow } from "../core/motion";
 import { h, clear, svg } from "../views/dom";
@@ -32,15 +35,16 @@ import { MatrixView } from "./matrix";
 import { TreemapView } from "./treemap";
 import { HealthView } from "./health";
 import { Dashboard } from "./dashboard";
+import { SharingView } from "./sharing";
 
-type Tab = "dashboard" | ViewTab;
+type Tab = "dashboard" | "condivisione" | ViewTab;
 type ViewTab = "timeline" | "graph" | "graph3d" | "galaxy" | "neural" | "bubbles" | "sunburst" | "mind" | "concept" | "stream" | "sankey" | "matrix" | "treemap" | "health";
 
 const TABS: { id: ViewTab; name: string; group: string; hint: string }[] = [
   { id: "graph", name: t("Grafo"), group: "Grafi", hint: t("Ogni pagina, nota, fonte e giorno di chat, uniti dai collegamenti (tratteggiati quelli solo stimati). Clic per vedere, rotellina per lo zoom, doppio clic su un nodo per mettere a fuoco lui e i vicini, sullo sfondo per vedere tutto.") },
   { id: "graph3d", name: t("Grafo 3D"), group: "Grafi", hint: t("Lo stesso grafo nello spazio. Trascina per girarlo, rotellina per lo zoom, clic per vedere, doppio clic per vedere tutto.") },
   { id: "galaxy", name: t("Galassia"), group: "Grafi", hint: t("Ogni gruppo è una galassia del suo colore: le pagine nel nucleo, le note lungo i bracci. Le note nuove brillano; cercando si accende la scia fra le stelle trovate.") },
-  { id: "neural", name: t("Rete neurale"), group: "Grafi", hint: t("La memoria come neuroni: quando la chat, Agent Chat o un altro PC la leggono o la scrivono, gli impulsi corrono verso ciò che toccano. Clic su un neurone per mandarne uno.") },
+  { id: "neural", name: t("Rete neurale"), group: "Grafi", hint: t("La memoria come neuroni: quando la chat la legge o la scrive, o arriva un cambio da un altro tuo PC, gli impulsi corrono verso ciò che toccano. Clic su un neurone per mandarne uno.") },
   { id: "mind", name: t("Mappa mentale"), group: "Mappe", hint: t("Un argomento al centro e ciò che ne nasce. Clic su un ramo per portarlo al centro.") },
   { id: "concept", name: t("Mappa concettuale"), group: "Mappe", hint: t("Le pagine a livelli, con le frecce che dicono come sono legate («- relazione: [[Pagina]]»).") },
   { id: "bubbles", name: t("Bolle"), group: "Struttura", hint: t("Una bolla per gruppo, grande quanto ciò che contiene, con dentro le sue pagine e note.") },
@@ -49,7 +53,7 @@ const TABS: { id: ViewTab; name: string; group: string; hint: string }[] = [
   { id: "matrix", name: t("Matrice"), group: "Struttura", hint: t("Griglia delle connessioni tra le pagine principali: passa il mouse su una cella per leggere la relazione.") },
   { id: "timeline", name: t("Timeline"), group: "Tempo", hint: t("La memoria nel tempo. Rotellina per lo zoom sul tempo, trascina per spostarti.") },
   { id: "stream", name: t("Fiume"), group: "Tempo", hint: t("Gli argomenti nel tempo: ogni gruppo è una striscia larga quanto se ne è scritto in quella settimana. Rotellina per lo zoom sul tempo.") },
-  { id: "sankey", name: t("Da dove arriva"), group: "Tempo", hint: t("Da dove arriva la memoria (chat, Agent Chat, altro PC, ticket, mail, chiamate, file letti) e in quali pagine finisce.") },
+  { id: "sankey", name: t("Da dove arriva"), group: "Tempo", hint: t("Da dove arriva la memoria (chat, altri tuoi PC, ticket, mail, chiamate, file letti) e in quali pagine finisce.") },
   { id: "health", name: t("Salute"), group: "Tempo", hint: t("Copertura delle pagine, note isolate da collegare e argomenti principali a colpo d'occhio.") },
 ];
 
@@ -70,7 +74,7 @@ const views: Record<ViewTab, View> = {
   treemap: new TreemapView(),
   health: new HealthView(),
 };
-const TAB_IDS = new Set<string>(["dashboard", ...TABS.map((x) => x.id)]);
+const TAB_IDS = new Set<string>(["dashboard", "condivisione", ...TABS.map((x) => x.id)]);
 const NO_ZOOM_TABS = new Set<Tab>(["matrix", "treemap", "health", "sankey"]);
 
 /** Filters over every view, remembered on this PC. */
@@ -108,7 +112,7 @@ let tab: Tab = remembered();
 let selected: string | null = null;
 let query = "";
 /** Which memory: "" this PC, a name the copy of that PC's (memshare.rs), "*" both. */
-let source = rememberedSource();
+let source = WEB ? "gruppo" : rememberedSource();
 
 const root = document.getElementById("memory-root")!;
 
@@ -158,6 +162,11 @@ const dashPill = h("button", { class: "mem-cat-btn mem-dash-pill", title: t("Il 
   icon("M4 4.5h7v7H4zM13 4.5h7v4h-7zM13 10.5h7v9h-7zM4 13.5h7v6H4z", 14), dashLabel) as HTMLButtonElement;
 dashPill.addEventListener("click", () => show("dashboard"));
 viewPills.append(dashPill);
+// «Condivisione» (sharing.ts): all of this PC's memory and the group's, to share and edit.
+const sharePill = h("button", { class: "mem-cat-btn mem-dash-pill", title: t("Tutta la memoria tua e del gruppo: condividere in fretta e modificare le voci") },
+  icon("M7 12a3 3 0 1 1 0-.01M17 6a3 3 0 1 1 0-.01M17 18a3 3 0 1 1 0-.01M9.6 10.6l4.8-3M9.6 13.4l4.8 3", 14), h("span", { text: t("Condivisione") })) as HTMLButtonElement;
+sharePill.addEventListener("click", () => show("condivisione"));
+viewPills.append(sharePill);
 /** The user came into a view from the dashboard: the way back is in sight. */
 let fromDash = false;
 /** Nodes lit in the views after a click on the dashboard (new this week, lonely notes…). */
@@ -239,7 +248,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!menu.hidden && !(e.target as HTMLElement).closest(".mem-more-wrap")) openMenu(false);
 });
 const bar = h("div", { class: "mem-bar" },
-  h("div", { class: "mem-title" }, svg(ICONS.memory, 18, { stroke: 1.6 }), h("span", { text: t("Memoria") })),
+  h("div", { class: "mem-title" }, svg(ICONS.memory, 18, { stroke: 1.6 }), h("span", { text: WEB ? t("Memoria condivisa") : t("Memoria") })),
   sourcesBox, search, h("span", { class: "mem-spacer" }), inboxBtn, h("div", { class: "mem-more-wrap" }, moreBtn, menu));
 // The views, and the filters over them.
 const periodPick = h("select", { class: "mem-select", title: t("Solo ciò che ha una data in questo periodo (le pagine senza data restano)") }) as HTMLSelectElement;
@@ -382,6 +391,11 @@ panelToggleBtn.addEventListener("click", () => {
   keepClear();
 });
 root.append(bar, viewBar, mainWrap);
+// On the web (easymemory's panel): only reading and the views.
+if (WEB) {
+  for (const el of [sharePill, inboxBtn, moreBtn.parentElement]) if (el) (el as HTMLElement).style.display = "none";
+  document.title = t("Mappa della memoria condivisa · easymemory");
+}
 
 const stage = new Stage(stageBox, {
   select: (id) => select(id),
@@ -447,13 +461,30 @@ const dash = new Dashboard({
 });
 mainWrap.append(dash.el);
 dash.show(false);
+const sharing = new SharingView({ open: (id) => openFromSharing(id) });
+mainWrap.append(sharing.el);
+sharing.show(false);
+
+/** «Apri nella mappa» from the sharing view: the graph with it picked. */
+function openFromSharing(id: string) {
+  show("graph");
+  if (model?.byId.has(id)) {
+    select(id);
+    return;
+  }
+  // A collaborator's page while the map shows only this PC's: «Tutte».
+  wanted = id;
+  if (source !== "*") source = "*";
+  void load();
+}
 
 /** The dashboard drawn again with the memory and the filters of now. */
 function pushDash() {
   if (!model || !full || tab !== "dashboard") return;
   dash.update({
     model, full, period: filters.period, hidden: filters.hidden, sure: filters.sure, colours: filters.colours,
-    copy: !!source && source !== "*", noLink: source === "*" || source === CLAUDE_CODE,
+    copy: !!source && source !== "*", noLink: source === "*" || source === CLAUDE_CODE, all: source === "*" || WEB,
+    copyText: source === GROUP ? t("memoria condivisa del gruppo · si legge soltanto") : t("note di Claude Code · si leggono soltanto"),
   });
 }
 
@@ -477,18 +508,22 @@ function rememberedSource(): string {
 
 /** The origin of Claude Code's own notes (cc_memory.rs). */
 const CLAUDE_CODE = "claude-code";
+/** The group's shared memory (easymemory, brain::GROUP). */
+const GROUP = "gruppo";
 
-/** «Questo PC», one button per other PC (and Claude Code) and «Tutte», when there is one. */
+/** «La mia memoria», the group's, Claude Code's and «Tutte», when there is more than one. */
 function renderSources(names: string[]) {
   clear(sourcesBox);
   sourcesBox.style.display = names.length ? "flex" : "none";
   if (!names.length) return;
   const choices: [string, string, string][] = [
-    ["", t("Questo PC"), t("La memoria di questo PC")],
+    ["", t("La mia"), t("La tua memoria, uguale su tutti i tuoi PC")],
     ...names.map((n): [string, string, string] => n === CLAUDE_CODE
       ? [n, "Claude Code", t("Le note che Claude Code salva da solo, di ogni account: si leggono soltanto")]
-      : [n, n, t("La copia della memoria di {name}, che arriva da Agent Chat", { name: n })]),
-    ["*", t("Tutte"), t("Questo PC e le memorie degli altri PC insieme")],
+      : n === GROUP
+        ? [n, t("Gruppo"), t("Le voci condivise dai collaboratori: si leggono soltanto, a ognuna puoi lasciare una nota per l'autore")]
+        : [n, n, ""]),
+    ["*", t("Tutte"), t("La tua memoria, quella condivisa del gruppo e le note di Claude Code insieme")],
   ];
   for (const [id, name, title] of choices) {
     const b = h("button", { text: name, title, "aria-pressed": String(id === source) }) as HTMLButtonElement;
@@ -537,10 +572,19 @@ function show(next: Tab) {
   renderMindCrumb();
   keepClear();
   const onDash = next === "dashboard";
+  const onShare = next === "condivisione";
+  sharePill.classList.toggle("on", onShare);
+  sharing.show(onShare);
   dashPill.classList.toggle("on", onDash);
   dashLabel.textContent = !onDash && fromDash ? t("← Panoramica") : t("Panoramica");
-  mainWrap.classList.toggle("dash-on", onDash);
+  mainWrap.classList.toggle("dash-on", onDash || onShare);
   dash.show(onDash);
+  if (onShare) {
+    for (const x of [legend, zoomDock, mindHud, hint]) x.hidden = true;
+    stage.show(null);
+    empty.style.display = "none";
+    return;
+  }
   if (onDash) {
     fromDash = false;
     focusSet = null;
@@ -665,7 +709,8 @@ function renderPanel() {
   }
   panel.append(
     h("h2", { text: n.label }),
-    h("span", { class: "mem-meta" }, h("i", { style: `background:${KIND_COLOR[n.kind]}` }), h("span", { text: [kindName(n.kind), shortDate(n.date), originOf(n.id) && (originOf(n.id) === CLAUDE_CODE ? t("memoria di Claude Code, si legge soltanto") : t("memoria di {name}", { name: originOf(n.id) }))].filter(Boolean).join(" · ") })),
+    h("span", { class: "mem-meta" }, h("i", { style: `background:${KIND_COLOR[n.kind]}` }), h("span", { text: [kindName(n.kind), shortDate(n.date), originOf(n.id) && (originOf(n.id) === CLAUDE_CODE ? t("memoria di Claude Code, si legge soltanto") : n.id.startsWith("g:") ? t("di {name}, condivisa con il gruppo", { name: originOf(n.id) }) : t("memoria di {name}", { name: originOf(n.id) })),
+      full?.shared?.includes(n.id) && t("condivisa con il gruppo")].filter(Boolean).join(" · ") })),
   );
   if (n.text) panel.append(pageText(n.text, n));
   if (n.kind === "missing") panel.append(h("div", { class: "mem-note", text: t("Altre pagine la citano ma non è ancora stata scritta: «Controlla» propone di crearla.") }));
@@ -721,10 +766,29 @@ function renderPanel() {
     toMind.addEventListener("click", () => show("mind"));
     row.append(toMind);
   }
-  if (n.kind !== "missing") {
+  if (n.kind !== "missing" && !WEB) {
     const open = h("button", { text: t("Apri il file") }) as HTMLButtonElement;
     open.addEventListener("click", () => void Bridge.memoryNodeOpen(n.id).catch(fail));
     row.append(open);
+  }
+  // Into the group's shared memory (easymemory): this PC's pages and notes only.
+  const shareInto = h("div", {});
+  if (n.id.startsWith("g:") && !WEB) shareInto.append(groupNoteBox(n.id));
+  for (const c of full?.conflicts ?? []) {
+    if (c.node === n.id || c.originalNode === n.id) shareInto.prepend(conflictBox(c, () => void load(), fail, (id) => select(id)));
+  }
+  if (!WEB && !originOf(n.id) && (n.kind === "page" || n.kind === "note")) {
+    const share = n.kind === "page" ? shareButton("pagina", n.id.replace(/^p:/, ""), shareInto) : shareButton("nota", n.text, shareInto);
+    if (share) row.append(share);
+  }
+  // Edit, state, stop sharing, versions of more people: the «Condivisione» screen with it open.
+  if (!WEB && (!originOf(n.id) || n.id.startsWith("g:")) && (n.kind === "page" || n.kind === "note")) {
+    const manage = h("button", { text: t("Modifica e condivisione"), title: t("Apre la scheda Condivisione con questa voce: modificarla, condividerla o smettere, confrontare le versioni") }) as HTMLButtonElement;
+    manage.addEventListener("click", () => {
+      show("condivisione");
+      sharing.focus(n.id, n.kind === "note" ? n.text : "");
+    });
+    row.append(manage);
   }
   const back = h("button", { text: t("Riepilogo"), title: t("Il riepilogo della memoria in questo pannello") }) as HTMLButtonElement;
   back.addEventListener("click", () => select(null));
@@ -734,7 +798,27 @@ function renderPanel() {
     toDash.addEventListener("click", () => show("dashboard"));
     row.append(toDash);
   }
-  panel.append(row, feedback);
+  panel.append(row, shareInto, feedback);
+  // What the integrations hold about this page (a customer's DDT, interventions…).
+  if (n.kind === "page" && IS_TAURI) {
+    const box = h("div", { class: "mem-records" });
+    panel.append(box);
+    void Bridge.customAbout(n.label).then((got) => {
+      const [found, total] = got ?? [[], 0];
+      if (!found.length || !box.isConnected) return;
+      box.append(h("div", { class: "mem-records-head", text: t("Nelle integrazioni ({n})", { n: total }) }));
+      for (const f of found.slice(0, 12)) {
+        const b = h("button", { class: "mem-record", title: f.line },
+          h("span", { class: "mem-record-icon", text: f.icon || "•" }),
+          h("span", { class: "mem-record-text" },
+            h("b", { text: f.title }),
+            h("small", { text: [f.name, f.updated, f.author].filter(Boolean).join(" · ") })));
+        b.addEventListener("click", () => void Bridge.customOpenWindow(f.integration));
+        box.append(b);
+      }
+      if (total > 12) box.append(h("div", { class: "mem-records-more", text: t("…e altre {n}: aprile dall'integrazione.", { n: total - 12 }) }));
+    });
+  }
 }
 
 let overviewBucket: NodeKind | null = null;
@@ -745,15 +829,45 @@ function renderOverview() {
   const days = new Set(g?.events.filter((e) => e.lane === "diary").map((e) => e.date.slice(0, 10))).size;
   const oldCount = count(["old"]);
   if (overviewBucket && !count([overviewBucket])) overviewBucket = null;
+  // Two versions of a file from the sync between your PCs: first, they need a choice.
+  const versions = source === "" || source === "*" ? full?.conflicts ?? [] : [];
+  if (versions.length) {
+    panel.append(h("h3", { class: "mem-warn", text: t("Versioni da scegliere ({n})", { n: versions.length }) }));
+    for (const c of versions) panel.append(conflictBox(c, () => void load(), fail, (id) => select(id)));
+  }
 
   const stats = h("div", { class: "mem-stats" },
     stat(count(["page"]), t("pagine"), "page"),
     stat(count(["note"]), t("note attive"), "note"),
     ...(oldCount > 0 ? [stat(oldCount, t("note non attive"), "old", t("Note spostate in archivio.md: clic per vedere cosa sono"))] : []),
-    stat(count(["source"]), t("fonti lette"), "source"),
-    stat(days, t("giorni di chat"), "day"),
+    ...(WEB ? [] : [stat(count(["source"]), t("fonti lette"), "source"), stat(days, t("giorni di chat"), "day")]),
   );
-  panel.append(h("h2", { text: t("La tua memoria") }), stats);
+  panel.append(h("h2", { text: WEB ? t("Memoria condivisa") : t("La tua memoria") }), stats);
+  if (WEB && g) {
+    // Who shares what: a click lights their entries.
+    const people = new Map<string, string[]>();
+    for (const n of g.nodes) if (n.origin) people.set(n.origin, [...(people.get(n.origin) ?? []), n.id]);
+    const list = h("div", { class: "mem-links" });
+    for (const [who, ids] of [...people].sort((a, b) => b[1].length - a[1].length)) {
+      const b = h("button", { class: "mem-link" }, h("i", { style: "background:#7c9cff" }), h("span", { text: who }), h("small", { text: tn("{n} voce", "{n} voci", ids.length) })) as HTMLButtonElement;
+      b.addEventListener("click", () => {
+        focusSet = new Set(ids);
+        applySearch();
+      });
+      list.append(b);
+    }
+    panel.append(h("h3", { text: t("Collaboratori") }), list,
+      h("div", { class: "mem-note", text: t("Le pagine e le note che i collaboratori condividono da EasyIsland, aggiornate da sole. Qui si leggono; si correggono da EasyIsland, con una nota all'autore o, se l'ha aperta, direttamente.") }), feedback);
+    return;
+  }
+  // What is shared with the group, and the way to the screen that handles it.
+  const sharedCount = full?.shared?.length ?? 0;
+  const groupCount = g?.nodes.filter((x) => x.id.startsWith("g:")).length ?? 0;
+  if (sharedCount || groupCount || (g?.sources ?? []).includes(GROUP)) {
+    const open = h("button", { text: t("Apri Condivisione") }) as HTMLButtonElement;
+    open.addEventListener("click", () => show("condivisione"));
+    panel.append(h("div", { class: "mem-note" }, [sharedCount ? tn("{n} voce condivisa da te", "{n} voci condivise da te", sharedCount) : t("Niente di tuo condiviso"), groupCount ? tn("{n} dal gruppo in questa vista", "{n} dal gruppo in questa vista", groupCount) : ""].filter(Boolean).join(" · ")), h("div", { class: "mem-row" }, open));
+  }
 
   if (overviewBucket && g) {
     const items = g.nodes
@@ -790,9 +904,11 @@ function renderOverview() {
     bucket.append(list);
     panel.append(bucket);
   }
-  // Another PC's copy: read only, kept fresh by Agent Chat.
+  // The group's memory and Claude Code's notes: read only.
   if (source && source !== "*") {
-    panel.append(h("div", { class: "mem-note", text: t("Copia della memoria di {name}: si aggiorna da sola quando quel PC la cambia. Le note nuove vanno nella memoria di questo PC.", { name: source }) }), feedback);
+    panel.append(h("div", { class: "mem-note", text: source === GROUP
+      ? t("Le voci che i collaboratori hanno condiviso, copiate qui e aggiornate da sole: si leggono soltanto. Per correggerne una, sceglila e lascia una nota all'autore.")
+      : t("Le note che Claude Code salva da solo: si leggono soltanto.") }), feedback);
     return;
   }
   panel.append(h("h3", { text: t("Da leggere") }));
@@ -823,6 +939,7 @@ function renderOverview() {
   } else {
     panel.append(h("div", { class: "mem-note", text: t("Niente da sistemare.") }));
   }
+  if (WEB) return;
   // «Ricorda…»: a note straight into MEMORIA.md.
   const remember = h("input", { class: "mem-search", placeholder: t("Ricorda… (Invio per salvare)"), "aria-label": t("Nuova nota") }) as HTMLInputElement;
   remember.addEventListener("keydown", async (e) => {
@@ -908,7 +1025,7 @@ async function load() {
   try {
     let g: MemGraph | null = null;
     try {
-      g = await Bridge.memoryGraph(source);
+      g = WEB ? await webGraph() : await Bridge.memoryGraph(source);
       loadError = "";
     } catch (e) {
       loadError = String(e).replace(/^Error:\s*/, "") || t("errore sconosciuto");
@@ -916,17 +1033,22 @@ async function load() {
       showEmpty();
       return;
     }
-    if (!g && !IS_TAURI) g = (await import("./demo")).demoGraph(source);
+    if (!g && !IS_TAURI && !WEB) g = (await import("./demo")).demoGraph(source);
     if (!g) return;
     // A PC no longer there: back to this one.
-    if (source && source !== "*" && !g.sources?.includes(source)) {
+    if (!WEB && source && source !== "*" && !g.sources?.includes(source)) {
       source = "";
       g = (await Bridge.memoryGraph(source)) ?? (IS_TAURI ? null : (await import("./demo")).demoGraph(source));
       if (!g) return;
     }
     // Both: the other PCs' things say whose they are.
     if (source === "*") for (const n of g.nodes) if (n.origin) n.label = `${n.label} · ${n.origin === CLAUDE_CODE ? "Claude Code" : n.origin}`;
-    renderSources(g.sources ?? []);
+    // The other PC's version of a page stands out, under the page's name.
+    for (const c of g.conflicts ?? []) {
+      const n = g.nodes.find((x) => x.id === c.node);
+      if (n) n.label = `⚠ ${conflictName(c)} (${t("versione di {pc}", { pc: c.pc })})`;
+    }
+    renderSources(WEB ? [] : g.sources ?? []);
     // Reading and checking work on this PC's memory only; the links of a copy can be judged here too.
     const copy = !!source && source !== "*";
     for (const b of [inboxBtn, readBtn, checkBtn]) b.style.display = copy ? "none" : "";
@@ -1160,7 +1282,8 @@ async function applyLook() {
     forgetPalette();
     stage.wake();
   };
-  const look = (style?: string, scheme?: string) => applyUiStyle(params.get("ui") ?? style, params.get("scheme") ?? scheme, repaint);
+  // On the web: the easymemory panel's look, the «Carta» style in light.
+  const look = (style?: string, scheme?: string) => WEB ? applyUiStyle("carta", "light", repaint) : applyUiStyle(params.get("ui") ?? style, params.get("scheme") ?? scheme, repaint);
   look(info?.settings.theme.style, info?.settings.theme.scheme);
   document.body.removeAttribute("style");
   applyMotion(info?.settings);

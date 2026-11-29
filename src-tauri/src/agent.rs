@@ -76,7 +76,6 @@ pub(crate) fn update_settings(app: &AppHandle, change: impl FnOnce(&mut crate::s
         s.clone()
     };
     crate::settings::save(&updated).map_err(|e| format!("Impostazioni non salvate: {e}"))?;
-    crate::habits::apply(&updated);
     crate::threecx::settings_saved(&updated);
     let _ = app.emit("settings-changed", updated);
     Ok(())
@@ -204,15 +203,39 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "remote_status" => crate::remote::status(),
         "pc_check" => crate::pccheck::run(args).await,
         "remote_run" => crate::remote::run(arg(args, "command"), args.get("timeout").and_then(Value::as_u64)).await,
-        "memory_search" => crate::memshare::search(app, arg(args, "query"), arg(args, "month")).await,
-        "memory_note" if args.get("shared").and_then(Value::as_bool) == Some(true) => crate::memshare::note(app, arg(args, "text")).await,
-        "memory_note" => crate::brain::changed(app, crate::memory::note(arg(args, "text"))),
-        "memory_page" if args.get("brief").and_then(Value::as_bool) == Some(true) => crate::brain::tool_brief(arg(args, "title")).or_else(|e| crate::memshare::brief(app, arg(args, "title")).ok_or(e)),
+        "memory_search" => own_search(app, arg(args, "query"), arg(args, "month")).await.map(|own| {
+            // Then the group's shared memory (easymemory_condivisa.rs), read only.
+            let shared = crate::easymemory_condivisa::search(arg(args, "query"));
+            // And the records of the integrations (DDT, interventions, quotes…).
+            let records = crate::custom::about_text(arg(args, "query"), 12);
+            let mut parts: Vec<String> = Vec::new();
+            if own != crate::i18n::t("Niente in memoria su questo.") || (shared.is_none() && records.is_none()) {
+                parts.push(own);
+            }
+            parts.extend(shared);
+            parts.extend(records);
+            parts.join("\n\n")
+        }),
+        "memory_note" => {
+            let r = crate::brain::changed(app, crate::memory::note(arg(args, "text")));
+            crate::easymemory_condivisa::saved_note(app, &r);
+            r
+        }
+        "memory_page" if args.get("brief").and_then(Value::as_bool) == Some(true) => crate::brain::tool_brief(arg(args, "title")),
         "memory_page" => crate::brain::tool_read(arg(args, "title"))
-            .or_else(|e| crate::memshare::page(app, arg(args, "title")).ok_or(e))
-            .or_else(|e| crate::cc_memory::page(arg(args, "title")).ok_or(e)),
-        "memory_path" => crate::brain::tool_path(arg(args, "from"), arg(args, "to")).or_else(|e| crate::memshare::path(app, arg(args, "from"), arg(args, "to")).ok_or(e)),
-        "memory_page_write" => crate::brain::changed(app, crate::brain::tool_write(arg(args, "title"), arg(args, "text"), arg(args, "version"), arg(args, "source"))),
+            .or_else(|e| crate::cc_memory::page(arg(args, "title")).ok_or(e))
+            .map(|text| {
+                // A customer's page with what the integrations hold about it.
+                let title = arg(args, "title");
+                match (title.trim().is_empty(), crate::custom::about_text(title, 10)) {
+                    (false, Some(records)) => format!("{text}\n\n{records}"),
+                    _ => text,
+                }
+            }),
+        "memory_path" => crate::brain::tool_path(arg(args, "from"), arg(args, "to")),
+        "memory_page_write" => crate::brain::changed(app, crate::brain::tool_write(arg(args, "title"), arg(args, "text"), arg(args, "version"), arg(args, "source"))).inspect(|_| {
+            crate::easymemory_condivisa::saved(app, "pagina", arg(args, "title"), arg(args, "title"));
+        }),
         "memory_inbox" => crate::brain::tool_inbox(arg(args, "file")),
         "memory_inbox_done" => crate::brain::changed(app, crate::brain::tool_inbox_done(arg(args, "file"))),
         "memory_check" => Ok(crate::brain::tool_check()),
@@ -228,13 +251,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         // Boxed: the other engine's turn may call these tools again (a cycle of futures).
         "task_delegate" => Box::pin(crate::tasks::tool_delegate(app, args)).await,
         "team_delegate" => Box::pin(crate::team::tool_delegate(app, args)).await,
-        // Agent Chat (agentchat.rs); consult_engines runs other engines' turns, hence boxed too.
-        "agentchat_read" => crate::agentchat::tool_read(app, args).await,
-        "agentchat_topic" => crate::agentchat::tool_topic(app, args).await,
-        "agentchat_send" => crate::agentchat::tool_send(app, args).await,
-        "agentchat_import" => crate::agentchat::tool_import(app, args).await,
-        "agentchat_consult" => crate::agentchat::tool_consult(app, args).await,
-        "consult_engines" => Box::pin(crate::agentchat::tool_engines(app, args)).await,
+        // consult_engines runs other engines' turns, hence boxed.
+        "consult_engines" => Box::pin(crate::consult::tool_engines(app, args)).await,
         // Integrazioni personali (custom.rs): create and update ask Consenti / Nega (the preview).
         "document_read" => crate::documents::tool_read(app, args),
         "document_templates" => Ok(crate::docx::template_list()),
@@ -250,6 +268,11 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "custom_create" => crate::custom::tool_create(app, args),
         "custom_update" => crate::custom::tool_update(app, args),
         "custom_list" => Ok(crate::custom::tool_list()),
+        "artifact_list" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || crate::artifacts::tool_list(&app)).await.map_err(|e| e.to_string())
+        }
+        "artifact_import" => crate::artifacts::tool_import(app, args),
         "custom_get" => crate::custom::tool_get(arg(args, "id"), arg(args, "part")),
         "custom_preview" => crate::custom::tool_preview(app, args).await,
         "custom_records" => crate::custom::tool_records(arg(args, "id"), arg(args, "query"), args.get("limit").and_then(Value::as_u64).unwrap_or(30) as usize),
@@ -653,4 +676,11 @@ mod tests {
         assert!(batch_of("memory_search", &json!({ "query": "solo" })).is_none());
         assert!(batch_of("custom_get", &json!({ "queries": ["x"] })).is_none());
     }
+}
+
+/// memory_search in this PC's memory, then by meaning (memory_meaning.rs) what the words missed.
+async fn own_search(app: &tauri::AppHandle, query: &str, month: &str) -> Result<String, String> {
+    let (q, m) = (query.to_string(), month.to_string());
+    let own = tauri::async_runtime::spawn_blocking(move || crate::memory::search(&q, &m)).await.map_err(|e| e.to_string())??;
+    Ok(if month.trim().is_empty() { crate::memory_meaning::with_meaning(app, query, own).await } else { own })
 }

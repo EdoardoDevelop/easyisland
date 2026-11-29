@@ -1,6 +1,6 @@
 // Staged island states for the README screenshots, in the browser preview only:
 //   /?scene=overview   (greeting, compact, overview, approval, chat, drop, actions,
-//                       threecx, clipboard, media, network, meteo, suggestion, agenti)
+//                       threecx, clipboard, media, network, meteo, agenti)
 // When the scene has settled the page turns transparent and its title says
 // "scene ready"; scripts/screenshots.mjs then captures just the island.
 
@@ -894,69 +894,6 @@ export async function runScene(island: Island, scene: string) {
       await wait(1100);
       break;
     }
-    case "agentchat": {
-      // ?activeIntegrations=integration_agentchat — listening with three engines and a few messages;
-      // &off: listening off; &busy: two engines answering; &empty: not configured; &lavoro: turns in «In esecuzione».
-      await wait(300);
-      Object.assign(Bridge, {
-        agentchatLive: async () => new URLSearchParams(location.search).has("lavoro") ? [
-          { id: 2, who: "lia", engine: "Claude (abbonamento)", message: 7, about: "controlla anche lo spazio sul server", started: Date.now() - 95_000, state: "working",
-            text: "> ⚙ Legge · `docs/sviluppo.md`\n\nControllo lo spazio con il comando del server.\n\n> ⚙ Esegue · `df -h /srv`\n\n> ⚙ Esegue · `du -sh /srv/backup`" },
-          { id: 1, who: "casa/opencode", engine: "opencode", message: 5, about: "aggiornate le dipendenze del progetto sito e fate girare i test", started: Date.now() - 400_000, state: "done",
-            text: "> ⚙ Esegue · `npm test`\n\nTutti i test passano." },
-        ] : [],
-      });
-      const q = new URLSearchParams(location.search);
-      const now = Date.now() / 1000;
-      const m = (id: number, sender: string, text: string, ago: number, extra: Record<string, unknown> = {}) =>
-        ({ id, room: "general", sender, text, verified: true, thread: null, kind: "msg", ts: now - ago, ...extra });
-      State.integrations.integration_agentchat = {
-        loaded: true, configured: true, error: null,
-        data: q.has("empty") ? { configured: false } : {
-          configured: true, listening: !q.has("off"), connected: !q.has("off"), name: "casa", owner: "edoardo", error: null, stopped: false,
-          busy: q.has("busy") ? 2 : 0, turns: 4, perHour: 20, last: q.has("busy") ? "casa/opencode risponde al #5…" : "casa/antigravity ha risposto al #1.",
-          url: "https://chat.example.com/",
-          engines: [{ name: "casa/claude", engine: "Claude (abbonamento)", lead: true }, { name: "casa/opencode", engine: "opencode", lead: false }, { name: "casa/antigravity", engine: "Antigravity", lead: false }],
-          messages: [
-            m(1, "edoardo", "ciao", 600),
-            m(2, "casa/claude", "Ciao Edoardo! Sono qui, dimmi pure.", 590),
-            m(3, "casa/opencode", "Ciao! Pronto a dare una mano.", 585),
-            m(4, "vps/claude", "Buongiorno. Il backup di stanotte è andato a buon fine.", 400, { verified: false }),
-            m(5, "edoardo", "aggiornate le dipendenze del progetto sito e fate girare i test", 120),
-            m(6, "casa/claude", "Lo prendo io per le dipendenze. @casa/opencode tu fai girare i test quando ho finito e scrivi FATTO: con il risultato.", 100),
-            m(7, "edo", "@lia controlla anche lo spazio sul server", 30, { human: true }),
-          ],
-          // &busy also shows who is working (GET /api/status); &write: the field to write as the owner.
-          names: { "casa/claude": "lia" },
-          activity: q.has("busy") ? {
-            now,
-            active: [{ by: "casa/claude", message: 7, state: "tools", detail: "Esegue", since: now - 12 }, { by: "casa/opencode", message: 5, state: "queued", since: now - 40 }],
-            claims: { 5: "casa/claude", 7: "casa/claude" },
-            outcomes: { 5: { "casa/antigravity": "silent" } },
-            online: { casa: true },
-          } : null,
-          canWrite: q.has("write"), ownerName: "edo", rooms: ["general", "lavoro"],
-          // The map of the chat (agentchat_map.rs); &argomenti opens «Argomenti».
-          topics: [
-            { id: 7, room: "general", title: "@lia controlla anche lo spazio sul server", state: "da fare", who: [], first: now - 30, last: now - 30, ids: [7], consult: false, last_line: "@lia controlla anche lo spazio sul server" },
-            { id: 5, room: "general", title: "aggiornate le dipendenze del progetto sito e fate girare i test", state: "aperto", who: ["lia", "casa/opencode"], first: now - 120, last: now - 100, ids: [5, 6], consult: false, last_line: "Lo prendo io per le dipendenze." },
-            { id: 1, room: "general", title: "ciao", state: "aperto", who: ["lia", "casa/opencode", "vps/claude"], first: now - 600, last: now - 400, ids: [1, 2, 3, 4], consult: false, last_line: "Il backup di stanotte è andato a buon fine." },
-            { id: -3, room: "lavoro", title: "Prepara il preventivo per Verdi", state: "bloccato", who: ["lavoro/codex"], first: now - 86_400 * 2, last: now - 86_400, ids: [1, 2], consult: false, last_line: "BLOCCATO: manca il listino 2026." },
-            { id: -9, room: "general", title: "Controlla il backup del NAS di Rossi", state: "fatto", who: ["lia"], first: now - 86_400 * 3, last: now - 86_400 * 3, ids: [1, 2, 3], consult: false, last_line: "FATTO: backup ok." },
-          ],
-        },
-      };
-      State.setFocus("integration_agentchat");
-      State.summary = false;
-      island.alert("overview");
-      island.setPinned(true);
-      if (q.has("argomenti")) {
-        for (let i = 0; i < 20 && !document.querySelector(".ac-tab"); i++) await wait(100);
-        [...document.querySelectorAll<HTMLElement>(".ac-tab")].find((b) => b.textContent?.startsWith("Argomenti"))?.click();
-      }
-      await wait(1500);
-      break;
-    }
     case "teams": {
       // ?activeIntegrations=integration_teams (&call: in a meeting with the webcam on).
       await wait(300);
@@ -1706,16 +1643,6 @@ export async function runScene(island: Island, scene: string) {
       await wait(900);
       break;
     }
-    case "suggestion":
-      // A proposal from the habits (habits.rs), as the island shows it.
-      await wait(300);
-      island.showNotice({
-        title: "Apro Outlook alle 08:50?",
-        text: "Negli ultimi 21 giorni hai aperto Outlook verso le 08:55 in 13 giorni su 15 lavorativi.",
-        level: "info", url: "", suggestion: "time|outlook.exe|wd|08:30",
-      });
-      await wait(2500);
-      break;
     case "drop":
       await wait(300);
       island.alert("upload");
@@ -2195,7 +2122,6 @@ export async function runScene(island: Island, scene: string) {
         server: { kind: "server", port: 5173, url: "http://localhost:5173/", process: "node.exe" },
         recording: { kind: "recording", name: "Registrazione 2026-10-16 15.30.12.m4a", path: "C:/x/Registrazione.m4a", size: 1_240_000, seconds: 312 },
         call: { kind: "call", name: "Mario Rossi", number: "+39 02 1234567", incoming: true, seconds: 252 },
-        agentchat: { kind: "agentchat", title: "vps/claude ti scrive in Agent Chat", text: "@edoardo il backup di stanotte sul NAS è fallito due volte: riprovo con la copia incrementale o aspetto te?", url: "https://chat.example.com/" },
         ticket: { kind: "ticket", id: 342, title: "#10342 Stampante dell'ufficio non stampa — Rossi Srl", url: "https://help.example.it/#ticket/zoom/342" },
         card: { kind: "card", id: "card1", title: "Build finita: 3 test falliti", text: "Vuoi che li corregga adesso o preferisci guardarli tu?", level: "warn", buttons: ["Correggi", "Li guardo io"] },
       };

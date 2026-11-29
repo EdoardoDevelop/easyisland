@@ -303,7 +303,10 @@ pub(crate) fn write_whole(path: &std::path::Path, text: &str) -> Result<(), Stri
     std::fs::write(&temp, text).and_then(|()| std::fs::rename(&temp, path)).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         e.to_string()
-    })
+    })?;
+    // To the person's other PCs (easymemory_personale.rs; a no-op when not linked).
+    crate::easymemory_personale::nudge();
+    Ok(())
 }
 
 /// After an answered question (lib.rs chat_turn): one line in this month's diary.
@@ -447,11 +450,6 @@ pub fn forget(text: &str) -> Result<String, String> {
                 let mut f = std::fs::OpenOptions::new().create(true).append(true).open(dir().join("archivio.md")).map_err(|e| e.to_string())?;
                 let _ = writeln!(f, "{} [{page}]", line.trim());
                 return Ok(tf("Riga tolta dalla pagina «{page}» e spostata in archivio.md.", &[("page", &page)]));
-            }
-            // 8 Nov 2026: the check tried four times to archive notes that are only in the other PC's copy.
-            // Said only where there is one: the laptop has none, and was told so (24 Nov 2026).
-            if crate::brain::has_shared_copies() {
-                return Err(t("Nessuna nota né riga di pagina con questo testo nella memoria di questo PC. Se l'hai trovata tra i risultati dell'altro PC (memoria collegata), sta là: si toglie da quel PC, non da qui.").into());
             }
             return Err(t("Nessuna nota né riga di pagina con questo testo nella memoria di questo PC: cercala con memory_search e copia il testo esatto.").into());
         }

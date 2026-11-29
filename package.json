@@ -1,7 +1,7 @@
 {
   "name": "easyisland",
   "private": true,
-  "version": "1.0.58",
+  "version": "1.0.59",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,10 +13,11 @@
     "tauri": "tauri",
     "predev": "cargo build --release -p easyisland-hook",
     "prebuild": "cargo build --release -p easyisland-hook",
+    "mappa-web": "vite build --config vite.mappa.config.ts",
     "prova": "npm run build && cargo build --profile prova -p easyisland --features tauri/custom-protocol",
     "pack": "cargo clean --release -p easyisland-hook && tauri build && node scripts/pack.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:rapido": "node scripts/smoke.mjs chat overview agenti agentchat impostazioni/chat"
+    "smoke:rapido": "node scripts/smoke.mjs chat overview agenti impostazioni/chat"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

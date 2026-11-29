@@ -54,7 +54,6 @@ import { softphoneVersion } from "../core/softphone";
 import { THREECX } from "./threecx";
 import { ZAMMAD, zammadKey } from "./zammad";
 import { RDM, rdmKey } from "./rdm";
-import { AGENTCHAT, agentchatKey } from "./agentchat";
 import { t } from "../core/i18n";
 
 export interface ViewActions extends ActionHandlers, RewriteHandlers, RememberHandlers, TalkHandlers, MomentActions {
@@ -108,8 +107,6 @@ export interface ViewActions extends ActionHandlers, RewriteHandlers, RememberHa
   toggleSound(): void;
   openSettingsWindow(): void;
   blip(): void;
-  /** A proposal from the habits: Crea / Non ora / No, mai. */
-  answerSuggestion(fp: string, choice: "create" | "snooze" | "dismiss"): void;
   /** "Installa" on the update notice. */
   installUpdate(): void;
   /** Pills dragged into a new order (ids of the ones dragged among). */
@@ -616,8 +613,6 @@ function buildOverview(actions: ViewActions): ViewHost {
           task.id === "integration_notion" && detailOpen ? "page" : JSON.stringify(info?.data ?? {}),
           JSON.stringify(State.widgetStatus[task.id.replace(/^widget:/, "")] ?? null),
           task.id === THREECX ? softphoneVersion() : 0,
-          // Agent Chat: «Chat» / «Argomenti» and the topic open (agentchat.ts).
-          task.id === AGENTCHAT ? agentchatKey() : "",
           // An integration of the user's: redrawn when it or its records change elsewhere.
           task.id.startsWith("custom:") ? State.customVersion : 0,
           // The header's bell and speaker change only a setting.
@@ -1471,15 +1466,7 @@ function buildNotify(actions: ViewActions): ViewHost {
       title.textContent = n.title || n.text;
       text.textContent = n.title ? n.text : "";
       clear(row);
-      if (n.suggestion) {
-        const fp = n.suggestion;
-        who.firstChild!.textContent = t("Proposta");
-        row.append(
-          btn(n.suggestionAccept || t("Crea"), "primary", () => actions.answerSuggestion(fp, "create")),
-          btn(t("Non ora"), "secondary", () => actions.answerSuggestion(fp, "snooze")),
-          btn(t("No, mai"), "secondary", () => actions.answerSuggestion(fp, "dismiss")),
-        );
-      } else if (n.did) {
+      if (n.did) {
         // Done without a click (permits.rs): Annulla here, the whole list a click away.
         const id = n.did;
         const undo = btn(t("Annulla"), "secondary", async () => {

@@ -262,14 +262,6 @@ pub fn tool_prefix(server: &str) -> String {
     format!("mcp__{norm}")
 }
 
-/// The folders Claude Code has worked in, from its own list. Only their names:
-/// the rest of the file is not read into anything.
-pub(crate) fn claude_projects() -> Vec<PathBuf> {
-    let Some(text) = claude_json_path().and_then(|p| std::fs::read_to_string(p).ok()) else { return Vec::new() };
-    let Ok(v) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
-    v.get("projects").and_then(Value::as_object).map(|m| m.keys().map(PathBuf::from).collect()).unwrap_or_default()
-}
-
 /// Where Claude Code keeps user-scope MCP servers: `~/.claude.json`, or the
 /// same file under CLAUDE_CONFIG_DIR when that is set.
 fn claude_json_path() -> Option<PathBuf> {
@@ -2200,7 +2192,7 @@ async fn send_mode(
             with_agents(&mut a);
         }
         // Questions with options on the island's card, where Claude Code may ask (`default` or `auto`).
-        if (terminal.is_some() || connectors.uses_mcp()) && !locked && !telegram && chat.channel() != "agentchat" && !crate::tasks::in_turn() {
+        if (terminal.is_some() || connectors.uses_mcp()) && !locked && !telegram && !crate::tasks::in_turn() {
             with_questions(&mut a);
         }
         // Piano, Accetta modifiche (the chat's mode, as Claude Desktop offers them): Claude Code's own modes.
@@ -2230,10 +2222,6 @@ async fn send_mode(
         // Consenti / Nega in Telegram instead of on the island (telegram.rs).
         if telegram {
             cmd.env("EASYISLAND_CHANNEL", "telegram");
-        }
-        // A turn of Agent Chat: its permissions follow «Permessi in Agent Chat».
-        if chat.channel() == "agentchat" {
-            cmd.env("EASYISLAND_CHANNEL", "agentchat");
         }
         cmd
     };

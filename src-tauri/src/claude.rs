@@ -253,10 +253,6 @@ impl Chat {
         self.read_only.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    pub fn set_channel(&self, channel: &'static str) {
-        *self.channel.lock().unwrap() = channel;
-    }
-
     pub fn channel(&self) -> &'static str {
         *self.channel.lock().unwrap()
     }

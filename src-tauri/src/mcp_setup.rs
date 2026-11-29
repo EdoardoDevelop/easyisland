@@ -31,7 +31,7 @@ pub struct McpStatus {
     entry: String,
 }
 
-fn config_path() -> Option<PathBuf> {
+pub(crate) fn config_path() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(".claude.json"))
 }
 
@@ -71,7 +71,7 @@ pub fn mcp_claude_status() -> McpStatus {
     }
 }
 
-async fn claude(args: &[&str]) -> Result<(), String> {
+pub(crate) async fn claude(args: &[&str]) -> Result<(), String> {
     let exe = crate::claude_cli::find_claude().ok_or_else(|| crate::i18n::t("Claude Code non è installato.").to_string())?;
     let mut cmd = crate::claude_cli::command(&exe);
     cmd.args(args).stdin(Stdio::null());

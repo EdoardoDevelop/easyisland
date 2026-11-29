@@ -597,10 +597,9 @@ fn read_event() -> Option<Event> {
     map.insert("hook_event_name".into(), serde_json::Value::String(event.clone()));
     if std::env::args().any(|a| a == "--chat") || std::env::var_os("EASYISLAND_AGY_CHAT").is_some() {
         map.insert("easyisland_chat".into(), serde_json::Value::Bool(true));
-        // A chat turn from Telegram: the app asks there (telegram.rs); from
-        // Agent Chat: as «Permessi in Agent Chat» says (agentchat.rs).
+        // A chat turn from Telegram: the app asks there (telegram.rs).
         if let Ok(c) = std::env::var("EASYISLAND_CHANNEL") {
-            if c == "telegram" || c == "agentchat" {
+            if c == "telegram" {
                 map.insert("easyisland_channel".into(), serde_json::Value::String(c));
             }
         }

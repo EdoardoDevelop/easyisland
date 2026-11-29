@@ -37,11 +37,11 @@ const ALL = "integration_network,integration_weather,integration_zammad,integrat
 
 const SCENES = [
   "greeting", "compact", "overview", "approval", "permission", "chat", "chat&history", "chat&background", "agenti", "compiti", "compiti&ask", "compiti&proposte", "custom", "custom&dati", "documento", "pdf", "agents", "recap", "drop",
-  "files", "actions", "threecx", "clipboard", "media", "network", "usage", "meteo", "meteo&sky=storm&night", "suggestion",
+  "files", "actions", "threecx", "clipboard", "media", "network", "usage", "meteo", "meteo&sky=storm&night",
   "rewrite", "diff", "finished", "stop", "capture", "strip&strip=approval", "strip&strip=call", "strip&strip=live",
   "strip&strip=work&compactStrip=left",
   "moment", "moment&moment=zip", "moment&moment=tray", "moment&moment=error", "moment&moment=port", "moment&moment=server",
-  "moment&moment=card", "avvisi", "daily", "daily&evening", "done", "done&alone", "search", "remember", "remember&empty", "talk", "talk&hearing", "remember&call", "moment&moment=call", "moment&moment=ticket", "moment&moment=agentchat", "agentchat", "agentchat&busy&write", "agentchat&off", "agentchat&empty", "agentchat&argomenti", "zammad", "zammad&open", "zammad&email", "zammad&open&consiglio", "rdm&cloud", "rdm&tied",
+  "moment&moment=card", "avvisi", "daily", "daily&evening", "done", "done&alone", "search", "remember", "remember&empty", "talk", "talk&hearing", "remember&call", "moment&moment=call", "moment&moment=ticket", "zammad", "zammad&open", "zammad&email", "zammad&open&consiglio", "rdm&cloud", "rdm&tied",
   // The island built from a JSON (dev/scenes.ts `isola`): tabs, the Panoramica, the footer, the look.
   "chat&docs", "chat&ricca", "chat&diagrammi", "chat&procedura", "chat&vivace", "chat&modifiche", "chat&modifiche=permesso", "chat&lunga", "chat&ritorno", "chat&segna", "chat&passi", "chat&schede", "chat&schede&docs", "isola&board", "isola&tab=stato", "isola&ov", "isola&more&tab=altro", "isola&look", "isola&look=caldo", "isola&look&draft", "isola&look&ov", "isola&look&ov&quattro", "isola&look&ov&quattro&nascondi", "isola&look&nascondi",
   // Random events, clicks and malformed data (dev/scenes.ts `fuzz`), a few seeds.
@@ -50,7 +50,7 @@ const SCENES = [
 
 // The settings window, page by page: every select, switch and field changed.
 // Aspetto one tab at a time (src/settings/main.ts → LOOK_TABS).
-const SETTINGS = ["generale", ...["tema", "font", "personaggio", "posizione", "barra", "chiusa", "aperta"].map((x) => `aspetto&tab=${x}`), "notifiche", "chat", "claude", "azioni", "compiti", "integrazioni", "widget", "notizie", "backup"];
+const SETTINGS = ["generale", ...["tema", "font", "personaggio", "posizione", "barra", "chiusa", "aperta"].map((x) => `aspetto&tab=${x}`), "notifiche", "chat", "claude", "azioni", "compiti", "integrazioni", "widget", "notizie", "condivisione", "backup"];
 
 const EDGE = [
   join(process.env["ProgramFiles(x86)"] ?? "", "Microsoft/Edge/Application/msedge.exe"),

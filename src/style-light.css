@@ -292,27 +292,7 @@ html[data-scheme="light"] .agent-chip { background: #ffffff; border-color: rgba(
 html[data-scheme="light"] .agent-chip:hover { background: #f1f5f9; color: #0f172a; }
 html[data-scheme="light"] .agent-chip.on { background: rgba(2, 132, 199, 0.12); border-color: rgba(2, 132, 199, 0.4); color: #0c4a6e; }
 
-html[data-scheme="light"] .ac-engine { background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.10); color: #475569; }
-html[data-scheme="light"] .ac-engine.lead { background: rgba(124, 58, 237, 0.12); border-color: rgba(124, 58, 237, 0.32); color: #5b21b6; }
 html[data-scheme="light"] .rec-chip { background: #ffffff; border-color: rgba(15, 23, 42, 0.12); color: #334155; }
-html[data-scheme="light"] .rec-chip.ac-listen.on,
-html[data-scheme="light"] .rec-chip.ac-tab.on,
-html[data-scheme="light"] .rec-chip.ac-turn.on { background: rgba(124, 58, 237, 0.12); border-color: rgba(124, 58, 237, 0.42); color: #5b21b6; }
-html[data-scheme="light"] .ac-tmeta,
-html[data-scheme="light"] .ac-status,
-html[data-scheme="light"] .ac-work-about,
-html[data-scheme="light"] .ac-busy small,
-html[data-scheme="light"] .ac-turn small,
-html[data-scheme="light"] .ac-name small { color: #64748b; }
-html[data-scheme="light"] .ac-tstate.da-fare { background: rgba(217, 119, 6, 0.14); color: #92400e; }
-html[data-scheme="light"] .ac-tstate.aperto { background: rgba(2, 132, 199, 0.14); color: #075985; }
-html[data-scheme="light"] .ac-tstate.fatto { background: rgba(22, 163, 74, 0.14); color: #166534; }
-html[data-scheme="light"] .ac-tstate.bloccato { background: rgba(220, 38, 38, 0.14); color: #991b1b; }
-html[data-scheme="light"] .ac-status .took { color: #15803d; }
-html[data-scheme="light"] .ac-status .fail,
-html[data-scheme="light"] .ac-error { color: #dc2626; }
-html[data-scheme="light"] .ac-alone { background: rgba(245, 158, 11, 0.16); color: #92400e; }
-html[data-scheme="light"] .ac-busy { background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.10); }
 
 html[data-scheme="light"] .ei-drain { background: rgba(15, 23, 42, 0.10); }
 html[data-scheme="light"] .ei-empty {

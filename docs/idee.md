@@ -2,6 +2,26 @@
 
 Dettagli di ciò che `HANDOFF.md` riassume in una riga; per ogni voce solo ciò che resta. Idee più vecchie e analisi di 3CX: `archivio/HANDOFF-fino-al-6-ottobre.md`, sezione 7.
 
+## Integrazioni eseguite sulla VPS (28/11/2026, Edoardo; «mettiamolo nelle idee da decidere e ragionare»)
+- Cosa: le parti compatibili delle integrazioni girano su easymemory anche a PC spento, una volta per il gruppo.
+- Cosa potrebbe girare lì:
+  - le fonti lette a intervalli, con i loro avvisi;
+  - le azioni `http` programmate o su scheda nuova;
+  - calcoli e contatori sulle schede condivise.
+- Cosa resta sul PC: Word e PDF, script, azioni rapide, programmi e link, appunti, la pagina, gli strumenti che toccano il PC.
+- Nodo da decidere: le chiavi. Oggi stanno solo in Gestione credenziali. Sul server servirebbero cifrate, scelte una per una («usala anche sul server»), usate solo verso gli host dichiarati e mai restituite ai PC.
+- Ordine possibile:
+  1. «Leggi dal server» per fonte;
+  2. azioni `http` programmate;
+  3. pagine nel browser per chi non ha EasyIsland.
+- Prima di partire: un caso vero di Edoardo.
+
+## Documenti tra collaboratori (27/11/2026, Edoardo; «mettilo nelle idee»)
+Con easymemory, lo stesso server della memoria condivisa e del catalogo:
+- **Invia a un collaboratore** (da fare per primo): dal Vassoio o da un file in chat si sceglie una persona del gruppo; il file va al server, cifrato in transito, privato tra i due, con un limite di dimensione, e tenuto al massimo 30 giorni. Il destinatario ha un avviso nell'isola e il file nel Vassoio; il mittente vede quando è stato scaricato.
+- **Documenti condivisi** (dopo): una cartella del gruppo sul server. Tutti leggono, l'autore aggiorna, gli altri lasciano note, come per la memoria condivisa. Le versioni vengono tenute.
+- Servono endpoint nuovi su easymemory (`/consegne`, poi `/documenti`) e nel pannello. I file con dati sensibili passano solo dopo un'anteprima e un clic.
+
 ## Isola costruita da un JSON (23/11/2026, Edoardo)
 Obiettivo: **layout e contenuto** dell'isola da una sorgente JSON (`isola.json`), cambiati dalla chat. Il funzionamento dei pezzi esistenti (chat, terminale, Anteprima, schede di Claude Code, card, viste) non si tocca: il JSON decide cosa c'è, dove e in che ordine. Esempi di Edoardo: «aggiungi in basso a sinistra dell'isola un pulsante per spegnere il PC»; «crea una scheda con tutte le applicazioni di Windows installate».
 - **Layout:** zone dell'isola (barra in alto, menu e schede, corpo, angoli e piede), schede nuove e loro ordine, riquadri della Panoramica, pulsanti in una zona.

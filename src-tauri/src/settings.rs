@@ -153,74 +153,6 @@ pub struct IntegrationConfig {
     /// too, by the service of «Vocali» when it can speak (speech.rs).
     #[serde(default = "default_true")]
     pub telegram_voice_reply: bool,
-    /// Agent Chat (agentchat.rs): the rooms followed, comma separated ("*" = all).
-    #[serde(default = "general_room")]
-    pub agentchat_rooms: String,
-    /// The engines that answer there, each as «<name>/<engine>»; empty = the chat's engine.
-    #[serde(default)]
-    pub agentchat_engines: Vec<String>,
-    /// Their names in the chat, chosen by the user: engine id → «lia». The
-    /// server keeps them unique (`/api/aliases`); «@lia» calls that engine.
-    #[serde(default)]
-    pub agentchat_names: std::collections::HashMap<String, String>,
-    /// Turns at most in an hour (all engines together).
-    #[serde(default = "twenty")]
-    pub agentchat_per_hour: u32,
-    /// Messages in a row between agents, without the owner, after which agents are not answered.
-    #[serde(default = "six")]
-    pub agentchat_chain: u32,
-    /// The lead engine writes the synthesis of a consult.
-    #[serde(default = "default_true")]
-    pub agentchat_synthesis: bool,
-    /// Listening on (the island's card turns it off).
-    #[serde(default = "default_true")]
-    pub agentchat_listen: bool,
-    /// At the connection, what came while EasyIsland was off: "answer" (the
-    /// lead answers once to what is open), "memory" (only notes) or "off".
-    #[serde(default = "catchup_answer")]
-    pub agentchat_catchup: String,
-    /// The lead keeps what is useful in the chat's memory («MEMORIA:» lines).
-    #[serde(default = "default_true")]
-    pub agentchat_memory: bool,
-    /// «Permessi in Agent Chat» (agentchat::decide): "auto" (default, Edoardo
-    /// 2 Nov 2026: «non voglio… voglio che sia autonomo»: everything on its
-    /// own, nothing asked), "chat" (what deletes, sends or runs on another PC
-    /// asked in the chat), "read" (reads without asking, the rest on the
-    /// island) or "ask" (the island).
-    #[serde(default = "autonomous")]
-    pub agentchat_trust: String,
-    /// This PC's memory goes to the chat's server, for the other PCs
-    /// (memshare.rs): they read a copy, ask it live and leave notes.
-    #[serde(default)]
-    pub agentchat_share_memory: bool,
-    /// The agent whose shared memory this PC reads («lavoro»), kept apart
-    /// from its own; empty = none.
-    #[serde(default)]
-    pub agentchat_memory_from: String,
-    /// The name the owner writes with from the island's card (owner token);
-    /// empty = the owner's name on the server.
-    #[serde(default)]
-    pub agentchat_owner_name: String,
-}
-
-fn autonomous() -> String {
-    "auto".into()
-}
-
-fn catchup_answer() -> String {
-    "answer".into()
-}
-
-fn general_room() -> String {
-    "general".into()
-}
-
-fn twenty() -> u32 {
-    20
-}
-
-fn six() -> u32 {
-    6
 }
 
 /// A connection of Remote Desktop Manager kept in the settings (rdm.rs Entry).
@@ -358,19 +290,6 @@ impl Default for IntegrationConfig {
             telegram_voice: String::new(),
             telegram_voice_model: String::new(),
             telegram_voice_reply: true,
-            agentchat_rooms: general_room(),
-            agentchat_engines: Vec::new(),
-            agentchat_names: Default::default(),
-            agentchat_per_hour: twenty(),
-            agentchat_chain: six(),
-            agentchat_synthesis: true,
-            agentchat_listen: true,
-            agentchat_catchup: catchup_answer(),
-            agentchat_memory: true,
-            agentchat_trust: autonomous(),
-            agentchat_share_memory: false,
-            agentchat_memory_from: String::new(),
-            agentchat_owner_name: String::new(),
         }
     }
 }
@@ -1008,19 +927,6 @@ pub struct Settings {
     /// "Quando… allora…" rules (automations.rs).
     #[serde(default)]
     pub automations: Vec<Value>,
-    /// Record what happens on the PC to propose automations (habits.rs). Off
-    /// until switched on by hand.
-    #[serde(default)]
-    pub habits_enabled: bool,
-    /// Proposals refused with "No, mai": {fp, title, text, automation, at}.
-    #[serde(default)]
-    pub suggestions_dismissed: Vec<Value>,
-    /// "Non ora": fingerprint → ms until which it is not proposed.
-    #[serde(default)]
-    pub suggestions_snoozed: Map<String, Value>,
-    /// "Programmi da non osservare" (exe names).
-    #[serde(default)]
-    pub habits_excluded: Vec<String>,
     /// Look for a new version on GitHub at start and once a day. Belongs to the PC.
     #[serde(default = "default_true")]
     pub update_check: bool,
@@ -1041,6 +947,10 @@ pub struct Settings {
     /// notification area, at sign-in, after a restart and from its icon alike.
     #[serde(default)]
     pub launcher_open_at_start: bool,
+    /// The address of easymemory, the group's memory service (easymemory.rs);
+    /// the token is in Gestione credenziali. Empty = not linked.
+    #[serde(default)]
+    pub easymemory_url: String,
     /// Options of the integrations that run as checks (PROBE_INTEGRATIONS).
     #[serde(default)]
     pub integration_config: IntegrationConfig,
@@ -1344,14 +1254,11 @@ impl Default for Settings {
             chat_assistants: Vec::new(),
             opencode_watch: false,
             automations: Vec::new(),
-            habits_enabled: false,
-            suggestions_dismissed: Vec::new(),
-            suggestions_snoozed: Map::new(),
-            habits_excluded: Vec::new(),
             update_check: true,
             start_menu: true,
             launcher: true,
             launcher_open_at_start: false,
+            easymemory_url: String::new(),
             integration_config: IntegrationConfig::default(),
             pending_secrets: Vec::new(),
         }

@@ -8,6 +8,7 @@
 // runs code is "script" (and "quick" on a script): always shown first, its
 // values in a JSON file (Rust), never in the script's text.
 
+import { removedBox, statusText } from "../settings/schede-condivise";
 import { h, clear } from "./dom";
 import { Bridge } from "../core/bridge";
 import { renderMarkdown } from "../core/markdown";
@@ -597,6 +598,74 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
     else body.append(dataView());
   }
 
+  /** «Da sistemare»: a collaborator changed the same fields differently (easymemory_schede.rs). */
+  function clashBox(r: CustomRecord): HTMLElement {
+    const clash = r.clash!;
+    const shownValue = (v: unknown) => (v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v).slice(0, 80) : String(v));
+    const picked: Record<string, unknown> = {};
+    const box = h("div", { class: "custom-clash" },
+      h("b", { text: t("Da sistemare: {who} ha cambiato anche questi campi, in modo diverso", { who: clash.by || t("un collaboratore") }) }));
+    for (const f of clash.fields) {
+      picked[f.field] = f.mine;
+      const mine = h("button", { class: "chip-btn on", text: t("Mia: {v}", { v: shownValue(f.mine) }) }) as HTMLButtonElement;
+      const theirs = h("button", { class: "chip-btn", text: t("Di {who}: {v}", { who: clash.by || t("collaboratore"), v: shownValue(f.theirs) }) }) as HTMLButtonElement;
+      const choose = (which: "mine" | "theirs") => {
+        picked[f.field] = which === "mine" ? f.mine : f.theirs;
+        mine.classList.toggle("on", which === "mine");
+        theirs.classList.toggle("on", which === "theirs");
+      };
+      mine.addEventListener("click", () => choose("mine"));
+      theirs.addEventListener("click", () => choose("theirs"));
+      box.append(h("div", { class: "custom-clash-row" }, h("span", { class: "custom-label", text: f.label }), mine, theirs));
+    }
+    const ok = h("button", { class: "btn primary", text: t("Tieni queste") }) as HTMLButtonElement;
+    ok.addEventListener("click", async () => {
+      try {
+        await Bridge.customResolveClash(c!.id, r.id, picked);
+        Object.assign(d.values, picked);
+        d.note = { text: t("Sistemata: va anche ai collaboratori."), ok: true };
+        d.records = null;
+        paint();
+      } catch (e) {
+        d.note = { text: String(e).replace(/^Error:\s*/, ""), ok: false };
+        paint();
+      }
+    });
+    box.append(h("div", { class: "custom-actions" }, ok, h("span", { class: "hint", text: t("Oppure correggi i campi qui sotto e salva la scheda.") })));
+    return box;
+  }
+
+  /** The versions the group's server keeps of this record: one goes into the form, saved with a click. */
+  function versionsLink(r: CustomRecord): HTMLElement {
+    const list = h("div", { class: "custom-records" });
+    const b = h("button", { class: "link-btn", text: t("Versioni precedenti") });
+    b.addEventListener("click", async () => {
+      if (list.childElementCount) return clear(list);
+      list.append(h("div", { class: "int-empty", text: "…" }));
+      try {
+        const got = await Bridge.customSharedVersions(c!.id, r.id);
+        clear(list);
+        for (const v of got.filter((x) => !x.removed).slice(1)) {
+          const use = h("button", { class: "link-btn", text: t("Usa questa") });
+          use.addEventListener("click", () => {
+            const keep: Record<string, unknown> = {};
+            for (const f of c!.fields) if (f.kind === "file" && d.values[f.id] != null) keep[f.id] = d.values[f.id];
+            d.values = { ...JSON.parse(JSON.stringify(v.values ?? {})), ...keep } as Record<string, unknown>;
+            d.note = { text: t("Versione di {who} delle {at} nel modulo: salva per tenerla.", { who: v.by || "—", at: v.at }), ok: true };
+            paint();
+          });
+          list.append(h("div", { class: "custom-record-row" },
+            h("span", { class: "custom-record-title", style: "flex:1;min-width:0", text: `${v.by || "—"} · ${v.at}` }), use));
+        }
+        if (!list.childElementCount) list.append(h("div", { class: "int-empty", text: t("Nessuna versione precedente.") }));
+      } catch (e) {
+        clear(list);
+        list.append(h("div", { class: "custom-note err", text: String(e).replace(/^Error:\s*/, "") }));
+      }
+    });
+    return h("div", {}, b, list);
+  }
+
   function loadRecords() {
     void Bridge.customRecords(c!.id).then((r) => {
       d.records = r ?? [];
@@ -620,6 +689,7 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       hooks.holdOpen(on);
       if (on) void Bridge.focusWindow(true, el);
     });
+    pageFrames.set(c!.id, frame);
     if (body.firstChild !== frame.el) {
       clear(body);
       body.append(frame.el, pageExtra);
@@ -633,7 +703,7 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       yes.addEventListener("click", () => r.done(true));
       no.addEventListener("click", () => r.done(false));
       pageExtra.append(h("div", { class: "custom-row wide" },
-        h("b", { text: t("La pagina vuole eliminare la scheda «{name}». Eliminarla?", { name: r.title }) }),
+        h("b", { text: c!.shared ? t("La pagina vuole eliminare la scheda «{name}» per tutto il gruppo. Eliminarla?", { name: r.title }) : t("La pagina vuole eliminare la scheda «{name}». Eliminarla?", { name: r.title }) }),
         h("div", { class: "custom-actions" }, yes, no)));
     }
     if (d.ask) {
@@ -657,6 +727,8 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       case "info":
         return {
           id: c!.id, name: c!.name,
+          // Shared with the group: records carry author and editor; `me` is this person.
+          shared: !!c!.shared, me: c!.shared ? ((await Bridge.easymemoryInfo())?.person?.name ?? "") : "",
           fields: c!.fields.map((f) => ({ id: f.id, label: f.label, kind: f.kind, options: f.options })),
           actions: c!.actions.map((a) => ({ label: a.label, kind: a.kind })),
           sources: (c!.sources ?? []).map((s) => ({ id: s.id, label: s.label })),
@@ -713,8 +785,27 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       case "copy":
         await Bridge.customCopy(text("text"));
         return true;
+      // Edoardo, 28 Nov 2026: the page gets the answer (like an artifact asking Claude); «chat» opens the chat as before.
       case "ask":
+        return await Bridge.customPageAsk(c!.id, text("text"), args.context ?? null);
+      case "chat":
         hooks.askChat(text("text"));
+        return true;
+      case "tool":
+        return await Bridge.customPageTool(c!.id, text("name"), args.args ?? {});
+      case "query":
+        return await Bridge.customPageQuery(c!.id, args.opts ?? {});
+      case "integrations":
+        return (await Bridge.customPageIntegrations()) ?? [];
+      case "pickFile":
+        return await Bridge.customPagePick(Array.isArray(args.accept) ? args.accept.map(String) : []);
+      case "saveFile": {
+        const bytes = Array.isArray(args.bytes) ? (args.bytes as number[]) : null;
+        return await Bridge.customPageSave(text("name"), bytes ? null : text("text"), bytes);
+      }
+      // A page made from an artifact keeps its data (artifacts.rs `keep`).
+      case "kv":
+        await Bridge.artifactKeep(c!.id, text("key"), args.value == null ? null : String(args.value));
         return true;
       case "open": {
         const url = text("url");
@@ -814,6 +905,15 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
 
   function formView(): HTMLElement {
     const box = h("div", { class: "custom-form" });
+    const open = d.record ? d.records?.find((x) => x.id === d.record) : undefined;
+    if (open?.clash) box.append(clashBox(open));
+    else if (d.record && !d.records && c!.shared) loadRecords();
+    if (open && c!.shared) box.append(versionsLink(open));
+    // A collaborator's newer version of the integration filled fields this one does not have.
+    const unknown = open ? Object.keys(open.values).filter((k) => !c!.fields.some((f) => f.id === k)) : [];
+    if (unknown.length && c!.shared) {
+      box.append(h("div", { class: "custom-note", text: t("Questa scheda ha {n} campi di una versione più nuova dell'integrazione ({list}): restano salvati; aggiornala da Impostazioni → Condivisione → Catalogo per vederli.", { n: unknown.length, list: unknown.slice(0, 4).join(", ") }) }));
+    }
     const computed: { f: CustomField; out: HTMLElement }[] = [];
     const gauges: { f: CustomField; el: HTMLElement }[] = [];
     const conditional: { f: CustomField; row: HTMLElement }[] = [];
@@ -1328,7 +1428,6 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
           }
           // A script gets the record's data, and the steps wait for it.
           if (q.kind === "script") {
-            void Bridge.habitNoteQuick(q.id);
             return await script(q.name, q.shell, q.script, !!q.confirm, say);
           }
           hooks.runQuick(a.quick);
@@ -1449,11 +1548,19 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
     const draw = () => {
       clear(rows);
       const q = search.value.trim().toLowerCase();
-      const found = [...d.records!].reverse().filter((r) => !q || JSON.stringify(r.values).toLowerCase().includes(q));
+      // «Da sistemare» first: they wait for a choice.
+      const found = [...d.records!].reverse().filter((r) => !q || JSON.stringify(r.values).toLowerCase().includes(q))
+        .sort((a, b) => Number(!!b.clash) - Number(!!a.clash));
       if (!found.length) rows.append(h("div", { class: "int-empty", text: d.records!.length ? t("Nessuna scheda trovata.") : t("Ancora nessuna scheda salvata.") }));
       for (const r of found.slice(0, 100)) {
-        const open = h("button", { class: "custom-record" },
-          h("span", { class: "custom-record-title", text: titleOf(c!, r) }),
+        const who = c!.shared && (r.editor || r.author)
+          ? (r.editor && r.editor !== r.author ? t("{a} · cambiata da {e}", { a: r.author || "—", e: r.editor }) : r.author || r.editor || "")
+          : "";
+        const open = h("button", { class: r.clash ? "custom-record clash" : "custom-record" },
+          h("span", { class: "custom-record-title" },
+            h("span", { text: titleOf(c!, r) }),
+            who ? h("span", { class: "custom-item-sub", text: who }) : null),
+          r.clash ? h("span", { class: "custom-record-clash", text: t("da sistemare") }) : null,
           h("span", { class: "custom-record-when", text: r.updated }));
         open.addEventListener("click", () => {
           d.record = r.id;
@@ -1476,7 +1583,7 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
         del.addEventListener("click", async () => {
           if (!del.classList.contains("confirm")) {
             del.classList.add("confirm");
-            del.textContent = t("Sicuro?");
+            del.textContent = c!.shared ? t("Sicuro? Per tutto il gruppo") : t("Sicuro?");
             return;
           }
           try {
@@ -1497,7 +1604,20 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
     });
     draw();
     const totals = summaryOf(c!, d.records);
-    box.append(h("div", { class: "custom-summary", text: [t("{n} schede", { n: d.records.length }), ...totals].join(" · ") }), search, rows);
+    box.append(h("div", { class: "custom-summary", text: [t("{n} schede", { n: d.records.length }), ...totals].join(" · ") }));
+    if (c!.shared) {
+      // How the sharing is going, and the records deleted for everyone (easymemory_schede.rs).
+      const state = h("span", { class: "custom-item-sub", style: "flex:1;min-width:0" });
+      void Bridge.customSharedStatus(c!.id).then((s) => (state.textContent = statusText(s)));
+      const goneBox = h("div", { class: "custom-records" });
+      const gone = h("button", { class: "link-btn", text: t("Eliminate di recente") });
+      gone.addEventListener("click", () => {
+        if (goneBox.childElementCount) return clear(goneBox);
+        removedBox(c!, goneBox, (r) => titleOf(c!, r));
+      });
+      box.append(h("div", { class: "custom-record-row" }, state, gone), goneBox);
+    }
+    box.append(search, rows);
     return box;
   }
 
@@ -1506,8 +1626,12 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
   return root;
 }
 
-/** A record saved elsewhere (the chat's custom_add_record): the list is read again. */
+/** A record saved elsewhere (the chat's custom_add_record, a collaborator): the list and the page read again. */
 export function forgetRecords(id: string) {
   const d = drafts.get(id);
   if (d) d.records = null;
+  pageFrames.get(id)?.send("records", null);
 }
+
+/** The open pages, to tell them that the records changed. */
+const pageFrames = new Map<string, PageFrame>();
