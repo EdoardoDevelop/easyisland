@@ -95,6 +95,56 @@ export interface EasymemoryPreview {
   /** Lines taken out (1-based): they look like passwords or keys. */
   tolte: number[];
   condivisa: boolean;
+  /** Shared already: lines added since it was last sent (they wait for a look). */
+  nuove?: string[];
+}
+
+/** One entry of the share window (easymemory_condivisa::PlanItem). */
+export interface EasymemoryPlanItem extends EasymemoryPreview {
+  suggerita: boolean;
+  motivo: string;
+  /** Shared with a text written by hand: it does not follow the page. */
+  aMano: boolean;
+}
+
+export interface EasymemoryPlan {
+  principale: EasymemoryPlanItem;
+  collegate: EasymemoryPlanItem[];
+  mancanti: string[];
+}
+
+/** A row of the memory window's «Condivisione» view (easymemory_condivisa::ViewRow). */
+export interface ShareRow {
+  id: string;
+  tipo: "pagina" | "nota";
+  chiave: string;
+  titolo: string;
+  data: string;
+  stato: "mia" | "auto" | "attesa" | "mano" | "gruppo";
+  autore: string;
+  bloccata: boolean;
+  /** The row with the same title on the other side, or "". */
+  anche: string;
+  /** The shared entry's id, "" when not shared. */
+  voce: string;
+  /** Open to the group's changes. */
+  aperta?: boolean;
+}
+
+/** The same page from more people (easymemory_condivisa::Clash). */
+export interface ShareClash {
+  chiave: string;
+  titolo: string;
+  stato: "contenuta" | "diverse";
+  versioni: { id: string; autore: string; testo: string }[];
+  proposta: string;
+  impronta: string;
+}
+
+export interface ShareOverview {
+  collegato: boolean;
+  righe: ShareRow[];
+  suggerimenti: { tipo: "collegate" | "uguali"; testo: string; voci: string[] }[];
 }
 
 export interface EasymemoryShared {
@@ -152,27 +202,6 @@ export interface CatalogItem {
   installazioni?: number;
   installata: number | null;
   mia: boolean;
-}
-
-/** Impostazioni → Integrazioni → Agent Chat (agentchat.rs `Info`). */
-export interface AgentchatInfo {
-  url: boolean;
-  token: boolean;
-  running: boolean;
-  /** The name the server gave this EasyIsland, and the owner's. */
-  name: string;
-  owner: string;
-  error: string | null;
-  /** «@nome stop» was written in the chat. */
-  stopped: boolean;
-  /** Listening on (the island's card turns it off). */
-  listen: boolean;
-  turns: number;
-  perHour: number;
-  last: string;
-  /** Who answers: [name in the chat, engine]. */
-  /** Name in the chat, engine, turns today, ≈ tokens today. */
-  engines: [string, string, number?, number?][];
 }
 
 /** A file that would become a skill (skillimport.rs `Candidate`). */
@@ -689,13 +718,6 @@ export const Bridge = {
       return { error: String(err) };
     }
   },
-  /** Proposals from the habits (habits.rs). */
-  habitsStats: () => call<{ events: number; days: number; since: number | null }>("habits_stats"),
-  habitsSuggestions: () => call<import("./state").HabitSuggestion[]>("habits_suggestions"),
-  habitAnswer: (fp: string, choice: "create" | "snooze" | "dismiss" | "restore") =>
-    callOrThrow<string>("habit_answer", { fp, choice }),
-  habitsClear: () => call<void>("habits_clear"),
-  habitNoteQuick: (id: string) => call<void>("habit_note_quick", { id }),
   /** Impostazioni → Flussi: the last runs and "Prova ora". */
   automationsLog: () => call<{ at: number; name: string; cause: string; ok: boolean; detail: string }[]>("automations_log"),
   flowsRuns: () => call<FlowRunInfo[]>("flows_runs"),
@@ -821,6 +843,21 @@ export const Bridge = {
   customRecords: (id: string) => call<CustomRecord[]>("custom_records", { id }),
   customRecordSave: (id: string, record: string, values: Record<string, unknown>) => callOrThrow<CustomRecord>("custom_record_save", { id, record, values }),
   customRecordDelete: (id: string, record: string) => callOrThrow<void>("custom_record_delete", { id, record }),
+  /** «Schede condivise con il gruppo» (easymemory_schede.rs). */
+  customSetShared: (id: string, on: boolean) => callOrThrow<Custom>("custom_set_shared", { id, on }),
+  /** The records of every integration about something (custom.rs `about`). */
+  customAbout: (query: string) => call<[{ integration: string; name: string; icon: string; record: string; title: string; updated: string; author: string; line: string }[], number]>("custom_about", { query }),
+  /** An integration in its own window, from another window. */
+  customOpenWindow: (id: string) => call<void>("custom_open_window", { id }),
+  customSharedStatus: (id: string) => call<{ shared: boolean; linked: boolean; at: string; error: string; pending: number; clashes: number; records: number }>("custom_shared_status", { id }),
+  /** What the group already has of this integration (before switching sharing on). */
+  customSharedCheck: (id: string) => callOrThrow<{ count: number; people: string[] }>("custom_shared_check", { id }),
+  customSharedRemoved: (id: string) => callOrThrow<{ id: string; values: Record<string, unknown>; by: string; at: string }[]>("custom_shared_removed", { id }),
+  customSharedVersions: (id: string, record: string) => callOrThrow<{ versione: number; values: Record<string, unknown>; by: string; at: string; removed: boolean }[]>("custom_shared_versions", { id, record }),
+  /** A deleted record or an older version put back, for everyone. */
+  customSharedRestore: (id: string, record: string, values: Record<string, unknown>) => callOrThrow<void>("custom_shared_restore", { id, record, values }),
+  /** A record «da sistemare»: the value picked per field. */
+  customResolveClash: (id: string, record: string, picked: Record<string, unknown>) => callOrThrow<void>("custom_resolve_clash", { id, record, picked }),
   customDocument: (name: string, ext: string, text: string, file = "", folder = "") => callOrThrow<{ name: string; path: string }>("custom_document", { name, ext, text, file, folder }),
   /** The page printed in PDF (A4, or the page's @page): into the Vassoio, and into `folder` when given. */
   customPdf: (name: string, html: string, file: string, folder: string) => callOrThrow<{ name: string; path: string }>("custom_pdf", { name, html, file, folder }),
@@ -831,6 +868,14 @@ export const Bridge = {
   customPreviewDone: (req: string, html: string, text: string) => call<void>("custom_preview_done", { req, html, text }),
   customCopy: (text: string) => callOrThrow<void>("custom_copy", { text }),
   /** An integration's call to a service (keys put in by Rust) and a source read now. */
+  customPageAsk: (id: string, question: string, context: unknown) => callOrThrow<string>("custom_page_ask", { id, question, context: context ?? null }),
+  customPageTool: (id: string, name: string, args: unknown) => callOrThrow<string>("custom_page_tool", { id, name, args: args ?? {} }),
+  customPageQuery: (id: string, opts: unknown) => callOrThrow<{ total: number; items: unknown[] }>("custom_page_query", { id, opts: opts ?? {} }),
+  customPageIntegrations: () => call<unknown[]>("custom_page_integrations"),
+  customPagePick: (accept: string[]) => callOrThrow<{ name: string; path: string; size: number; type: string; base64: string } | null>("custom_page_pick", { accept }),
+  customPageSave: (name: string, text: string | null, bytes: number[] | null) => callOrThrow<string | null>("custom_page_save", { name, text, bytes }),
+  customVersionsOf: (id: string) => call<{ stamp: string; size: number; page: number; name: string }[]>("custom_versions", { id }),
+  customRestore: (id: string, stamp: string) => callOrThrow<void>("custom_restore", { id, stamp }),
   customHttp: (id: string, method: string, url: string, headers: Record<string, string>, body: string) =>
     callOrThrow<{ status: number; ok: boolean; data: unknown; file?: string }>("custom_http", { id, method, url, headers, body }),
   /** A file answered by a service kept in `folder` and/or the Vassoio: the path of the copy. */
@@ -880,6 +925,10 @@ export const Bridge = {
   memoryLink: (source = "") => callOrThrow<string>("memory_link", { source }),
   memoryJob: (kind: "inbox" | "check") => callOrThrow<void>("memory_job", { kind }),
   memoryNodeOpen: (id: string) => callOrThrow<void>("memory_node_open", { id }),
+  /** Which of two versions to keep: "questa" (this PC's), "quella" (the other PC's), "unisci". */
+  memoryConflictResolve: (file: string, keep: "questa" | "quella" | "unisci") => callOrThrow<void>("memory_conflict_resolve", { file, keep }),
+  /** The group's entry behind a node «g:…»: [id, author left]. */
+  memoryGroupEntry: (id: string) => call<[string, boolean] | null>("memory_group_entry", { id }),
   memoryWindowOpen: () => call<void>("memory_window_open"),
   memoryInboxAdd: (name: string, data: number[]) => callOrThrow<string>("memory_inbox_add", { name, data }),
   /** «Ricorda questo» (brain.rs `remember`): into da-leggere; `learning`: a task reads it now. */
@@ -1041,7 +1090,6 @@ export const Bridge = {
   telegramLinkCode: () => callOrThrow<string>("telegram_link_code"),
   telegramUnlink: () => callOrThrow<void>("telegram_unlink"),
   telegramRestart: () => call<void>("telegram_restart"),
-  agentchatInfo: () => call<AgentchatInfo>("agentchat_info"),
   easymemoryInfo: () => call<EasymemoryInfo>("easymemory_info"),
   easymemoryCreate: (url: string, code: string, group: string, person: string, pc: string) => callOrThrow<void>("easymemory_create", { url, code, group, person, pc }),
   easymemoryJoin: (url: string, code: string, name: string, pc: string) => callOrThrow<void>("easymemory_join", { url, code, name, pc }),
@@ -1054,12 +1102,30 @@ export const Bridge = {
   easymemoryPanel: () => callOrThrow<void>("easymemory_panel"),
   easymemorySharePreview: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share_preview", { kind, key }),
   easymemoryShare: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share", { kind, key }),
+  easymemorySharePlan: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPlan>("easymemory_share_plan", { kind, key }),
+  easymemoryShareEdited: (kind: "pagina" | "nota", key: string, testo: string | null) => callOrThrow<EasymemoryPreview>("easymemory_share_edited", { kind, key, testo }),
+  openShareWindow: (items: ["pagina" | "nota", string][]) => callOrThrow<void>("open_share_window", { items }),
+  closeShareWindow: () => call<void>("close_share_window"),
+  shareWindowPending: async () => (await call<[string, string][]>("share_window_pending")) ?? [],
+  easymemoryShareOverview: () => callOrThrow<ShareOverview>("easymemory_share_overview"),
+  easymemoryEntryText: (id: string, tipo: "pagina" | "nota", chiave: string) => callOrThrow<{ testo: string; solaLettura: boolean }>("easymemory_entry_text", { id, tipo, chiave }),
+  easymemorySyncNow: () => call<void>("easymemory_sync_now"),
+  /** The author opens or closes a shared page to the group's changes. */
+  easymemorySetOpen: (id: string, open: boolean) => callOrThrow<void>("easymemory_set_open", { id, open }),
+  /** A collaborator's open page saved from the memory window. */
+  easymemoryGroupSave: (row: string, testo: string) => callOrThrow<void>("easymemory_group_save", { row, testo }),
+  /** The last sync round: [when it went well, error after it]. */
+  easymemoryLastRound: () => call<[string, string]>("easymemory_last_round"),
+  easymemoryClashes: () => callOrThrow<ShareClash[]>("easymemory_clashes"),
+  easymemoryClashSave: (chiave: string, testo: string) => callOrThrow<void>("easymemory_clash_save", { chiave, testo }),
+  easymemoryClashApart: (impronta: string) => callOrThrow<void>("easymemory_clash_apart", { impronta }),
+  easymemoryEntrySave: (tipo: "pagina" | "nota", chiave: string, testo: string) => callOrThrow<string>("easymemory_entry_save", { tipo, chiave, testo }),
   easymemoryUnshare: (id: string, force = false) => callOrThrow<void>("easymemory_unshare", { id, force }),
   easymemoryShared: () => call<EasymemoryShared>("easymemory_shared"),
   easymemoryNotes: () => callOrThrow<EasymemoryNote[] | { note?: EasymemoryNote[] }>("easymemory_notes"),
   easymemoryNoteSend: (id: string, text: string) => callOrThrow<void>("easymemory_note_send", { id, text }),
   catalogOwn: () => call<CatalogOwn[]>("easymemory_catalog_own"),
-  catalogPublishPreview: (kind: string, key: string, mcp?: CatalogMcp) => callOrThrow<{ scheda: CatalogCard; sospette: string[] }>("easymemory_catalog_publish_preview", { kind, key, mcp: mcp ?? null }),
+  catalogPublishPreview: (kind: string, key: string, mcp?: CatalogMcp) => callOrThrow<{ scheda: CatalogCard }>("easymemory_catalog_publish_preview", { kind, key, mcp: mcp ?? null }),
   catalogPublish: (kind: string, key: string, note: string, mcp?: CatalogMcp) => callOrThrow<CatalogLocal>("easymemory_catalog_publish", { kind, key, note, mcp: mcp ?? null }),
   catalogWithdraw: (id: string, force = false) => callOrThrow<void>("easymemory_catalog_withdraw", { id, force }),
   catalogList: () => callOrThrow<CatalogItem[]>("easymemory_catalog_list"),
@@ -1067,16 +1133,6 @@ export const Bridge = {
   catalogInstall: (id: string, version: number, keys: Record<string, string>) => callOrThrow<string>("easymemory_catalog_install", { id, version, keys }),
   catalogUninstall: (id: string) => callOrThrow<void>("easymemory_catalog_uninstall", { id }),
   easymemoryNoteDone: (noteId: string, entry: string, text: string, merge: boolean) => callOrThrow<void>("easymemory_note_done", { noteId, entry, text, merge }),
-  agentchatRestart: () => call<void>("agentchat_restart"),
-  agentchatResume: () => call<void>("agentchat_resume"),
-  /** The card's field: a message as the owner (owner token, the name from the settings; agentchat.rs owner_send). */
-  agentchatOwnerSend: (room: string, text: string, thread: number | null, files: string[]) =>
-    callOrThrow<{ id: number }>("agentchat_owner_send", { room, text, thread, files }),
-  /** The Agent Chat card's «Argomenti»: one topic's messages, older ones too (agentchat_map.rs). */
-  agentchatTopicMessages: <T>(id: number) => call<T[]>("agentchat_topic_messages", { id }),
-  /** «In esecuzione»: what this PC's engines are doing (agentchat.rs LiveTurn), then the `agentchat-live` event. */
-  agentchatLive: <T>() => call<T[]>("agentchat_live"),
-  agentchatListen: (on: boolean) => callOrThrow<void>("agentchat_listen", { on }),
   rdmDataSources: () => callOrThrow<{ id: string; name: string; kind: string }[]>("rdm_data_sources"),
   /** "+ Attività" in the Notion card (due: "YYYY-MM-DD" or null). */
   notionAddTask: (title: string, due: string | null) => callOrThrow<void>("notion_add_task", { title, due }),

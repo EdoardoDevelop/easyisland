@@ -364,10 +364,6 @@ export interface Notice {
   url: string;
   /** A new version to install with a click (the update notice). */
   install?: string;
-  /** A proposal from the habits (fingerprint): Crea / Non ora / No, mai. */
-  suggestion?: string;
-  /** Its accept button: "Crea" or "Spegni". */
-  suggestionAccept?: string;
   /** An entry of «Cosa ho fatto» done without a click (permits.rs): Annulla on the card. */
   did?: string;
   /** «Prova» in Impostazioni: shown whatever «Il personaggio si fa vedere per» says. */
@@ -390,20 +386,8 @@ export type Moment =
   | { kind: "ticket"; id: number; title: string; url: string;
       /** From the Zammad card: «Consiglio IA» (its first reply kept as the advice) or a talk about the advice. */
       mode?: "advice" | "talk"; advice?: string }
-  /** Agent Chat (agentchat.rs): an agent wrote to the user, or a limit stopped EasyIsland there. */
-  | { kind: "agentchat"; title: string; text: string; url: string }
   /** A card from Claude Code (`show_card`): waits for a button. */
   | { kind: "card"; id: string; title: string; text: string; level: "ok" | "warn" | "error" | "info"; buttons: string[] };
-
-/** An automation proposed from the user's habits (src-tauri/src/habits.rs). */
-export interface HabitSuggestion {
-  fp: string;
-  title: string;
-  text: string;
-  automation: Partial<Automation> | { disable: string };
-  /** Label of the accept button: "Crea" or "Spegni". */
-  accept: string;
-}
 
 /** The label of the button that brings a session's app back. */
 export function sessionOpenLabel(host: SessionHost | null | undefined): string {
@@ -558,6 +542,10 @@ export interface ChatSessionState {
   streamCut: string;
   /** An answer came while another conversation was on screen. */
   unread: boolean;
+  /** Saved in the memory while the turn runs: they go under its answer. */
+  savedSoon?: MemorySaved[];
+  /** Until when what is saved still belongs to the last answer (the memory after the answer comes later). */
+  savedUntil?: number;
   /** The field's text while another conversation is on screen. */
   draft: string;
   /** Messages written while it answered: each goes at the end of the turn, in order. */
@@ -577,6 +565,13 @@ export function newChatSession(): ChatSessionState {
     session: null, assistant: null, folder: null, effort: null, context: null, logId: null, sending: false, stopping: false, streamed: "", streamCut: "", unread: false,
     draft: "", queue: [], at: Date.now(),
   };
+}
+
+/** A page or a note the chat put in the memory ("memory-saved"). */
+export interface MemorySaved {
+  kind: "pagina" | "nota";
+  key: string;
+  label: string;
 }
 
 export interface ChatMessage {
@@ -605,6 +600,8 @@ export interface ChatMessage {
   meaning?: [string, number][];
   /** The memory lines of an answer from the memory (router.rs), sent back with its vote. */
   memory?: string[];
+  /** What this turn put in the memory, while linked to easymemory: «Condividi» under it (easymemory_condivisa.rs). */
+  saved?: MemorySaved[];
   /** 👍 (1) or 👎 (-1) given to this answer (votes.rs). Never saved. */
   vote?: 1 | -1;
 }
@@ -688,7 +685,6 @@ export const INTEGRATION_AGENTS: AgentTask[] = [
   task("integration_notion", "Notion", "#8C8C8C", "n8n"),
   task("integration_rdm", "RDM", "#E8542A", "n8n"),
   task("integration_remote", t("Accesso remoto"), "#14B8A6", "n8n"),
-  task("integration_agentchat", "Agent Chat", "#8B5CF6", "n8n"),
   task("integration_calcom", "Cal.com", "#C9956A", "n8n"),
   task("integration_stripe", "Stripe", "#0570DE", "n8n"),
   task("integration_system", "PC", "#38BDF8", "n8n"),
@@ -735,7 +731,7 @@ export const TOGGLEABLE_INTEGRATION_IDS = [
   "integration_notion", "integration_calcom", "integration_stripe",
   ...Object.keys(PROBE_INTEGRATIONS),
   "integration_clipboard", "integration_media", "integration_3cx", "integration_rdm", "integration_teams", "integration_recorder",
-  "integration_remote", "integration_telegram", "integration_agentchat",
+  "integration_remote", "integration_telegram",
 ];
 
 /** What an integration poller last reported. */
@@ -1029,14 +1025,6 @@ export interface Settings {
   opencodeWatch?: boolean;
   /** "Quando… allora…" rules, run by src-tauri/src/automations.rs. */
   automations: Automation[];
-  /** Record what happens on the PC to propose automations; off until switched on. */
-  habitsEnabled: boolean;
-  /** Proposals refused with "No, mai" (kept, and can be undone). */
-  suggestionsDismissed: { fp: string; title: string; text: string; at: number }[];
-  /** "Non ora": fingerprint → ms. */
-  suggestionsSnoozed: Record<string, number>;
-  /** "Programmi da non osservare" (exe names). */
-  habitsExcluded: string[];
   /** Look for a new version on GitHub at start and once a day. */
   updateCheck: boolean;
   /** The «EasyIsland» folder of the Start menu with the integrations (startmenu.rs). */
@@ -1129,32 +1117,7 @@ export interface IntegrationConfig {
   telegramVoiceModel?: string;
   /** Telegram «Rispondi a voce»: a voice message is answered aloud too (speech.rs); default on. */
   telegramVoiceReply?: boolean;
-  /** Agent Chat: listening on (default); off from the island's card. */
-  agentchatListen?: boolean;
-  /** Agent Chat: what came while off, at the connection: "answer" (default), "memory" or "off". */
-  agentchatCatchup?: "answer" | "memory" | "off";
-  /** Agent Chat: the lead keeps what is useful in the chat's memory (default on). */
-  agentchatMemory?: boolean;
-  /** Agent Chat: "auto" (default: on their own, delicate things asked in the chat), "read" or "ask". */
-  agentchatTrust?: "auto" | "chat" | "read" | "ask";
-  /** Agent Chat (memshare.rs): this PC's memory goes to the server for the other PCs. */
-  agentchatShareMemory?: boolean;
-  /** Agent Chat (memshare.rs): the agent whose shared memory this PC reads, kept apart ("" = none). */
-  agentchatMemoryFrom?: string;
-  /** The name the owner writes with from the island's card; empty = the owner's on the server. */
-  agentchatOwnerName?: string;
-  /** Agent Chat (agentchat.rs): the rooms followed, comma separated ("*" = all); default "general". */
-  agentchatRooms?: string;
-  /** The engines that answer there, each as «name/engine»; empty = the chat's engine. */
-  agentchatEngines?: string[];
-  /** Their names in the chat (engine id → «lia»), unique in the whole chat. */
-  agentchatNames?: Record<string, string>;
-  /** Turns at most in an hour (20). */
-  agentchatPerHour?: number;
-  /** Messages in a row between agents, without the owner, after which agents are not answered (6). */
-  agentchatChain?: number;
-  /** The first engine writes the synthesis of a consult (default on). */
-  agentchatSynthesis?: boolean;
+
 }
 
 /** A connection of Remote Desktop Manager (settings.rs RdmRef, rdm.rs Entry). */
@@ -1469,8 +1432,8 @@ export interface Theme {
   volumeEmotes: number;
   /** The island's colour behind the character while it is closed; off = the character alone. */
   compactBackground: boolean;
-  /** The look of the island and the settings: "monolith", "titanium", "editorial", "windows" (the default) or "classic". */
-  style: "windows" | "classic" | "monolith" | "titanium" | "editorial";
+  /** The look of the island and the settings: "monolith", "titanium", "editorial", "carta", "windows" (the default) or "classic". */
+  style: "windows" | "classic" | "monolith" | "titanium" | "editorial" | "carta";
   /** Light or dark: "dark" (the default), "light", or "auto" (follows Windows' app mode). */
   scheme: "dark" | "light" | "auto";
   /** What sits in the island: the character, the EasyIsland logo, the user's PNG or the weather (character/figure.ts). */
@@ -1622,10 +1585,6 @@ export const DEFAULT_SETTINGS: Settings = {
   chatAssistants: [],
   opencodeWatch: false,
   automations: [],
-  habitsEnabled: false,
-  suggestionsDismissed: [],
-  suggestionsSnoozed: {},
-  habitsExcluded: [],
   updateCheck: true,
   startMenu: true,
   integrationConfig: {
@@ -2411,5 +2370,12 @@ export interface Custom {
   page?: string;
   /** More hosts its page may call. */
   hosts?: string[];
+  /** Records shared with the easymemory group (easymemory_schede.rs). */
+  shared?: boolean;
 }
-export interface CustomRecord { id: string; created: string; updated: string; values: Record<string, unknown> }
+export interface CustomClash { by: string; fields: { field: string; label: string; mine: unknown; theirs: unknown }[] }
+export interface CustomRecord {
+  id: string; created: string; updated: string; values: Record<string, unknown>;
+  /** Shared records: who made it, who changed it last, fields «da sistemare». */
+  author?: string; editor?: string; clash?: CustomClash;
+}

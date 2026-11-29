@@ -2,6 +2,26 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 27/11 — Integrazioni con una pagina, diagrammi di ogni tipo, menu più corto
+- `page` nelle integrazioni personali (Edoardo: «integrazioni migliori» con HTML e script): HTML con script al posto del modulo, in un iframe con sandbox servito da `eipage` (`custom::page_response`, CSP sua senza rete); passa da EasyIsland con `window.easyisland` (`custom_page_bridge.js` → `serve` in `custom.ts`). `hosts` per altri servizi. `docs/integrazioni.md` → Pagina.
+- Provata nell'app: rete e isola irraggiungibili, `invoke` di Tauri dal frame non eseguito (gli appunti non sono cambiati), schede lette e salvate, avviso, tastiera. Da provare: isola (non Launcher) con la tastiera, `action` con uno script, `remove`.
+- Diagrammi: `REPLY_FORM` elenca tutti i tipi di Mermaid 12.3 con quando usarli (C4 escluso); venn, radar e packet con i colori di `PALETTE`. Scena `diagrammi` con un esempio per tipo.
+- Menu: via «Azioni» e «Agenti» (stanno nella Panoramica; il numero degli agenti al lavoro sulla riga Panoramica). Tema chiaro: `light-css.mjs` non rigira più le regole già scritte per il chiaro (pannelli della chat neri, menu del terminale, ricerca delle Impostazioni…).
+
+### 27/11 — Launcher = la finestra dell'isola
+- Il Launcher non sposta più il contenuto in un'altra finestra. È la finestra dell'isola stessa, costruita all'avvio come finestra di Windows (`island::launcher()`, fissa per tutta l'esecuzione), e il resto dell'isola è spento.
+- Aperta e chiusa sono la finestra mostrata e nascosta (`set_collapsed`). Gli avvisi la mostrano senza tastiera: `popplace::show` con `SW_SHOWNA`, nascosta con `popplace::hide`.
+- Cambio Isola ⇄ Launcher: l'app esce e l'aiutante `--relaunch` aspetta il vecchio processo e i suoi browser WebView2, poi riapre da Esplora file. Partendo mentre il vecchio WebView2 chiudeva, l'app restava appesa.
+- Timer della pagina non rallentati con la finestra nascosta (`BROWSER_ARGS`).
+- Provati dal vivo: apertura, ✕, posto ricordato, avvisi e card senza tastiera, Isola ⇄ Launcher (3 giri). Da provare: Riquadra dal Launcher, permesso + ✕, avvio da Windows, timer dopo più di 5 minuti chiuso.
+
+### 26/11 — Launcher
+- `launcher` nelle impostazioni: l'isola come finestra di Windows (app e tenuta aperta), niente isola chiusa, personaggio, barra né saluto; aperta da `openFromTaskbar`, all'avvio se non da Windows (`--autostart`).
+- Finestre staccate al posto in cui erano chiuse (`popplace.rs`), in primo piano anche da Start; personaggio nel menu del Launcher; chat dello Start in finestra sua.
+- Animazioni nel Launcher: loop dell'isola, apertura, `motion.ts` e viste sui frame della finestra del Launcher (la pagina dell'isola nascosta non ne ha); passaggio Isola ⇄ Launcher dalle Impostazioni (`launcherChanged`); tasti dell'isola anche nel Launcher, finestra aperta da un avviso senza prendere la tastiera, messaggi ed Esc che non la chiudono (`closeOrHome`).
+- Isola nascosta per sempre dopo essere stata attivata: `QUNS_BUSY` con una nostra finestra in primo piano non conta come schermo intero (`taskwin::front_is_ours`). Impostazioni secondo Isola/Launcher (`island-only`, scheda «Finestra», ricerca filtrata).
+- Pannelli della chat di nuovo nel Launcher e nella chat staccata (spenti per errore): la finestra dell'isola con il Launcher è parcheggiata 1×1 e mostrata, non nascosta, così la sua pagina gira; chiudere un pannello non allarga più la cronologia; finestre staccate dentro lo schermo. Provato dal vivo su questo PC (pannelli, sposta, Anteprima, terminale, chat staccata, Isola ⇄ Launcher). Launcher chiuso con un permesso in attesa: non si riapriva più; ora la chiusura vale «Più tardi».
+
 ### 26/11 — Integrazioni nel menu Start
 - `startmenu.rs` + `src/island/start-menu.ts`: un collegamento per integrazione con la sua icona, `--do "integrazione:<id>"` apre la finestra separata (anche alla prima partenza, `BootInfo.launch`); interruttore in Impostazioni → Integrazioni; installer con `startMenuFolder`.
 

@@ -1,5 +1,4 @@
-// The Wi-Fi network this PC is on: automations («on this network») and the
-// habits read it. (It was profiles.rs, with the automatic profile switching,
+// The Wi-Fi network this PC is on: automations («on this network») read it. (It was profiles.rs, with the automatic profile switching,
 // until the profiles went on 26 Nov 2026.)
 
 use std::os::windows::process::CommandExt;

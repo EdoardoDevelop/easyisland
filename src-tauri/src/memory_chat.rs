@@ -50,9 +50,8 @@ pub struct Reply {
 /// notes, files to read, the page being looked at), from the Panoramica.
 pub async fn ask(app: &AppHandle, question: &str, history: &[Turn], facts: &str) -> Reply {
     let question = question.trim();
-    let other = crate::memshare::source(app);
     let q = question.to_string();
-    let hits = tauri::async_runtime::spawn_blocking(move || crate::brain::find_nodes(&q, MAX_NODES, other)).await.unwrap_or_default();
+    let hits = tauri::async_runtime::spawn_blocking(move || crate::brain::find_nodes(&q, MAX_NODES)).await.unwrap_or_default();
     let lines = lines_for(app, question).await;
     let mut nodes: Vec<NodeRef> = hits.iter().map(|h| NodeRef { id: h.id.clone(), title: h.title.clone() }).collect();
     // The pages the lines come from («[[Titolo]] …»).

@@ -29,10 +29,6 @@ pub const KNOWN_KEYS: &[&str] = &[
     "3cx-client-secret",
     // The Telegram bot's token, from BotFather (telegram.rs).
     "telegram-bot-token",
-    // Agent Chat (agentchat.rs): the server's address and this EasyIsland's own token.
-    "agentchat-url",
-    "agentchat-token",
-    "agentchat-owner-token",
     // easymemory (easymemory.rs): this PC's link to the group's memory service.
     "easymemory-token",
     // Devolutions Cloud / Hub (dvc.rs): workspace address, Application Key and Secret.

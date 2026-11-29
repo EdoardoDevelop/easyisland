@@ -242,15 +242,12 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
 }
 
 /// A permission where its turn came from: a chat turn from Telegram asks
-/// there, never on the island; one of Agent Chat as «Permessi in Agent Chat»
-/// says; anything else on the island (`request_decision_id`, under `id`).
+/// there, never on the island; anything else on the island (`request_decision_id`, under `id`).
 /// Also used by claude_cli.rs for the questions and plans of its control channel.
 pub async fn decide_routed(app: &AppHandle, id: &str, payload: Value) -> Option<String> {
     let channel = payload.get("easyisland_channel").and_then(Value::as_str).unwrap_or_default().to_string();
     if channel == "telegram" {
         crate::telegram::request_decision(app, payload).await
-    } else if channel == "agentchat" {
-        crate::agentchat::decide(app, payload).await
     } else {
         request_decision_id(app, id, payload).await
     }

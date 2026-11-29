@@ -120,6 +120,41 @@ html[data-ui="editorial"] {
   --r-ctl: 6px;
 }
 
+/* Carta: the easymemory panel palette (src/style-carta.css), dark and light. */
+html[data-ui="carta"] {
+  --bg: #181715;
+  --stage: #141311;
+  --layer: #1f1e1b;
+  --card: #252320;
+  --card-hover: #2d2b27;
+  --stroke: rgba(250, 249, 245, 0.09);
+  --stroke-strong: rgba(250, 249, 245, 0.18);
+  --ink: #faf9f5;
+  --dim: #cfcac0;
+  --dim-2: #aca89f;
+  --accent: #d9876b;
+  --on-accent: #141413;
+  --r-card: 12px;
+  --r-ctl: 8px;
+}
+
+html[data-ui="carta"][data-scheme="light"] {
+  --bg: #f5f0e8;
+  --stage: #faf9f5;
+  --layer: #fffdf9;
+  --card: #ffffff;
+  --card-hover: #f5f0e8;
+  --control: rgba(20, 20, 19, 0.04);
+  --control-hover: rgba(20, 20, 19, 0.07);
+  --stroke: #e6dfd8;
+  --stroke-strong: #d6ccbf;
+  --ink: #141413;
+  --dim: #3d3d3a;
+  --dim-2: #6c6a64;
+  --accent: #a9583e;
+  --on-accent: #ffffff;
+}
+
 html[data-ui="classic"][data-scheme="light"] {
   --bg: #f4f5f7;
   --stage: #fbfbfc;
@@ -1238,3 +1273,30 @@ svg {
     border-top: 1px solid var(--stroke);
   }
 }
+
+/* Two versions of a file from the sync between the person's PCs (conflicts.ts). */
+.mem-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid #f5a524;
+  border-radius: 6px;
+  background: rgba(245, 165, 36, 0.08);
+}
+
+.mem-warn {
+  color: #f5a524;
+}
+
+/* What the integrations hold about a page (custom.rs `about`) */
+.mem-records { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.mem-records-head { font-weight: 600; font-size: 12px; opacity: .8; margin-bottom: 2px; }
+.mem-record { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px; background: rgba(127, 127, 127, .08); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.mem-record:hover { background: rgba(127, 127, 127, .16); }
+.mem-record-icon { flex: 0 0 auto; width: 18px; text-align: center; }
+.mem-record-text { display: flex; flex-direction: column; min-width: 0; }
+.mem-record-text b, .mem-record-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-record-text small { opacity: .65; font-size: 11px; }
+.mem-records-more { font-size: 11px; opacity: .65; }

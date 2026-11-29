@@ -8,6 +8,7 @@ import { Bridge, onEvent, type EasymemoryInfo, type EasymemoryInvite, type Easym
 import { t } from "../core/i18n";
 import { h, clear } from "../views/dom";
 import { catalogSection } from "./catalogo";
+import { sharedIntegrationsSection } from "./schede-condivise";
 
 const errText = (err: unknown) => String(err).replace(/^Error:\s*/, "");
 
@@ -93,7 +94,7 @@ function linkSection(info: EasymemoryInfo | null, redraw: () => void): HTMLEleme
       h("div", {
         class: "hint", text: creating
           ? t("Il codice d'installazione lo stampa easymemory al primo avvio e si legge nel suo pannello. Chi crea il gruppo ne è il primo membro.")
-          : t("Il codice d'invito te lo dà un collega già nel gruppo (Impostazioni → Condivisione → Invita). Vale una volta, per 48 ore."),
+          : t("Il codice d'invito te lo dà un collaboratore già nel gruppo (Impostazioni → Condivisione → Invita). Vale una volta, per 48 ore."),
       }),
     );
   };
@@ -118,7 +119,7 @@ function linkSection(info: EasymemoryInfo | null, redraw: () => void): HTMLEleme
 
   return h("section", {},
     h("h2", {}, h("span", { text: t("Collega questo PC") })),
-    h("div", { class: "hint", text: t("easymemory è il servizio del gruppo sulla VPS: la memoria personale si sincronizza tra i tuoi PC e quella condivisa la leggono tutti i colleghi. Il gettone di questo PC resta in Gestione credenziali.") }),
+    h("div", { class: "hint", text: t("easymemory è il servizio del gruppo sulla VPS: la memoria personale si sincronizza tra i tuoi PC e quella condivisa la leggono tutti i collaboratori. Il gettone di questo PC resta in Gestione credenziali.") }),
     ...(info?.error ? [h("div", { class: "notice warn", text: info.error })] : []),
     body,
     feedback,
@@ -141,9 +142,24 @@ function statusSection(info: EasymemoryInfo, redraw: () => void): HTMLElement {
       feedback.append(h("div", { class: "notice err", text: errText(err) }));
     }
   });
+  // The last round: memory, shared entries and shared records travel together.
+  const round = h("span", { class: "hint", style: "flex:1" });
+  const paintRound = () => void Bridge.easymemoryLastRound().then((r) => {
+    const [at, err] = r ?? ["", ""];
+    round.textContent = err ? t("Ultima sincronizzazione non riuscita: {e}", { e: err })
+      : at ? t("Ultima sincronizzazione alle {at}.", { at: at.slice(11) || at }) : t("Sincronizzazione in corso…");
+  });
+  paintRound();
+  const now = h("button", { text: t("Sincronizza ora") });
+  now.addEventListener("click", () => {
+    void Bridge.easymemorySyncNow();
+    round.textContent = t("Sincronizzo…");
+    setTimeout(paintRound, 5000);
+  });
   return h("section", {},
     h("h2", {}, h("span", { text: t("easymemory") })),
     h("div", { class: info.connected ? "notice ok" : "notice warn", text: state }),
+    ...(info.connected ? [h("div", { class: "row" }, round, now)] : []),
     h("div", { class: "row" }, h("span", { class: "hint", style: "flex:1", text: info.url }),
       panel,
       confirmed(t("Scollega questo PC"), t("Il gettone viene tolto da questo PC. La memoria sul PC resta."), t("Sì, scollega"),
@@ -176,7 +192,7 @@ function peopleSection(info: EasymemoryInfo, redraw: () => void): HTMLElement {
   }
   return h("section", {},
     h("h2", {}, h("span", { text: t("Persone del gruppo") })),
-    h("div", { class: "hint", text: t("Tutti sono amministratori: ognuno può invitare, scollegare un PC o far uscire un collega. Ogni azione resta nel registro del servizio.") }),
+    h("div", { class: "hint", text: t("Tutti sono amministratori: ognuno può invitare, scollegare un PC o far uscire un collaboratore. Ogni azione resta nel registro del servizio.") }),
     list,
     h("h3", { text: t("I tuoi PC") }),
     pcs,
@@ -188,7 +204,7 @@ function invitesSection(): HTMLElement {
   const feedback = h("div", {});
   const made = h("div", {});
   const pending = h("div", { style: "display:flex;flex-direction:column;gap:6px" });
-  const name = field(t("Nome del collega (facoltativo)"));
+  const name = field(t("Nome del collaboratore (facoltativo)"));
 
   const loadPending = async () => {
     clear(pending);
@@ -205,7 +221,7 @@ function invitesSection(): HTMLElement {
             feedback.append(h("div", { class: "notice err", text: errText(err) }));
           }
         });
-        const who = i.tipo === "pc" ? t("un altro tuo PC") : (i.nome || t("un collega"));
+        const who = i.tipo === "pc" ? t("un altro tuo PC") : (i.nome || t("un collaboratore"));
         pending.append(h("div", { class: "row" },
           h("span", { style: "flex:1", text: t("Per {who}, scade {when}", { who, when: when(i.scade) }) }), cancel));
       }
@@ -223,7 +239,7 @@ function invitesSection(): HTMLElement {
       made.append(h("div", { class: "notice ok" },
         h("div", { text: kind === "pc"
           ? t("Codice per l'altro tuo PC. Valido una volta, fino a {when}:", { when: when(inv.scade) })
-          : t("Codice per il collega. Valido una volta, fino a {when}:", { when: when(inv.scade) }) }),
+          : t("Codice per il collaboratore. Valido una volta, fino a {when}:", { when: when(inv.scade) }) }),
         h("div", { class: "row" }, h("code", { style: "flex:1;user-select:all;word-break:break-all", text: code }), copyButton(code)),
         h("div", { class: "hint", text: t("Mandalo a voce o in un messaggio privato: chi lo ha entra nel gruppo.") })));
       await loadPending();
@@ -231,7 +247,7 @@ function invitesSection(): HTMLElement {
       feedback.append(h("div", { class: "notice err", text: errText(err) }));
     }
   };
-  const person = h("button", { text: t("Invita un collega") });
+  const person = h("button", { text: t("Invita un collaboratore") });
   person.addEventListener("click", () => void make("persona"));
   const pc = h("button", { text: t("Collega un altro mio PC") });
   pc.addEventListener("click", () => void make("pc"));
@@ -271,7 +287,7 @@ function entriesSection(): HTMLElement {
     for (const m of got?.mine ?? []) {
       mine.append(h("div", { class: "row" },
         h("span", { style: "flex:1", text: `${m.tipo === "nota" ? t("Nota") : t("Pagina")} · ${m.titolo}` }),
-        confirmed(t("Smetti di condividere"), t("Sparisce per i colleghi; le versioni vecchie restano sul server finché scadono."), t("Sì, smetti"),
+        confirmed(t("Smetti di condividere"), t("Sparisce per i collaboratori; le versioni vecchie restano sul server finché scadono."), t("Sì, smetti"),
           async () => { await Bridge.easymemoryUnshare(m.id); await load(); }, feedback)));
     }
     if (!mine.childElementCount) mine.append(h("div", { class: "hint", text: t("Ancora niente: nella finestra della memoria scegli una pagina o una nota e premi «Condividi…».") }));
@@ -297,7 +313,7 @@ function entriesSection(): HTMLElement {
           h("span", { class: "hint", text: t("{who} su «{entry}», {when}", { who: n.da?.nome ?? "", entry: entry?.titolo ?? n.voce, when: when(n.creata) }) })),
         ...(entry ? [merge] : []), drop));
     }
-    if (!notes.childElementCount) notes.append(h("div", { class: "hint", text: t("Nessuna nota dai colleghi.") }));
+    if (!notes.childElementCount) notes.append(h("div", { class: "hint", text: t("Nessuna nota dai collaboratori.") }));
     for (const e of got?.others ?? []) {
       const write = h("button", { text: t("Lascia una nota") });
       const box = h("div", {});
@@ -327,17 +343,17 @@ function entriesSection(): HTMLElement {
             async () => { await Bridge.easymemoryUnshare(e.id, true); await load(); }, feedback)),
         box));
     }
-    if (!others.childElementCount) others.append(h("div", { class: "hint", text: t("I colleghi non hanno ancora condiviso niente.") }));
+    if (!others.childElementCount) others.append(h("div", { class: "hint", text: t("I collaboratori non hanno ancora condiviso niente.") }));
   };
   void load();
   void onEvent("easymemory-note", () => { if (notes.isConnected) void load(); });
 
   return h("section", {},
     h("h2", {}, h("span", { text: t("Memoria condivisa") })),
-    h("div", { class: "hint", text: t("Si condivide voce per voce dalla finestra della memoria. Le voci restano collegate: quando la pagina cambia qui, si aggiornano da sole. Quelle dei colleghi stanno in una copia a parte, in sola lettura, e la chat le cerca dopo la tua memoria.") }),
+    h("div", { class: "hint", text: t("Si condivide voce per voce dalla finestra della memoria. Le voci restano collegate: quando la pagina cambia qui, si aggiornano da sole. Quelle dei collaboratori stanno in una copia a parte, in sola lettura, e la chat le cerca dopo la tua memoria.") }),
     h("h3", { text: t("Cosa condividi") }), mine,
-    h("h3", { text: t("Note dei colleghi sulle tue voci") }), notes,
-    h("h3", { text: t("Dai colleghi") }), others,
+    h("h3", { text: t("Note dei collaboratori sulle tue voci") }), notes,
+    h("h3", { text: t("Dai collaboratori") }), others,
     feedback,
   );
 }
@@ -362,7 +378,7 @@ export function shareSections(): HTMLElement[] {
       host.append(linkSection(info, () => void draw()));
       return;
     }
-    host.append(statusSection(info, () => void draw()), entriesSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
+    host.append(statusSection(info, () => void draw()), entriesSection(), sharedIntegrationsSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
   };
   if (!listening) {
     listening = true;

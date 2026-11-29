@@ -25,4 +25,4 @@ Automazioni e compiti sono un solo sistema a nodi con editor visivo (deciso il 2
 - Elenco a sinistra con «+ Nuovo flusso»; disegno dall'alto con scheda **Quando**, «+» fra i passi e «Fine»; barra dei blocchi da trascinare o cliccare; pannello a destra con moduli e dati disponibili come pastiglie. Rami e salti scritti dentro la scheda, non fili.
 - Flusso vuoto: «Descrivilo a parole» (`flow_ask_chat`) e tre modelli pronti. «Prova» e «Prova da qui» (`flow_try_from`, `flows::try_from`, con i dati dell'ultima esecuzione); esecuzioni a destra, schede verdi/rosse.
 - Salvataggio automatico di un flusso alla volta (`flow_save`, `flow_delete`; niente sovrascritture fra finestre), «Da completare: …» da `catalog::missing`.
-- Impostazioni → Flussi (id pagina `compiti`): solo elenco (acceso/spento, Modifica), proposte dalle abitudini, compiti. Guida: 16-automazioni, 14-compiti.
+- Impostazioni → Flussi (id pagina `compiti`): solo elenco (acceso/spento, Modifica) e compiti. Guida: 16-automazioni, 14-compiti.

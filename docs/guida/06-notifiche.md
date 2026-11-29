@@ -26,6 +26,6 @@ Cosa fa: **nasconde il personaggio e silenzia i suoni**, oppure solo silenzio. L
 
 ## Backup e trasferimento
 **Impostazioni → Backup**:
-- **Esporta…** salva in un file JSON nella cartella Documenti tutte le impostazioni, la memoria della chat, le abilità, i compiti, le integrazioni personali, la cronologia delle chat e le abitudini.
+- **Esporta…** salva in un file JSON nella cartella Documenti tutte le impostazioni, la memoria della chat, le abilità, i compiti, le integrazioni personali, e la cronologia delle chat.
 - **Importa…** li carica su un altro PC. Quello che c'era non si cancella: ogni cartella viene messa da parte (`… .prima-del-ripristino-<data>`), poi EasyIsland si riavvia.
 - Le chiavi non sono mai nel file: vanno reinserite. La mappa di Notion e le ricette, cifrate per questo PC, si rifanno da sole.

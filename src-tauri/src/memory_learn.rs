@@ -56,7 +56,7 @@ pub fn after(app: &AppHandle, question: &str, answer: &str) {
         return;
     }
     let Some((engine, model)) = engine(app) else { return };
-    let answer = crate::agentchat::clean_reply(answer).unwrap_or_default();
+    let answer = crate::consult::clean_reply(answer).unwrap_or_default();
     if answer.chars().count() < 40 {
         return;
     }
@@ -83,14 +83,17 @@ pub fn after(app: &AppHandle, question: &str, answer: &str) {
         for item in items_of(&text) {
             match item {
                 Item::Rule(r) => {
-                    if crate::memory::note(&format!("regola: {r}")).is_ok_and(|m| m == crate::i18n::t("Salvato in memoria.")) {
+                    let said = crate::memory::note(&format!("regola: {r}"));
+                    if said.as_ref().is_ok_and(|m| *m == crate::i18n::t("Salvato in memoria.")) {
                         kept += 1;
+                        crate::easymemory_condivisa::saved_note(&app, &said);
                     }
                 }
                 Item::Fact(page, fact) => {
                     let day: String = crate::memory::stamp().chars().take(10).collect();
                     if crate::brain::add_line(&page, &format!("- {day}: {fact}")).unwrap_or(false) {
                         kept += 1;
+                        crate::easymemory_condivisa::saved(&app, "pagina", &page, &page);
                     }
                 }
                 Item::Gone(n) => {

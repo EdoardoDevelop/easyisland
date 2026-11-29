@@ -132,6 +132,10 @@ pub struct Local {
     /// For an MCP server published from here: its description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp: Option<McpDesc>,
+    /// A Claude Code skill published from here: the hash of its files as they
+    /// went up, so a change goes up again by itself (`republish_changed`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub impronta: String,
 }
 
 fn local_file() -> PathBuf {
@@ -176,38 +180,6 @@ fn host_of(url: &str) -> Option<String> {
     (!host.is_empty() && !host.contains("{{")).then_some(host)
 }
 
-/// A line with something that looks like a key's value (not its name): a
-/// known key prefix, or a secret word followed by a long mixed token.
-pub(crate) fn secret_value(line: &str) -> bool {
-    const PREFIXES: &[&str] = &["sk-", "sk_live_", "ghp_", "github_pat_", "xoxb-", "xoxp-", "akia", "eyj", "glpat-", "-----begin"];
-    let low = line.to_lowercase();
-    let tokens: Vec<&str> = line.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '=' | ':' | ',' | '`')).filter(|w| !w.is_empty()).collect();
-    if tokens.iter().any(|w| {
-        let l = w.to_lowercase();
-        PREFIXES.iter().any(|p| l.starts_with(p) && w.len() >= 16)
-    }) {
-        return true;
-    }
-    if !crate::quick_answer::secret_like(line) || low.contains("{{secret:") {
-        return false;
-    }
-    tokens.iter().any(|w| w.len() >= 12 && !w.contains("{{") && w.chars().any(|c| c.is_ascii_digit()) && w.chars().any(|c| c.is_ascii_alphabetic()) && !w.contains('/'))
-}
-
-/// (file, line) of every suspect line of the text files.
-fn suspects(files: &[(String, Vec<u8>)]) -> Vec<(String, usize)> {
-    let mut out = Vec::new();
-    for (name, bytes) in files {
-        let Ok(text) = std::str::from_utf8(bytes) else { continue };
-        for (i, line) in text.lines().enumerate() {
-            if secret_value(line) {
-                out.push((name.clone(), i + 1));
-            }
-        }
-    }
-    out
-}
-
 /// Files of an integration's own folder (pictures, templates), not its records.
 fn folder_files(dir: &Path, rel: &str, out: &mut Vec<(String, Vec<u8>)>, depth: usize) -> Result<(), String> {
     let Ok(list) = std::fs::read_dir(dir) else { return Ok(()) };
@@ -228,6 +200,84 @@ fn folder_files(dir: &Path, rel: &str, out: &mut Vec<(String, Vec<u8>)>, depth: 
         out.push((format!("risorse/{r}"), bytes));
     }
     Ok(())
+}
+
+// ── Claude Code's skills (~/.claude/skills/<cartella>/SKILL.md) ─────────────
+
+/// Where Claude Code keeps the user's skills (CLAUDE_CONFIG_DIR when set).
+fn cc_skills_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(".claude")))?;
+    Some(base.join("skills"))
+}
+
+/// A folder name usable as a skill's own: letters, digits, «-», «_», «.».
+fn valid_folder(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 80 && !name.starts_with('.') && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+/// The skills of Claude Code on this PC: (folder, name, description).
+fn cc_skills() -> Vec<(String, String, String)> {
+    let Some(dir) = cc_skills_dir() else { return Vec::new() };
+    let Ok(list) = std::fs::read_dir(&dir) else { return Vec::new() };
+    let mut out = Vec::new();
+    for e in list.flatten() {
+        let folder = e.file_name().to_string_lossy().to_string();
+        let Ok(text) = std::fs::read_to_string(e.path().join("SKILL.md")) else { continue };
+        if !valid_folder(&folder) {
+            continue;
+        }
+        let (head, _) = crate::skillimport::front_matter(&text);
+        let name = head.get("name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| folder.clone());
+        out.push((folder, name, head.get("description").cloned().unwrap_or_default()));
+    }
+    out.sort();
+    out
+}
+
+/// Every file of a skill's folder, by its path inside it (never `.git` or
+/// `node_modules`, at most four levels).
+fn skill_files(dir: &Path, rel: &str, out: &mut Vec<(String, Vec<u8>)>, depth: usize) -> Result<(), String> {
+    let Ok(list) = std::fs::read_dir(dir) else { return Ok(()) };
+    let mut list: Vec<_> = list.flatten().collect();
+    list.sort_by_key(|e| e.file_name());
+    for e in list {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name == "node_modules" || name == "__pycache__" {
+            continue;
+        }
+        let path = e.path();
+        let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+        if path.is_dir() {
+            if depth < 4 {
+                skill_files(&path, &r, out, depth + 1)?;
+            }
+            continue;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        if bytes.len() > MAX_FILE {
+            return Err(tf("«{file}» è troppo grande per il catalogo (massimo 5 MB).", &[("file", &r)]));
+        }
+        out.push((r, bytes));
+    }
+    Ok(())
+}
+
+/// The files that run: scripts a skill may have Claude Code start.
+fn is_script(name: &str) -> bool {
+    let ext = name.rsplit('.').next().unwrap_or_default().to_lowercase();
+    ["ps1", "psm1", "psd1", "sh", "bash", "py", "js", "mjs", "cjs", "ts", "bat", "cmd", "vbs", "rb", "pl"].contains(&ext.as_str())
+}
+
+/// One hash for all of an item's files (name and content).
+fn fingerprint(files: &[(String, Vec<u8>)]) -> String {
+    let mut all = Vec::new();
+    for (n, b) in files {
+        all.extend_from_slice(n.as_bytes());
+        all.push(0);
+        all.extend_from_slice(hash(b).as_bytes());
+        all.push(0);
+    }
+    hash(&all)
 }
 
 /// The card and the files of one of this PC's items.
@@ -285,6 +335,15 @@ fn build(kind: &str, key: &str, mcp: Option<&McpDesc>) -> Result<(Scheda, Vec<(S
             s.cartelle = vec![t("configurazione di Claude Code (~/.claude.json)").into()];
             files.push(("server.json".into(), serde_json::to_vec_pretty(d).map_err(|e| e.to_string())?));
         }
+        "skill" => {
+            let (folder, name, description) = cc_skills().into_iter().find(|(f, _, _)| f == key).ok_or_else(|| t("Skill non trovata in ~/.claude/skills."))?;
+            let dir = cc_skills_dir().ok_or_else(|| t("Skill non trovata in ~/.claude/skills."))?.join(&folder);
+            skill_files(&dir, "", &mut files, 0)?;
+            s.nome = name;
+            s.descrizione = description;
+            s.esegue.script = files.iter().map(|(n, _)| n.clone()).filter(|n| is_script(n)).collect();
+            s.cartelle = vec![format!("~/.claude/skills/{folder}")];
+        }
         _ => return Err("tipo".into()),
     }
     let total: usize = files.iter().map(|(_, b)| b.len()).sum();
@@ -328,6 +387,11 @@ pub fn own() -> Vec<Own> {
             out.push(Own { pubblicata: find("ricetta", &p.id), tipo: "ricetta".into(), locale: p.id, nome: p.name, descrizione: p.site });
         }
     }
+    for (folder, name, description) in cc_skills() {
+        if !installed("skill", &folder) {
+            out.push(Own { pubblicata: find("skill", &folder), tipo: "skill".into(), locale: folder, nome: name, descrizione: description });
+        }
+    }
     for l in published.iter().filter(|l| l.mio && l.tipo == "mcp") {
         let d = l.mcp.clone().unwrap_or_default();
         out.push(Own { tipo: "mcp".into(), locale: l.locale.clone(), nome: d.nome, descrizione: d.descrizione, pubblicata: Some(l.clone()) });
@@ -335,19 +399,17 @@ pub fn own() -> Vec<Own> {
     out
 }
 
-/// What would be published, and the lines that stop it.
+/// What would be published. No check for keys in the files: Edoardo, 28 Nov
+/// 2026 (it stopped skills with Word templates inside).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishPreview {
     pub scheda: Scheda,
-    /// «file:line» of the lines that look like keys or passwords.
-    pub sospette: Vec<String>,
 }
 
 pub fn publish_preview(kind: &str, key: &str, mcp: Option<McpDesc>) -> Result<PublishPreview, String> {
-    let (scheda, files) = build(kind, key, mcp.as_ref())?;
-    let sospette = suspects(&files).into_iter().map(|(f, n)| format!("{f}:{n}")).collect();
-    Ok(PublishPreview { scheda, sospette })
+    let (scheda, _) = build(kind, key, mcp.as_ref())?;
+    Ok(PublishPreview { scheda })
 }
 
 fn refused(e: &ApiError) -> String {
@@ -372,9 +434,7 @@ pub async fn publish(kind: &str, key: &str, mcp: Option<McpDesc>, note: &str) ->
 async fn publish_on(srv: &Server, kind: &str, key: &str, mcp: Option<McpDesc>, note: &str) -> Result<Local, String> {
     let srv = srv.clone();
     let (mut scheda, files) = build(kind, key, mcp.as_ref())?;
-    if !suspects(&files).is_empty() {
-        return Err(t("Ci sono righe che sembrano chiavi o password: toglile prima di pubblicare.").into());
-    }
+    let impronta = if kind == "skill" || kind == "integrazione" { fingerprint(&files) } else { String::new() };
     scheda.note_versione = note.trim().into();
     let mut parts: Vec<(String, Option<String>, Vec<u8>)> = vec![("scheda".into(), None, serde_json::to_vec(&scheda).map_err(|e| e.to_string())?)];
     for (name, bytes) in files {
@@ -384,7 +444,7 @@ async fn publish_on(srv: &Server, kind: &str, key: &str, mcp: Option<McpDesc>, n
     let v = easymemory::call_multipart(&srv, reqwest::Method::PUT, &format!("/catalogo/{}", easymemory::query(&scheda.id)), &parts).await.map_err(|e| if e.status == 422 { refused(&e) } else { e.text })?;
     let versione = v.get("versione").and_then(Value::as_i64).unwrap_or(1);
     let local = if kind == "mcp" { scheda.nome.clone() } else { key.to_string() };
-    let entry = Local { id: scheda.id.clone(), tipo: kind.into(), locale: local, versione, mio: true, server: srv.url.clone(), mcp };
+    let entry = Local { id: scheda.id.clone(), tipo: kind.into(), locale: local, versione, mio: true, server: srv.url.clone(), mcp, impronta };
     remember(&srv, entry.clone());
     log::line(format!("easymemory: pubblicata nel catalogo {} v{versione}", scheda.id));
     Ok(entry)
@@ -436,6 +496,41 @@ pub async fn list() -> Result<Vec<Item>, String> {
         .collect())
 }
 
+/// A collaborator published something new, or a new version of something
+/// installed here: a notice on the island, once per version. The first time
+/// on a PC only remembers what is there.
+pub(crate) async fn announce() {
+    let Ok(items) = list().await else { return };
+    let file = crate::settings::local_dir().join("easymemory").join("catalogo-visti.json");
+    let first = !file.exists();
+    let mut seen: BTreeMap<String, i64> = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut said = Vec::new();
+    for it in items.iter().filter(|i| !i.mia) {
+        let id = it.voce.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        let versione = it.voce.get("versione").and_then(Value::as_i64).unwrap_or(1);
+        let name = it.voce.get("nome").and_then(Value::as_str).unwrap_or_default();
+        let who = it.voce.get("autore").and_then(|a| a.get("nome")).and_then(Value::as_str).unwrap_or_default();
+        let was = seen.get(&id).copied();
+        if !first && was.is_none_or(|v| v < versione) {
+            match it.installata {
+                Some(v) if v < versione => said.push(tf("Nuova versione di «{name}» nel catalogo, da {who}: aggiornala da Impostazioni → Condivisione.", &[("name", &name), ("who", &who)])),
+                None if was.is_none() => said.push(tf("{who} ha pubblicato «{name}» nel catalogo del gruppo.", &[("name", &name), ("who", &who)])),
+                _ => {}
+            }
+        }
+        seen.insert(id, versione);
+    }
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = crate::settings::write_atomic(&file, &serde_json::to_vec(&seen).unwrap_or_default());
+    if let Some(app) = easymemory::app() {
+        for text in said.into_iter().take(3) {
+            crate::automations::notice(app, &t("Catalogo"), &text, "info");
+        }
+    }
+}
+
 /// What installing (or updating) would do.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -451,6 +546,7 @@ pub struct InstallPreview {
 fn local_name(s: &Scheda) -> String {
     match s.tipo.as_str() {
         "mcp" => s.nome.clone(),
+        "skill" => s.cartelle.first().and_then(|c| c.rsplit('/').next()).unwrap_or_default().to_string(),
         _ => s.file.first().map(|f| f.nome.trim_end_matches(".md").trim_end_matches(".json").to_string()).unwrap_or_default(),
     }
 }
@@ -465,6 +561,7 @@ fn clash(s: &Scheda, installed: bool) -> Option<String> {
         "integrazione" => crate::custom::list().iter().any(|x| x.id == name),
         "ricetta" => crate::portals::list().iter().any(|x| x.id == name),
         "mcp" => crate::claude_cli::configured_mcp_servers().iter().any(|x| *x == name),
+        "skill" => cc_skills_dir().is_some_and(|d| d.join(&name).exists()),
         _ => false,
     };
     taken.then(|| tf("Su questo PC c'è già «{name}»: installando la sostituisci.", &[("name", &name)]))
@@ -575,12 +672,91 @@ async fn install_on(app: Option<&AppHandle>, srv: &Server, id: &str, version: i6
             install_mcp(&d, &env).await?;
             d.nome
         }
+        "skill" => {
+            let folder = local_name(&s);
+            if !valid_folder(&folder) || !files.contains_key("SKILL.md") {
+                return Err(t("Skill non valida: manca SKILL.md o il nome della cartella.").into());
+            }
+            install_skill(&folder, &files)?;
+            folder
+        }
         _ => return Err(t("Tipo di voce sconosciuto.").into()),
     };
     let _ = easymemory::call(&srv, reqwest::Method::POST, &format!("/catalogo/{}/installato", easymemory::query(id)), Some(&json!({ "versione": s.versione })), 20).await;
-    remember(&srv, Local { id: s.id.clone(), tipo: s.tipo.clone(), locale, versione: s.versione, mio: false, server: srv.url.clone(), mcp: None });
+    remember(&srv, Local { id: s.id.clone(), tipo: s.tipo.clone(), locale, versione: s.versione, mio: false, server: srv.url.clone(), mcp: None, impronta: String::new() });
     log::line(format!("easymemory: installata dal catalogo {} v{}", s.id, s.versione));
     Ok(tf("Installata «{name}», versione {v}.", &[("name", &s.nome), ("v", &s.versione)]))
+}
+
+/// A skill's folder written whole: the files into a new folder beside it, then
+/// swapped in. What was there goes first to a dated copy outside the skills
+/// folder (Claude Code would load a copy left inside as a skill of its own).
+fn install_skill(folder: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<(), String> {
+    let root = cc_skills_dir().ok_or_else(|| t("Cartella delle skill di Claude Code non trovata."))?;
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let target = root.join(folder);
+    let fresh = root.join(format!(".{folder}.nuova"));
+    let _ = std::fs::remove_dir_all(&fresh);
+    for (name, bytes) in files {
+        let path = inside(&fresh, name).ok_or_else(|| tf("Nome di file non valido: {file}", &[("file", &name)]))?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    }
+    if target.exists() {
+        let copy = crate::settings::local_dir().join("easymemory").join("copie-skill").join(format!("{folder}-{}", crate::hooks::stamp()));
+        if let Some(dir) = copy.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        if std::fs::rename(&target, &copy).is_err() {
+            copy_dir(&target, &copy).map_err(|e| tf("Copia di sicurezza non riuscita: {e}", &[("e", &e)]))?;
+            std::fs::remove_dir_all(&target).map_err(|e| e.to_string())?;
+        }
+    }
+    std::fs::rename(&fresh, &target).map_err(|e| e.to_string())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    for e in std::fs::read_dir(from).map_err(|e| e.to_string())?.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            copy_dir(&p, &to.join(e.file_name()))?;
+        } else {
+            std::fs::copy(&p, to.join(e.file_name())).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// The skills published from here that changed since: a new version, by
+/// itself (Edoardo, 27 Nov 2026). The same for an integration of mine whose
+/// records are shared (28 Nov 2026): the collaborators work on the same
+/// records, so its fields should not stay behind; they still update by hand
+/// (the island tells them, `announce`), and their saves keep the fields their
+/// version does not have yet (custom.rs save_record).
+pub(crate) async fn republish_changed(srv: &Server) {
+    for l in load(srv).into_iter().filter(|l| l.mio && (l.tipo == "skill" || l.tipo == "integrazione")) {
+        if l.tipo == "integrazione" && !crate::custom::get(&l.locale).is_some_and(|c| c.shared && c.id == l.locale) {
+            continue;
+        }
+        let Ok((_, files)) = build(&l.tipo, &l.locale, None) else { continue };
+        let now = fingerprint(&files);
+        if now == l.impronta {
+            continue;
+        }
+        if l.impronta.is_empty() {
+            // Published before fingerprints were kept: from now on.
+            remember(srv, Local { impronta: now, ..l });
+            continue;
+        }
+        let note = if l.tipo == "skill" { t("Aggiornata da sola: la skill è cambiata su questo PC.") } else { t("Aggiornata da sola: l'integrazione condivisa è cambiata sul PC dell'autore.") };
+        match publish_on(srv, &l.tipo, &l.locale, None, note).await {
+            Ok(e) => log::line(format!("easymemory: {} ripubblicata, v{}", e.id, e.versione)),
+            Err(e) => log::line(format!("easymemory: {} non ripubblicata: {e}", l.locale)),
+        }
+    }
 }
 
 /// `claude mcp add` after a dated copy of ~/.claude.json, like mcp_setup.rs.
@@ -618,6 +794,11 @@ pub async fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
             let _ = std::fs::remove_file(crate::skills::dir().join(format!("{}.md", l.locale)));
         }
         "integrazione" => crate::custom::delete(app, &l.locale)?,
+        "skill" if valid_folder(&l.locale) => {
+            if let Some(dir) = cc_skills_dir().map(|d| d.join(&l.locale)).filter(|d| d.exists()) {
+                std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+            }
+        }
         "ricetta" => crate::portals::delete(&l.locale)?,
         "mcp" => {
             if let Some(p) = crate::mcp_setup::config_path().filter(|p| p.exists()) {
@@ -636,7 +817,7 @@ pub async fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{host_of, inside, secret_value};
+    use super::{host_of, inside};
     use std::path::Path;
 
     #[test]
@@ -644,15 +825,6 @@ mod tests {
         assert_eq!(host_of("https://api.example.it/v1/x?y=1").as_deref(), Some("api.example.it"));
         assert_eq!(host_of("https://{{secret:host}}/x"), None);
         assert_eq!(host_of("ftp://x"), None);
-    }
-
-    #[test]
-    fn key_values_not_key_names() {
-        assert!(!secret_value(r#"  "secrets": ["api_token", "password"],"#));
-        assert!(!secret_value(r#"  "Authorization": "Bearer {{secret:token}}""#));
-        assert!(!secret_value("Chiedi la password al cliente."));
-        assert!(secret_value("token: a8f3k2m9x7q1w5e4r6t0"));
-        assert!(secret_value(r#"const key = "sk-ant-api03-abcdefghijklmnop";"#));
     }
 
     #[test]
@@ -686,16 +858,12 @@ mod tests {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let run = std::process::id();
 
-        // A: a skill, and one with a key in it that must not go.
+        // A: a skill.
         pc(&temp.join("a"));
         rt.block_on(crate::easymemory::hello(&a)).map_err(|e| e.text).unwrap();
         let skill = crate::skills::Skill { name: format!("Resoconto prova {run}"), description: "quando serve un resoconto".into(), body: "1. Leggi i ticket.
 2. Scrivi il riassunto.".into(), ..Default::default() };
         let saved = crate::skills::save(&skill, "").unwrap();
-        let leaky = crate::skills::Skill { name: format!("Con chiave {run}"), description: "x".into(), body: "token: a8f3k2m9x7q1w5e4r6t0".into(), ..Default::default() };
-        let leaky = crate::skills::save(&leaky, "").unwrap();
-        assert!(!super::publish_preview("abilita", &leaky.id, None).unwrap().sospette.is_empty());
-        assert!(rt.block_on(super::publish_on(&a, "abilita", &leaky.id, None, "")).is_err());
         let published = rt.block_on(super::publish_on(&a, "abilita", &saved.id, None, "prima")).unwrap();
 
         // C: the card says what it is; installing writes the skill.

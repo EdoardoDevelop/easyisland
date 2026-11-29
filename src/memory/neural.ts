@@ -1,6 +1,6 @@
 // Rete neurale viva: the memory as neurons, gathered in lobes by group, with
 // their links as curved axons. When the memory is read or written — from the
-// chat, from Agent Chat, from another PC (memory-activity, main.ts) — pulses
+// chat, or a change synced from another PC of the person (memory-activity, main.ts) — pulses
 // of light leave the centre for the neurons touched and run on to their
 // neighbours: the memory «thinking». At rest nothing moves and no frame is
 // drawn; a click sends a pulse from the picked neuron too.

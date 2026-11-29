@@ -270,7 +270,7 @@ fn clean_description(text: &str) -> String {
 /// A YAML-like header between `---` lines → its top-level fields, and the rest.
 /// Enough YAML for agents' files: `key: value`, quoted values, `|` and `>` blocks,
 /// lists under a key (joined with commas).
-fn front_matter(text: &str) -> (HashMap<String, String>, &str) {
+pub(crate) fn front_matter(text: &str) -> (HashMap<String, String>, &str) {
     let mut fields = HashMap::new();
     let text = text.trim_start_matches('\u{feff}');
     let Some(rest) = text.strip_prefix("---") else { return (fields, text) };

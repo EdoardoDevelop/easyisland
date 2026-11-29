@@ -158,13 +158,11 @@ Nel browser la fascia non si disegna: la disegna la finestra del personaggio sol
 | `dailyAi` | `""`, `memory`, `chat` o id di un motore | `""` |
 | `dailyTelegram` | `true`/`false` | `false` |
 
-### Integrazioni e abitudini
+### Integrazioni
 
 | Chiave | Valori | Di serie |
 |---|---|---|
 | `activeIntegrations` | elenco di id (`integration_media`, `integration_weather`, `integration_claude_usage`…; vedi `src/integrations/`) | `integration_resend,integration_n8n,integration_vercel,integration_github` |
-| `habitsEnabled` | `true`/`false` | `false` |
-| `habitsExcluded` | elenco di eseguibili | vuoto |
 
 ### Scorciatoie
 
@@ -227,7 +225,6 @@ Queste chiavi contengono oggetti, o elenchi di oggetti, oppure non hanno un valo
 | `actions` | le azioni rapide | — |
 | `finished` | la card «ha finito» con «Continua» | va bene con `islandHeight=440` |
 | `rewrite` | la card di «Sostituisci» | `loading`, `changed`, `plain`, `lost` |
-| `suggestion` | una proposta dalle abitudini | — |
 | `drop` | il rilascio di un file | — |
 | `diff` | le modifiche di Claude Code, dal gestore vero degli hook | — |
 | `agents` | Codex e Gemini CLI come li manda il relay | — |

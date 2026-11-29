@@ -1,13 +1,15 @@
 /* Studio themes for the island:
    - html[data-ui="monolith"]  — Monolite
    - html[data-ui="titanium"]  — Anodized Hardware (recessed panels, tactile keycaps, tabular telemetry)
-   - html[data-ui="editorial"] — Vetro (executive studio layout) */
+   - html[data-ui="editorial"] — Vetro (executive studio layout)
+   The shared foundation also serves html[data-ui="carta"] (style-carta.css). */
 
 /* ── Shared Studio Foundation (no toy-like mascot box, surgical typography) ── */
 
 html[data-ui="monolith"],
 html[data-ui="titanium"],
-html[data-ui="editorial"] {
+html[data-ui="editorial"],
+html[data-ui="carta"] {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.012em;
 }
@@ -16,14 +18,16 @@ html[data-ui="editorial"] {
    the 18px optical character core sits at (25, 25) inside the left slot. */
 html[data-ui="monolith"] #header,
 html[data-ui="titanium"] #header,
-html[data-ui="editorial"] #header {
+html[data-ui="editorial"] #header,
+html[data-ui="carta"] #header {
   border-bottom: 1px solid var(--hairline);
   padding-bottom: 4px;
 }
 
 html[data-ui="monolith"] #header .say,
 html[data-ui="titanium"] #header .say,
-html[data-ui="editorial"] #header .say {
+html[data-ui="editorial"] #header .say,
+html[data-ui="carta"] #header .say {
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -37,14 +41,16 @@ html[data-ui="editorial"] #header .say {
 
 html[data-ui="monolith"] #header .say-1,
 html[data-ui="titanium"] #header .say-1,
-html[data-ui="editorial"] #header .say-1 {
+html[data-ui="editorial"] #header .say-1,
+html[data-ui="carta"] #header .say-1 {
   font-weight: 500;
   letter-spacing: -0.015em;
 }
 
 html[data-ui="monolith"] #header .say-2::before,
 html[data-ui="titanium"] #header .say-2::before,
-html[data-ui="editorial"] #header .say-2::before {
+html[data-ui="editorial"] #header .say-2::before,
+html[data-ui="carta"] #header .say-2::before {
   content: "· ";
   opacity: 0.55;
 }
@@ -52,7 +58,8 @@ html[data-ui="editorial"] #header .say-2::before {
 /* When the bubble is turned off in settings, keep room on the left for the optical core. */
 html[data-ui="monolith"] #header .say[style*="none"] + .header-field,
 html[data-ui="titanium"] #header .say[style*="none"] + .header-field,
-html[data-ui="editorial"] #header .say[style*="none"] + .header-field {
+html[data-ui="editorial"] #header .say[style*="none"] + .header-field,
+html[data-ui="carta"] #header .say[style*="none"] + .header-field {
   margin-left: 38px;
 }
 
@@ -60,7 +67,8 @@ html[data-ui="editorial"] #header .say[style*="none"] + .header-field {
    discrete 18px technical mark in the top-right corner, freeing full text width. */
 html[data-ui="monolith"] .summary-mark,
 html[data-ui="titanium"] .summary-mark,
-html[data-ui="editorial"] .summary-mark {
+html[data-ui="editorial"] .summary-mark,
+html[data-ui="carta"] .summary-mark {
   top: 10px;
   right: 10px;
   bottom: auto;
@@ -71,7 +79,8 @@ html[data-ui="editorial"] .summary-mark {
 
 html[data-ui="monolith"] .summary-mark > *,
 html[data-ui="titanium"] .summary-mark > *,
-html[data-ui="editorial"] .summary-mark > * {
+html[data-ui="editorial"] .summary-mark > *,
+html[data-ui="carta"] .summary-mark > * {
   width: 16px;
   height: 16px;
   font-size: 14px !important;
@@ -80,20 +89,23 @@ html[data-ui="editorial"] .summary-mark > * {
 
 html[data-ui="monolith"] .summary-top,
 html[data-ui="titanium"] .summary-top,
-html[data-ui="editorial"] .summary-top {
+html[data-ui="editorial"] .summary-top,
+html[data-ui="carta"] .summary-top {
   padding-right: 22px;
 }
 
 html[data-ui="monolith"] .summary-status,
 html[data-ui="titanium"] .summary-status,
-html[data-ui="editorial"] .summary-status {
+html[data-ui="editorial"] .summary-status,
+html[data-ui="carta"] .summary-status {
   padding-right: 0;
 }
 
 /* Closed-island strip: sober, high-contrast studio buttons instead of bright toy blocks. */
 html[data-ui="monolith"] .strip-btn.green,
 html[data-ui="titanium"] .strip-btn.green,
-html[data-ui="editorial"] .strip-btn.green {
+html[data-ui="editorial"] .strip-btn.green,
+html[data-ui="carta"] .strip-btn.green {
   background: var(--ink);
   color: #090a0c;
   font-weight: 500;
@@ -101,7 +113,8 @@ html[data-ui="editorial"] .strip-btn.green {
 
 html[data-ui="monolith"] .strip-btn.red,
 html[data-ui="titanium"] .strip-btn.red,
-html[data-ui="editorial"] .strip-btn.red {
+html[data-ui="editorial"] .strip-btn.red,
+html[data-ui="carta"] .strip-btn.red {
   background: rgba(244, 80, 94, 0.16);
   color: #fda4af;
   box-shadow: inset 0 0 0 1px rgba(244, 80, 94, 0.32);

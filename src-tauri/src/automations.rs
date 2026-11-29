@@ -167,9 +167,6 @@ pub struct Automation {
     pub notify: bool,
     /// Go on with the next steps after one that failed (off: they are skipped).
     pub keep_going: bool,
-    /// Fingerprint of the habit proposal it came from (habits.rs), "" otherwise.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub origin: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -721,7 +718,6 @@ pub fn validate(v: &Value, s: &crate::settings::Settings) -> Result<Automation, 
     crate::flows::check_links(&a.steps)?;
     a.id = format!("a{}", now_ms());
     a.enabled = true;
-    a.origin.clear();
     Ok(a)
 }
 
@@ -968,7 +964,6 @@ fn spawn_unlock_watch() {
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if msg == WM_WTSSESSION_CHANGE && wparam.0 == WTS_SESSION_UNLOCK {
             UNLOCKED.store(true, Ordering::Relaxed);
-            crate::habits::note("unlock", "");
         }
         DefWindowProcW(hwnd, msg, wparam, lparam)
     }

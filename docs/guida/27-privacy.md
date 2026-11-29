@@ -31,7 +31,6 @@ Gli aggiornamenti si installano **solo dopo un clic**, con la **firma verificata
 | Appunti | Solo in memoria | Gli elementi privati dei gestori di password non vengono registrati |
 | Modifiche degli agenti | Solo in memoria | 50 modifiche, un'ora al massimo |
 | Riepiloghi degli agenti | `recap.json` | Solo numeri e nomi delle cartelle |
-| Abitudini (se accese) | Sul PC | Solo nomi di programmi e orari, 45 giorni, si cancellano con un clic |
 | Log | `%LOCALAPPDATA%\EasyIsland\easyisland.log` | Eventi tecnici, senza contenuti |
 
 ## Davanti al cliente

@@ -148,6 +148,20 @@ pub(crate) fn connected() -> Option<Server> {
     STATUS.lock().unwrap().connected.then(|| server_for(app)).flatten()
 }
 
+/// The server of this PC's link, also while it cannot be reached.
+pub(crate) fn link_server() -> Option<Server> {
+    server_for(APP.get()?)
+}
+
+/// This person's name in the group, "" when not linked.
+pub(crate) fn person_name() -> String {
+    STATUS.lock().unwrap().person.name.clone()
+}
+
+pub(crate) fn app() -> Option<&'static AppHandle> {
+    APP.get()
+}
+
 /// This person's id in the group, "" when not linked.
 pub(crate) fn person_id() -> String {
     STATUS.lock().unwrap().person.id.clone()
@@ -521,6 +535,9 @@ fn changed(srv: &Server, area: Option<&str>) {
         // Read every area again from the beginning.
         crate::easymemory_personale::reset(srv);
         crate::easymemory_condivisa::reset(srv);
+        crate::easymemory_schede::reset(srv);
+        // What was published while this PC was off.
+        tauri::async_runtime::spawn(crate::easymemory_catalogo::announce());
     }
     match area {
         None | Some("personale" | "condivisa") => crate::easymemory_personale::nudge(),
@@ -533,6 +550,7 @@ fn changed(srv: &Server, area: Option<&str>) {
             if let Some(app) = APP.get() {
                 let _ = app.emit("easymemory-catalogo", ());
             }
+            tauri::async_runtime::spawn(crate::easymemory_catalogo::announce());
         }
         _ => {}
     }
@@ -623,6 +641,11 @@ pub fn spawn(app: AppHandle) {
 async fn on_event(srv: &Server, ev: &Value) {
     match ev.get("tipo").and_then(Value::as_str).unwrap_or_default() {
         area @ ("personale" | "condivisa" | "catalogo" | "nota") => changed(srv, Some(area)),
+        "schede" => {
+            if ev.get("spazio").and_then(Value::as_str).is_some_and(crate::easymemory_schede::ours) {
+                crate::easymemory_personale::nudge();
+            }
+        }
         "scollegato" => {
             let id = ev.get("id").or_else(|| ev.get("collegamento")).and_then(Value::as_str).unwrap_or_default();
             if !id.is_empty() && id == STATUS.lock().unwrap().link.id {

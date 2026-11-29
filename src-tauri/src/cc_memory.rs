@@ -450,7 +450,7 @@ pub fn graph(local_map: &[Node]) -> Graph {
             }
         }
     }
-    Graph { nodes, edges, events, check: Vec::new(), inbox: Vec::new(), folder: String::new(), sources: Vec::new() }
+    Graph { nodes, edges, events, check: Vec::new(), inbox: Vec::new(), folder: String::new(), sources: Vec::new(), shared: Vec::new(), conflicts: Vec::new() }
 }
 
 /// "[[a]] e [[b]]" → ["a", "b"].

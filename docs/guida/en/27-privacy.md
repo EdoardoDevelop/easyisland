@@ -31,7 +31,6 @@ Updates install **only after a click**, with the **signature verified**. No port
 | Clipboard | In memory only | Password managers' private items aren't recorded |
 | Agents' changes | In memory only | 50 changes, one hour at most |
 | Agents' recaps | `recap.json` | Only numbers and folder names |
-| Habits (if on) | On the PC | Only program names and times, 45 days, erased with one click |
 | Log | `%LOCALAPPDATA%\EasyIsland\easyisland.log` | Technical events, no contents |
 
 ## In front of a client

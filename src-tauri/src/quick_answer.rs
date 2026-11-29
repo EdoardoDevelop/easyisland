@@ -48,15 +48,9 @@ pub async fn answer(app: &AppHandle, question: &str) -> Option<QuickAnswer> {
     // «come cambiare l'ip del proxmox?»: the section of a page that says how (17 Nov
     // 2026: the procedure was in the memory, the search answered nothing).
     if crate::memory_answer::is_procedure(question) {
-        let other = crate::memshare::source(app);
         let q = question.to_string();
         let found = tauri::async_runtime::spawn_blocking(move || {
-            let mut pages: Vec<(String, crate::brain::Page, Option<String>)> = crate::brain::pages().into_iter().map(|p| (format!("p:{}", p.slug), p, None)).collect();
-            if let Some(pc) = other {
-                for p in crate::brain::pages_in(&crate::memshare::copy_dir(&pc).join("pagine")) {
-                    pages.push((format!("{pc}|p:{}", p.slug), p, Some(pc.clone())));
-                }
-            }
+            let pages: Vec<(String, crate::brain::Page, Option<String>)> = crate::brain::pages().into_iter().map(|p| (format!("p:{}", p.slug), p, None)).collect();
             procedure(&q, &pages, potion)
         })
         .await
@@ -68,27 +62,13 @@ pub async fn answer(app: &AppHandle, question: &str) -> Option<QuickAnswer> {
     if !crate::memory_answer::is_lookup(question) {
         return None;
     }
-    let mut lines = crate::router::memory_lines(app, question).await;
-    let mut from_pc = None;
-    // Nothing sure here: the copy of the other PC's memory (memshare.rs), by its
-    // words, read only (on the office PC Falchi is only in the laptop's, 17 Nov 2026).
-    if lines.is_empty() {
-        if let Some(agent) = crate::memshare::source(app) {
-            let dir = crate::memshare::copy_dir(&agent);
-            let q = question.to_string();
-            lines = tauri::async_runtime::spawn_blocking(move || pick_in_copy(&q, &dir)).await.unwrap_or_default();
-            from_pc = Some(agent);
-        }
-    }
+    let lines = crate::router::memory_lines(app, question).await;
     if lines.is_empty() {
         return None;
     }
     // Plain text in the search: no markdown bold.
     let shown: Vec<String> = lines.iter().map(|l| crate::memory_answer::shown(l).replace("**", "")).collect();
-    let sources = lines.iter().map(|l| match &from_pc {
-        Some(pc) => format!("{} ({pc})", source_of(l)),
-        None => source_of(l),
-    }).collect();
+    let sources = lines.iter().map(|l| source_of(l)).collect();
     let plain = QuickAnswer { text: shown.join("\n"), lines: shown.clone(), sources, by: "Potion".into(), node: None };
     let written = match how.as_str() {
         "local" => crate::local_model::compose(app, question, &lines).await,
@@ -214,30 +194,6 @@ fn sections(body: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// The lines of a copy of another PC's memory, as the meaning's corpus
-/// (memory_meaning `corpus`): notes, archive, each page's summary and lines.
-fn copy_lines(dir: &std::path::Path) -> Vec<String> {
-    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap_or_default();
-    let mut lines: Vec<String> = crate::memory::notes_of(&read("MEMORIA.md")).into_iter().rev().collect();
-    lines.extend(crate::memory::notes_of(&read("archivio.md")).into_iter().rev());
-    for p in crate::brain::pages_in(&dir.join("pagine")) {
-        if p.summary.trim().chars().count() > 20 {
-            lines.push(format!("[[{}]] riassunto: {}", p.title, p.summary.trim()));
-        }
-        for l in p.body.lines().map(str::trim).filter(|l| l.chars().count() > 20) {
-            lines.push(format!("[[{}]] {}", p.title, l.trim_start_matches("- ")));
-        }
-    }
-    lines
-}
-
-/// The lines of a copy that answer for sure, by their words (as the chat
-/// without a meaning service: memory_answer::pick with no threshold).
-fn pick_in_copy(question: &str, dir: &std::path::Path) -> Vec<String> {
-    let all: Vec<(f32, String)> = copy_lines(dir).into_iter().map(|l| (0.0, l)).collect();
-    crate::memory_answer::pick(question, &all, 0.0)
-}
-
 /// The page a line belongs to («[[Farmacia Falchi]] …»), else «nota».
 fn source_of(line: &str) -> String {
     line.trim_start_matches("- ")
@@ -327,21 +283,6 @@ mod tests {
         assert_eq!(source_of("- [[BEB]] - Backup: QNAP"), "BEB");
         assert_eq!(source_of("- 2026-11-14: FALCHI-DC ha 4 GB RAM"), "nota");
         assert_eq!(source_of("[[]] vuota"), "nota");
-    }
-
-    /// On a real copy, read only:
-    /// EI_COPY=%APPDATA%\EasyIsland\memoria-condivise\lavoro cargo test quick_answer -- --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn answers_from_a_real_copy() {
-        let dir = std::path::PathBuf::from(std::env::var("EI_COPY").unwrap());
-        for q in ["quali vm ha la farmacia Falchi?", "che ip ha il pbs di falchi?", "chi è il fornitore della stampante di Rossi?", "come stai?"] {
-            let found = pick_in_copy(q, &dir);
-            println!("\n«{q}» consultazione={} → {} righe", crate::memory_answer::is_lookup(q), found.len());
-            for l in &found {
-                println!("  → {} [{}]", crate::memory_answer::shown(l).chars().take(160).collect::<String>(), source_of(l));
-            }
-        }
     }
 
     fn page(title: &str, aliases: &[&str], body: &str) -> crate::brain::Page {

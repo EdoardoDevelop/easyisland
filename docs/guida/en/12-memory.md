@@ -36,7 +36,7 @@ Client since 2021, accountants, 8 workstations.
 - To save tokens, the chat first looks at a page's **card** (summary and links) and opens the whole text only when needed.
 - If you ask how two things are related, the chat finds the **shortest way** between the two pages, step by step, without reading them.
 - A line ending in `(dedotto)` is a link worked out by an engine, not written in a source: check it, and remove the mark if it is right.
-- The field at the top of the island searches the whole memory, like the Map: pages, notes, sources, also from the other PC. When it finds something a small **constellation** opens with the node and its neighbours: the arrows or a click on a star move it, **Enter** or **New chat** opens a new chat that starts from that node and waits for your question, **Open in the Map** takes you to the big window.
+- The field at the top of the island searches the whole memory, like the Map: pages, notes, sources, also those shared by the group. When it finds something a small **constellation** opens with the node and its neighbours: the arrows or a click on a star move it, **Enter** or **New chat** opens a new chat that starts from that node and waits for your question, **Open in the Map** takes you to the big window.
 - The chat writes them when you ask "make a page about…", and from sources (below).
 - **Safe writes**: if you edit a page by hand while the agent works on it, its write is refused; it must read it again and start from your version.
 
@@ -94,7 +94,7 @@ In **Settings → Chat → Memory → Search by meaning** the memory can also be
 
 The recommended choice is **EasyIsland, on this PC**: press **Download** (about 530 MB, once, from Hugging Face) and from then on it works with no key and no network; the memory never leaves the PC. **Remove** deletes the model. When an answer used notes found by meaning, **🧠 2 by meaning** appears under it: hover to see which ones and how close they were (0 to 1). Otherwise a service: OpenAI, Gemini, OpenRouter with the chat's keys, or Ollama or LM Studio on the PC; with a cloud service the memory's lines are sent to that service.
 
-**Link with AI** also checks the map's links: for every new or changed note the engine looks at the pages and notes it may belong to and keeps only the real ones (a shared word such as "server" or "customer" is no longer enough). The verdict stays in `collegamenti.json` beside the memory, travels with the shared memory, and the map uses it instead of guesses. It changes neither notes nor pages. On another PC's copy the button checks that copy from here, unless that PC already did. With many notes it works in parts: press it again until it says it is done.
+**Link with AI** also checks the map's links: for every new or changed note the engine looks at the pages and notes it may belong to and keeps only the real ones (a shared word such as "server" or "customer" is no longer enough). The verdict stays in `collegamenti.json` beside the memory and the map uses it instead of guesses. It changes neither notes nor pages. With many notes it works in parts: press it again until it says it is done.
 
 ## The Memory window
 The button with three nodes at the top of the island (or **Settings → Chat and AI engines → Memory → Map**) opens a window of its own, maximized, with the memory drawn many ways. A note links to the pages it names, to those the AI confirmed and, until the AI has looked at it, to those it shares rare words with (a name, a device); links only guessed are dashed. Archived notes tied to nothing do not crowd the graph.
@@ -107,13 +107,22 @@ At the top, «View» picks the drawing; beside it the filters:
 
 **Claude Code** has a memory of its own: the notes it saves by itself while you work with it (how you want it to work, facts about projects). EasyIsland reads them, from every Claude Code account on this PC, and finds them with the memory search, the field at the top and the Map, under **Claude Code**. They are read only: Claude Code writes and fixes them. Each one carries its date and, if it says something different from EasyIsland's memory, EasyIsland's wins. A note EasyIsland already remembers doesn't show up twice: on the Map it becomes a link to that note. Those about the way you work, saved outside a project, also reach the start of every conversation. Turn them off with **Claude Code's memory** in Settings → Flows → Second brain.
 
-If you receive another PC's memory (**Memory shared between two PCs**, in Integrations), the top bar shows **This PC**, the other PC's name and **All**: pick which memory to see, or both together; in **All** the other PC's things carry its name. The other PC's copy is read only: new notes go into this PC's memory.
+With easymemory (**Settings → Sharing**) your memory is the same on all your PCs, and the top bar shows **Mine**, **Group** and **All**:
+- **Sharing** (at the top, beside Overview) puts everything on one screen: on the left what is only yours, in the middle what you shared (with its state: updates by itself, change to send, written by hand), on the right your collaborators' entries. Search and filter by pages or notes; tick several entries (or press → on one) and **Share** opens the summary. At the top EasyIsland suggests what to share. A click on an entry opens it on the right: edit it and press **Save** (or Ctrl+S); if it is shared, the group gets the change by itself. **Stop sharing** (the × on the row, the ticked ones or from the panel) removes it from the group, but it stays on this PC. If the same page is also at one or more collaborators with a different text, it shows in **To fix**: you see the versions with the different lines in yellow and a merged proposal to change by hand, then you save it in your page, suggest it to the author or keep the versions apart. From a page's panel in the map, **Edit and sharing** brings you here.
+- **Mine** is your memory. A page or note you shared says "shared with the group"; to share one, pick the node and press **Share…**. The **Share with the group** window opens: you see what your collaborators will read (without the lines that look like passwords), the linked pages with the ones EasyIsland suggests already ticked, and you can change the text of each one before **Confirm and share**. A text changed there stays as written and no longer follows the page, until you share it again unedited.
+- In a page's panel, **In the integrations** lists the records about it (that customer's delivery notes, interventions, quotes); a click opens the integration. The chat finds them too when it searches the memory or reads the page.
+- New lines added to a shared page no longer leave by themselves: the entry becomes “new lines to check”, the island tells you, and they go with **Check and send…**, which shows them. Removed lines still go by themselves.
+- A page the author made **Editable by everyone** can be corrected by the collaborators with **Save for the group**: the change merges into the author's page, or stays beside it to choose when the same places changed.
+- **Group** shows the entries your collaborators shared, with the author's name. They are read only: to correct one, pick it and write in **Leave a note**; the note goes to the author, who merges it with one click.
+- **All** puts together your memory, the group's and Claude Code's notes; the others' things carry their name, and the same page of yours and of the group is joined by a line.
+
+**Two versions of the same file.** If you changed the same line on two PCs before they synced, EasyIsland doesn't choose for you: it keeps yours and puts the other PC's beside it, as "<name> (da <pc>)". The Overview says so at the top, in orange, with the number of **versions to choose**; in the graph the other version has ⚠ before its name. Pick the page and decide: **Keep this one**, **Keep <pc>'s**, or **Merge** (the other's missing lines are added at the end of yours). The same goes for `MEMORIA.md` and the diary, from the window's summary. The choice reaches your other PCs by itself.
 
 ### Overview
 ![The memory overview](../media/memoria-panoramica.png)
 
 The window opens on the **Overview**: the whole memory on one screen, with the real data and every piece clickable.
-- At the top four numbers: pages, notes and sources with the links; the new things of the last 7 days; the files to read; the lone notes. A click shows them in the graph (the files to read open the folder).
+- At the top the numbers: if there are **versions to choose** they come first, in orange, and a click goes to the choice; then pages, notes and sources with the links; the new things of the last 7 days; the files to read; the lone notes. A click shows them in the graph (the files to read open the folder).
 - On the left the **latest**: notes, pages, sources and chat days, newest on top; when the chat reads or writes the memory the line shows up at once.
 - In the middle the **nucleus**: every note and page is a point, coloured by group or kind; around it the groups' arcs (a click opens Bubbles on that group) and the freshness line. Below, how many things are to fix: lone notes, pages to write, checks.
 - Over the nucleus the **filters** (kinds, only sure links, colours), which apply to every view, and the week's numbers.
@@ -141,7 +150,7 @@ The same graph in space, like a globe of stars. Drag to turn it (it keeps spinni
 Each group is a galaxy of its colour, with its pages in the core and its notes along spiral arms; what is in no group are the scattered stars. New notes twinkle for a moment; a search lights the trail between the stars found.
 
 ### Neural network
-The memory as neurons gathered by subject. When the chat, Agent Chat or the other PC read or write the memory, pulses of light leave the centre for what they touch and run on to the neighbours: you see the memory "think" while they work. Click a neuron to send one yourself. At rest nothing moves.
+The memory as neurons gathered by subject. When the chat reads or writes the memory, or a change arrives from another of your PCs, pulses of light leave the centre for what they touch and run on to the neighbours: you see the memory "think" while they work. Click a neuron to send one yourself. At rest nothing moves.
 
 ### Bubbles
 One bubble per group, as big as what it holds, with its pages (bigger) and notes inside.
@@ -172,7 +181,7 @@ At a glance how many pages are written, how many notes are unlinked and need lin
 Subjects over time: each group is a coloured stream as wide as how much was written about it each week (last six months). You see when a customer or a project became hot. Wheel to zoom on time.
 
 ### Where it comes from
-On the left where the memory comes from (chat, Agent Chat, other PC, tickets, mail, calls, Telegram, files read), on the right the pages it ends up in, joined by flows as wide as the links. Hover a flow for the numbers.
+On the left where the memory comes from (chat, your other PCs, tickets, mail, calls, Telegram, files read), on the right the pages it ends up in, joined by flows as wide as the links. Hover a flow for the numbers.
 
 ### Timeline
 ![The memory timeline](../media/memoria-timeline.png)

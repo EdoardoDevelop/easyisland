@@ -265,7 +265,7 @@ fn target_of(all: &[Page], target: &str) -> String {
     all.iter().find(|p| p.answers_to(&s)).map(|p| p.slug.clone()).unwrap_or(s)
 }
 
-fn page_file(slug: &str) -> PathBuf {
+pub(crate) fn page_file(slug: &str) -> PathBuf {
     pages_dir().join(format!("{slug}.md"))
 }
 
@@ -1028,19 +1028,14 @@ fn page_words(p: &Page) -> PageWords {
 /// The nodes of the map with every word of `query` (no case, no accents):
 /// on this PC and in the copies of the others, whatever the map shows. Those
 /// with them in their names first, then pages, notes, sources, archived notes.
-pub fn find_nodes(query: &str, max: usize, other: Option<String>) -> Vec<PageHit> {
+pub fn find_nodes(query: &str, max: usize) -> Vec<PageHit> {
     // The words that say what it is about (17 Nov 2026: «come …» and «proxmox?» found nothing).
     let words: Vec<String> = crate::memory_answer::search_words(query).iter().map(|w| fold(w)).filter(|w| !w.is_empty()).collect();
     if words.is_empty() {
         return Vec::new();
     }
-    let g = graph_of("*", other);
-    let mut pages_by_id: HashMap<String, PageWords> = pages().iter().map(|p| (format!("p:{}", p.slug), page_words(p))).collect();
-    for name in &g.sources {
-        for p in pages_in(&crate::memshare::copy_dir(name).join("pagine")) {
-            pages_by_id.insert(format!("{name}|p:{}", p.slug), page_words(&p));
-        }
-    }
+    let g = graph_of("*");
+    let pages_by_id: HashMap<String, PageWords> = pages().iter().map(|p| (format!("p:{}", p.slug), page_words(p))).collect();
     rank_nodes(&g.nodes, &pages_by_id, &words, max)
 }
 
@@ -1053,15 +1048,12 @@ fn split_node(id: &str) -> (&str, &str) {
 /// page (the engine opens it if it needs it).
 pub fn node_brief(id: &str) -> Option<(String, String)> {
     let (from, local) = split_node(id);
-    if !from.is_empty() && !valid_source(from) {
-        return None;
-    }
-    if let Some(slug) = local.strip_prefix("p:") {
-        let all = if from.is_empty() { pages() } else { pages_in(&crate::memshare::copy_dir(from).join("pagine")) };
+    if let Some(slug) = local.strip_prefix("p:").filter(|_| from.is_empty()) {
+        let all = pages();
         let page = all.iter().find(|p| p.slug == slug)?;
         return Some((page.title.clone(), brief_of(page, &all)));
     }
-    let g = graph_of(from, None);
+    let g = graph_of(from);
     let n = g.nodes.iter().find(|n| n.id == id)?;
     Some((n.label.clone(), if n.text.is_empty() { n.label.clone() } else { n.text.clone() }))
 }
@@ -1279,8 +1271,132 @@ pub struct Graph {
     pub check: Vec<String>,
     pub inbox: Vec<String>,
     pub folder: String,
-    /// The other PCs whose memory is copied here (memshare.rs), for the window's choice.
+    /// The other memories the window may show (Claude Code's, the group's), for its choice.
     pub sources: Vec<String>,
+    /// Nodes of this PC shared with the group (easymemory_condivisa.rs).
+    pub shared: Vec<String>,
+    /// Two versions of a file the sync could not merge (easymemory_personale.rs).
+    pub conflicts: Vec<Conflict>,
+}
+
+/// «<nome> (da <pc>).md» beside «<nome>.md»: the other PC's version, to choose.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Conflict {
+    /// The file with the other version, relative to the memory folder.
+    pub file: String,
+    /// The file it is a version of.
+    pub original: String,
+    /// The other PC's name.
+    pub pc: String,
+    /// The two files' nodes, when they are pages ("" otherwise).
+    pub node: String,
+    pub original_node: String,
+}
+
+/// Every «(da <pc>)» file of the synced memory.
+pub fn conflicts() -> Vec<Conflict> {
+    let root = crate::memory::dir();
+    let mut out = Vec::new();
+    for (dir, rel) in [(root.clone(), ""), (root.join("pagine"), "pagine/"), (root.join("diario"), "diario/")] {
+        let Ok(list) = std::fs::read_dir(&dir) else { continue };
+        for e in list.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(stem) = name.strip_suffix(".md") else { continue };
+            let Some((base, rest)) = stem.rsplit_once(" (da ") else { continue };
+            let Some(pc) = rest.strip_suffix(')') else { continue };
+            // «(da casa 2)»: a second copy from the same PC.
+            let pc = pc.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end().to_string();
+            let page = rel == "pagine/";
+            out.push(Conflict {
+                file: format!("{rel}{name}"),
+                original: format!("{rel}{base}.md"),
+                pc,
+                node: if page { format!("p:{stem}") } else { String::new() },
+                original_node: if page { format!("p:{base}") } else { String::new() },
+            });
+        }
+    }
+    out.sort_by(|a, b| a.file.cmp(&b.file));
+    out
+}
+
+/// The nodes of this PC's memory that are shared with the group.
+fn shared_nodes(g: &Graph) -> Vec<String> {
+    let mut out = Vec::new();
+    for (kind, source) in crate::easymemory_condivisa::shared_here() {
+        if kind == "pagina" {
+            let id = format!("p:{source}");
+            if g.nodes.iter().any(|n| n.id == id) {
+                out.push(id);
+            }
+        } else {
+            let text = note_parts(&source).1;
+            if let Some(n) = g.nodes.iter().find(|n| n.kind == "note" && n.text == text) {
+                out.push(n.id.clone());
+            }
+        }
+    }
+    out
+}
+
+/// The group's shared memory: the collaborators' entries copied here, read
+/// only. Ids «g:<persona>|…», origin = the person's name.
+fn group_graph() -> Graph {
+    group_graph_and_cited().0
+}
+
+/// The group's graph without the pages its entries name but nobody shared
+/// (they are on the collaborator's PC, not «da scrivere» here): those come
+/// back as (group page, name), for «Tutte» to tie to this PC's page of the
+/// same name.
+fn group_graph_and_cited() -> (Graph, Vec<(String, String)>) {
+    let mut g = Graph {
+        nodes: Vec::new(),
+        edges: Vec::new(),
+        events: Vec::new(),
+        check: Vec::new(),
+        inbox: Vec::new(),
+        folder: crate::easymemory_condivisa::master_dir().to_string_lossy().into_owned(),
+        sources: Vec::new(),
+        shared: Vec::new(),
+        conflicts: Vec::new(),
+    };
+    for (tag, name, dir) in crate::easymemory_condivisa::people() {
+        let mut o = graph_in(&dir, false);
+        let id = |s: &str| if s.is_empty() { String::new() } else { format!("g:{tag}|{s}") };
+        for n in &mut o.nodes {
+            n.id = id(&n.id);
+            n.origin = name.clone();
+        }
+        for e in &mut o.edges {
+            e.from = id(&e.from);
+            e.to = id(&e.to);
+        }
+        for e in &mut o.events {
+            e.node = id(&e.node);
+        }
+        g.nodes.append(&mut o.nodes);
+        g.edges.append(&mut o.edges);
+        g.events.append(&mut o.events);
+    }
+    let missing: HashMap<String, String> = g.nodes.iter().filter(|n| n.kind == "missing").map(|n| (n.id.clone(), n.label.clone())).collect();
+    let cited = g.edges.iter().filter_map(|e| missing.get(&e.to).map(|l| (e.from.clone(), l.clone()))).collect();
+    g.nodes.retain(|n| n.kind != "missing");
+    g.edges.retain(|e| !missing.contains_key(&e.to) && !missing.contains_key(&e.from));
+    g.events.sort_by(|a, b| a.date.cmp(&b.date));
+    (g, cited)
+}
+
+/// The group's source in the window's choice.
+pub const GROUP: &str = "gruppo";
+
+/// The group's entry behind a node «g:<persona>|p:<slug>»: its id (for
+/// «Lascia una nota») and whether its author left.
+pub fn group_entry(id: &str) -> Option<(String, bool)> {
+    let (person, inner) = id.strip_prefix("g:")?.split_once('|')?;
+    let slug = inner.strip_prefix("p:")?;
+    crate::easymemory_condivisa::entry_of(person, &format!("pagine/{slug}.md"))
 }
 
 pub(crate) fn cut(text: &str, max: usize) -> String {
@@ -1300,18 +1416,13 @@ pub(crate) fn note_parts(line: &str) -> (String, String) {
     }
 }
 
-/// Everything the memory window draws: this PC's memory ("" ), the copy of
-/// another PC's (its name in Agent Chat) or both ("*"). `other`: the PC whose
-/// memory this one reads (memshare::source), the default of "*".
-pub fn graph_of(source: &str, other: Option<String>) -> Graph {
-    let mut sources = shared_sources();
-    if let Some(o) = &other {
-        if !sources.contains(o) {
-            sources.push(o.clone());
-        }
-    }
+/// Everything the memory window draws: this PC's memory (""), Claude Code's
+/// notes, the group's shared memory ("gruppo"), or all of them ("*").
+pub fn graph_of(source: &str) -> Graph {
+    let mut sources = Vec::new();
     let mut g = match source {
         "" => graph(),
+        GROUP => group_graph(),
         crate::cc_memory::ORIGIN => {
             let mut g = crate::cc_memory::graph(&[]);
             g.events.sort_by(|a, b| a.date.cmp(&b.date));
@@ -1325,27 +1436,24 @@ pub fn graph_of(source: &str, other: Option<String>) -> Graph {
             g.nodes.append(&mut cc.nodes);
             g.edges.append(&mut cc.edges);
             g.events.append(&mut cc.events);
-            for name in sources.iter().filter(|n| crate::memshare::copy_dir(n).exists()) {
-                let mut o = graph_in(&crate::memshare::copy_dir(name), false);
-                tag(&mut o, name);
-                // The same page on both PCs: one line between the two.
-                let mine: HashMap<String, String> = g.nodes.iter().filter(|n| n.kind == "page").map(|n| (n.label.to_lowercase(), n.id.clone())).collect();
-                for n in o.nodes.iter().filter(|n| n.kind == "page") {
-                    if let Some(id) = mine.get(&n.label.to_lowercase()) {
-                        g.edges.push(Edge { from: id.clone(), to: n.id.clone(), label: name.clone(), strength: 3 });
-                    }
+            // The group's entries; the same page here and in the group: one line between.
+            let (mut group, cited) = group_graph_and_cited();
+            let mine: HashMap<String, String> = g.nodes.iter().filter(|n| n.kind == "page" && !n.id.contains('|')).map(|n| (n.label.to_lowercase(), n.id.clone())).collect();
+            for n in group.nodes.iter().filter(|n| n.kind == "page") {
+                if let Some(id) = mine.get(&n.label.to_lowercase()) {
+                    g.edges.push(Edge { from: id.clone(), to: n.id.clone(), label: n.origin.clone(), strength: 3 });
                 }
-                g.nodes.append(&mut o.nodes);
-                g.edges.append(&mut o.edges);
-                g.events.append(&mut o.events);
             }
+            // A page the group's entry names that this PC has: a line to it.
+            for (from, name) in cited {
+                if let Some(id) = mine.get(&name.to_lowercase()) {
+                    g.edges.push(Edge { from, to: id.clone(), label: String::new(), strength: 2 });
+                }
+            }
+            g.nodes.append(&mut group.nodes);
+            g.edges.append(&mut group.edges);
+            g.events.append(&mut group.events);
             g.events.sort_by(|a, b| a.date.cmp(&b.date));
-            g
-        }
-        name if valid_source(name) => {
-            let mut g = graph_in(&crate::memshare::copy_dir(name), false);
-            tag(&mut g, name);
-            g.folder = crate::memshare::copy_dir(name).to_string_lossy().into_owned();
             g
         }
         _ => graph(),
@@ -1353,43 +1461,15 @@ pub fn graph_of(source: &str, other: Option<String>) -> Graph {
     if !crate::cc_memory::notes().is_empty() {
         sources.push(crate::cc_memory::ORIGIN.to_string());
     }
+    if !crate::easymemory_condivisa::people().is_empty() {
+        sources.push(GROUP.to_string());
+    }
     g.sources = sources;
+    if matches!(source, "" | "*") {
+        g.shared = shared_nodes(&g);
+        g.conflicts = conflicts();
+    }
     g
-}
-
-/// A name of another PC usable as a folder name.
-fn valid_source(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_' || c == '.') && !name.starts_with('.')
-}
-
-/// The copies of other PCs' memories on disk (memoria-condivise/<name>).
-/// Whether another PC's memory is copied here (memshare.rs).
-pub fn has_shared_copies() -> bool {
-    !shared_sources().is_empty()
-}
-
-fn shared_sources() -> Vec<String> {
-    let mut out: Vec<String> = std::fs::read_dir(crate::settings::config_dir().join("memoria-condivise"))
-        .map(|r| r.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| valid_source(n) && !n.contains(".tmp-")).collect())
-        .unwrap_or_default();
-    out.sort();
-    out
-}
-
-/// The ids of another PC's memory: «<name>|p:slug», with where they come from.
-fn tag(g: &mut Graph, name: &str) {
-    let id = |s: &str| if s.is_empty() { String::new() } else { format!("{name}|{s}") };
-    for n in &mut g.nodes {
-        n.id = id(&n.id);
-        n.origin = name.to_string();
-    }
-    for e in &mut g.edges {
-        e.from = id(&e.from);
-        e.to = id(&e.to);
-    }
-    for e in &mut g.events {
-        e.node = id(&e.node);
-    }
 }
 
 /// This PC's memory.
@@ -1747,6 +1827,8 @@ fn make_graph(dir: &Path) -> Graph {
         inbox: Vec::new(),
         folder: dir.to_string_lossy().into_owned(),
         sources: Vec::new(),
+        shared: Vec::new(),
+        conflicts: Vec::new(),
     }
 }
 
@@ -1910,20 +1992,20 @@ pub fn node_file(id: &str) -> Option<PathBuf> {
     if id.starts_with(&format!("{}|", crate::cc_memory::ORIGIN)) {
         return crate::cc_memory::file_of(id);
     }
-    // Another PC's memory: its copy (memshare.rs), pages and notes only.
-    if let Some((name, inner)) = id.split_once('|') {
-        if !valid_source(name) {
-            return None;
-        }
-        let copy = crate::memshare::copy_dir(name);
+    // The group's copy (easymemory_condivisa.rs): pages and notes, read only.
+    if let Some((person, inner)) = id.strip_prefix("g:").and_then(|r| r.split_once('|')) {
+        let (_, _, dir) = crate::easymemory_condivisa::people().into_iter().find(|(t, _, _)| t == person)?;
         let path = if let Some(s) = inner.strip_prefix("p:") {
-            copy.join("pagine").join(format!("{}.md", slug(s)))
+            dir.join("pagine").join(format!("{}.md", slug(s)))
         } else if inner.starts_with("n:") {
-            copy.join("MEMORIA.md")
+            dir.join("MEMORIA.md")
         } else {
             return None;
         };
         return path.exists().then_some(path);
+    }
+    if id.contains('|') {
+        return None;
     }
     if let Some(s) = id.strip_prefix("p:") {
         let path = page_file(&slug(s));
@@ -2087,7 +2169,7 @@ mod tests {
     #[test]
     fn fold_ignores_case_and_accents() {
         assert_eq!(fold("Città Perché ÀNCORA"), "citta perche ancora");
-        assert!(find_nodes("   ", 5, None).is_empty());
+        assert!(find_nodes("   ", 5).is_empty());
     }
 
     /// The map of a memory copied from another PC: `APPDATA=<folder with EasyIsland\memoria>`

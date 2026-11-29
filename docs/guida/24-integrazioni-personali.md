@@ -74,13 +74,36 @@ Quando campi e pulsanti non bastano (un cruscotto con grafici, una tabella che s
 
 L'aspetto è curato da solo: ogni pagina prende i colori, i caratteri e il tema chiaro o scuro dell'isola, con schede, numeri in evidenza, etichette di stato e grafici già nello stile di EasyIsland. La chat segue le stesse regole ogni volta che crea o cambia una pagina, quindi non serve chiederlo.
 
-La pagina è **isolata**: non va in rete, non vede i file del PC né il resto di EasyIsland. Per salvare e leggere le schede, leggere le fonti, chiamare i servizi o eseguire le azioni lo chiede a EasyIsland, che lo fa come per i pulsanti:
-- i servizi sono solo quelli scritti nella descrizione, e le chiavi la pagina non le vede mai;
-- per eliminare una scheda la conferma la dai tu nell'isola;
-- uno script aspetta comunque il tuo **Esegui**.
+La pagina è un'app vera e può fare quasi tutto:
+- **chiedere all'IA** e mostrare la risposta dentro di sé;
+- usare **tutti gli strumenti della chat**: memoria, Notion, To Do, documenti Word e PDF, controlli del PC, Anteprima…;
+- **cercare tra le schede**, anche di altre integrazioni, e reggerne decine di migliaia;
+- **aprire e salvare file** con le finestre di Windows;
+- caricare **librerie da internet**, leggere dati dal web, usare **fotocamera e microfono**.
+
+Restano le tue conferme:
+- ciò che cambia, invia o elimina qualcosa passa dalla card **Consenti / Nega** nell'isola, come in chat;
+- per eliminare una scheda la conferma la dai tu;
+- uno script aspetta comunque il tuo **Esegui**;
+- le chiavi la pagina non le vede mai e vanno solo ai servizi scritti nella descrizione.
+
+Ogni volta che la descrizione cambia, quella di prima resta tra le **Versioni…** (Impostazioni → Integrazioni → Create da te), da dove la ripristini con un clic.
 
 ### Chiavi
 Le chiavi e i token dei servizi si scrivono come `{{secret:nome}}` e si inseriscono in **Impostazioni → Integrazioni → Create da te**: vanno in Gestione credenziali, le legge solo EasyIsland al momento della chiamata e **né l'isola né la chat le vedono mai**.
+
+## Schede condivise con i collaboratori
+Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Integrazioni condivise** (o in Integrazioni → Create da te) accendi **Schede condivise con il gruppo**: le schede di quell'integrazione si aggiornano su tutti i PC del gruppo che ce l'hanno. Un collaboratore la installa dal **Catalogo** e vede subito le stesse schede.
+- Senza rete lavori lo stesso: le modifiche partono quando torna.
+- Ogni scheda dice chi l'ha creata e chi l'ha cambiata per ultimo.
+- Se tu e un collaboratore cambiate campi diversi della stessa scheda, si tengono tutti e due. Se cambiate **lo stesso campo** in modo diverso, la scheda diventa **da sistemare**: scegli campo per campo la tua o la sua, oppure correggi e salva.
+- I numeri progressivi (contatori) sono unici per il gruppo: se due PC senza rete fanno lo stesso numero, il secondo prende il successivo e te lo dice.
+- **Elimina** toglie la scheda a tutti, dopo la conferma; easymemory tiene comunque le versioni precedenti.
+- I file dei campi «file» e le chiavi restano su ogni PC.
+- Se nel gruppo c'è già un'integrazione con lo stesso nome e delle schede, prima di accendere te lo dice: le tue si uniranno a quelle.
+- **Integrazioni condivise** dice per ognuna quando si è aggiornata, cosa aspetta di partire e cosa è da sistemare. Ti avvisa anche se i collaboratori non l'hanno ancora (con **Pubblica…** la metti nel catalogo) e se prende schede da un'altra integrazione non condivisa.
+- **Eliminate di recente** (nella card e in Impostazioni) riporta indietro una scheda eliminata da chiunque. **Versioni precedenti**, dentro una scheda, mette nel modulo una versione di prima, da salvare se ti va bene.
+- Quando un collaboratore pubblica qualcosa nel catalogo, o una nuova versione di ciò che hai installato, l'isola te lo dice.
 
 ## Dalla chat e dai compiti
 La chat e i compiti possono **leggere le schede**, **aggiungerne** (con Consenti / Nega), **leggere le fonti** e **chiamare le azioni** delle tue integrazioni: «quanti preventivi ho fatto a ottobre?», «registra un intervento di 2 ore per Rossi», «controlla i server e dimmi se c'è qualcosa».
@@ -89,7 +112,7 @@ La chat e i compiti possono **leggere le schede**, **aggiungerne** (con Consenti
 **Impostazioni → Integrazioni → Create da te**: accendi o spegni nel menu, modifica la descrizione JSON, inserisci le chiavi, elimina. I file stanno in `%APPDATA%\EasyIsland\integrazioni` (descrizione e schede, leggibili): se cambi a mano una descrizione, l'isola la rilegge da sola.
 
 ## Limiti, di proposito
-- **Azioni fisse**: un'azione fa solo quello che il suo tipo prevede; il codice gira solo nell'azione Script, dopo che l'hai visto, e nella pagina isolata.
-- Le chiamate vanno **solo ai servizi scritti nella descrizione** che hai approvato.
+- **Azioni fisse**: un'azione fa solo quello che il suo tipo prevede; il codice gira solo nell'azione Script, dopo che l'hai visto, e nella pagina.
+- Le **chiavi** vanno **solo ai servizi scritti nella descrizione** che hai approvato.
 - **Nessun dato «spinto» dai servizi** (webhook in arrivo), perché servirebbe una porta aperta sul PC: si usa una fonte letta ogni N minuti.
 - Funziona con il PC acceso.

@@ -760,7 +760,7 @@ pub fn light_preamble(chat: &Chat) -> Option<String> {
     let recent = lines.len().saturating_sub(6);
     let mut text = String::new();
     for (i, l) in lines.iter().enumerate() {
-        let content = if l.role == "user" { l.content.trim().to_string() } else { crate::agentchat::clean_reply(&l.content).unwrap_or_else(|| l.content.trim().to_string()) };
+        let content = if l.role == "user" { l.content.trim().to_string() } else { crate::consult::clean_reply(&l.content).unwrap_or_else(|| l.content.trim().to_string()) };
         let max = match (i >= recent, l.role == "user") {
             (true, true) => 3_000,
             (true, false) => 4_000,

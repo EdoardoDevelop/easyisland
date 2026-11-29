@@ -33,7 +33,7 @@ La domanda fa la stessa strada di quelle scritte nell'isola: risposte dirette, m
 | `--conversazione relay-…` | continua la stessa conversazione |
 | `--json` | la risposta completa, per gli script |
 
-La conversazione resta nella cronologia della chat con **Relay ·** davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare nell'isola e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete; da fuori c'è Agent Chat.
+La conversazione resta nella cronologia della chat con **Relay ·** davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare nell'isola e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete.
 
 ## Aprire le Impostazioni
 ```powershell

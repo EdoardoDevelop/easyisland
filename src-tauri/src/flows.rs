@@ -228,9 +228,6 @@ pub fn check_links(steps: &[Step]) -> Result<(), String> {
 /// A new run of `flow` (automations.rs, when its trigger fires or from "Prova ora").
 pub async fn start(app: AppHandle, mut flow: Automation, cause: String, actions: Vec<Value>, mut ctx: Ctx) {
     crate::log::line(format!("automation {} ({cause})", flow.name));
-    if cause != t("Prova") {
-        crate::habits::note("auto", &flow.id);
-    }
     let (_, key) = crate::automations::minute_key();
     let part = |a: usize, b: usize| key.get(a..b).unwrap_or("");
     put(&mut ctx, "data", &format!("{}/{}/{}", part(8, 10), part(5, 7), part(0, 4)));

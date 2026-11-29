@@ -15,7 +15,7 @@ Settings open from the notification area icon, from `easyisland.exe --settings`,
 | **Coding agents** | Install / Uninstall for Claude Code, Codex, opencode, Antigravity, Gemini CLI, Cursor, Copilot; EasyIsland's tools in Claude Code; agents' icon; recaps. See [Coding agents](07-agents.md) |
 | **Quick actions** | Actions, folders, suggestions for the app in use, bar of the app in use, global shortcuts. See [Quick actions](15-actions.md) |
 | **Tasks** | Tasks (new, run, pause, stop, log), engines per task and helpers, limits, Heartbeat, Memory digest, Skills. See [Tasks](14-tasks.md) |
-| **Automations** | Automations with When / If / Then, Try now, Log, suggestions from habits. See [Automations](16-automations.md) |
+| **Automations** | Automations with When / If / Then, Try now, Log. See [Automations](16-automations.md) |
 | **Integrations** | Every integration with its fields and options, Made by you, menu order. See [Integrations](18-integrations.md) |
 | **Widgets** | Repeatable checks. See [Widgets](25-widgets.md) |
 | **Backup** | Export and import settings (without keys) |

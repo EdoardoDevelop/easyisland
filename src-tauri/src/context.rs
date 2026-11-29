@@ -51,7 +51,6 @@ unsafe extern "system" fn on_foreground(
     crate::fgwin::follow(hwnd);
     if exe != "easyisland.exe" {
         LAST.store(hwnd.0 as isize, Ordering::Relaxed);
-        crate::habits::note_app(&exe, &path);
         crate::automations::on_foreground(&exe);
         let mut sent = SENT.lock().unwrap();
         if *sent != exe {

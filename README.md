@@ -50,7 +50,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
   **widgets** for websites, certificates, servers, domains, calendars and APIs
   ([Widgets](#widgets)).
 - **Automations** "when… then…", created in Settings or in plain words in the
-  chat, and suggested from your habits; Claude can also use the PC for you, with
+  chat; Claude can also use the PC for you, with
   your consent ([Automations](#automations)).
 - **Files and screen**: questions about a file, ZIP extraction, the **Tray** of
   dropped files, the **working folder** as a grid with previews, **Box and ask** on
@@ -469,10 +469,6 @@ asking the chat.
 
 You can also **ask Claude in plain words** in the chat ("every weekday at 9 open
 Outlook"): the island shows the automation with **Allow / Deny** before creating it.
-
-**Suggestions from your habits** (off by default) note when you open programs
-(names only), turn on or unlock the PC, Wi-Fi networks and USB drives, locally and
-for at most 45 days, and suggest automations at most once a day.
 
 **Claude can use the PC**: with the subscription, the chat can open programs,
 folders and links, run your **quick actions**, read the status of PC, network,

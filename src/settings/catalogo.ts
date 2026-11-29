@@ -17,6 +17,7 @@ function kindName(kind: string): string {
     case "integrazione": return t("Integrazione");
     case "ricetta": return t("Ricetta");
     case "mcp": return t("Server MCP");
+    case "skill": return t("Skill di Claude Code");
     default: return kind;
   }
 }
@@ -163,7 +164,7 @@ function catalogList(): HTMLElement {
 
 // ── Publishing ────────────────────────────────────────────────────────────────
 
-function publishBox(kind: string, key: string, into: HTMLElement, done: () => void, mcp?: CatalogMcp) {
+export function publishBox(kind: string, key: string, into: HTMLElement, done: () => void, mcp?: CatalogMcp) {
   clear(into);
   void Bridge.catalogPublishPreview(kind, key, mcp).then((p) => {
     clear(into);
@@ -171,12 +172,6 @@ function publishBox(kind: string, key: string, into: HTMLElement, done: () => vo
     const said = h("div", {});
     const no = h("button", { text: t("Annulla") });
     no.addEventListener("click", () => clear(into));
-    if (p.sospette.length) {
-      into.append(h("div", { class: "catalog-box" },
-        h("div", { class: "notice err", text: t("Non si pubblica: ci sono righe che sembrano chiavi o password ({list}). Mettile in Gestione credenziali e nel testo lascia solo il nome della chiave.", { list: p.sospette.join(", ") }) }),
-        h("div", { class: "row" }, no)));
-      return;
-    }
     const go = h("button", { class: "primary", text: t("Pubblica") }) as HTMLButtonElement;
     go.addEventListener("click", async () => {
       go.disabled = true;
@@ -191,7 +186,7 @@ function publishBox(kind: string, key: string, into: HTMLElement, done: () => vo
       }
     });
     into.append(h("div", { class: "catalog-box" },
-      h("div", { class: "hint", text: t("Così la vedranno i colleghi:") }),
+      h("div", { class: "hint", text: t("Così la vedranno i collaboratori:") }),
       cardView(p.scheda),
       h("div", { class: "row" }, note),
       h("div", { class: "row" }, go, no),
@@ -255,7 +250,7 @@ function ownList(): HTMLElement {
 export function catalogSection(): HTMLElement {
   return h("section", {},
     h("h2", {}, h("span", { text: t("Catalogo del gruppo") })),
-    h("div", { class: "hint", text: t("Abilità, integrazioni personali, ricette dei portali e server MCP dei colleghi. Prima di installare vedi cosa esegue, quali server contatta e quali chiavi chiede; gli aggiornamenti mostrano le differenze e non partono mai da soli. Ciò che installi è una copia tua, modificabile.") }),
+    h("div", { class: "hint", text: t("Abilità, integrazioni personali, ricette dei portali e server MCP dei collaboratori. Prima di installare vedi cosa esegue, quali server contatta e quali chiavi chiede; gli aggiornamenti mostrano le differenze e non partono mai da soli. Ciò che installi è una copia tua, modificabile.") }),
     catalogList(),
     h("h3", { text: t("Pubblica le tue") }),
     ownList(),

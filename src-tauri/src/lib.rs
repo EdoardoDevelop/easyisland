@@ -48,7 +48,6 @@ mod clipimage;
 mod brain;
 mod cc_memory;
 mod memory;
-mod memshare;
 mod webview_memory;
 mod context;
 mod daily;
@@ -58,7 +57,6 @@ mod drives;
 mod drop;
 mod files;
 mod folder_drop;
-mod habits;
 mod hooks;
 mod hotkeys;
 mod integrations;
@@ -124,12 +122,13 @@ mod skills;
 mod tasks;
 mod team;
 mod telegram;
-mod agentchat;
+mod consult;
+mod custom_page_api;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;
 mod easymemory_catalogo;
-mod agentchat_map;
+mod easymemory_schede;
 mod i18n;
 mod webview_profile;
 mod recap;
@@ -413,7 +412,6 @@ pub(crate) fn apply_settings(app: &AppHandle, settings: Settings) {
             restart(&h);
         });
     }
-    habits::apply(&settings);
     opencode_agent::apply(&settings);
     preview::settings_changed(app, &settings);
     if autostart_changed {
@@ -1917,9 +1915,6 @@ pub(crate) enum Channel {
     /// Another engine a task hands one piece of work to (tasks.rs task_delegate):
     /// like a task, but not in the history.
     Helper,
-    /// A turn of Agent Chat (agentchat.rs): like a helper, plus «Permessi in
-    /// Agent Chat» (reads without asking, `agentchatPermissions`).
-    AgentChat,
     /// The lead of «Multi motore» going over its answer (team.rs): the island's
     /// conversation, but what it is told is not what the user asked.
     Revision,
@@ -1930,7 +1925,7 @@ impl Channel {
         match self {
             Channel::Island | Channel::Revision => 0,
             Channel::Telegram => 1,
-            Channel::Task | Channel::Helper | Channel::AgentChat => 2,
+            Channel::Task | Channel::Helper => 2,
         }
     }
 }
@@ -2082,11 +2077,9 @@ pub(crate) async fn chat_turn(
     if chat.agy_effort().is_none() {
         chat.set_agy_effort(Some(shared.settings.lock().unwrap().agy_effort.clone()));
     }
-    // Agent Chat with «Letture libere»: opencode reads outside its folder and runs
-    // read-only commands without the island; writing, running, sending still ask.
-    let reads = channel == Channel::AgentChat && shared.settings.lock().unwrap().integration_config.agentchat_trust != "ask";
+    let reads = false;
     let picked = model.filter(|m| !m.trim().is_empty());
-    let own = if matches!(channel, Channel::Island | Channel::Revision | Channel::Helper | Channel::AgentChat) { own_folder(chat) } else { None };
+    let own = if matches!(channel, Channel::Island | Channel::Revision | Channel::Helper) { own_folder(chat) } else { None };
     // «/compatta» (or Claude Code's own «/compact»): the conversation goes on from a summary.
     let compact = is_compact(&query);
     // Prompts of ours, not the user's questions: nothing to learn from them.
@@ -2209,11 +2202,6 @@ pub(crate) async fn chat_turn(
     };
     let memory_tools = agent && (has_tools || engine == "api");
     let memory = if remember && fresh { memory::preface(memory_tools, memory_learn::active(app)) } else { None };
-    // The other PC's memory (memshare.rs): said once, searched by memory_search.
-    let memory = match (memory, if remember && fresh && memory_tools { memshare::preface(&app) } else { None }) {
-        (Some(m), Some(o)) => Some(format!("{m}{o}")),
-        (m, o) => m.or(o),
-    };
     // What Claude Code learnt about the user (cc_memory.rs), read only.
     let memory = match (memory, if remember && fresh && memory_tools { cc_memory::preface() } else { None }) {
         (Some(m), Some(c)) => Some(format!("{m}{c}")),
@@ -2331,7 +2319,7 @@ pub(crate) async fn chat_turn(
     let first_text: std::sync::Mutex<Option<u128>> = std::sync::Mutex::new(None);
     // The history has the question at once, and the answer so far every few
     // seconds: nothing is lost if the turn never ends (chat_log::begin).
-    let keep = !matches!(channel, Channel::Helper | Channel::AgentChat | Channel::Revision) && shared.settings.lock().unwrap().chat_history;
+    let keep = !matches!(channel, Channel::Helper | Channel::Revision) && shared.settings.lock().unwrap().chat_history;
     let prefix = match channel { Channel::Telegram => "Telegram · ", Channel::Task => "Compito · ", _ => "" };
     let lines_before = chat_log::line_count(chat);
     if keep {
@@ -2407,7 +2395,7 @@ pub(crate) async fn chat_turn(
     let first = first_text.lock().unwrap().map_or_else(|| "-".to_string(), |ms| format!("{:.1} s", ms as f64 / 1000.0));
     log::line(format!(
         "chat: turno {engine}{} in {:.1} s (primo testo {first}){}{}",
-        match channel { Channel::Telegram => " da Telegram", Channel::Task => " di un compito", Channel::Helper => " di un aiutante", Channel::AgentChat => " di Agent Chat", Channel::Revision => " di correzione", Channel::Island => "" },
+        match channel { Channel::Telegram => " da Telegram", Channel::Task => " di un compito", Channel::Helper => " di un aiutante", Channel::Revision => " di correzione", Channel::Island => "" },
         started.elapsed().as_secs_f64(),
         if reply.is_err() { ", non riuscito" } else { "" },
         recipe_hint.as_ref().map_or("", |_| ", con ricetta"),
@@ -2468,7 +2456,6 @@ fn channel_name(channel: Channel) -> &'static str {
         Channel::Telegram => "telegram",
         Channel::Task => "compito",
         Channel::Helper => "aiutante",
-        Channel::AgentChat => "agentchat",
         Channel::Revision => "correzione",
     }
 }
@@ -2570,6 +2557,127 @@ async fn easymemory_share(kind: String, key: String) -> Result<easymemory_condiv
     easymemory_condivisa::share(&kind, &key).await
 }
 
+/// The share window (condivisione.html): the summary, the linked pages, the texts.
+#[tauri::command]
+fn easymemory_share_plan(kind: String, key: String) -> Result<easymemory_condivisa::Plan, String> {
+    easymemory_condivisa::plan(&kind, &key)
+}
+
+#[tauri::command]
+async fn easymemory_share_edited(kind: String, key: String, testo: Option<String>) -> Result<easymemory_condivisa::Preview, String> {
+    easymemory_condivisa::share_edited(&kind, &key, testo).await
+}
+
+/// What the share window opens on: (kind, key) of each entry, set by
+/// `open_share_window`, read by the page when it starts (the event may come
+/// before it listens).
+static SHARE_PENDING: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+pub const SHARE_LABEL: &str = "condividi";
+
+#[tauri::command]
+fn share_window_pending() -> Vec<(String, String)> {
+    SHARE_PENDING.lock().map(|p| p.clone()).unwrap_or_default()
+}
+
+/// The memory window's «Condivisione» view: every entry with its state and the
+/// suggestions (files read off the main thread: a big memory takes a moment).
+#[tauri::command]
+async fn easymemory_share_overview() -> Result<easymemory_condivisa::Overview, String> {
+    tauri::async_runtime::spawn_blocking(easymemory_condivisa::overview).await.map_err(|e| e.to_string())
+}
+
+/// The same page from more people (easymemory_condivisa::clashes).
+#[tauri::command]
+async fn easymemory_clashes() -> Result<Vec<easymemory_condivisa::Clash>, String> {
+    tauri::async_runtime::spawn_blocking(easymemory_condivisa::clashes).await.map_err(|e| e.to_string())
+}
+
+/// «Invia ora» in the sharing view: the round of easymemory now, not in a minute.
+/// The last sync round: (when it went well, error after it).
+#[tauri::command]
+fn easymemory_last_round() -> (String, String) {
+    easymemory_personale::last_round()
+}
+
+#[tauri::command]
+fn easymemory_sync_now() {
+    easymemory_personale::nudge();
+}
+
+#[tauri::command]
+fn easymemory_clash_save(chiave: String, testo: String) -> Result<(), String> {
+    easymemory_condivisa::clash_save(&chiave, &testo)
+}
+
+#[tauri::command]
+fn easymemory_clash_apart(impronta: String) -> Result<(), String> {
+    easymemory_condivisa::clash_keep_apart(&impronta)
+}
+
+#[tauri::command]
+fn easymemory_entry_text(id: String, tipo: String, chiave: String) -> Result<easymemory_condivisa::EntryText, String> {
+    easymemory_condivisa::entry_text(&id, &tipo, &chiave)
+}
+
+#[tauri::command]
+fn easymemory_entry_save(tipo: String, chiave: String, testo: String) -> Result<String, String> {
+    easymemory_condivisa::entry_save(&tipo, &chiave, &testo)
+}
+
+/// «Condividi…» anywhere (memory window, chat): the share window, made the
+/// first time (async, like the bar editor), on top of the one that asked.
+#[tauri::command]
+async fn open_share_window(app: AppHandle, items: Vec<(String, String)>) -> Result<(), String> {
+    use tauri::Emitter;
+    if items.is_empty() {
+        return Ok(());
+    }
+    if let Ok(mut p) = SHARE_PENDING.lock() {
+        *p = items.clone();
+    }
+    if let Some(win) = app.get_webview_window(SHARE_LABEL) {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        let _ = win.emit("share-open", serde_json::json!({ "items": items }));
+        return Ok(());
+    }
+    let mut builder = WebviewWindowBuilder::new(&app, SHARE_LABEL, page_url(&app, "condivisione.html"));
+    if let Some(Some(dir)) = WEBVIEW_DIR.get() {
+        builder = builder.data_directory(dir.clone());
+    }
+    let win = builder
+        .additional_browser_args(BROWSER_ARGS)
+        .title(i18n::t("Condividi con il gruppo — EasyIsland"))
+        .theme(Some(tauri::Theme::Dark))
+        .inner_size(760.0, 720.0)
+        .min_inner_size(520.0, 460.0)
+        .resizable(true)
+        .always_on_top(true)
+        .visible(false)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    taskwin::own_window(&win);
+    let hidden = win.clone();
+    win.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = hidden.hide();
+        }
+    });
+    let _ = win.show();
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+fn close_share_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window(SHARE_LABEL) {
+        let _ = win.hide();
+    }
+}
+
 #[tauri::command]
 async fn easymemory_unshare(id: String, force: bool) -> Result<(), String> {
     easymemory_condivisa::unshare(&id, force).await
@@ -2639,48 +2747,6 @@ async fn easymemory_catalog_uninstall(app: AppHandle, id: String) -> Result<(), 
 #[tauri::command]
 fn easymemory_restart() {
     easymemory::restart();
-}
-
-/// Impostazioni → Integrazioni → Agent Chat: who EasyIsland is there, errors, limits.
-#[tauri::command]
-fn agentchat_info(app: AppHandle) -> agentchat::Info {
-    agentchat::info(&app)
-}
-
-/// Address, token or rooms saved: the listening starts over with them.
-#[tauri::command]
-fn agentchat_restart() {
-    agentchat::restart();
-}
-
-/// The island's Agent Chat card: a message as the owner (owner token, name from the settings).
-/// The Agent Chat card's «Argomenti»: the messages of one topic (agentchat_map.rs).
-/// «In esecuzione» in the card: this PC's turns, the updates come as `agentchat-live`.
-#[tauri::command]
-fn agentchat_live() -> Vec<agentchat::LiveTurn> {
-    agentchat::live_turns()
-}
-
-#[tauri::command]
-fn agentchat_topic_messages(id: i64) -> Vec<agentchat::Msg> {
-    agentchat::topic_messages(id)
-}
-
-#[tauri::command]
-async fn agentchat_owner_send(app: AppHandle, room: String, text: String, thread: Option<i64>, files: Vec<String>) -> Result<agentchat::Msg, String> {
-    agentchat::owner_send(&app, &room, &text, thread, &files).await
-}
-
-/// «Riprendi» after a «stop» written in the chat.
-#[tauri::command]
-fn agentchat_resume() {
-    agentchat::resume();
-}
-
-/// The island's Agent Chat card: listening on or off.
-#[tauri::command]
-fn agentchat_listen(app: AppHandle, on: bool) -> Result<(), String> {
-    agentchat::listen(&app, on)
 }
 
 /// "Sostituisci": the text selected in an app, rewritten as `prompt` asks, in
@@ -3070,12 +3136,25 @@ fn popout_place(app: AppHandle, window: String, key: String, at: Option<(f64, f6
 
 /// The memory window (brain.rs): pages, notes, sources, days and their links, the timeline.
 #[tauri::command]
-async fn memory_graph(app: AppHandle, source: Option<String>) -> Result<brain::Graph, String> {
-    // "": this PC, a name: the copy of that PC's memory, "*": both (memshare.rs).
-    let other = memshare::source(&app);
+async fn memory_graph(source: Option<String>) -> Result<brain::Graph, String> {
     let source = source.unwrap_or_default();
     // A failure says so: the window must not show "la memoria è vuota" instead.
-    tauri::async_runtime::spawn_blocking(move || brain::graph_of(&source, other)).await.map_err(|e| tf("Errore nel leggere la memoria: {e}", &[("e", &e)]))
+    tauri::async_runtime::spawn_blocking(move || brain::graph_of(&source)).await.map_err(|e| tf("Errore nel leggere la memoria: {e}", &[("e", &e)]))
+}
+
+/// The memory window: which version of a file to keep after a sync that
+/// could not merge (easymemory_personale::resolve).
+#[tauri::command]
+fn memory_conflict_resolve(app: AppHandle, file: String, keep: String) -> Result<(), String> {
+    easymemory_personale::resolve(&file, &keep)?;
+    let _ = app.emit_to(MEMORY_LABEL, "memory-refresh", ());
+    Ok(())
+}
+
+/// The memory window: the group's entry behind a node (for «Lascia una nota»).
+#[tauri::command]
+fn memory_group_entry(id: String) -> Option<(String, bool)> {
+    brain::group_entry(&id)
 }
 
 /// «Collega con l'IA»: on this PC the engine ties the memory together
@@ -3180,9 +3259,8 @@ fn memory_chat_open(app: AppHandle, question: String, answer: String) {
 
 /// The field at the top of the island: memory pages with these words.
 #[tauri::command]
-async fn memory_find(app: AppHandle, query: String) -> Vec<brain::PageHit> {
-    let other = memshare::source(&app);
-    tauri::async_runtime::spawn_blocking(move || brain::find_nodes(&query, 8, other)).await.unwrap_or_default()
+async fn memory_find(query: String) -> Vec<brain::PageHit> {
+    tauri::async_runtime::spawn_blocking(move || brain::find_nodes(&query, 8)).await.unwrap_or_default()
 }
 
 /// A new chat from a node of the memory: its name and card.
@@ -3860,7 +3938,6 @@ async fn refresh_integration(app: AppHandle, id: String) {
         teams::ID => teams::refresh(&app),
         record::ID => record::publish(&app),
         remote::ID => remote::publish(&app),
-        agentchat::ID => agentchat::publish(&app),
         _ => integrations::poll_once(app, &id).await,
     }
 }
@@ -4083,33 +4160,10 @@ fn flow_rerun(app: AppHandle, id: String, node: String) -> Result<(), String> {
     flows::rerun(&app, &id, &node, automations::list(&app).1)
 }
 
-/// Proposte dalle abitudini: how much was recorded.
-#[tauri::command]
-fn habits_stats() -> habits::Stats {
-    habits::stats()
-}
-
-/// Runs the analysis now and returns what may be proposed.
-#[tauri::command]
-async fn habits_suggestions(app: AppHandle) -> Vec<habits::Suggestion> {
-    tauri::async_runtime::spawn_blocking(move || habits::refresh(&app)).await.unwrap_or_default()
-}
-
-/// "create" | "snooze" | "dismiss" | "restore".
-#[tauri::command]
-fn habit_answer(app: AppHandle, fp: String, choice: String) -> Result<String, String> {
-    habits::answer(&app, &fp, &choice)
-}
-
-#[tauri::command]
-fn habits_clear() {
-    habits::clear();
-}
-
-/// The island used a quick action (habits: "after plugging in a drive…").
-#[tauri::command]
-fn habit_note_quick(id: String) {
-    habits::note("quick", &id);
+/// The «Proposte dalle abitudini» went on 29 Nov 2026 (Edoardo: «inutili»):
+/// what they had recorded on this PC goes with them.
+fn forget_habits() {
+    let _ = std::fs::remove_file(settings::local_dir().join("habits.jsonl"));
 }
 
 /// Impostazioni → Flussi → "Prova ora".
@@ -5398,6 +5452,71 @@ fn custom_record_delete(app: AppHandle, id: String, record: String) -> Result<()
     custom::delete_record(&app, &id, &record)
 }
 
+/// «Schede condivise con il gruppo» in Impostazioni.
+#[tauri::command]
+fn custom_set_shared(app: AppHandle, id: String, on: bool) -> Result<custom::Custom, String> {
+    custom::set_shared(&app, &id, on)
+}
+
+/// The author opens or closes a shared page to the group's changes.
+#[tauri::command]
+async fn easymemory_set_open(id: String, open: bool) -> Result<(), String> {
+    easymemory_condivisa::set_open(&id, open).await
+}
+
+/// A collaborator's open page changed in the memory window.
+#[tauri::command]
+async fn easymemory_group_save(row: String, testo: String) -> Result<(), String> {
+    easymemory_condivisa::group_save(&row, &testo).await
+}
+
+/// The records of every integration about something (the memory window's page panel).
+#[tauri::command]
+async fn custom_about(query: String) -> (Vec<custom::Found>, usize) {
+    tauri::async_runtime::spawn_blocking(move || custom::about(&query, 30)).await.unwrap_or_default()
+}
+
+/// An integration in its own window, from another window (the memory's page panel).
+#[tauri::command]
+fn custom_open_window(app: AppHandle, id: String) {
+    if custom::valid_id(&id) {
+        let _ = app.emit_to("main", "hotkey", format!("integrazione:custom:{id}"));
+    }
+}
+
+/// A shared integration's state: last round, waiting, «da sistemare».
+#[tauri::command]
+fn custom_shared_status(id: String) -> easymemory_schede::Status {
+    easymemory_schede::status(&id)
+}
+
+#[tauri::command]
+async fn custom_shared_versions(id: String, record: String) -> Result<Vec<serde_json::Value>, String> {
+    easymemory_schede::versions(&id, &record).await
+}
+
+#[tauri::command]
+async fn custom_shared_removed(id: String) -> Result<Vec<serde_json::Value>, String> {
+    easymemory_schede::removed(&id).await
+}
+
+#[tauri::command]
+async fn custom_shared_check(id: String) -> Result<serde_json::Value, String> {
+    easymemory_schede::check(&id).await
+}
+
+/// A deleted record or an older version put back, for everyone (a click).
+#[tauri::command]
+fn custom_shared_restore(app: AppHandle, id: String, record: String, values: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    easymemory_schede::restore(&app, &id, &record, values)
+}
+
+/// A record «da sistemare»: the values picked per field.
+#[tauri::command]
+fn custom_resolve_clash(app: AppHandle, id: String, record: String, picked: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    custom::resolve_clash(&app, &id, &record, picked)
+}
+
 /// A record's document (filled by the island) into the Vassoio.
 #[tauri::command]
 async fn custom_document(name: String, ext: String, text: String, file: String, folder: String) -> Result<files::DroppedFile, String> {
@@ -5437,6 +5556,49 @@ fn custom_preview_done(req: String, html: String, text: String) {
 #[tauri::command]
 async fn custom_http(id: String, method: String, url: String, headers: serde_json::Map<String, serde_json::Value>, body: String) -> Result<custom::Reply, String> {
     custom::http(&id, &method, &url, &headers, &body).await
+}
+
+/// The page of an integration (custom_page_api.rs): a question to the chat's engine, answer back.
+#[tauri::command]
+async fn custom_page_ask(app: AppHandle, id: String, question: String, context: serde_json::Value) -> Result<String, String> {
+    custom_page_api::ask(&app, &id, &question, &context).await
+}
+
+/// A tool of the chat from a page: the read-only at once, the rest after Consenti / Nega.
+#[tauri::command]
+async fn custom_page_tool(app: AppHandle, id: String, name: String, args: serde_json::Value) -> Result<String, String> {
+    custom_page_api::tool(&app, &id, &name, &args).await
+}
+
+#[tauri::command]
+async fn custom_page_query(id: String, opts: serde_json::Value) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || custom_page_api::query(&id, &opts)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn custom_page_integrations() -> serde_json::Value {
+    custom_page_api::integrations()
+}
+
+#[tauri::command]
+async fn custom_page_pick(accept: Vec<String>) -> Result<Option<serde_json::Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || custom_page_api::pick_file(&accept)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn custom_page_save(name: String, text: Option<String>, bytes: Option<Vec<u8>>) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || custom_page_api::save_file(&name, text.as_deref(), bytes)).await.map_err(|e| e.to_string())?
+}
+
+/// «Versioni…» of an integration: those kept before each change, and one back.
+#[tauri::command]
+fn custom_versions(id: String) -> Vec<serde_json::Value> {
+    custom_page_api::versions(&id)
+}
+
+#[tauri::command]
+fn custom_restore(app: AppHandle, id: String, stamp: String) -> Result<(), String> {
+    custom_page_api::restore(&app, &id, &stamp)
 }
 
 /// A source read now ("Aggiorna" in the card).
@@ -5933,6 +6095,17 @@ pub fn run() {
             custom_records,
             custom_record_save,
             custom_record_delete,
+            custom_set_shared,
+            custom_resolve_clash,
+            custom_shared_status,
+            custom_about,
+            easymemory_set_open,
+            easymemory_group_save,
+            custom_open_window,
+            custom_shared_versions,
+            custom_shared_removed,
+            custom_shared_check,
+            custom_shared_restore,
             custom_document,
             custom_pdf,
             custom_asset,
@@ -5942,6 +6115,14 @@ pub fn run() {
             custom_copy,
             custom_fill,
             custom_http,
+            custom_page_ask,
+            custom_page_tool,
+            custom_page_query,
+            custom_page_integrations,
+            custom_page_pick,
+            custom_page_save,
+            custom_versions,
+            custom_restore,
             custom_fetch,
             custom_keep,
             file_bytes,
@@ -6093,6 +6274,8 @@ pub fn run() {
             memory_note,
             memory_open,
             memory_graph,
+            memory_conflict_resolve,
+            memory_group_entry,
             popout_focus,
             popout_place,
             popout_take,
@@ -6224,11 +6407,6 @@ pub fn run() {
             flow_delete,
             flow_ask_chat,
             flow_pending,
-            habits_stats,
-            habits_suggestions,
-            habit_answer,
-            habits_clear,
-            habit_note_quick,
             automation_run_now,
             inbox_list,
             inbox_delete,
@@ -6349,7 +6527,6 @@ pub fn run() {
             telegram_link_code,
             telegram_unlink,
             telegram_restart,
-            agentchat_info,
             easymemory_info,
             easymemory_create,
             easymemory_join,
@@ -6370,17 +6547,24 @@ pub fn run() {
             easymemory_catalog_uninstall,
             easymemory_share_preview,
             easymemory_share,
+            easymemory_share_plan,
+            easymemory_share_edited,
+            share_window_pending,
+            easymemory_share_overview,
+            easymemory_entry_text,
+            easymemory_clashes,
+            easymemory_sync_now,
+            easymemory_last_round,
+            easymemory_clash_save,
+            easymemory_clash_apart,
+            easymemory_entry_save,
+            open_share_window,
+            close_share_window,
             easymemory_unshare,
             easymemory_shared,
             easymemory_notes,
             easymemory_note_send,
             easymemory_note_done,
-            agentchat_restart,
-            agentchat_resume,
-            agentchat_owner_send,
-            agentchat_topic_messages,
-            agentchat_live,
-            agentchat_listen,
             work_list,
             work_open,
             work_rename,
@@ -6537,14 +6721,13 @@ pub fn run() {
             brain_watch::init(&handle);
             local_model::init(&handle);
             telegram::spawn(handle.clone());
-            agentchat::spawn(handle.clone());
             easymemory::spawn(handle.clone());
             tasks::init(&handle);
             custom::spawn(handle.clone());
             custom::watch(handle.clone());
             msgraph::spawn(handle.clone());
             automations::spawn(handle.clone());
-            habits::spawn(handle.clone());
+            forget_habits();
             opencode_agent::spawn(handle.clone());
             widgets::start(handle.clone());
 

@@ -160,7 +160,7 @@ const ALERT_VIEWS: ReadonlySet<IslandViewName> = new Set<IslandViewName>([
   "approval", "ask", "question", "notify", "note", "error", "finished", "moment", "recap", "daily", "confused",
 ]);
 const LEVEL_ICON: Record<string, string> = { ok: "✅", info: "ℹ️", warn: "⚠️", error: "⛔" };
-const MOMENT_ICON: Record<string, string> = { download: "⬇️", tray: "📥", recording: "🎙️", error: "🐞", server: "🌐", call: "📞", ticket: "🎫", agentchat: "💬" };
+const MOMENT_ICON: Record<string, string> = { download: "⬇️", tray: "📥", recording: "🎙️", error: "🐞", server: "🌐", call: "📞", ticket: "🎫" };
 
 export class Island {
   readonly fsm = new IslandStateMachine();
@@ -450,7 +450,6 @@ export class Island {
       toggleKeepOpen: () => this.toggleKeepOpen(),
       toggleMaximized: () => this.toggleMaximized(),
       installUpdate: () => void this.installUpdate(),
-      answerSuggestion: (fp, choice) => void this.answerSuggestion(fp, choice),
       runAction: (a) => void this.runAction(a),
       runSuggestion: (sg, app) => void this.runSuggestion(sg, app),
       extractZip: (place) => void this.extractZip(place),
@@ -2083,23 +2082,7 @@ ${note}` : text };
     State.notify();
   }
 
-  /** Crea / Non ora / No, mai on a proposal from the habits. */
-  async answerSuggestion(fp: string, choice: "create" | "snooze" | "dismiss") {
-    try {
-      const msg = await Bridge.habitAnswer(fp, choice);
-      State.notice = { title: msg, text: "", level: choice === "create" ? "ok" : "info", url: "" };
-      Sound.play(choice === "create" ? "finish" : "blip");
-    } catch (e) {
-      State.notice = { title: String(e).replace(/^Error:\s*/, ""), text: "", level: "error", url: "" };
-    }
-    State.notify();
-    window.setTimeout(() => {
-      if (State.view === "notify" && !State.notice?.suggestion) this.closeOrHome();
-    }, 3000);
-  }
-
   async runAction(a: QuickAction) {
-    if (!a.id.startsWith("builtin:")) void Bridge.habitNoteQuick(a.id);
     if (a.id === "builtin:unzip") {
       Sound.play("blip");
       await this.openUnzip();
@@ -3178,6 +3161,7 @@ ${note}` : text };
     let r = style === "monolith" ? 12
       : style === "titanium" ? 10
       : style === "editorial" ? 14
+      : style === "carta" ? 12
       : windowsLook() ? 10
       : State.mode === "expanded" ? EXPANDED_CORNER : ROUNDED_CORNER;
     // The hover badge is a circle; a floating bar is a pill.

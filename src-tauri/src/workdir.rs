@@ -384,6 +384,28 @@ fn pick(folders: bool, title: &str, filter: Option<(&str, &[String])>) -> Result
 /// scripts in UTF-8 with its mark (Windows PowerShell reads them as ANSI
 /// otherwise), Windows' line ends for scripts of Windows; None when cancelled.
 pub fn save_text(name: &str, text: &str) -> Result<Option<String>, String> {
+    let Some(path) = save_path(name, &t("Salva il codice"))? else { return Ok(None) };
+    let saved_ext = Path::new(&path).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let windows_script = matches!(saved_ext.as_str(), "ps1" | "psm1" | "bat" | "cmd");
+    let body = if windows_script { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text.to_string() };
+    let mut bytes = Vec::with_capacity(body.len() + 3);
+    if matches!(saved_ext.as_str(), "ps1" | "psm1") {
+        bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+    }
+    bytes.extend_from_slice(body.as_bytes());
+    std::fs::write(&path, bytes).map_err(|e| tf("Non riesco a salvare il file: {e}", &[("e", &e)]))?;
+    Ok(Some(path))
+}
+
+/// The bytes saved where the user says (Windows' Save dialog); None when cancelled.
+pub fn save_bytes(name: &str, bytes: &[u8], title: &str) -> Result<Option<String>, String> {
+    let Some(path) = save_path(name, title)? else { return Ok(None) };
+    std::fs::write(&path, bytes).map_err(|e| tf("Non riesco a salvare il file: {e}", &[("e", &e)]))?;
+    Ok(Some(path))
+}
+
+/// Windows' Save dialog, named `name`, its kind first: the path chosen.
+fn save_path(name: &str, title: &str) -> Result<Option<String>, String> {
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH};
@@ -394,7 +416,7 @@ pub fn save_text(name: &str, text: &str) -> Result<Option<String>, String> {
         let result = (|| -> windows::core::Result<Option<String>> {
             let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
             dialog.SetOptions(dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT)?;
-            let title = wide(t("Salva il codice"));
+            let title = wide(title);
             dialog.SetTitle(windows::core::PCWSTR(title.as_ptr()))?;
             let file = wide(name);
             dialog.SetFileName(windows::core::PCWSTR(file.as_ptr()))?;
@@ -426,17 +448,7 @@ pub fn save_text(name: &str, text: &str) -> Result<Option<String>, String> {
         }
         result.map_err(|e| e.message().to_string())?
     };
-    let Some(path) = picked.filter(|p| !p.is_empty()) else { return Ok(None) };
-    let saved_ext = Path::new(&path).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let windows_script = matches!(saved_ext.as_str(), "ps1" | "psm1" | "bat" | "cmd");
-    let body = if windows_script { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text.to_string() };
-    let mut bytes = Vec::with_capacity(body.len() + 3);
-    if matches!(saved_ext.as_str(), "ps1" | "psm1") {
-        bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
-    }
-    bytes.extend_from_slice(body.as_bytes());
-    std::fs::write(&path, bytes).map_err(|e| tf("Non riesco a salvare il file: {e}", &[("e", &e)]))?;
-    Ok(Some(path))
+    Ok(picked.filter(|p| !p.is_empty()))
 }
 
 /// A short text listing for the tools and Telegram: "📁 nome/" and "nome (12 KB)".

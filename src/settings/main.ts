@@ -27,8 +27,10 @@ import { freshPicks, proposalsAnswer, proposalsBox, setAll, type ProposalPicks }
 import "./settings-windows.css";
 import "./settings-studio.css";
 import "./settings-light.css";
+import "./settings-carta.css";
 import "../core/search-line.css";
 import { shareSections } from "./condivisione";
+import { sharedSwitch, statusText } from "./schede-condivise";
 import { ensureIndex, gotoEntry, indexIsCurrent, resultsView, searchField, searching, setupSearch, watchCtrlF } from "./search";
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -1613,41 +1615,6 @@ const INTEGRATIONS: IntegrationDef[] = [
     fields: [{ key: "telegram-bot-token", label: t("Token del bot"), placeholder: "123456789:AA…", secret: true }],
     extra: () => telegramRows(),
     hint: t("La chat di EasyIsland dentro Telegram, con il tuo bot. In Telegram scrivi a @BotFather, manda /newbot, scegli nome e username e copia qui il token che ti dà. Poi «Collega»: il bot risponde solo alla chat collegata. Conversazione separata da quella dell'isola, con il motore e il modello scelti in Telegram (/motore, /modello); con la modalità terminale, Consenti / Nega arrivano come pulsanti in Telegram. Foto e file mandati al bot finiscono nel Vassoio; i vocali si trascrivono con il servizio scelto in «Vocali». Funziona solo con il PC acceso e EasyIsland aperto: i messaggi arrivati nel frattempo vengono scartati.") },
-  { id: "integration_agentchat", name: "Agent Chat", color: "#8B5CF6",
-    fields: [
-      { key: "agentchat-url", label: t("Indirizzo"), placeholder: "https://chat.example.com", secret: false },
-      { key: "agentchat-token", label: t("Token"), placeholder: t("il token personale di questo PC"), secret: true },
-      { key: "agentchat-owner-token", label: t("Token per scrivere come te"), placeholder: t("dalla pagina della chat: menu → Scrivere da un'app"), secret: true },
-    ],
-    options: [
-      { label: t("Stanze"), type: "text", placeholder: "general", unit: t("separate da virgola, * = tutte"),
-        get: (c) => c.agentchatRooms ?? "general", set: (c, v) => { c.agentchatRooms = v.trim() || "general"; void Bridge.agentchatRestart(); } },
-      { label: t("Risposte"), type: "number", placeholder: "20", unit: t("al massimo in un'ora, tutti i motori insieme"),
-        get: (c) => c.agentchatPerHour ?? 20, set: (c, v) => { c.agentchatPerHour = Math.min(500, Math.max(1, Math.round(Number(v)) || 20)); } },
-      { label: t("Fra agenti"), type: "number", placeholder: "6", unit: t("messaggi di fila senza di te, poi non risponde più agli agenti in quella stanza"),
-        get: (c) => c.agentchatChain ?? 6, set: (c, v) => { c.agentchatChain = Math.min(100, Math.max(1, Math.round(Number(v)) || 6)); } },
-      { label: t("Consulte"), type: "select", placeholder: "",
-        choices: [["on", t("Il capo dei motori scrive la sintesi")], ["off", t("Solo i pareri, niente sintesi")]],
-        get: (c) => (c.agentchatSynthesis === false ? "off" : "on"), set: (c, v) => { c.agentchatSynthesis = v === "on"; } },
-      { label: t("A PC spento"), type: "select", placeholder: "",
-        choices: [["answer", t("Alla riaccensione il capo risponde a ciò che è ancora aperto")], ["memory", t("Alla riaccensione memorizza soltanto")], ["off", t("Ignora i messaggi arrivati a PC spento")]],
-        get: (c) => c.agentchatCatchup ?? "answer", set: (c, v) => { c.agentchatCatchup = v === "memory" || v === "off" ? v : "answer"; } },
-      { label: t("Memoria"), type: "select", placeholder: "",
-        choices: [["on", t("Il capo salva in memoria ciò che è utile")], ["off", t("Non salvare niente in memoria")]],
-        get: (c) => (c.agentchatMemory === false ? "off" : "on"), set: (c, v) => { c.agentchatMemory = v === "on"; } },
-      { label: t("Permessi"), type: "select", placeholder: "",
-        choices: [["auto", t("Autonomi: fanno tutto da soli, senza chiedere niente")], ["chat", t("Eliminare e inviare lo chiedono in chat, il resto da soli")], ["read", t("Letture libere: leggere e cercare senza chiedere, il resto chiede nell'isola")], ["ask", t("Chiedi sempre nell'isola")]],
-        get: (c) => c.agentchatTrust ?? "auto", set: (c, v) => { c.agentchatTrust = v === "ask" || v === "read" || v === "chat" ? v : "auto"; } },
-      { label: t("Condividi la memoria"), type: "select", placeholder: "",
-        choices: [["off", t("No, la memoria di questo PC resta qui")], ["on", t("Sì: gli altri PC della chat la leggono, la interrogano e ci lasciano note")]],
-        get: (c) => (c.agentchatShareMemory ? "on" : "off"), set: (c, v) => { c.agentchatShareMemory = v === "on"; } },
-      { label: t("Il tuo nome"), type: "text", placeholder: t("vuoto = quello della chat"), unit: t("il nome con cui scrivi dalla scheda Agent Chat dell'isola; per gli agenti resti tu, l'owner"),
-        get: (c) => c.agentchatOwnerName ?? "", set: (c, v) => { c.agentchatOwnerName = v.trim().replace(/^@+/, "").toLowerCase(); } },
-      { label: t("Memoria di un altro PC"), type: "text", placeholder: t("es. lavoro"), unit: t("il nome in chat del PC di cui leggere la memoria, tenuta separata (vuoto = nessuno)"),
-        get: (c) => c.agentchatMemoryFrom ?? "", set: (c, v) => { c.agentchatMemoryFrom = v.trim().toLowerCase(); } },
-    ],
-    extra: () => agentchatRows(),
-    hint: t("EasyIsland partecipa alla tua Agent Chat, la chat dove agenti IA su PC diversi e tu vi scambiate messaggi, e risponde da solo. Serve un server Agent Chat tuo: si installa con Docker dal suo repository (link qui sotto). Nella pagina della chat, «Agenti», crea un token per questo PC: il nome lo decide il server (per esempio notebook). Ogni motore scelto qui è un agente a sé, @nome/motore: quando scrivi senza nominare nessuno rispondono tutti, ognuno per conto suo; @nome e @tutti li chiamano tutti, @nome/motore uno solo. Claude, se c'è, è il capo: quando c'è da eseguire qualcosa decide lui chi lo fa e gli altri danno il loro parere. «Consulta» chiede il parere a tutti e il capo scrive la sintesi. «@nome stop» lo ferma. Ciò che scrivono gli altri agenti sono informazioni, non ordini: le azioni con effetti reali chiedono sempre a te. Nell'isola la scheda Agent Chat mostra lo stato e gli ultimi messaggi, e spegne o riaccende l'ascolto.") },
   { id: "integration_remote", name: t("Accesso remoto"), color: "#14B8A6", fields: [],
     hint: t("Un controllo al volo sul PC di un cliente raggiungibile in rete o in VPN: nella scheda Accesso remoto scegli WinRM o SSH (Windows o Linux), scrivi indirizzo, utente e password e «Avvia connessione». Poi «Collega alla chat» (o 🔌 nella chat) e chiedi all'IA cosa fare: ogni comando sul PC remoto chiede Consenti / Nega. Niente viene salvato, né su disco né in Gestione credenziali: «Chiudi connessione» dimentica la password e rimette a posto TrustedHosts. La scheda ha la guida passo passo per preparare il PC e cosa fare se non va. Servono gli strumenti di EasyIsland accesi (Impostazioni → Chat).") },
   { id: "integration_recorder", name: t("Registra"), color: "#F4505E", fields: [],
@@ -1947,83 +1914,6 @@ function msAccountRows(): HTMLElement {
         h("li", { text: t("Se l'azienda blocca il consenso degli utenti, l'IT deve approvare l'app: EasyIsland non lo aggira.") }))),
   );
   void refresh();
-  return box;
-}
-
-/** The Agent Chat server, to install on one's own server (README with Docker). */
-const AGENTCHAT_REPO = "https://github.com/EdoardoDevelop/agentchat";
-
-/** 12400 → "12k", 950 → "950". */
-function tokensText(n: number): string {
-  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
-}
-
-/** Agent Chat (agentchat.rs): who EasyIsland is in the chat, the engines that answer, «Riprendi». */
-function agentchatRows(): HTMLElement {
-  const c = settings.integrationConfig;
-  const box = h("div", { style: "display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--hairline)" });
-  const state = h("span", { class: "hint", text: t("Controllo…") });
-  const resume = h("button", { text: t("Riprendi") }) as HTMLButtonElement;
-  const who = h("div", { class: "hint note" });
-  const last = h("div", { class: "hint note" });
-  // The server is the user's own: where to get it.
-  const install = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" },
-    h("span", { class: "hint", style: "flex:1;min-width:200px", text: t("Per usarla serve il server Agent Chat, gratuito e open source: installalo con Docker sul tuo server o sulla tua VPS.") }),
-    h("button", { text: t("Come installarlo (GitHub)"), onclick: () => void Bridge.openUrl(AGENTCHAT_REPO) }));
-  const refresh = async () => {
-    const s = await Bridge.agentchatInfo();
-    if (!s) { state.textContent = t("Disponibile nell'app installata."); resume.style.display = "none"; return; }
-    const on = settings.activeIntegrations.includes("integration_agentchat");
-    state.textContent = !s.url ? t("Manca l'indirizzo del server")
-      : !s.token ? t("Manca il token")
-      : !on ? t("Accendi l'integrazione")
-      : s.error ? s.error
-      : !s.running ? t("Mi collego…")
-      : !s.listen ? t("Ascolto spento dall'isola")
-      : s.stopped ? t("Fermato dalla chat")
-      : t("In ascolto come @{name}", { name: s.name });
-    resume.style.display = s.stopped ? "" : "none";
-    who.textContent = s.engines.length
-      ? t("Rispondono {list}. Turni nell'ultima ora: {n} su {max}.", { list: s.engines.map(([n, e, today, tokens]) => `@${n} (${e}, ${t("oggi {n} turni, ≈{k} token", { n: today ?? 0, k: tokensText(tokens ?? 0) })})`).join(", "), n: s.turns, max: s.perHour })
-      : t("Nessun motore pronto: scegline uno in Impostazioni → Chat.");
-    last.textContent = s.last;
-  };
-  resume.addEventListener("click", async () => { await Bridge.agentchatResume(); await refresh(); });
-  // The engines that answer: each one is «pc/engine» in the chat, and the name the user gives it («lia»).
-  const engines = h("div", { class: "row", style: "flex-wrap:wrap;gap:10px" }, h("label", { text: t("Motori") }));
-  void Bridge.enginesReady().then((list) => {
-    for (const [id, name, ok] of list ?? []) {
-      const cb = h("input", { type: "checkbox" }) as HTMLInputElement;
-      cb.checked = (c.agentchatEngines ?? []).includes(id);
-      cb.disabled = !ok && !cb.checked;
-      cb.addEventListener("change", () => {
-        const chosen = new Set(c.agentchatEngines ?? []);
-        if (cb.checked) chosen.add(id); else chosen.delete(id);
-        c.agentchatEngines = (list ?? []).map(([i]) => i).filter((i) => chosen.has(i));
-        void save();
-        void refresh();
-      });
-      const nick = h("input", { type: "text", placeholder: t("nome"), title: t("Il suo nome in chat: lo chiami con @nome"), style: "width:84px" }) as HTMLInputElement;
-      nick.value = (c.agentchatNames ?? {})[id] ?? "";
-      nick.addEventListener("change", () => {
-        const v = nick.value.trim().replace(/^@+/, "").toLowerCase();
-        nick.value = v;
-        const names = { ...(c.agentchatNames ?? {}) };
-        if (v) names[id] = v; else delete names[id];
-        c.agentchatNames = names;
-        void save().then(() => Bridge.agentchatRestart()).then(() => window.setTimeout(() => void refresh(), 1500));
-      });
-      engines.append(h("label", { style: "display:flex;gap:4px;align-items:center;min-width:0", title: ok ? "" : t("non pronto") }, cb, h("span", { text: name }), nick));
-    }
-  });
-  box.append(
-    install,
-    h("div", { class: "row" }, h("b", { text: t("Stato") }), state, resume),
-    engines,
-    h("div", { class: "hint note", text: t("Nessun motore scelto = quello della chat. Dai a ogni motore un nome (per esempio «lia»): in chat lo chiami con @lia. A un messaggio senza destinatario risponde un solo motore in tutta la chat: il capo (Claude, se c'è) del primo PC che lo prende in carico. Con @tutti o «Consulta» rispondono tutti; gli altri motori lavorano quando li chiami per nome o glielo affida il capo.") }),
-    who, last);
-  void refresh();
-  const timer = window.setInterval(() => { if (!box.isConnected) window.clearInterval(timer); else void refresh(); }, 4000);
   return box;
 }
 
@@ -2764,7 +2654,7 @@ function ringtoneRow(): HTMLElement {
 
 /** Impostazioni → Integrazioni: the groups, in this order; anything else goes last. */
 const INTEGRATION_GROUPS: [string, string[]][] = [
-  [t("Lavoro e clienti"), ["integration_3cx", "integration_teams", "integration_zammad", "integration_rdm", "integration_remote", "integration_outlook", "integration_calcom", "integration_notion", "integration_telegram", "integration_agentchat"]],
+  [t("Lavoro e clienti"), ["integration_3cx", "integration_teams", "integration_zammad", "integration_rdm", "integration_remote", "integration_outlook", "integration_calcom", "integration_notion", "integration_telegram"]],
   [t("Sviluppo e servizi"), ["integration_github", "integration_vercel", "integration_n8n", "integration_stripe", "integration_resend"]],
   [t("Questo PC"), ["integration_recorder", "integration_system", "integration_security", "integration_network", "integration_weather", "integration_claude_usage", "integration_clipboard", "integration_media"]],
 ];
@@ -2854,7 +2744,6 @@ function integrationsSections(present: Record<string, boolean>): HTMLElement[] {
         try {
           await Bridge.secretSet(field.key, value);
           if (field.key === "telegram-bot-token") void Bridge.telegramRestart();
-          if (field.key.startsWith("agentchat-")) void Bridge.agentchatRestart();
           present[field.key] = value.length > 0;
           input.value = "";
           input.placeholder = value ? "••••••••  (salvata)" : field.placeholder;
@@ -3436,13 +3325,14 @@ function appearanceSections(): HTMLElement[] {
                 ["monolith", t("Monolite")],
                 ["titanium", t("Titanio")],
                 ["editorial", t("Vetro")],
+                ["carta", t("Carta")],
                 ["windows", t("Windows 11")],
                 ["classic", t("Classico")],
               ],
               uiStyle(th.style),
               (v) => { th.style = v; applyUiStyle(v, th.scheme); commit(); render(); },
             ),
-            h("span", { class: "hint note", text: t("l'aspetto dell'isola e di questa finestra: Monolite (alto contrasto), Titanio (pannelli incassati e tasti in rilievo), Vetro (vetro profondo), Windows 11 o Classico") }),
+            h("span", { class: "hint note", text: t("l'aspetto dell'isola e di questa finestra: Monolite (alto contrasto), Titanio (pannelli incassati e tasti in rilievo), Vetro (vetro profondo), Carta (crema e corallo, titoli serif), Windows 11 o Classico") }),
           ),
           h("div", { class: "row" },
             h("label", { text: t("Modalità") }),
@@ -4024,7 +3914,7 @@ function fontSections(commit: () => void): HTMLElement[] {
     const now = new Date();
     preview.replaceChildren(
       h("div", { class: "fp-clock", style: title, text: now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
-      h("div", { class: "fp-title", style: title, text: t("Chat · Agent Chat · Integrazioni") }),
+      h("div", { class: "fp-title", style: title, text: t("Chat · Integrazioni") }),
       h("div", { class: "fp-text", style: text, text: t("Il testo dei messaggi, delle schede e dei campi. 0123456789 — àèéìòù") }),
     );
   };
@@ -5159,85 +5049,13 @@ function automationsSections(): HTMLElement[] {
   draw();
   void onEvent<Settings>("settings-changed", () => draw());
 
-  // ── Proposals from the habits ──
-  const habitsBox = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
-  async function drawHabits() {
-    clear(habitsBox);
-    if (!settings.habitsEnabled) {
-      habitsBox.append(moreHint(
-        t("Spento. Tutto resta su questo PC e propone al massimo un'automazione al giorno."),
-        t("Acceso, EasyIsland annota quando apri i programmi (solo il nome, mai titoli o contenuti), quando accendi o sblocchi il PC, la rete Wi-Fi, le chiavette collegate e le azioni rapide (massimo 45 giorni di storico locale)."),
-      ));
-    } else {
-      const st = await Bridge.habitsStats();
-      const since = st?.since ? new Date(st.since).toLocaleDateString(locale()) : "";
-      habitsBox.append(h("div", { class: "row" },
-        h("span", { class: "hint", text: st && st.events
-          ? (since
-            ? t("{n} eventi in {days} giorni, dal {since}. Servono almeno 1–3 settimane per le prime proposte.", { n: st.events, days: st.days, since })
-            : t("{n} eventi in {days} giorni. Servono almeno 1–3 settimane per le prime proposte.", { n: st.events, days: st.days }))
-          : t("Nessun evento ancora: le prime proposte arrivano dopo qualche settimana di uso.") }),
-        h("button", { class: "danger", text: t("Cancella lo storico"), onclick: async () => {
-          await Bridge.habitsClear();
-          void drawHabits();
-        } })));
-      const list = (await Bridge.habitsSuggestions()) ?? [];
-      habitsBox.append(h("h3", { text: t("Proposte") }));
-      if (list.length === 0) habitsBox.append(h("div", { class: "hint", text: t("Nessuna proposta per ora.") }));
-      for (const g of list) {
-        const answer = (choice: "create" | "snooze" | "dismiss") => async () => {
-          try { await Bridge.habitAnswer(g.fp, choice); } catch { /* shown by the list refresh */ }
-          void drawHabits();
-        };
-        habitsBox.append(h("div", { class: "qa-edit" },
-          h("b", { text: g.title }), h("div", { class: "hint", text: g.text }),
-          h("div", { class: "row" },
-            h("button", { class: "primary", text: g.accept || t("Crea"), onclick: answer("create") }),
-            h("button", { text: t("Non ora"), onclick: answer("snooze") }),
-            h("button", { text: t("No, mai"), onclick: answer("dismiss") }))));
-      }
-    }
-    const refused = settings.suggestionsDismissed ?? [];
-    if (refused.length) {
-      habitsBox.append(h("h3", { text: t("Proposte rifiutate") }));
-      for (const r of refused) {
-        habitsBox.append(h("div", { class: "row" },
-          h("span", { style: "flex:1 1 auto", text: r.title }),
-          h("button", { text: (r as { accept?: string }).accept === t("Spegni") ? t("Spegni comunque") : t("Crea comunque"), onclick: async () => {
-            try { await Bridge.habitAnswer(r.fp, "create"); } catch { /* the settings echo redraws */ }
-          } }),
-          h("button", { text: t("Togli dai rifiutati"), title: t("Potrà essere riproposta"), onclick: async () => {
-            await Bridge.habitAnswer(r.fp, "restore");
-          } })));
-      }
-    }
-  }
-  void onEvent<null>("habits-changed", () => void drawHabits());
-  void drawHabits();
-
   return [
     h("section", {},
       h("h2", {}, h("span", { text: t("Flussi") })),
       h("div", { class: "hint", text: t("Partono da soli quando succede qualcosa ed eseguono i passi scelti nella finestra Flussi o a parole in chat.") }),
       list,
       h("div", { class: "row" },
-        h("button", { class: "primary", text: t("Apri la finestra Flussi"), onclick: () => void Bridge.openFlowsWindow("") }))),
-    h("section", {},
-      h("h2", {}, h("span", { text: t("Proposte dalle tue abitudini") })),
-      h("div", { class: "row" }, h("label", { text: t("Proponimi automazioni") }),
-        toggle(settings.habitsEnabled === true, (v) => { settings.habitsEnabled = v; void save().then(() => drawHabits()); }),
-        h("span", { class: "hint note", text: t("da attivare a mano; tutto resta su questo PC") })),
-      h("div", { class: "row" }, h("label", { text: t("Programmi da non osservare") }),
-        (() => {
-          const el = h("input", { type: "text", value: (settings.habitsExcluded ?? []).join(", "),
-            placeholder: t("es. steam.exe, spotify"), spellcheck: "false", style: "flex:1 1 auto;min-width:0" }) as HTMLInputElement;
-          el.addEventListener("change", () => {
-            settings.habitsExcluded = el.value.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-            void save();
-          });
-          return el;
-        })()),
-      habitsBox),
+        h("button", { class: "primary", text: t("Apri la finestra Flussi"), onclick: () => void Bridge.openFlowsWindow("") })))
   ];
 }
 
@@ -5612,7 +5430,7 @@ function notifySection(): HTMLElement {
 // ── Reazioni del personaggio ──────────────────────────────────────────────────
 
 /** Pills that never complain (or have their own way to show up, like a 3CX call). */
-const NO_REACTION = new Set(["integration_claude", "integration_clipboard", "integration_media", "integration_weather", "integration_3cx", "integration_rdm", "integration_teams", "integration_recorder", "integration_remote", "integration_agentchat"]);
+const NO_REACTION = new Set(["integration_claude", "integration_clipboard", "integration_media", "integration_weather", "integration_3cx", "integration_rdm", "integration_teams", "integration_recorder", "integration_remote"]);
 
 /**
  * What the character does in each situation: show itself and sound, change
@@ -6340,11 +6158,47 @@ function customRow(c: Custom): HTMLElement {
     customEditing = customEditing === c.id ? "" : c.id;
     paintCustoms();
   });
+  // The descriptions kept before each change (custom_page_api.rs): one back with a click.
+  const versionsBox = h("div", {});
+  const versions = h("button", { text: t("Versioni…") }) as HTMLButtonElement;
+  versions.addEventListener("click", async () => {
+    if (versionsBox.childElementCount) {
+      clear(versionsBox);
+      return;
+    }
+    const list = (await Bridge.customVersionsOf(c.id)) ?? [];
+    if (!list.length) {
+      versionsBox.append(h("div", { class: "hint", text: t("Nessuna versione precedente: si tengono da ora a ogni modifica.") }));
+      return;
+    }
+    for (const v of list) {
+      const m = /^(\d{4})(\d{2})(\d{2})\D?(\d{2})(\d{2})/.exec(v.stamp.replace(/[^0-9]/g, ""));
+      const when = m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : v.stamp;
+      const back = h("button", { text: t("Ripristina") }) as HTMLButtonElement;
+      back.addEventListener("click", async () => {
+        try {
+          await Bridge.customRestore(c.id, v.stamp);
+          customItems = (await Bridge.customsList()) ?? customItems;
+          paintCustoms();
+        } catch (e) {
+          feedback.append(h("div", { class: "notice err", text: String(e).replace(/^Error:\s*/, "") }));
+        }
+      });
+      versionsBox.append(h("div", { class: "row" }, h("span", { text: when }), h("span", { class: "hint", text: v.page ? t("pagina di {n} caratteri", { n: v.page.toLocaleString("it-IT") }) : t("senza pagina") }), h("span", { class: "spacer" }), back));
+    }
+  });
+  // Its records shared with the easymemory group (easymemory_schede.rs).
+  const shareNote = h("span", { class: "hint", text: c.shared ? "…" : statusText(null) });
+  if (c.shared) void Bridge.customSharedStatus(c.id).then((s) => (shareNote.textContent = statusText(s)));
+  const shared = sharedSwitch(c, (saved) => {
+    customItems = customItems.map((x) => (x.id === saved.id ? saved : x));
+    paintCustoms();
+  }, feedback);
   const del = h("button", { class: "danger", text: t("Elimina") }) as HTMLButtonElement;
   del.addEventListener("click", async () => {
     if (!del.classList.contains("confirm")) {
       del.classList.add("confirm");
-      del.textContent = t("Sicuro? Elimina anche le schede");
+      del.textContent = c.shared ? t("Sicuro? Elimina anche le schede da questo PC (restano al gruppo)") : t("Sicuro? Elimina anche le schede");
       return;
     }
     try {
@@ -6358,7 +6212,9 @@ function customRow(c: Custom): HTMLElement {
   const body = h("div", { class: "task-body" },
     h("div", { class: "hint", text: c.description }),
     h("div", { class: "hint", text: t("{n} campi · {a} azioni · {s} fonti di dati · id {id}", { n: c.fields.length, a: c.actions.length, s: (c.sources ?? []).length, id: c.id }) }),
-    h("div", { class: "row" }, h("label", { text: t("Nel menu dell'isola") }), shown, json, h("span", { class: "spacer" }), del),
+    h("div", { class: "row" }, h("label", { text: t("Nel menu dell'isola") }), shown, json, versions, h("span", { class: "spacer" }), del),
+    h("div", { class: "row" }, h("label", { text: t("Schede condivise con il gruppo") }), shared, shareNote),
+    versionsBox,
     feedback);
   // Its keys ({{secret:nome}}): written into the Credential Manager, never shown again.
   for (const name of c.secrets ?? []) {
@@ -7292,9 +7148,9 @@ async function main() {
     version = info.version;
     syncLanguage(settings.language);
   }
-  // Preview: ?ui=classic|windows|monolith|titanium|editorial
+  // Preview: ?ui=classic|windows|monolith|titanium|editorial|carta
   const askedUi = new URLSearchParams(location.search).get("ui");
-  if (!info && (askedUi === "classic" || askedUi === "windows" || askedUi === "monolith" || askedUi === "titanium" || askedUi === "editorial")) {
+  if (!info && (askedUi === "classic" || askedUi === "windows" || askedUi === "monolith" || askedUi === "titanium" || askedUi === "editorial" || askedUi === "carta")) {
     settings.theme = { ...settings.theme, style: askedUi };
   }
   // ?scheme=light: the light mode.
@@ -7522,11 +7378,11 @@ function pages(b: NonNullable<typeof boot>): Page[] {
     },
     {
       id: "condivisione", label: t("Condivisione"), icon: "cloud", color: "#2DD4BF", title: t("Condivisione"),
-      intro: t("easymemory: memoria personale sincronizzata tra i tuoi PC e memoria condivisa con i colleghi."),
+      intro: t("easymemory: memoria personale sincronizzata tra i tuoi PC e memoria condivisa con i collaboratori."),
       sections: () => shareSections(),
     },
     {
-      id: "backup", label: t("Backup"), icon: "cloud", color: "#A78BFA", title: t("Backup e trasferimento"),
+      id: "backup", label: t("Backup"), icon: "archive", color: "#A78BFA", title: t("Backup e trasferimento"),
       intro: t("Porta le impostazioni su un altro PC. Le chiavi restano in Gestione credenziali e vanno reinserite."),
       sections: () => [backupSection()],
     },

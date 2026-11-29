@@ -33,7 +33,7 @@ The question goes the same way as those typed in the island: direct answers, mem
 | `--conversation relay-…` | goes on with the same conversation |
 | `--json` | the whole answer, for scripts |
 
-The conversation stays in the chat's history with **Relay ·** in front, so you see what was asked. If the engine wants to run or change something, the Allow/Deny card shows on the island and waits for your click: nothing is approved from the command. It works only on the PC and as your user, no network port; from outside there is Agent Chat.
+The conversation stays in the chat's history with **Relay ·** in front, so you see what was asked. If the engine wants to run or change something, the Allow/Deny card shows on the island and waits for your click: nothing is approved from the command. It works only on the PC and as your user, no network port.
 
 ## Opening Settings
 ```powershell

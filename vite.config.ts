@@ -53,6 +53,7 @@ export default defineConfig({
         anteprima: resolve(__dirname, "anteprima.html"),
         personaggio: resolve(__dirname, "personaggio.html"),
         barra: resolve(__dirname, "barra.html"),
+        condivisione: resolve(__dirname, "condivisione.html"),
       },
     },
   },

@@ -41,6 +41,12 @@ const MERGE_CELLS: usize = 4_000_000;
 
 static LOCK: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
 static NUDGE: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
+/// The last round: when it went well, and what went wrong after it (Impostazioni → Condivisione).
+static LAST: std::sync::Mutex<(String, String)> = std::sync::Mutex::new((String::new(), String::new()));
+
+pub fn last_round() -> (String, String) {
+    LAST.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
 
 // ── What is synced ────────────────────────────────────────────────────────────
 
@@ -280,12 +286,9 @@ pub(crate) fn merge3(base: &str, mine: &str, theirs: &str) -> Option<String> {
 fn keep_both(rel: &str, theirs: &str, from_pc: &str) {
     let who = if from_pc.trim().is_empty() { "altro PC".to_string() } else { from_pc.trim().replace(['/', '\\', ':'], "-") };
     let stem = rel.strip_suffix(".md").unwrap_or(rel);
-    let mut aside = format!("{stem} (da {who}).md");
-    let mut n = 2;
-    while local_path(&aside).exists() {
-        aside = format!("{stem} (da {who} {n}).md");
-        n += 1;
-    }
+    // One copy per file and PC: a newer clash from the same PC replaces the
+    // one still waiting, instead of piling up «(da casa 2)», «(da casa 3)»…
+    let aside = format!("{stem} (da {who}).md");
     if write_local(&aside, theirs).is_ok() {
         let msg = tf("Memoria: «{file}» cambiata qui e su {pc} negli stessi punti. Tenute tutte e due: l'altra versione è in «{aside}».", &[("file", &rel), ("pc", &who), ("aside", &aside)]);
         log::line(format!("easymemory: {msg}"));
@@ -294,6 +297,38 @@ fn keep_both(rel: &str, theirs: &str, from_pc: &str) {
 }
 
 // ── Sync ──────────────────────────────────────────────────────────────────────
+
+/// The memory window's choice for two versions of a file (brain::conflicts):
+/// "questa" keeps this PC's, "quella" the other PC's, "unisci" adds to this
+/// PC's the other's lines it lacks. The «(da <pc>)» file goes; the change
+/// travels to the other PCs at the next round.
+pub fn resolve(file: &str, keep: &str) -> Result<(), String> {
+    let c = crate::brain::conflicts().into_iter().find(|c| c.file == file).ok_or_else(|| crate::i18n::t("Questa versione non c'è più."))?;
+    let (aside, original) = (local_path(&c.file), local_path(&c.original));
+    let theirs = std::fs::read_to_string(&aside).map_err(|e| e.to_string())?;
+    match keep {
+        "questa" => {}
+        "quella" => crate::memory::write_whole(&original, &theirs)?,
+        "unisci" => {
+            let mine = std::fs::read_to_string(&original).unwrap_or_default();
+            let have: HashSet<&str> = mine.lines().map(str::trim_end).collect();
+            let mut out = mine.clone();
+            for l in theirs.lines().filter(|l| !l.trim().is_empty() && !have.contains(l.trim_end())) {
+                if !out.is_empty() && !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                out.push_str(l);
+                out.push('\n');
+            }
+            crate::memory::write_whole(&original, &out)?;
+        }
+        _ => return Err("scelta".into()),
+    }
+    std::fs::remove_file(&aside).map_err(|e| e.to_string())?;
+    nudge();
+    log::line(format!("easymemory: scelta «{keep}» per {}", c.original));
+    Ok(())
+}
 
 /// `azzera` from the server: the next round reads the whole list again (the
 /// bases stay, so nothing already merged is merged twice).
@@ -523,9 +558,21 @@ pub fn spawn() {
             // The personal memory first: a page changed by another PC of mine
             // is then sent on to the shared entry it backs.
             let round = match sync(&srv).await {
-                Ok(()) => crate::easymemory_condivisa::sync(&srv).await,
+                Ok(()) => {
+                    let r = crate::easymemory_condivisa::sync(&srv).await;
+                    crate::easymemory_catalogo::republish_changed(&srv).await;
+                    let s = crate::easymemory_schede::sync(&srv).await;
+                    r.and(s)
+                }
                 Err(e) => Err(e),
             };
+            {
+                let mut l = LAST.lock().unwrap_or_else(|e| e.into_inner());
+                match &round {
+                    Ok(()) => *l = (crate::custom::now(), String::new()),
+                    Err(e) => l.1 = e.text.clone(),
+                }
+            }
             match round {
                 Ok(()) => retry.ok("easymemory personale"),
                 Err(e) if e.status == 401 => {}
@@ -657,6 +704,28 @@ mod tests {
         assert!(!super::local_path(&aside[0]).exists());
         assert!(super::local_path(rossi).exists());
 
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn choosing_between_two_versions() {
+        let _lock = crate::memory::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!("easymemory-conflitti-{}", std::process::id()));
+        std::env::set_var("APPDATA", &temp);
+        super::write_local("pagine/rossi.md", "# Rossi\nCliente da B.\n").unwrap();
+        super::write_local("pagine/rossi (da casa).md", "# Rossi\nCliente da A.\n").unwrap();
+        super::write_local("pagine/verdi (da casa 2).md", "# Verdi\n").unwrap();
+        let found = crate::brain::conflicts();
+        assert_eq!(found.len(), 2);
+        let rossi = found.iter().find(|c| c.original == "pagine/rossi.md").unwrap();
+        assert_eq!((rossi.pc.as_str(), rossi.node.as_str(), rossi.original_node.as_str()), ("casa", "p:rossi (da casa)", "p:rossi"));
+        assert_eq!(found.iter().find(|c| c.original == "pagine/verdi.md").unwrap().pc, "casa");
+        super::resolve("pagine/rossi (da casa).md", "unisci").unwrap();
+        assert_eq!(std::fs::read_to_string(super::local_path("pagine/rossi.md")).unwrap(), "# Rossi\nCliente da B.\nCliente da A.\n");
+        assert!(!super::local_path("pagine/rossi (da casa).md").exists());
+        super::resolve("pagine/verdi (da casa 2).md", "quella").unwrap();
+        assert_eq!(std::fs::read_to_string(super::local_path("pagine/verdi.md")).unwrap(), "# Verdi\n");
+        assert!(super::resolve("pagine/../x.md", "questa").is_err());
         let _ = std::fs::remove_dir_all(&temp);
     }
 

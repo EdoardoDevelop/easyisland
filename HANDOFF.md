@@ -5,9 +5,22 @@ _27 novembre 2026. **1.0.58** in `main` (tag `v1.0.58`): modalità Launcher (par
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 
 ## Da fare
+- [ ] **Artefatti di Claude convertiti in integrazioni** (28/11, Edoardo: «mettilo nelle cose da fare»).
+  - Dove: Impostazioni → Integrazioni → «Importa un artefatto».
+  - Sorgenti, perché gli artefatti dell'account claude.ai non si elencano da un'altra app:
+    - elenco dei `.html`/`.jsx` trovati sul PC: pagine scritte da Claude Code, Download, cartella di lavoro;
+    - trascina o incolla il codice.
+  - Per ognuno: Anteprima, poi «Converti…» con riepilogo (cosa carica da internet, cosa è adattato, dove salva i dati), nome e icona, poi «Crea».
+  - Conversione: HTML così com'è; JSX compilato una volta, con React da esm.sh.
+  - Strato di compatibilità nel ponte (`custom_page_bridge.js`):
+    - salvataggio dei dati dell'artefatto → spazio dati dell'integrazione (condivisibile con il gruppo);
+    - domande a Claude → `easyisland.ask`;
+    - `localStorage` persistente.
+  - Anche dalla chat: «converti questo artefatto in integrazione».
+  - Prima prova su un artefatto vero di Edoardo.
 - [ ] **Launcher** (26/11, `docs/architettura.md` → Launcher, guida «Isola o Launcher»): provato dal vivo qui (finestra con l'isola dentro, Panoramica e Chat, ✕ che lascia l'app nell'area di notifica, riapertura dal secondo avvio e nel punto in cui era chiusa, chat e Meteo dallo Start in primo piano, isola e personaggio mai in alto). Da guardare con l'uso: permessi e avvisi a finestra chiusa, avvio con Windows chiuso (voce `--autostart`), icona sul desktop.
 - [ ] **Integrazioni nel menu Start** (26/11, `docs/integrazioni.md` → Menu Start): cartella EasyIsland con chat e integrazioni accese, ognuna in una finestra sua. Test Rust e tipi passati; da guardare nell'app: icone nello Start, apertura con EasyIsland spento e acceso, integrazione spenta che sparisce. 
-- [ ] **Via i profili** (26/11, `docs/integrazioni.md` → Niente profili, `decisioni.md`): test Rust (anche il passaggio di un file con i profili e «Concentrazione» attivo), tipi, guida e smoke passati; da provare nell'app al primo avvio dopo l'aggiornamento: impostazioni rimaste quelle del profilo attivo, `settings-con-profili.json` accanto a `settings.json`, «Non disturbare» nel menu dell'area di notifica. Poi: Memoria master, Agent Chat come integrazione dedicata e «solo chat» da ragionare con Edoardo (`idee.md` → Memoria master).
+- [ ] **Via i profili** (26/11, `docs/integrazioni.md` → Niente profili, `decisioni.md`): test Rust (anche il passaggio di un file con i profili e «Concentrazione» attivo), tipi, guida e smoke passati; da provare nell'app al primo avvio dopo l'aggiornamento: impostazioni rimaste quelle del profilo attivo, `settings-con-profili.json` accanto a `settings.json`, «Non disturbare» nel menu dell'area di notifica. Poi: «solo chat» da ragionare con Edoardo (`idee.md` → Memoria master).
 - [ ] **Isola da JSON, tappe 1–3 e Panoramica** (23/11, unita in `claude/sviluppo`, `docs/architettura.md` → Isola da JSON): tappa 1 provata da Edoardo dalla chat. Tappe 2 (blocchi: app installate, finestre, azioni rapide, cartella, valori del PC, testo) e 3 (ordine e parti nascoste di menu e testata) provate con test e nell'anteprima (`?scene=isola&tab=app`, `&tab=stato`, `&moved`); da provare nell'app: «crea una scheda con tutte le app installate», «metti la Chat in cima al menu e nascondi Notizie», Impostazioni → Aggiunti dalla chat → Rimetti come di serie; Panoramica: «metti la musica in cima alla panoramica», Impostazioni → Isola aperta → Panoramica (scena `&ov`).
 - [ ] **Isola da JSON, fonti, grafici e piede** (23/11, unito in `claude/sviluppo`, `docs/architettura.md` → Isola da JSON → Fonti, grafici, piede): test e anteprima (`?scene=isola&more&tab=altro`, `&ov`) passati; da provare nell'app: «crea una scheda con i file recenti e i progetti di VS Code», «una scheda con le schede dei clienti», «aggiungi alla panoramica il grafico del processore», footer in tre zone («metti a destra del footer un pulsante per bloccare il PC»). Primo tentativo dalla chat fallito per l'hook vecchio rimesso all'avvio (corretto, `docs/sviluppo.md` → Prova veloce); il footer di Edoardo (CPU, RAM, disco C e D) ora sta al centro.
 - [ ] **Isola da JSON, aspetto e condizioni** (24/11, anteprima approvata, unito in `claude/sviluppo` e installato qui con `npm run prova`; scene `?scene=isola&look`, `&look=caldo`; `docs/architettura.md` → Isola da JSON → Aspetto e condizioni): test Rust, build, smoke delle scene dell'isola passati. Da provare nell'app: «fai l'isola blu notte con una sfumatura viola e angoli più tondi», «font monospaziato e testo più grande», «la CPU nel footer rossa sopra l'80%», «il pulsante Notte solo dalle 20 alle 6», «i progetti di VS Code solo con VS Code davanti», poi «Rimetti come di serie».
@@ -39,7 +52,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 - [ ] **Barra fissa** (`docs/architettura.md` → Barra fissa): provata in alto; da provare in basso, secondo monitor, menu «…».
 - [ ] **Widget della barra** (1.0.13+, `barsys.rs`, card in `src/views/barcard.ts`): da provare dal vivo, soprattutto «Nascondi da sola», sfocatura, winget. Mancano Wi-Fi, Bluetooth, temperature (`docs/idee.md`).
 - [ ] **Aspetto a schede con le immagini** (`docs/architettura.md` → Impostazioni): modalità chiara non guardata.
-- [ ] **Integrazioni personali** (`docs/integrazioni.md`): da provare con l'app vera. Le 7 voci URGENTI del 7/11 sono nella 1.0.33; PDF, nome del file e riga di «Salvate» provati dal pulsante con «DDT Easytech». Provare dal vivo pulsante script, `quick_action_*`, «In esecuzione» e i motori di Agent Chat nella cartella del progetto, con turni veri, «DDT Easytech» è sul modello HTML con PDF diretto, provato dal pulsante il 7/11.
+- [ ] **Integrazioni personali** (`docs/integrazioni.md`): da provare con l'app vera. Le 7 voci URGENTI del 7/11 sono nella 1.0.33; PDF, nome del file e riga di «Salvate» provati dal pulsante con «DDT Easytech». Provare dal vivo pulsante script, `quick_action_*`, con turni veri, «DDT Easytech» è sul modello HTML con PDF diretto, provato dal pulsante il 7/11.
 - [ ] **Guida sul sito** IT/EN (`docs/guida/`, `docs/guida/en/` → `site/guida/`, `site/en/guide/`; homepage EN `site/en/index.html`, schermate EN `site/media/en/`): allineare a ogni funzione nuova (`node scripts/guida.mjs`). Link delle Impostazioni nella lingua dell'app: prossima versione.
 - [ ] **Documenti Word e PDF nella chat** (7/11, `docs/chat.md` → Documenti Word e PDF): fatti leggere `.docx` e PDF, creare `.docx` vuoti o dai modelli con preventivi calcolati e immagini, PDF con Word, unire e dividere PDF. Lettura e modelli provati dalla chat il 8/11; immagini, unione e divisione provati con Word e PDF veri, non ancora dalla chat. Il resto in `docs/idee.md`.
 - [ ] **Agente personale** (priorità alta, 23/10): fatti Compiti, motori aiutanti, Battito, Abilità, permessi per livelli (1.0.16: «Sempre» sulle reversibili, permessi per compito, «Cosa ho fatto» con Annulla; `docs/chat.md`). Da provare dal vivo. Prossimi: proattività su ticket e chiamate, memoria per cliente (`docs/idee.md`).
@@ -52,7 +65,6 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 - [ ] **Remote Desktop Manager:** predisposto; prova sul PC con RDM, poi passi in `docs/idee.md`.
 - [ ] **Clic destro in Esplora file** («Manda a EasyIsland», azioni sui file; deciso l'11/10, `docs/idee.md`).
 - [ ] **opencode:** card per `question` anche nella chat, controllo di Ollama/LM Studio nel menu (`docs/idee.md`).
-- [ ] **Agent Chat** (1.0.18–1.0.21): server sulla VPS, token `casa` collegato. Server pubblicato sulla VPS (uguale a `main` del repo `agentchat`, controllato il 6/11): provare stati e scrittura dall'isola con i due PC. Da provare: risposte dei motori, capo che affida un lavoro, ascolto spento dall'isola, un «ciao» con due PC accesi (risponde uno solo), `@nome`, nome già preso. Memoria condivisa (lavoro «Condividi la memoria» Sì; casa «Memoria di un altro PC» = lavoro): ricerca da casa con lavoro acceso e spento; nota di lavoro da casa a lavoro spento, poi riaccenderlo.
 - [ ] **Spunti dall'app originale:** Amp/Hermes, limiti di Codex, riepilogo come immagine, GitHub (`docs/idee.md`).
 - [ ] **Modalità chiara:** funziona, poco usata: provare schede dell'isola e Impostazioni con l'app vera, correggere in `src/style-light.css` / `settings-light.css` (i colori in linea nel TS non cambiano).
 - [ ] **Flussi** (`docs/flussi.md`): da provare con flussi veri, soprattutto agente con campi, scelta del modello, ripresa dopo riavvio.
@@ -76,35 +88,42 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 29/11 — Proposte dalle abitudini tolte
+- Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
+- Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.
+
+### 28/11 — Stile «Carta»
+- Nuovo stile in Aspetto → Tema → Stile: colori del pannello di easymemory (crema e corallo nel chiaro, nero caldo e corallo nello scuro, titoli serif) con la disposizione dell'isola di Monolite. `src/style-carta.css`, `src/settings/settings-carta.css`, `memory.css`; `docs/architettura.md` → Stile.
+- Provato nell'anteprima (`?ui=carta`, `&scheme=light`: Panoramica, chat, Impostazioni, Memoria), build e smoke rapido senza errori. Da guardare nell'app vera, anche barra fissa e finestre staccate.
+
+### 27/11 — Agent Chat tolta, «Condividi» dalla chat
+- Agent Chat fuori da EasyIsland (Edoardo): via `agentchat.rs`, `agentchat_map.rs`, `memshare.rs`, scheda, impostazioni, strumenti `agentchat_*`, `memory_note` con `shared`. Restano `consult.rs` (`consult_engines`, `clean_reply`). Container `agentchat` fermato sulla VPS (dati in `/opt/agentchat`). `docs/integrazioni.md` → Agent Chat — tolta.
+- Chat: «🔗 Condividi la pagina/nota» sotto la risposta quando la chat scrive nella memoria e il PC è collegato (`memory-saved`); nota condivisa poi modificata resta la stessa voce (`changed_note`). `docs/chat.md` → easymemory.
+- Icona di «Backup» nelle Impostazioni: archivio (era la nuvola, uguale a «Condivisione»).
+- Skill di Claude Code nel catalogo (cartella intera, ripubblicata da sola se cambia; i collaboratori aggiornano a mano). «Collaboratore» al posto di «collega».
+- Finestra Memoria: «La mia / Gruppo / Claude Code / Tutte» (gruppo da `memoria-master`, «Lascia una nota»), segno «condivisa», conflitti «(da pc)» da scegliere (`conflicts.ts` → `easymemory_personale::resolve`). `docs/chat.md`.
+- Mappa della memoria condivisa nel pannello di easymemory (28/11): la finestra Memoria compilata per il web (`npm run mappa-web` → `easymemory/web/mappa/`), dati da `easymemory/src/mappa.rs`, Panoramica con i collaboratori come satelliti. Provata in locale; da pubblicare sulla VPS.
+- Memoria, chat e integrazioni collegate (28/11, «fai tutto» sulla revisione critica):
+  - schede delle integrazioni in `memory_search`, `memory_page` e nel pannello della pagina;
+  - righe nuove delle pagine condivise trattenute fino a «Controlla e invia…»;
+  - pagine «Modificabili da tutti»: il server con `aperta`/`ultimo` è da pubblicare sulla VPS (bloccato dal controllo dei permessi, chiedere a Edoardo);
+  - conflitti della memoria personale senza copie che si accumulano;
+  - cache delle schede;
+  - ripubblicazione delle integrazioni condivise.
+  - pagine delle integrazioni nella finestra a sé: ogni chiamata restava senza risposta, corretto e provato nell'app (info, ricerca, strumenti in lettura, rete, CDN, ask, salvataggio). Da provare con l'utente: strumenti con Consenti/Nega, pickFile/saveFile, fotocamera.
+- Schede delle integrazioni condivise con il gruppo (`easymemory_schede.rs`, rotte `/schede` di easymemory): interruttore in Impostazioni (con controllo prima di unire), unione campo per campo, «da sistemare», contatori unici, eliminazione per tutti con recupero, versioni; sezione «Integrazioni condivise» in Condivisione; avvisi del catalogo; ultima sincronizzazione con «Sincronizza ora». Server pubblicato sulla VPS il 28/11. `docs/integrazioni.md` → Schede condivise.
+- Pagine delle integrazioni come app (`custom_page_api.rs`): `ask` che risponde, `tool` = ogni strumento della chat con Consenti/Nega, `query` su tutte le schede (50.000), `pickFile`/`saveFile`, CDN e rete https, fotocamera e microfono, «Versioni…» con ripristino. `docs/integrazioni.md` → Pagina.
+- Scheda «Condivisione» della finestra Memoria (`sharing.ts`): tre colonne a righe virtuali, suggerimenti, editor diretto (`entry_save`), condivisione di più voci, «Smetti di condividere», «Invia ora», «Da sistemare» per la stessa pagina da più persone (`clashes`). Password riconosciute con la regola del server (`secret_line`), non più per parola.
+- Finestra «Condividi con il gruppo» (`condivisione.html`): riepilogo, pagine collegate suggerite, testo modificabile (`a_mano`), conferma. Panoramica in «Tutte»: globo = condiviso, collaboratori satelliti, colonna = questo PC. Pagine citate dal gruppo e non condivise non più «da scrivere». Catalogo senza controllo delle chiavi (anche sul server).
+
 ### 27/11 — easymemory dal lato EasyIsland (ramo `claude/easymemory`)
 - Impostazioni → **Condivisione** (`src/settings/condivisione.ts`, `easymemory.rs`): collegamento al servizio del gruppo (crea il gruppo, entra con un invito, inviti, scollega, fai uscire, pannello), ascolto di `/eventi`. Indirizzo in `easymemoryUrl`, gettone `easymemory-token`.
-- Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei colleghi in `memoria-master/`, cercata da `memory_search`, note per l'autore.
+- Memoria personale uguale su tutti i PC della persona (`easymemory_personale.rs`): confronto degli hash, unione a tre vie per righe, «(da <pc>)» accanto se non si unisce. Memoria condivisa (`easymemory_condivisa.rs`): «Condividi…» nella finestra della memoria con anteprima senza righe `secret_like`, copia dei collaboratori in `memoria-master/`, cercata da `memory_search`, note per l'autore.
 - Catalogo del gruppo (`easymemory_catalogo.rs`, `src/settings/catalogo.ts`): pubblica abilità, integrazioni personali, ricette, server MCP; installa e aggiorna dopo la scheda e le differenze. Chiavi solo come nomi.
-- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS. Agent Chat e `memshare` restano.
+- Provato contro il servizio locale (test `live_two_pcs`, `live_two_people`, `live_skill_from_a_to_c`, `--ignored`); da provare nell'app vera e sulla VPS.
 
 ### 27/11 — Pagine con l'aspetto dell'isola, grafici in chat, Launcher che parte chiuso
 - Pagine delle integrazioni: `custom_page_ui.css` entra da solo in ogni pagina (stile di HTML semplice e pezzi `ei-…`, peso zero); Chart.js prende colori, carattere e tema dal ponte; regole di UI/UX per i motori in `custom_create`/`custom_update`. Librerie `/lib/chart.js` e `/lib/preact.js`. `docs/integrazioni.md` → Pagina.
 - Chat: blocchi ```chart (solo JSON di dati) disegnati con Chart.js (`src/core/chart.ts`, Copia PNG su bianco, Dati); Mermaid resta per gli schemi. Diagramma ingrandito: l'anteprima agganciata si nasconde (`Bridge.previewCover`).
 - Launcher di serie per le installazioni nuove; all'avvio resta nell'area di notifica, «Apri la finestra all'avvio» in Generale (`launcher_open_at_start`). Da provare nell'app: avvio chiuso, grafici in chat, `previewCover` con l'anteprima vera.
 - Dalle chat del portatile (24–27/11): messaggio scritto a fine turno non più perso (`--replay-user-messages`, `live_turn` legge il turno in più; `docs/chat.md`); testo scritto con una domanda aperta = risposta (`answerOpenQuestion`); layout: `integration:<id>` nei pulsanti, `click` sui valori del footer, schede nascoste dal menu, `agents`/`actions` tolti; `mail_draft` (bozza in Outlook, mai inviata); Telegram senza rete con attese crescenti; `memory_page_write` rifiutato porta la pagina com'è ora. Da provare nell'app: `mail_draft` con Outlook aperto, messaggio a fine turno con Claude Code vero.
-
-### 27/11 — Integrazioni con una pagina, diagrammi di ogni tipo, menu più corto
-- `page` nelle integrazioni personali (Edoardo: «integrazioni migliori» con HTML e script): HTML con script al posto del modulo, in un iframe con sandbox servito da `eipage` (`custom::page_response`, CSP sua senza rete); passa da EasyIsland con `window.easyisland` (`custom_page_bridge.js` → `serve` in `custom.ts`). `hosts` per altri servizi. `docs/integrazioni.md` → Pagina.
-- Provata nell'app: rete e isola irraggiungibili, `invoke` di Tauri dal frame non eseguito (gli appunti non sono cambiati), schede lette e salvate, avviso, tastiera. Da provare: isola (non Launcher) con la tastiera, `action` con uno script, `remove`.
-- Diagrammi: `REPLY_FORM` elenca tutti i tipi di Mermaid 12.3 con quando usarli (C4 escluso); venn, radar e packet con i colori di `PALETTE`. Scena `diagrammi` con un esempio per tipo.
-- Menu: via «Azioni» e «Agenti» (stanno nella Panoramica; il numero degli agenti al lavoro sulla riga Panoramica). Tema chiaro: `light-css.mjs` non rigira più le regole già scritte per il chiaro (pannelli della chat neri, menu del terminale, ricerca delle Impostazioni…).
-
-### 27/11 — Launcher = la finestra dell'isola
-- Il Launcher non sposta più il contenuto in un'altra finestra. È la finestra dell'isola stessa, costruita all'avvio come finestra di Windows (`island::launcher()`, fissa per tutta l'esecuzione), e il resto dell'isola è spento.
-- Aperta e chiusa sono la finestra mostrata e nascosta (`set_collapsed`). Gli avvisi la mostrano senza tastiera: `popplace::show` con `SW_SHOWNA`, nascosta con `popplace::hide`.
-- Cambio Isola ⇄ Launcher: l'app esce e l'aiutante `--relaunch` aspetta il vecchio processo e i suoi browser WebView2, poi riapre da Esplora file. Partendo mentre il vecchio WebView2 chiudeva, l'app restava appesa.
-- Timer della pagina non rallentati con la finestra nascosta (`BROWSER_ARGS`).
-- Provati dal vivo: apertura, ✕, posto ricordato, avvisi e card senza tastiera, Isola ⇄ Launcher (3 giri). Da provare: Riquadra dal Launcher, permesso + ✕, avvio da Windows, timer dopo più di 5 minuti chiuso.
-
-### 26/11 — Launcher
-- `launcher` nelle impostazioni: l'isola come finestra di Windows (app e tenuta aperta), niente isola chiusa, personaggio, barra né saluto; aperta da `openFromTaskbar`, all'avvio se non da Windows (`--autostart`).
-- Finestre staccate al posto in cui erano chiuse (`popplace.rs`), in primo piano anche da Start; personaggio nel menu del Launcher; chat dello Start in finestra sua.
-- Animazioni nel Launcher: loop dell'isola, apertura, `motion.ts` e viste sui frame della finestra del Launcher (la pagina dell'isola nascosta non ne ha); passaggio Isola ⇄ Launcher dalle Impostazioni (`launcherChanged`); tasti dell'isola anche nel Launcher, finestra aperta da un avviso senza prendere la tastiera, messaggi ed Esc che non la chiudono (`closeOrHome`).
-- Isola nascosta per sempre dopo essere stata attivata: `QUNS_BUSY` con una nostra finestra in primo piano non conta come schermo intero (`taskwin::front_is_ours`). Impostazioni secondo Isola/Launcher (`island-only`, scheda «Finestra», ricerca filtrata).
-- Pannelli della chat di nuovo nel Launcher e nella chat staccata (spenti per errore): la finestra dell'isola con il Launcher è parcheggiata 1×1 e mostrata, non nascosta, così la sua pagina gira; chiudere un pannello non allarga più la cronologia; finestre staccate dentro lo schermo. Provato dal vivo su questo PC (pannelli, sposta, Anteprima, terminale, chat staccata, Isola ⇄ Launcher). Launcher chiuso con un permesso in attesa: non si riapriva più; ora la chiusura vale «Più tardi».
-

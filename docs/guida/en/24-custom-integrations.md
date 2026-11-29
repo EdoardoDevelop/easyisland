@@ -74,13 +74,36 @@ When fields and buttons are not enough (a dashboard with charts, a table you can
 
 The look takes care of itself: every page gets the island's colours, fonts and light or dark theme, with cards, key numbers, status labels and charts already in EasyIsland's style. The chat follows the same rules whenever it creates or changes a page, so you don't need to ask.
 
-The page is **isolated**: it has no network and sees neither the PC's files nor the rest of EasyIsland. To save and read records, read sources, call services or run actions it asks EasyIsland, which does it as for the buttons:
-- the services are only those written in the description, and the page never sees the keys;
-- deleting a record waits for your yes in the island;
-- a script still waits for your **Run**.
+The page is a real app and can do almost anything:
+- **ask the AI** and show the answer inside itself;
+- use **every tool of the chat**: memory, Notion, To Do, Word and PDF documents, PC checks, Preview…;
+- **search records**, also of other integrations, handling tens of thousands;
+- **open and save files** with Windows' dialogs;
+- load **libraries from the internet**, read data from the web, use the **camera and microphone**.
+
+Your confirmations stay:
+- whatever changes, sends or deletes something goes through the **Allow / Deny** card in the island, as in the chat;
+- deleting a record waits for your yes;
+- a script still waits for your **Run**;
+- the page never sees the keys, and they go only to the services written in the description.
+
+Every time the description changes, the previous one stays among the **Versions…** (Settings → Integrations → Made by you), where you restore it with a click.
 
 ### Keys
 Services' keys and tokens are written as `{{secret:name}}` and entered in **Settings → Integrations → Made by you**: they go into the Credential Manager, only EasyIsland reads them at call time and **neither the island nor the chat ever sees them**.
+
+## Records shared with collaborators
+With this PC linked to easymemory, in **Settings → Sharing → Shared integrations** (or Integrations → Made by you) turn on **Records shared with the group**: that integration's records update on every PC of the group that has it. A collaborator installs it from the **Catalogue** and sees the same records at once.
+- Without network you keep working: changes leave when it is back.
+- Every record says who made it and who changed it last.
+- If you and a collaborator change different fields of the same record, both are kept. If you change **the same field** differently, the record becomes **to sort out**: pick yours or theirs field by field, or fix it and save.
+- Progressive numbers (counters) are unique for the group: if two PCs without network make the same number, the second takes the next one and tells you.
+- **Delete** removes the record for everyone, after the confirmation; easymemory still keeps the earlier versions.
+- Files of «file» fields and keys stay on each PC.
+- If the group already has an integration with the same name and records, it tells you before turning on: yours will join them.
+- **Shared integrations** says for each one when it last updated, what is waiting to leave and what is to sort out. It also tells you if the collaborators don't have it yet (**Publish…** puts it in the catalogue) and if it picks records from another integration that is not shared.
+- **Recently deleted** (in the card and in Settings) brings back a record deleted by anyone. **Earlier versions**, inside a record, puts an earlier version in the form, to save if it suits you.
+- When a collaborator publishes something in the catalogue, or a new version of what you installed, the island tells you.
 
 ## From the chat and tasks
 The chat and tasks can **read records**, **add them** (with Allow / Deny), **read sources** and **call the actions** of your integrations: "how many quotes did I make in October?", "log a 2-hour intervention for Rossi", "check the servers and tell me if anything's wrong".
@@ -89,7 +112,7 @@ The chat and tasks can **read records**, **add them** (with Allow / Deny), **rea
 **Settings → Integrations → Made by you**: show or hide in the menu, edit the JSON description, enter keys, delete. Files live in `%APPDATA%\EasyIsland\integrazioni` (description and records, readable).
 
 ## Limits, on purpose
-- **Fixed actions**: an action does only what its kind provides; code runs only in a Script action, after you see it and click, and in the isolated page.
-- Calls go **only to the services written in the description** you approved.
+- **Fixed actions**: an action does only what its kind provides; code runs only in a Script action, after you see it and click, and in the page.
+- **Keys** go **only to the services written in the description** you approved.
 - **No data "pushed" by services** (incoming webhooks), because that would need an open port on the PC: a source read every N minutes is used instead.
 - It works with the PC on.

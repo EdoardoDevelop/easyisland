@@ -50,7 +50,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
   ([Integrazioni](#integrazioni)); **widget** per siti, certificati, server,
   domini, calendari, API ([Widget](#widget)).
 - **Automazioni** "quando… allora…", create dalle Impostazioni o a parole in
-  chat, e proposte dalle tue abitudini; Claude può anche usare il PC per te, con
+  chat; Claude può anche usare il PC per te, con
   il tuo consenso ([Automazioni](#automazioni)).
 - **File e schermo**: domande su un file, estrazione degli ZIP, il **Vassoio** dei
   file rilasciati, la **cartella di lavoro** in griglia con le anteprime, **Riquadra
@@ -752,23 +752,6 @@ provare subito con **Prova ora**;
 il **Registro** mostra le ultime esecuzioni. Partono senza chiedere, perché
 le hai create tu, tranne gli script con "Chiedi conferma" e le domande a
 Claude, che si aprono nell'isola. Con EasyIsland in pausa non parte niente.
-
-### Proposte dalle tue abitudini
-
-Se lo attivi (**Automazioni → Proponimi automazioni**, spento di serie),
-EasyIsland annota quando apri i programmi (solo il nome, mai titoli o
-contenuti), quando accendi o sblocchi il PC, la rete Wi-Fi, le chiavette e le
-azioni rapide. Tutto resta su questo PC, al massimo
-45 giorni, e si cancella con un clic. Dopo qualche settimana propone
-automazioni, per esempio *"Apro Outlook alle 8:50?"* perché lo apri sempre a
-quell'ora nei giorni feriali: **Crea**, **Non ora** (te la ripropone tra un
-mese) o **No, mai** (non te la ripropone più, ma la ritrovi tra le *Proposte
-rifiutate* se cambi idea). Propone anche le sequenze (*"Quando apri il gestionale, apro anche Excel?"*)
-e, se un'automazione nata da una proposta non ti serve più (apre un programma
-che poi non usi), ti chiede se spegnerla. In **Programmi da non osservare**
-indichi quelli da ignorare. Al massimo una proposta al giorno.
-
-<img src="screenshots/suggestion.png" width="640" alt="Una proposta dalle abitudini: Apro Outlook alle 08:50?">
 
 ### Claude può usare il PC
 
