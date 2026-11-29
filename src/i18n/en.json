@@ -7095,5 +7095,7 @@
   "Artefatti": "Artifacts",
   "Cerca gli artefatti sul PC": "Looks for artifacts on the PC",
   "Converte un artefatto in integrazione": "Converts an artifact into an integration",
-  "Cerca di nuovo": "Search again"
+  "Cerca di nuovo": "Search again",
+  "I miei artefatti su claude.ai": "My artifacts on claude.ai",
+  "Gli artefatti del tuo account stanno su claude.ai e da qui non si leggono: aprili, scaricali (apri l'artefatto, ⋯ → Scarica) e tornando qui compaiono da soli. Qui sotto quelli trovati in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code.": "Your account's artifacts are on claude.ai and can't be read from here: open them, download them (open the artifact, ⋯ → Download) and back here they show up by themselves. Below, the ones found in Downloads, Desktop, Documents, the working folder and the pages written by Claude Code."
 }

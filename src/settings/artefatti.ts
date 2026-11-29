@@ -46,11 +46,15 @@ export function artifactImport(created: (c: Custom) => void): HTMLElement {
     });
     const pasteBtn = h("button", { text: t("Incolla il codice") }) as HTMLButtonElement;
     pasteBtn.addEventListener("click", () => showPaste());
+    // The account's artifacts are only on claude.ai: download one there (⋯ → Scarica),
+    // back here the list is read again and it shows (Downloads is searched).
+    const site = h("button", { text: t("I miei artefatti su claude.ai") }) as HTMLButtonElement;
+    site.addEventListener("click", () => void Bridge.openUrl("https://claude.ai/artifacts"));
     const again = h("button", { text: t("Cerca di nuovo") }) as HTMLButtonElement;
     again.addEventListener("click", () => void scan());
     box.append(
-      h("div", { class: "hint", text: t("Quelli del tuo account claude.ai non si vedono da qui: scaricali (⋯ → Scarica) o copiane il codice. Qui sotto quelli trovati in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code.") }),
-      h("div", { class: "row" }, pick, pasteBtn, h("span", { class: "spacer" }), again),
+      h("div", { class: "hint", text: t("Gli artefatti del tuo account stanno su claude.ai e da qui non si leggono: aprili, scaricali (apri l'artefatto, ⋯ → Scarica) e tornando qui compaiono da soli. Qui sotto quelli trovati in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code.") }),
+      h("div", { class: "row" }, site, pick, pasteBtn, h("span", { class: "spacer" }), again),
       list, feedback, chosen);
     void scan();
   }
