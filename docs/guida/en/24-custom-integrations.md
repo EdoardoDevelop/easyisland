@@ -113,6 +113,12 @@ With this PC linked to easymemory, in **Settings → Sharing → Shared integrat
 - **Recently deleted** (in the card and in Settings) brings back a record deleted by anyone. **Earlier versions**, inside a record, puts an earlier version in the form, to save if it suits you.
 - When a collaborator publishes something in the catalogue, or a new version of what you installed, the island tells you.
 
+## From the browser and the phone
+Integrations with shared records can also be used from the **easymemory panel**, from any browser and the phone, looking as in the app: **New record**, **Saved records**, linked fields (for example the DDT's customer), preview and PDF (with the browser's «Save as PDF»). Progressive numbers stay unique for the whole group.
+- In the panel, in **Catalogue**, press **Use in the browser** on the integrations you want: they appear in **Integrations**. The others stay in the app only.
+- Everyone enters with their own login: the first time from EasyIsland (Settings → Sharing → Open the panel), then in **My login** they create user name, password and authenticator app.
+- What needs the PC is missing in the browser: scripts, quick actions, files from the PC, «Fill from text» and the chat.
+
 ## From the chat and tasks
 The chat and tasks can **read records**, **add them** (with Allow / Deny), **read sources** and **call the actions** of your integrations: "how many quotes did I make in October?", "log a 2-hour intervention for Rossi", "check the servers and tell me if anything's wrong".
 

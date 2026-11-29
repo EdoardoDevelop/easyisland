@@ -5,7 +5,6 @@ _29 novembre 2026. **1.0.60** in `main` (tag `v1.0.60`): file ai collaboratori v
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
 ## Da fare
-- [ ] **Integrazioni nel browser** (29/11, in corso): le integrazioni condivise (Clienti, DDT, Registro) usabili dal pannello di easymemory, anche dal telefono, uguali all'app (stesso codice del modulo compilato per il web come la mappa, `npm run mappa-web`), abilitate una per una nel pannello; «Compila da testo» dopo. Fatto il primo pezzo: accesso personale al pannello (`easymemory/src/accessi.rs`), da pubblicare sulla VPS.
 - [ ] **Agente personale** (priorità alta): memoria per cliente e proattività (`docs/idee.md` → Agente personale).
 - [ ] **Modello sul PC:** prima domanda in Modalità terminale a ~4.000 token sulla 840M, obiettivo 2.500 (note della memoria davanti; `docs/chat.md` → Modello sul PC).
 - [ ] **Smistatore,** tappa 3 (`docs/idee.md`).
@@ -32,6 +31,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 29/11 — Accesso personale al pannello e integrazioni nel browser
+- easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
+- Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.
+
 ### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
 - «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
 - Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
@@ -48,6 +51,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 29/11 — Proposte dalle abitudini tolte
 - Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
 - Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.
-
-### 28/11 — Stile «Carta»
-- Nuovo stile in Aspetto → Tema → Stile: colori del pannello di easymemory (crema e corallo nel chiaro, nero caldo e corallo nello scuro, titoli serif) con la disposizione dell'isola di Monolite. `src/style-carta.css`, `src/settings/settings-carta.css`, `memory.css`; `docs/architettura.md` → Stile.

@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 28/11 — Stile «Carta»
+- Nuovo stile in Aspetto → Tema → Stile: colori del pannello di easymemory (crema e corallo nel chiaro, nero caldo e corallo nello scuro, titoli serif) con la disposizione dell'isola di Monolite. `src/style-carta.css`, `src/settings/settings-carta.css`, `memory.css`; `docs/architettura.md` → Stile.
+
 ### 27/11 — Agent Chat tolta, «Condividi» dalla chat
 - Agent Chat fuori da EasyIsland (Edoardo): via `agentchat.rs`, `agentchat_map.rs`, `memshare.rs`, scheda, impostazioni, strumenti `agentchat_*`, `memory_note` con `shared`. Restano `consult.rs` (`consult_engines`, `clean_reply`). Container `agentchat` fermato sulla VPS (dati in `/opt/agentchat`). `docs/integrazioni.md` → Agent Chat — tolta.
 - Chat: «🔗 Condividi la pagina/nota» sotto la risposta quando la chat scrive nella memoria e il PC è collegato (`memory-saved`); nota condivisa poi modificata resta la stessa voce (`changed_note`). `docs/chat.md` → easymemory.

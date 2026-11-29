@@ -113,6 +113,12 @@ Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Int
 - **Eliminate di recente** (nella card e in Impostazioni) riporta indietro una scheda eliminata da chiunque. **Versioni precedenti**, dentro una scheda, mette nel modulo una versione di prima, da salvare se ti va bene.
 - Quando un collaboratore pubblica qualcosa nel catalogo, o una nuova versione di ciò che hai installato, l'isola te lo dice.
 
+## Dal browser e dal telefono
+Le integrazioni con le schede condivise si usano anche dal **pannello di easymemory**, da qualsiasi browser e dal telefono, con la stessa grafica dell'app: **Nuova scheda**, **Schede salvate**, campi collegati (per esempio il cliente del DDT), anteprima e PDF (con «Salva come PDF» del browser). I numeri progressivi restano unici per tutto il gruppo.
+- Nel pannello, in **Catalogo**, premi **Usa nel browser** sulle integrazioni che vuoi: compaiono in **Integrazioni**. Le altre restano solo nell'app.
+- Si entra con il proprio accesso: la prima volta da EasyIsland (Impostazioni → Condivisione → Apri il pannello), poi in **Il mio accesso** si creano utente, password e app di autenticazione.
+- Dal browser mancano ciò che usa il PC: script, azioni rapide, file presi dal PC, «Compila da testo» e la chat.
+
 ## Dalla chat e dai compiti
 La chat e i compiti possono **leggere le schede**, **aggiungerne** (con Consenti / Nega), **leggere le fonti** e **chiamare le azioni** delle tue integrazioni: «quanti preventivi ho fatto a ottobre?», «registra un intervento di 2 ore per Rossi», «controlla i server e dimmi se c'è qualcosa».
 

@@ -14,6 +14,7 @@
     "predev": "cargo build --release -p easyisland-hook",
     "prebuild": "cargo build --release -p easyisland-hook -p easyisland-shell && node scripts/shell-pack.mjs",
     "mappa-web": "vite build --config vite.mappa.config.ts",
+    "integrazioni-web": "vite build --config vite.integrazioni.config.ts",
     "prova": "npm run build && cargo build --profile prova -p easyisland --features tauri/custom-protocol && cargo build --profile prova -p easyisland-shell && node scripts/shell-pack.mjs prova",
     "pack": "cargo clean --release -p easyisland-hook -p easyisland-shell && tauri build && node scripts/pack.mjs",
     "smoke": "node scripts/smoke.mjs",
