@@ -125,11 +125,6 @@ Obiettivo: EasyIsland agente personale programmabile, che riceve obiettivi, lavo
   - memoria: cartella a scelta (per editor di note a grafo), testo dai PDF senza dipendenze;
   - secondo cervello: mail di Outlook classico (testo via COM), trascrizione della chiamata quando 3CX la registra.
 
-## 3CX + Zammad: ticket sulla chiamata in arrivo
-- Quando squilla, sotto il chiamante i suoi ticket aperti (titolo, stato, da quanto), clic apre. Numero normalizzato (`+39`, spazi, zeri) → cliente in Zammad → ticket non chiusi suoi o dell'organizzazione.
-- Da verificare: `/api/v1/users/search` e `/api/v1/tickets/search` senza Elasticsearch?
-- Solo con entrambe accese, tutto in memoria, niente davanti al cliente, niente azioni senza clic. Seguito: «Nuovo ticket» dalla chiamata.
-
 ## Soluzioni proposte per i ticket Zammad (30/10)
 Su un ticket nuovo EasyIsland cerca una soluzione; sceglie e agisce sempre l'utente. Oggi `zammad.rs` legge solo conteggi e titoli (`ticket_overviews`).
 - **Quando:** ticket nuovo assegnato o «Da assegnare» (`new_ticket_event`) o «Cerca una soluzione» a mano. È un compito con motore e limiti delle Impostazioni.
@@ -170,11 +165,6 @@ Parla solo con EasyIsland via native messaging (niente rete); rivede la decision
 - Poi: schede aperte nella ricerca dell'isola; card dell'integrazione che corrisponde alla pagina, «Manda a Notion»/«Salva nella memoria»; nuovi «quando» per i Flussi.
 - Ultimo, delicato: la chat che usa il browser con Consenti/Nega a ogni passo.
 - Costi: Chrome Web Store (o criteri aziendali), registro del canale nell'installer, Firefox a parte, un pezzo in più da tenere allineato; JS semplice.
-
-## Notion, seconda parte
-- «Manda a Notion» da Appunti e dalla risposta della chat (dal testo selezionato c'è).
-- **Clienti:** database clienti con proprietà telefono; su chiamata 3CX o ticket Zammad la scheda del cliente con «Apri in Notion».
-- Attività assegnate a me: serve scegliere la persona (l'API vede il bot).
 
 ## Remote Desktop Manager, dopo le prove
 - API REST di DVLS (`Search-DSEntry`/`Get-DSEntry`) o Hub (`Get-HubEntry`) se il modulo non va bene in azienda.
@@ -293,7 +283,6 @@ Decisioni di Edoardo in `decisioni.md` → Memoria condivisa.
   3. migrazione di `memshare.rs`;
   4. via Agent Chat.
 - **Da verificare:** Gestione credenziali nel Windows in Docker della VPS (persiste al riavvio?).
-- **Solo chat o tutto EasyIsland:** è indipendente, ancora da ragionare. Serve un inventario di cosa parte all'avvio in `lib.rs`.
 
 ## EasyIsland collegati: memoria condivisa (31/10, superata dalla Memoria master)
 Notebook spesso spento; VPS con Windows 11 in Docker sempre accesa con un secondo EasyIsland usato da Telegram. Si condivide solo la memoria, anche con due EasyIsland al lavoro insieme (nessun custode). (Agent Chat ha poi aggiunto una memoria condivisa via server: `memshare.rs`.)

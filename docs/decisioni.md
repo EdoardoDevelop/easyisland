@@ -3,6 +3,8 @@
 Da controllare prima di proporre o fare una funzione. Ciò che va contro una di queste si fa solo dopo averne parlato con Edoardo.
 
 - **Niente profili** (26/11/2026, Edoardo: «dobbiamo rimuovere i profili»): un solo insieme di impostazioni; al posto di «Concentrazione» c'è «Non disturbare» nel menu dell'area di notifica. Non riproporre profili, cambio automatico per luogo o impostazioni per profilo. Come è stato tolto: `integrazioni.md` → Niente profili.
+- **Niente ticket Zammad sulla chiamata di 3CX né «Notion, seconda parte»** (29/11/2026, Edoardo: «non lo voglio»): niente ticket del chiamante sotto la chiamata, niente «Manda a Notion», scheda cliente di Notion su 3CX/Zammad, scadenze.
+- **Niente «solo chat»** (29/11/2026, Edoardo): con il Launcher non serve più.
 - **Firma con un certificato nostro** (29/11/2026, Edoardo): `CN=EasyIsland` autofirmato, per il pacchetto del clic destro in Esplora file (menu nuovo di Windows 11). Gratis; ogni PC lo accetta una volta con UAC. Non firma l'installer (SmartScreen resta). Scartati per ora Azure Trusted Signing e il solo menu vecchio.
 - **File ai collaboratori via easymemory** (29/11/2026, Edoardo): dal nostro servizio sulla VPS, non da cloud esterni né Telegram; supera «Recapiti tra due EasyIsland» di `idee.md`. Non cifrati da un capo all'altro come il resto di easymemory. I ricevuti restano nel Vassoio fissati. 200 MB per file, 5 GB per il gruppo, 14 giorni, fino a 25 MB scaricati da soli.
 - **Niente proposte dalle abitudini** (29/11/2026, Edoardo: «inutili»): EasyIsland non osserva programmi, sblocchi, reti e chiavette per proporre automazioni; le automazioni si creano a mano o a parole in chat. Tolte `habits.rs`, la card «Crea / Non ora / No, mai» e la sezione in Flussi. Non riproporle.
