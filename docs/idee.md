@@ -2,6 +2,13 @@
 
 Dettagli di ciò che `HANDOFF.md` riassume in una riga; per ogni voce solo ciò che resta. Idee più vecchie e analisi di 3CX: `archivio/HANDOFF-fino-al-6-ottobre.md`, sezione 7.
 
+## Diagnostica dal gruppo (29/11/2026, Edoardo: «memorizza questa funzione, ne riparleremo più in là»)
+- Cosa: analizzare dalla VPS gli EasyIsland dei collaboratori, come oggi il portatile via WinRM a fine giornata, per migliorare l'app.
+- Proposta scelta per ora: rapporto giornaliero verso easymemory, **spento di serie** e acceso da ciascuno in Impostazioni con l'anteprima di cosa parte; solo errori del log, blocchi, versione, numeri d'uso (funzioni usate, tempi, passi e token dal registro dei turni, 👎, domande riscritte, «Chiedi al motore» dopo una diretta, permessi negati). Più un pulsante «Invia diagnostica» per il dettaglio di un problema.
+- Mai di serie il testo di domande e risposte, la memoria, i file; mai le password. Il testo delle domande solo per chi lo accende esplicitamente (terza scelta, delicata).
+- Pannello «Diagnostica» su easymemory con gli errori raggruppati per versione; conservazione 30 giorni.
+- Da sistemare prima: la regola «Nessuna telemetria» di `CLAUDE.md` diventerebbe «nessuna telemetria verso terzi; solo verso il servizio del gruppo, se l'utente la accende» (decisione di Edoardo, non ancora presa). Statuto dei lavoratori art. 4 e GDPR: informativa ai collaboratori, ognuno vede e spegne.
+
 ## Integrazioni eseguite sulla VPS (28/11/2026, Edoardo; «mettiamolo nelle idee da decidere e ragionare»)
 - Cosa: le parti compatibili delle integrazioni girano su easymemory anche a PC spento, una volta per il gruppo.
 - Cosa potrebbe girare lì:

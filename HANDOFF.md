@@ -5,6 +5,7 @@ _29 novembre 2026. **1.0.60** in `main` (tag `v1.0.60`): file ai collaboratori v
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
 ## Da fare
+- [ ] **Integrazioni nel browser** (29/11, in corso): le integrazioni condivise (Clienti, DDT, Registro) usabili dal pannello di easymemory, anche dal telefono, uguali all'app (stesso codice del modulo compilato per il web come la mappa, `npm run mappa-web`), abilitate una per una nel pannello; «Compila da testo» dopo. Fatto il primo pezzo: accesso personale al pannello (`easymemory/src/accessi.rs`), da pubblicare sulla VPS.
 - [ ] **Agente personale** (priorità alta): memoria per cliente e proattività (`docs/idee.md` → Agente personale).
 - [ ] **Modello sul PC:** prima domanda in Modalità terminale a ~4.000 token sulla 840M, obiettivo 2.500 (note della memoria davanti; `docs/chat.md` → Modello sul PC).
 - [ ] **Smistatore,** tappa 3 (`docs/idee.md`).
