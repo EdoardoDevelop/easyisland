@@ -17,7 +17,7 @@ export function artifactImport(created: (c: Custom) => void): HTMLElement {
   const box = h("div", { class: "qa-edit", style: "display:none;flex-direction:column;gap:10px" });
   const open = h("button", { text: t("Importa un artefatto…") }) as HTMLButtonElement;
   const wrap = h("div", { style: "display:flex;flex-direction:column;gap:8px" },
-    h("div", { class: "row" }, open, h("span", { class: "hint", text: t("Le pagine e le app fatte da Claude, come integrazioni con i loro dati.") })),
+    h("div", { class: "row" }, open, h("span", { class: "hint", text: t("Le pagine e le app fatte da Claude (scaricate da claude.ai o scritte da Claude Code) come integrazioni con i loro dati.") })),
     box);
   let shown = false;
   open.addEventListener("click", () => {
@@ -52,9 +52,21 @@ export function artifactImport(created: (c: Custom) => void): HTMLElement {
     site.addEventListener("click", () => void Bridge.openUrl("https://claude.ai/artifacts"));
     const again = h("button", { text: t("Cerca di nuovo") }) as HTMLButtonElement;
     again.addEventListener("click", () => void scan());
+    // Said plainly (Edoardo, 29 Nov 2026: «altrimenti è fuorviante e sembra che non funzioni»):
+    // the account's artifacts are not seen until downloaded.
+    const steps = h("ol", { style: "margin:4px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:3px" },
+      h("li", { text: t("Apri i tuoi artefatti su claude.ai (pulsante qui sotto).") }),
+      h("li", { text: t("Apri quello che vuoi e scegli ⋯ → Scarica: il file va in Download.") }),
+      h("li", { text: t("Torna qui: compare da solo nell'elenco. In alternativa copia il codice e usa «Incolla il codice».") }));
     box.append(
-      h("div", { class: "hint", text: t("Gli artefatti del tuo account stanno su claude.ai e da qui non si leggono: aprili, scaricali (apri l'artefatto, ⋯ → Scarica) e tornando qui compaiono da soli. Qui sotto quelli trovati in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code.") }),
-      h("div", { class: "row" }, site, pick, pasteBtn, h("span", { class: "spacer" }), again),
+      h("div", { class: "notice", style: "border:1px solid var(--line, rgba(127,127,127,.3));display:flex;flex-direction:column;gap:6px" },
+        h("b", { text: t("Gli artefatti del tuo account claude.ai vanno prima scaricati") }),
+        h("span", { text: t("EasyIsland non può leggere il tuo account claude.ai: vede solo i file sul PC.") }),
+        steps,
+        h("span", { class: "hint", text: t("Si convertono le pagine HTML e le app React; documenti, presentazioni e fogli di calcolo di claude.ai no.") }),
+        h("div", { class: "row" }, site)),
+      h("div", { class: "row" }, h("b", { text: t("Trovati su questo PC"), style: "flex:0 0 auto" }), h("span", { class: "hint", text: t("Download, Desktop, Documenti, cartella di lavoro, pagine di Claude Code") }), h("span", { class: "spacer" }), again),
+      h("div", { class: "row" }, pick, pasteBtn),
       list, feedback, chosen);
     void scan();
   }
@@ -72,7 +84,7 @@ export function artifactImport(created: (c: Custom) => void): HTMLElement {
     const found = (await Bridge.artifactScan()) ?? [];
     clear(list);
     if (!found.length) {
-      list.append(h("div", { class: "empty-hint", text: t("Nessun artefatto trovato: scegli il file o incolla il codice.") }));
+      list.append(h("div", { class: "empty-hint", text: t("Nessun artefatto sul PC: scaricane uno da claude.ai (vedi sopra), sceglilo o incolla il codice.") }));
       return;
     }
     for (const f of found) list.append(row(f));
