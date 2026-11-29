@@ -63,7 +63,11 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
   map, concept map, timeline); **news** from the web on the subjects it talks about,
   only those you choose.
 - **Personal integrations**: ask the chat for the feature you are missing and it
-  becomes a form, a dashboard or a link to one of your services' APIs.
+  becomes a form, a dashboard or a link to one of your services' APIs; Claude's
+  **artifacts** become integrations too.
+- **Memory with your group**: the chat's memory the same on all your PCs and, entry
+  by entry, shared with your collaborators, with a group catalogue of skills and
+  integrations (the easymemory service, Settings → Sharing).
 - **Do not disturb**, a **"customer is watching"** mode, messages from any
   script, settings backup.
 - **Eleven characters** (Goccia, the default, Slime, Gecko, Flame, Magma, Stone,
@@ -74,10 +78,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
 
 ## Latest versions
 
+- **1.0.59** — **memory with your group** (the same on all your PCs, shared with collaborators, a group catalogue and shared integration records); **Claude's artifacts as integrations**; integration pages as apps; the **"Carta"** style.
 - **1.0.58** — **Launcher mode** (the island as a Windows window, starts closed); **integrations in the Start menu** with a page that looks after itself; **charts** in the chat and every Mermaid diagram; **Outlook mail drafts**; a single set of settings instead of profiles; tips that vanish at once.
 - **1.0.57** — **changes to files as in an editor** (removed and added lines, side by side, also in the Allow/Deny request); **versions** of edited questions (‹ 2/2 ›); **Ask about this** on a piece of an answer; a conversation **map**; solid buttons and panels that close cleanly.
 - **1.0.56** — **a nicer chat**: replies that flow in, coloured boxes, tables with bars and states, **diagrams**, **procedures to tick** and commands with fields, conversations as tabs, Ctrl+F, a notice when an answer ends, drafts per conversation; 23 drawings for the empty chat; fixed bar with minimise into the icon, downloads, removable drives and recycle bin.
-- **1.0.55** — **the island built from the chat**: tabs, blocks, charts, Overview and footer, **looks in words** (colours, gradients, corners, font, sizes) and **conditions** (hours, program in front, thresholds that colour), with preview and Undo; a more customisable bar clock; "Apps" with icons to reorder.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---

@@ -76,7 +76,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`).
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
-### 29/11 — Artefatti di Claude in integrazioni
+### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
 - Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
 - Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
 
