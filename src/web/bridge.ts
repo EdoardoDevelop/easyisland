@@ -94,6 +94,8 @@ async function records(id: string): Promise<CustomRecord[]> {
 
 /** Definitions of the integrations on the page (integrazioni.ts fills it). */
 export const definitions = new Map<string, import("../core/state").Custom>();
+/** An integration's id in the catalogue (`p_…:integrazione-<id>`), where its files are. */
+export const catalogueOf = new Map<string, string>();
 
 const empty = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
 const SHOWS_ONLY = new Set(["computed", "counter", "progress", "stat"]);
@@ -205,7 +207,7 @@ const IMAGE: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpe
 async function assetUri(id: string, name: string): Promise<string> {
   const type = IMAGE[name.split(".").pop()?.toLowerCase() ?? ""];
   if (!type) throw new WebError(`«${name}» non è un'immagine`);
-  const blob = new Blob([await (await fileOf(id, `risorse/${name}`)).arrayBuffer()], { type });
+  const blob = new Blob([await (await fileOf(catalogueOf.get(id) ?? id, `risorse/${name}`)).arrayBuffer()], { type });
   return await new Promise<string>((ok, ko) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));

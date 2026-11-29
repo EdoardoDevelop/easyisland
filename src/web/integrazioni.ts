@@ -11,10 +11,13 @@ import "./integrazioni.css";
 import { State, type AgentTask, type Custom } from "../core/state";
 import { customCard } from "../views/custom";
 import { h, clear } from "../views/dom";
-import { api, definitions, WebError } from "./bridge";
+import { api, catalogueOf, definitions, WebError } from "./bridge";
 
 interface WebIntegration {
+  /** The integration's own id (records' space, linked fields). */
   id: string;
+  /** Its id in the catalogue (files, what the panel turns on). */
+  catalogo: string;
   nome: string;
   definizione: Custom;
 }
@@ -49,6 +52,11 @@ async function start() {
   }
   const all = [...list.integrazioni.map((x) => x.definizione), ...(list.collegate ?? [])];
   for (const c of all) definitions.set(c.id, c);
+  for (const x of list.integrazioni) catalogueOf.set(x.id, x.catalogo);
+  for (const c of list.collegate ?? []) {
+    const k = (c as unknown as { _catalogo?: string })._catalogo;
+    if (k) catalogueOf.set(c.id, k);
+  }
   State.customs = all;
 
   const menu = h("nav", { class: "web-menu", "aria-label": "Integrazioni" });
