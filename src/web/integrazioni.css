@@ -2,6 +2,11 @@
    page of its own, in the panel's frame. The card keeps the app's look (light
    scheme); here only the page around it, the menu of chips and the phone. */
 html, body { margin: 0; min-height: 100%; background: #f6f1e8; color: #1c1b19; }
+/* The island's style.css holds its window still (height 100%, overflow hidden):
+   here the page scrolls, or a long integration page was cut at the bottom
+   (30 Nov 2026, «Sizing» in the panel). */
+html, body { height: auto; overflow: visible; }
+html { overflow-y: auto; }
 body { font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 #app { max-width: 980px; margin: 0 auto; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); box-sizing: border-box; }
 
