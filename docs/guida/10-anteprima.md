@@ -77,4 +77,9 @@ Le foto dei prodotti finiscono nel **Vassoio** e il preventivo si fa dal tuo mod
 | Ctrl+Tab | Scheda successiva |
 | Alt+← / Alt+→ | Indietro / avanti |
 
+Le scorciatoie valgono anche con il cursore dentro la pagina.
+
+## Schede in pausa
+Una scheda che non guardi da 5 minuti va **in pausa**: la pagina resta com'era, ma non usa più processore e libera memoria. Il suo nome si vede più chiaro. Quando la apri riparte da dove era; se la chat la usa, la risveglia da sola. Una pagina che sta suonando non va in pausa.
+
 Chiusa la finestra non resta niente in esecuzione, salvo le pagine che la chat sta usando dietro (si chiudono dopo 10 minuti senza uso); le schede si riaprono uguali la volta dopo.

@@ -87,6 +87,8 @@ Your confirmations stay:
 - a script still waits for your **Run**;
 - the page never sees the keys, and they go only to the services written in the description.
 
+When the chat creates or changes a page it opens it in the **Preview**, next to the chat, with your real records: it looks at it, looks for errors and tries it as you would before telling you it is ready. It does so when it uses an integration too, to show you the result. Records saved there are really saved, but deleting a record or starting a script always waits for your click in the island, where the integration opens in a window of its own. If the page or the records change elsewhere, the Preview refreshes by itself.
+
 Every time the description changes, the previous one stays among the **Versions…** (Settings → Integrations → Made by you), where you restore it with a click.
 
 ### From a Claude artifact

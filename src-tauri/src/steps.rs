@@ -93,6 +93,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "artifact_import" => t("Converte un artefatto in integrazione"),
         "custom_get" => t("Legge un'integrazione personale"),
         "custom_preview" => t("Prova il documento di un'integrazione"),
+        "custom_view" => t("Apre un'integrazione nell'Anteprima"),
         "custom_records" => t("Legge i dati di un'integrazione"),
         "custom_fetch" => t("Aggiorna i dati di un'integrazione"),
         "custom_call" => t("Usa un'integrazione personale"),

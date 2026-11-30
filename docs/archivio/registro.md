@@ -2,6 +2,10 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
+- Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
+- Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
+
 ### 29/11 — Proposte dalle abitudini tolte
 - Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
 - Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.

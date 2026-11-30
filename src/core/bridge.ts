@@ -884,6 +884,8 @@ export const Bridge = {
   customCounters: (id: string) => call<Record<string, unknown>>("custom_counters", { id }).then((r) => r ?? {}),
   customPreviewFile: (id: string, html: string) => callOrThrow<string>("custom_preview_file", { id, html }),
   customPreviewDone: (req: string, html: string, text: string) => call<void>("custom_preview_done", { req, html, text }),
+  customPageRelayDone: (req: string, ok: boolean, value: unknown, error: string) =>
+    call<void>("custom_page_relay_done", { req, ok, value: value === undefined ? null : value, error }),
   customCopy: (text: string) => callOrThrow<void>("custom_copy", { text }),
   /** An integration's call to a service (keys put in by Rust) and a source read now. */
   customPageAsk: (id: string, question: string, context: unknown) => callOrThrow<string>("custom_page_ask", { id, question, context: context ?? null }),

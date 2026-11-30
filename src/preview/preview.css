@@ -891,3 +891,7 @@ button {
 
 /* As the chat beside it (chat-cards.css, 8 Nov 2026): no bold in the Anteprima's own text. */
 .pv-server strong { font-weight: 400; }
+
+/* A tab paused out of sight (preview.rs `sleep_hidden`): dimmed until opened again. */
+.pv-tab.asleep:not(.on) .pv-tab-icon,
+.pv-tab.asleep:not(.on) .pv-tab-name { opacity: 0.5; }

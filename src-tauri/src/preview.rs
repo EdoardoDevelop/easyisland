@@ -279,6 +279,7 @@ fn close_bg(app: &AppHandle, w: &tauri::Window) {
 async fn web_of(app: &AppHandle, id: u32) -> Result<Webview, String> {
     LAST_USE.store(now_secs(), std::sync::atomic::Ordering::Relaxed);
     if let Some(w) = app.get_webview(&web_label(id)) {
+        wake(&w, id);
         return Ok(w);
     }
     let no_page = || t("Questa scheda non ha una pagina web aperta.").to_string();
@@ -337,12 +338,15 @@ pub struct Snapshot {
     pub view: View,
     /// The page is the island's panel (no frame: the page shows its own ✕).
     pub docked: bool,
+    /// Tabs paused while out of sight (`sleep_hidden`): drawn dimmed.
+    pub asleep: Vec<u32>,
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
     let docked = docked_now(app);
     let s = state();
-    Snapshot { tabs: s.tabs.clone(), active: s.active, view: s.view.clone(), docked }
+    let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
+    Snapshot { tabs: s.tabs.clone(), active: s.active, view: s.view.clone(), docked, asleep }
 }
 
 /// The page's ✕ (docked: there is no frame), or the other kind chosen.
@@ -877,6 +881,7 @@ fn sync_once(app: &AppHandle) {
     // The hidden window: all of it, as if in sight.
     let (rect, covered, shown) = if win.label() == BG { (Rect { x: 0.0, y: 0.0, w: BG_SIZE.0, h: BG_SIZE.1 }, false, true) } else { (rect, covered, shown) };
     let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut woke = false;
     for tb in &tabs {
         let label = web_label(tb.id);
         let wanted = shown && tb.id == active && tb.browser && rect.w > 1.0 && rect.h > 1.0;
@@ -884,10 +889,19 @@ fn sync_once(app: &AppHandle) {
         if !wanted {
             if let Some(w) = existing {
                 let _ = w.hide();
+                HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).entry(tb.id).or_insert_with(std::time::Instant::now);
             }
             continue;
         }
+        HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).remove(&tb.id);
+        // In sight again: WebView2 wakes a paused page by itself when it shows.
+        if ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).remove(&tb.id) {
+            woke = true;
+        }
         let (x, y, w, h, zoom) = frame(rect, &view, win.scale_factor().unwrap_or(1.0));
+        // An integration's page (custom_view.rs) is made for the island's card,
+        // not for a desktop: «Adatta» shrank it to a quarter in the panel (30 Nov 2026).
+        let zoom = if view.zoom == "fit" && view.width == 0 && tb.target.starts_with(crate::custom_view::ORIGIN) { 1.0 } else { zoom };
         let webview = match existing {
             Some(w) => w,
             None => match make_web(app, &win, tb, (x, y, w, h)) {
@@ -905,6 +919,10 @@ fn sync_once(app: &AppHandle) {
         } else {
             let _ = webview.show();
         }
+    }
+    drop(_one);
+    if woke {
+        emit_tabs(app);
     }
 }
 
@@ -983,6 +1001,8 @@ fn make_web(app: &AppHandle, win: &tauri::Window, tab: &Tab, bounds: (f64, f64, 
         .add_child(b, tauri::LogicalPosition::new(bounds.0, bounds.1), tauri::LogicalSize::new(bounds.2, bounds.3))
         .map_err(|e| e.to_string())?;
     devtools_and_console(&w, id);
+    shortcuts(&w);
+    start_sleeping(app);
     crate::preview_page::install(&w, id);
     let _ = app;
     Ok(w)
@@ -1099,6 +1119,126 @@ pub(crate) fn cdp(core: &ICoreWebView2, method: &str, params: &Value, done: impl
     let r = unsafe { core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params.to_string()), &handler) };
     if let Err(e) = r {
         crate::log::line(format!("anteprima: {method}: {e}"));
+    }
+}
+
+// ── Keys and sleep (ideas of a light WebView2 browser, 30 Nov 2026) ─────────
+
+/// Ctrl+L, Ctrl+T, Ctrl+W and Ctrl+Tab with the keyboard in the page too:
+/// WebView2 kept them for itself and the tab strip's shortcuts worked only
+/// with the keyboard on the strip. Taken before the page sees them and sent
+/// to the Anteprima's page (main.ts `shortcut`), which gets the keyboard for
+/// the address. The others (Ctrl+R, F5, Alt+arrows, F12) WebView2 does already.
+fn shortcuts(w: &Webview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_PHYSICAL_KEY_STATUS};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+    let _ = w.with_webview(|pw| unsafe {
+        let controller = pw.controller();
+        let handler = webview2_com::AcceleratorKeyPressedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut vk = 0u32;
+            if args.KeyEventKind(&mut kind).is_err() || args.VirtualKey(&mut vk).is_err() || kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                return Ok(());
+            }
+            let down = |k: u16| (GetKeyState(k as i32) as u16) & 0x8000 != 0;
+            if !down(VK_CONTROL.0) || down(VK_MENU.0) {
+                return Ok(());
+            }
+            let key = match vk {
+                0x4C => "l",
+                0x54 => "t",
+                0x57 => "w",
+                0x09 if down(VK_SHIFT.0) => "prev",
+                0x09 => "next",
+                _ => return Ok(()),
+            };
+            let _ = args.SetHandled(true);
+            // Held down: once, not once per repeat.
+            let mut st = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            if args.PhysicalKeyStatus(&mut st).is_ok() && st.WasKeyDown.as_bool() {
+                return Ok(());
+            }
+            if let Some(app) = APP.get() {
+                if matches!(key, "l" | "t") {
+                    if let Some(ui) = app.get_webview(UI) {
+                        let _ = ui.set_focus();
+                    }
+                }
+                let _ = app.emit_to(UI, "preview-key", key);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = controller.add_AcceleratorKeyPressed(&handler, &mut token);
+    });
+}
+
+/// When each tab out of sight was hidden.
+static HIDDEN: LazyLock<Mutex<HashMap<u32, std::time::Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Tabs paused by WebView2 (TrySuspend): no timers, no scripts, less memory.
+static ASLEEP: LazyLock<Mutex<std::collections::HashSet<u32>>> = LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+/// A tab out of sight this long is paused.
+const SLEEP_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// Once: every minute, the tabs out of sight for SLEEP_AFTER are paused.
+/// WebView2 refuses a page playing sound or holding a lock: it stays awake.
+fn start_sleeping(app: &AppHandle) {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(60));
+        sleep_hidden(&app);
+    });
+}
+
+fn sleep_hidden(app: &AppHandle) {
+    let due: Vec<u32> = {
+        let hidden = HIDDEN.lock().unwrap_or_else(|e| e.into_inner());
+        let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner());
+        hidden.iter().filter(|(id, at)| at.elapsed() >= SLEEP_AFTER && !asleep.contains(id)).map(|(id, _)| *id).collect()
+    };
+    for id in due {
+        let Some(w) = app.get_webview(&web_label(id)) else {
+            HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+            continue;
+        };
+        let _ = with_core(&w, move |core| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+            use windows_core_wv2::Interface;
+            let Ok(core3) = core.cast::<ICoreWebView2_3>() else { return };
+            let done = webview2_com::TrySuspendCompletedHandler::create(Box::new(move |result, ok| {
+                // Still out of sight: shown meanwhile, it is awake.
+                if result.is_ok() && ok && HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id) {
+                    ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+                    if let Some(app) = APP.get() {
+                        emit_tabs(app);
+                    }
+                }
+                Ok(())
+            }));
+            let _ = core3.TrySuspend(&done);
+        });
+    }
+}
+
+/// A paused tab a tool is about to use: awake first.
+fn wake(w: &Webview, id: u32) {
+    if !ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
+        return;
+    }
+    let _ = with_core(w, |core| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+        use windows_core_wv2::Interface;
+        if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+            let _ = core3.Resume();
+        }
+    });
+    if let Some(app) = APP.get() {
+        emit_tabs(app);
     }
 }
 

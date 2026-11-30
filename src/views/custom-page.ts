@@ -40,7 +40,7 @@ function inkOn(colour: string): string {
 }
 
 /** The island's colours, read from its CSS, for the page's --ei-… variables. */
-function theme(): { scheme: string; vars: Record<string, string> } {
+export function theme(): { scheme: string; vars: Record<string, string> } {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   const scheme = document.documentElement.dataset.scheme === "light" ? "light" : "dark";

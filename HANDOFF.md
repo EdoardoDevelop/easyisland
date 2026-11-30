@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 30/11 — La chat vede le integrazioni nell'Anteprima; Anteprima più leggera
+- Strumento `custom_view`: la pagina di un'integrazione nell'Anteprima con le schede vere (`custom_view.rs`, `relayPage` in custom.ts); eliminazioni e script passano dalla card nell'isola, mai da un clic nell'Anteprima. Dettagli in `docs/integrazioni.md`.
+- Anteprima (idee da un browser WebView2 leggero, valutato e non adottato: nessun controllo per la chat): Ctrl+L/T/W/Tab anche dentro la pagina, schede nascoste da 5 minuti in pausa (`TrySuspend`), svegliate da sole. `docs/chat.md`.
+
 ### 30/11 — Controllo della memoria che non scendeva e tre ritocchi
 - «Va bene così» per le segnalazioni del controllo (`controllo-va-bene.md`, `memory_check_ok`): prima i falsi allarmi restavano per sempre e il numero non scendeva.
 - Pagine delle integrazioni (app e pannello di easymemory): il frame cresce anche se la pagina scorre in un suo contenitore, non cresce più all'infinito con le pagine alte quanto la finestra, una sola barra di scorrimento; nel pannello la pagina riceve ponte e stile dell'app. Righe «dal vivo» della Panoramica su una riga; pulsanti «Condividi la nota» sotto le risposte tagliati con il testo intero nel suggerimento; il numero «da sistemare» apre il controllo quando non ci sono note sole.
@@ -50,8 +54,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 29/11 — File ai collaboratori tramite easymemory
 - Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.
 - Pubblicato sulla VPS e provato tra i due PC (file piccolo ok, anche dopo il riavvio). Poi: riquadro di invio a tutta larghezza, «Invia…» nella card del rilascio, «Da scaricare» in «File e schermo»; nel Launcher il rilascio usa le viste normali (`uploadActive` falso), perché la card disegnata 640×176 non prendeva i clic.
-
-### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
-- Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
-- Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
-

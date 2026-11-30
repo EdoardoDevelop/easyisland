@@ -126,6 +126,7 @@ mod team;
 mod telegram;
 mod consult;
 mod custom_page_api;
+mod custom_view;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;
@@ -5566,6 +5567,12 @@ fn custom_preview_file(id: String, html: String) -> Result<String, String> {
     custom::preview_file(&id, &html).map(|p| p.display().to_string())
 }
 
+/// The island's answer to a request of a page shown in the Anteprima (custom_view.rs).
+#[tauri::command]
+fn custom_page_relay_done(req: String, ok: bool, value: serde_json::Value, error: String) {
+    custom_view::relay_done(&req, ok, value, error);
+}
+
 /// The page the island made for the chat's `custom_preview`.
 #[tauri::command]
 fn custom_preview_done(req: String, html: String, text: String) {
@@ -6154,7 +6161,21 @@ pub fn run() {
 
     tauri::Builder::default()
         // An integration's own page (custom.rs `page_response`), in a sandboxed frame of the island.
-        .register_uri_scheme_protocol(custom::PAGE_SCHEME, |_ctx, req| custom::page_response(req.uri().path()))
+        // Its page in the Anteprima too (custom_view.rs): the wrapper, and the page's
+        // requests passed to the island, answered when the island has answered.
+        .register_asynchronous_uri_scheme_protocol(custom::PAGE_SCHEME, |ctx, req, responder| {
+            let path = req.uri().path().to_string();
+            if custom_view::is_op(&path) {
+                let app = ctx.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(custom_view::op_response(&app, req).await);
+                });
+            } else if custom_view::is_view(&path) {
+                responder.respond(custom_view::view_response(&path));
+            } else {
+                responder.respond(custom::page_response(&path));
+            }
+        })
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // Explorer's right-click menu (shell_menu.rs): chat or send with those paths.
             if let Some((kind, paths)) = shell_menu::args(&argv) {
@@ -6253,6 +6274,7 @@ pub fn run() {
             custom_counters,
             custom_preview_file,
             custom_preview_done,
+            custom_page_relay_done,
             custom_copy,
             custom_fill,
             custom_http,

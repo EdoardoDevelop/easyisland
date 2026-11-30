@@ -77,4 +77,9 @@ Product photos go to the **Tray** and the quote is made from your Word template:
 | Ctrl+Tab | Next tab |
 | Alt+← / Alt+→ | Back / forward |
 
+The shortcuts work with the cursor inside the page too.
+
+## Paused tabs
+A tab you have not looked at for 5 minutes is **paused**: the page stays as it was, but uses no processor and frees memory. Its name looks lighter. When you open it, it carries on where it was; if the chat uses it, it wakes it up by itself. A page playing sound is never paused.
+
 Once the window is closed nothing keeps running, except the pages the chat is using behind (they close after 10 minutes unused); the tabs come back the same the next time.

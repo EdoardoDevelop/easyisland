@@ -87,6 +87,8 @@ Restano le tue conferme:
 - uno script aspetta comunque il tuo **Esegui**;
 - le chiavi la pagina non le vede mai e vanno solo ai servizi scritti nella descrizione.
 
+Quando la chat crea o cambia una pagina la apre nell'**Anteprima**, accanto alla chat, con le tue schede vere: la guarda, cerca gli errori e la prova come faresti tu prima di dirti che è pronta. Lo fa anche quando usa un'integrazione, per mostrarti il risultato. Lì le schede si salvano davvero, ma eliminare una scheda o far partire uno script aspetta sempre il tuo clic nell'isola, dove l'integrazione si apre in una finestra sua. Se la pagina o le schede cambiano altrove, l'Anteprima si aggiorna da sola.
+
 Ogni volta che la descrizione cambia, quella di prima resta tra le **Versioni…** (Impostazioni → Integrazioni → Create da te), da dove la ripristini con un clic.
 
 ### Da un artefatto di Claude
