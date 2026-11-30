@@ -400,6 +400,14 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "memory_check_ok",
+            "Toglie dal conto del controllo le segnalazioni che l'utente ha detto di lasciare così (note simili che dicono cose diverse, una pagina sola apposta, una nota vecchia ancora valida). items: le segnalazioni copiate come le scrive memory_check. Solo dopo il sì dell'utente.",
+            json!({ "type": "object", "properties": {
+                "items": { "type": "array", "items": { "type": "string" } }
+            }, "required": ["items"] }),
+            true,
+        ),
+        (
             "memory_forget",
             "Sposta nell'archivio della memoria una nota di MEMORIA.md o una sola riga di una pagina (note: il suo testo, almeno 12 caratteri per una riga di pagina), oppure una pagina intera (page: il titolo). Non cancella niente. Solo se l'utente l'ha approvato.",
             json!({ "type": "object", "properties": {

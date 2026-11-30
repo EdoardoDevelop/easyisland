@@ -241,6 +241,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "memory_inbox" => crate::brain::tool_inbox(arg(args, "file")),
         "memory_inbox_done" => crate::brain::changed(app, crate::brain::tool_inbox_done(arg(args, "file"))),
         "memory_check" => Ok(crate::brain::tool_check()),
+        "memory_check_ok" => crate::brain::changed(app, crate::brain::tool_check_ok(args)),
         "memory_forget" => crate::brain::changed(app, crate::brain::tool_forget(arg(args, "note"), arg(args, "page"))),
         // Compiti (tasks.rs): the running task's own state; create and list from the chat.
         "task_plan" => crate::tasks::tool_plan(app, args),

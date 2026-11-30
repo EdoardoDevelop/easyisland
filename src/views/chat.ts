@@ -2044,9 +2044,12 @@ export function buildPrompt(
     if (m.role === "assistant" && m.saved?.length) {
       const box = h("div", { class: "msg-share-box" });
       for (const s of m.saved) {
-        const b = shareButton(s.kind, s.key, box, `🔗 ${s.kind === "pagina" ? t("Condividi la pagina «{l}»", { l: s.label }) : t("Condividi la nota «{l}»", { l: s.label })}`);
+        const label = s.kind === "pagina" ? t("Condividi la pagina «{l}»", { l: s.label }) : t("Condividi la nota «{l}»", { l: s.label });
+        const b = shareButton(s.kind, s.key, box, `🔗 ${label}`);
         if (b) {
-          b.classList.add("msg-act");
+          // A note's label is its whole text: one cut line, all of it in the tooltip.
+          b.classList.add("msg-act", "msg-share");
+          b.title = label;
           bar.append(b);
         }
       }

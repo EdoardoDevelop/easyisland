@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 30/11 — Controllo della memoria che non scendeva e tre ritocchi
+- «Va bene così» per le segnalazioni del controllo (`controllo-va-bene.md`, `memory_check_ok`): prima i falsi allarmi restavano per sempre e il numero non scendeva.
+- Pagine delle integrazioni (app e pannello di easymemory): il frame cresce anche se la pagina scorre in un suo contenitore, non cresce più all'infinito con le pagine alte quanto la finestra, una sola barra di scorrimento; nel pannello la pagina riceve ponte e stile dell'app. Righe «dal vivo» della Panoramica su una riga; pulsanti «Condividi la nota» sotto le risposte tagliati con il testo intero nel suggerimento; il numero «da sistemare» apre il controllo quando non ci sono note sole.
+
 ### 29/11 — Accesso personale al pannello e integrazioni nel browser
 - easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
 - Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.
@@ -49,6 +53,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
 - Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
 
-### 29/11 — Proposte dalle abitudini tolte
-- Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
-- Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.

@@ -19,7 +19,10 @@
 // - The check (`check`): duplicate notes, links to missing pages, lone pages,
 //   old notes; the agent adds the contradictions it finds and proposes the
 //   fixes, and does only those approved. Nothing is deleted: memory_forget
-//   moves a note or a page to the archive.
+//   moves a note or a page to the archive. What the user calls fine (two
+//   similar notes that say different things, a page alone on purpose) goes in
+//   `controllo-va-bene.md` and is not counted again (30 Nov 2026, on the
+//   laptop: «Controlla» ran and the window still said 16).
 //
 // `graph` gives the memory window (src/memory/) its nodes, links and timeline.
 
@@ -907,11 +910,63 @@ pub(crate) fn day_number(date: &str) -> Option<i64> {
     Some(era * 146_097 + doe - 719_468)
 }
 
-/// What the check finds, in lines for the agent (empty: nothing).
+/// What the check finds, in lines for the agent (empty: nothing), without
+/// what the user called fine.
 pub fn check() -> Vec<String> {
+    let fine = check_fine();
+    check_all().into_iter().filter(|c| !fine.contains(c)).collect()
+}
+
+fn check_all() -> Vec<String> {
     let today_s = crate::memory::stamp();
     let today = today_s.get(..10).and_then(day_number).unwrap_or(0);
     check_at(today, &crate::memory::notes(), &pages())
+}
+
+/// The findings set aside, one per line: a file of the memory the user can read and edit.
+fn check_fine_file() -> PathBuf {
+    crate::memory::dir().join("controllo-va-bene.md")
+}
+
+fn check_fine() -> BTreeSet<String> {
+    std::fs::read_to_string(check_fine_file())
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.strip_prefix("- "))
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// Findings set aside as fine (`lines`, as the check writes them), or all
+/// put back (`lines` empty). Only lines the check finds now are kept: a fixed
+/// or changed note leaves the file by itself.
+pub fn check_set_fine(lines: &[String]) -> Result<String, String> {
+    let now: BTreeSet<String> = check_all().into_iter().collect();
+    let mut fine: BTreeSet<String> = check_fine().into_iter().filter(|l| now.contains(l)).collect();
+    let mut added = 0;
+    for l in lines.iter().map(|l| l.trim()) {
+        if now.contains(l) && fine.insert(l.to_string()) {
+            added += 1;
+        }
+    }
+    if !lines.is_empty() && added == 0 {
+        return Err(t("Nessuna di queste è tra le segnalazioni del controllo: copiale come le scrive memory_check.").into());
+    }
+    if lines.is_empty() {
+        fine.clear();
+    }
+    let path = check_fine_file();
+    if fine.is_empty() {
+        let _ = std::fs::remove_file(&path);
+        return Ok(t("Segnalazioni rimesse nel controllo.").into());
+    }
+    let mut text = format!("# {}\n\n{}\n\n", t("Controllo: va bene così"), t("Segnalazioni del controllo che l'utente ha detto di lasciare: non vengono più contate. Togli una riga per farla tornare."));
+    for l in &fine {
+        text.push_str(&format!("- {l}\n"));
+    }
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(tf("Segnate come a posto: {n}.", &[("n", &added.to_string())]))
 }
 
 fn check_at(today: i64, notes: &[String], all: &[Page]) -> Vec<String> {
@@ -970,6 +1025,15 @@ fn check_at(today: i64, notes: &[String], all: &[Page]) -> Vec<String> {
         }
     }
     out
+}
+
+/// memory_check_ok: the findings the user called fine, out of the count.
+pub fn tool_check_ok(args: &serde_json::Value) -> Result<String, String> {
+    let lines: Vec<String> = args.get("items").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).map(str::to_string).collect()).unwrap_or_default();
+    if lines.is_empty() {
+        return Err(t("items: le segnalazioni da lasciare, copiate come le scrive memory_check.").into());
+    }
+    check_set_fine(&lines)
 }
 
 /// memory_check: the check as text.
@@ -2190,6 +2254,9 @@ mod tests {
         println!("{} nodes, {} events, inbox {:?}, {} bytes", g.nodes.len(), g.events.len(), g.inbox, json.len());
         let alone: Vec<&str> = g.nodes.iter().filter(|n| n.weight == 0).map(|n| n.label.as_str()).collect();
         println!("{} edges, {} alone: {alone:?}", g.edges.len(), alone.len());
+        for c in &g.check {
+            println!("check: {c}");
+        }
     }
 
     #[test]

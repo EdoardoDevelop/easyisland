@@ -10476,6 +10476,7 @@ body.launcher-mode #island { box-shadow: none !important; outline: none !importa
 body.launcher-mode #root { inset: 0 !important; transform: none !important; width: auto !important; height: auto !important; }
 
 /* «Condividi» under an answer that put something in the memory (chat.ts, src/memory/share.ts). */
+.msg-act.msg-share { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-share-box:empty { display: none; }
 .msg-share-box { margin: 4px 0 8px; font-size: 12.5px; }
 .msg-share-box .mem-note { color: var(--dim); line-height: 1.5; }

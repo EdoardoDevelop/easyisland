@@ -13,6 +13,21 @@ import { State, type AgentTask, type Custom } from "../core/state";
 import { customCard } from "../views/custom";
 import { h, clear } from "../views/dom";
 import { api, catalogueOf, definitions, WebError } from "./bridge";
+import pageBridge from "../../src-tauri/src/custom_page_bridge.js?raw";
+import pageUi from "../../src-tauri/src/custom_page_ui.css?raw";
+
+// An integration's own page (custom-page.ts): in the app Rust serves it with
+// the bridge and the island's look put in front; here there is no Rust, and
+// the page came bare: no `window.easyisland`, no height told, so the frame
+// stayed at 160 px (30 Nov 2026, «Sizing Sophos XGS» in the panel). The same
+// bridge and look go in front of it; the libraries the app serves at /lib/
+// come from the CDN at the versions of package.json.
+const PAGE_LIBS: Record<string, string> = {
+  "chart.js": "https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js",
+  "preact.js": "https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.umd.js",
+};
+(window as unknown as { eiPageDev: (p: string) => string }).eiPageDev = (p: string) =>
+  `<!doctype html><meta charset="utf-8"><style id="ei-ui">${pageUi}</style><script>${pageBridge}</script>${p.replace(/<script src="\/lib\/([\w.-]+)(?:\?[^"]*)?"><\/script>/g, (all, n: string) => (PAGE_LIBS[n] ? `<script src="${PAGE_LIBS[n]}"></script>` : all))}`;
 
 interface WebIntegration {
   /** The integration's own id (records' space, linked fields). */

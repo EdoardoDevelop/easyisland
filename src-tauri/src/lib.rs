@@ -3185,6 +3185,12 @@ fn memory_job(app: AppHandle, kind: String) -> Result<(), String> {
     tasks::memory_job(&app, &kind)
 }
 
+/// The memory window's «Va bene così» on a finding of the check; none: all back.
+#[tauri::command]
+fn memory_check_fine(app: AppHandle, lines: Vec<String>) -> Result<String, String> {
+    brain::changed(&app, brain::check_set_fine(&lines))
+}
+
 /// The file behind a node of the memory window, in its editor; "inbox": the da-leggere folder.
 #[tauri::command]
 fn memory_node_open(id: String) -> Result<(), String> {
@@ -6442,6 +6448,7 @@ pub fn run() {
             popout_maximize,
             memory_job,
             memory_node_open,
+            memory_check_fine,
             memory_window_open,
             memory_inbox_add,
             memory_remember,

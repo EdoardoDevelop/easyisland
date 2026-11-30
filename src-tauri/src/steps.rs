@@ -53,6 +53,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "memory_inbox" => t("Guarda le fonti da leggere"),
         "memory_inbox_done" => t("Segna una fonte come letta"),
         "memory_check" => t("Controlla la memoria"),
+        "memory_check_ok" => t("Lascia una segnalazione del controllo"),
         "memory_forget" => t("Toglie un ricordo"),
         "todo_list" => t("Legge le attività di To Do"),
         "todo_add" => t("Aggiunge un'attività a To Do"),

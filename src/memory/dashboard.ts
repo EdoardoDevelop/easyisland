@@ -419,7 +419,8 @@ export class Dashboard {
     const row = h("div", { class: "dash-feed-row live", title: text },
       h("span", { class: "dash-feed-date", text: t("adesso") }),
       h("span", { class: "dash-tag", style: `--tag:${kind === "write" ? KIND_COLOR.note : KIND_COLOR.page}`, text: label }),
-      h("span", { class: "dash-feed-text", text }));
+      // One line cut with «…» like the other rows; the whole text in the tooltip.
+      h("span", { class: "dash-feed-text" }, h("span", { text: text.replace(/\s+/g, " ").trim() })));
     this.live.unshift(row);
     this.live.length = Math.min(this.live.length, 6);
     this.feed.prepend(row);
@@ -439,10 +440,14 @@ export class Dashboard {
     const linked = notes.length - lonely.length;
     const share = notes.length ? linked / notes.length : 1;
     clear(this.coreNumber);
-    const b = h("button", { class: `dash-core-big ${todo ? "" : "ok"}`, title: todo ? t("Le note sole nel grafo") : "" },
+    // The click opens what is counted: lonely notes and pages to write in the
+    // graph, otherwise the check's list.
+    const inGraph = lonely.length + missing.length;
+    const hint = inGraph ? t("Mostra nel grafo le note sole e le pagine da scrivere") : g.check.length ? t("Apri il controllo") : "";
+    const b = h("button", { class: `dash-core-big ${todo ? "" : "ok"}`, title: hint },
       h("b", { text: String(todo) }),
       h("span", { text: todo ? tn("da sistemare · su {n} cosa", "da sistemare · su {n} cose", g.nodes.length) : t("niente da sistemare") })) as HTMLButtonElement;
-    b.addEventListener("click", () => this.host.openSet([...lonely, ...missing].map((n) => n.id)));
+    b.addEventListener("click", () => (inGraph ? this.host.openSet([...lonely, ...missing].map((n) => n.id)) : g.check.length && this.host.check()));
     const bar = h("div", { class: "dash-bar two" }, h("i", { style: `width:${(share * 100).toFixed(1)}%` }), h("em", { style: `width:${((1 - share) * 100).toFixed(1)}%` }));
     this.coreNumber.append(b, bar, h("div", { class: "dash-bar-legend" },
       h("span", { text: tn("{n} nota collegata", "{n} note collegate", linked) }),

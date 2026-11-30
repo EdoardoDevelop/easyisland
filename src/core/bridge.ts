@@ -950,6 +950,7 @@ export const Bridge = {
   /** «Collega con l'IA» (memory_ai.rs): what the engine added. */
   memoryLink: (source = "") => callOrThrow<string>("memory_link", { source }),
   memoryJob: (kind: "inbox" | "check") => callOrThrow<void>("memory_job", { kind }),
+  memoryCheckFine: (lines: string[]) => callOrThrow<string>("memory_check_fine", { lines }),
   memoryNodeOpen: (id: string) => callOrThrow<void>("memory_node_open", { id }),
   /** Which of two versions to keep: "questa" (this PC's), "quella" (the other PC's), "unisci". */
   memoryConflictResolve: (file: string, keep: "questa" | "quella" | "unisci") => callOrThrow<void>("memory_conflict_resolve", { file, keep }),
