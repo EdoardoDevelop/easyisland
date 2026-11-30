@@ -2969,6 +2969,8 @@
   "Nessuna nota con questo testo.": "No note with this text.",
   "Più note con questo testo ({n}): scrivine di più.": "Several notes with this text ({n}): write more of it.",
   "Nota spostata in archivio.md.": "Note moved to archivio.md.",
+  "(già in archivio) ": "(already archived) ",
+  "È già in archivio.md: niente da fare.": "Already in archivio.md: nothing to do.",
   "La cartella da-leggere è vuota: mettici i file da far imparare.": "The da-leggere folder is empty: put in it the files to be learnt.",
   "Lettura delle fonti": "Reading the sources",
   "Leggi i file di da-leggere e scrivi quello che insegnano nelle pagine della memoria.": "Read the files in da-leggere and write what they teach in the memory's pages.",

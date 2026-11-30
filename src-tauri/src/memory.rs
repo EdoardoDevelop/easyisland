@@ -372,14 +372,18 @@ pub fn search(query: &str, month: &str) -> Result<String, String> {
     for line in crate::brain::search(&words, MAX_FOUND / 2) {
         found.push(line);
     }
+    let archive = dir().join("archivio.md");
     for path in files {
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        // Archived lines say so: a check of the memory took four of them for
+        // live notes and tried to archive them again (laptop, 30 Nov 2026).
+        let tag = if path == archive { t("(già in archivio) ") } else { "" };
         let mut lines: Vec<&str> = text.lines().filter(|l| l.starts_with("- ")).collect();
         lines.reverse();
         for l in lines {
             let low = l.to_lowercase();
             if words.iter().all(|w| low.contains(w.as_str())) {
-                found.push(l.to_string());
+                found.push(if tag.is_empty() { l.to_string() } else { format!("- {tag}{}", l.get(2..).unwrap_or(l)) });
                 if found.len() >= MAX_FOUND * 2 {
                     break;
                 }
@@ -450,6 +454,12 @@ pub fn forget(text: &str) -> Result<String, String> {
                 let mut f = std::fs::OpenOptions::new().create(true).append(true).open(dir().join("archivio.md")).map_err(|e| e.to_string())?;
                 let _ = writeln!(f, "{} [{page}]", line.trim());
                 return Ok(tf("Riga tolta dalla pagina «{page}» e spostata in archivio.md.", &[("page", &page)]));
+            }
+            // Already archived (memory_search marks those lines): nothing to do, not an error.
+            let archived = std::fs::read_to_string(dir().join("archivio.md")).unwrap_or_default().to_lowercase();
+            let bare = key.trim_start_matches("- ").trim_start_matches(&t("(già in archivio) ").to_lowercase()).trim().to_string();
+            if !bare.is_empty() && archived.contains(&bare) {
+                return Ok(t("È già in archivio.md: niente da fare.").into());
             }
             return Err(t("Nessuna nota né riga di pagina con questo testo nella memoria di questo PC: cercala con memory_search e copia il testo esatto.").into());
         }
@@ -545,6 +555,11 @@ mod tests {
         assert!(forget("nota numero").is_err());
         assert_eq!(forget("nota numero 7").unwrap(), t("Nota spostata in archivio.md."));
         assert_eq!(notes_of(&read_main()).len(), MAX_LINES - 1);
+        // An archived note is marked in the search, and forgetting it again is not an error.
+        let found = search("synology", "").unwrap();
+        assert!(found.contains(t("(già in archivio) ")));
+        let line = found.lines().find(|l| l.contains("Synology") && l.contains(t("(già in archivio) "))).unwrap().to_string();
+        assert_eq!(forget(&line).unwrap(), t("È già in archivio.md: niente da fare."));
         note("nota numero 99").unwrap();
         let info = info();
         assert_eq!((info.notes, info.days), (MAX_LINES, 1));
