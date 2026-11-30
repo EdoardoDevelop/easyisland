@@ -6610,7 +6610,7 @@
   "Ho un codice d'invito": "I have an invitation code",
   "Il gruppo non esiste ancora: crealo": "The group doesn't exist yet: create it",
   "Il codice d'installazione lo stampa easymemory al primo avvio e si legge nel suo pannello. Chi crea il gruppo ne è il primo membro.": "easymemory prints the installation code on its first start, and it can be read in its panel. Whoever creates the group is its first member.",
-  "Il codice d'invito te lo dà un collaboratore già nel gruppo (Impostazioni → Condivisione → Invita). Vale una volta, per 48 ore.": "A collaborator already in the group gives you the invitation code (Settings → Sharing → Invite). It works once, for 48 hours.",
+  "Il codice d'invito te lo dà un collaboratore già nel gruppo (Impostazioni → Condivisione → Gruppo). Vale una volta, per 48 ore.": "A collaborator already in the group gives you the invitation code (Settings → Sharing → Group). It works once, for 48 hours.",
   "Compila indirizzo, codice e nomi.": "Fill in the address, the code and the names.",
   "Collega questo PC": "Link this PC",
   "easymemory è il servizio del gruppo sulla VPS: la memoria personale si sincronizza tra i tuoi PC e quella condivisa la leggono tutti i collaboratori. Il gettone di questo PC resta in Gestione credenziali.": "easymemory is the group's service on the VPS: your personal memory syncs across your PCs, and every collaborator reads the shared one. This PC's token stays in Credential Manager.",

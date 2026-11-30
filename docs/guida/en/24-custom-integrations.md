@@ -101,7 +101,7 @@ The pages and small apps Claude makes for you (**artifacts**) become integration
 Services' keys and tokens are written as `{{secret:name}}` and entered in **Settings → Integrations → Made by you**: they go into the Credential Manager, only EasyIsland reads them at call time and **neither the island nor the chat ever sees them**.
 
 ## Records shared with collaborators
-With this PC linked to easymemory, in **Settings → Sharing → Shared integrations** (or Integrations → Made by you) turn on **Records shared with the group**: that integration's records update on every PC of the group that has it. A collaborator installs it from the **Catalogue** and sees the same records at once.
+With this PC linked to easymemory, in **Settings → Sharing → Integrations** (or Integrations → Made by you) turn on **Records shared with the group**: that integration's records update on every PC of the group that has it. A collaborator installs it from the **Catalogue** and sees the same records at once.
 - Without network you keep working: changes leave when it is back.
 - Every record says who made it and who changed it last.
 - If you and a collaborator change different fields of the same record, both are kept. If you change **the same field** differently, the record becomes **to sort out**: pick yours or theirs field by field, or fix it and save.

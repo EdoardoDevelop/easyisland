@@ -101,7 +101,7 @@ Le pagine e le piccole app che Claude ti fa (gli **artefatti**) diventano integr
 Le chiavi e i token dei servizi si scrivono come `{{secret:nome}}` e si inseriscono in **Impostazioni → Integrazioni → Create da te**: vanno in Gestione credenziali, le legge solo EasyIsland al momento della chiamata e **né l'isola né la chat le vedono mai**.
 
 ## Schede condivise con i collaboratori
-Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Integrazioni condivise** (o in Integrazioni → Create da te) accendi **Schede condivise con il gruppo**: le schede di quell'integrazione si aggiornano su tutti i PC del gruppo che ce l'hanno. Un collaboratore la installa dal **Catalogo** e vede subito le stesse schede.
+Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Integrazioni** (o in Integrazioni → Create da te) accendi **Schede condivise con il gruppo**: le schede di quell'integrazione si aggiornano su tutti i PC del gruppo che ce l'hanno. Un collaboratore la installa dal **Catalogo** e vede subito le stesse schede.
 - Senza rete lavori lo stesso: le modifiche partono quando torna.
 - Ogni scheda dice chi l'ha creata e chi l'ha cambiata per ultimo.
 - Se tu e un collaboratore cambiate campi diversi della stessa scheda, si tengono tutti e due. Se cambiate **lo stesso campo** in modo diverso, la scheda diventa **da sistemare**: scegli campo per campo la tua o la sua, oppure correggi e salva.

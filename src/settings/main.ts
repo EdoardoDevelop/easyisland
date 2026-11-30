@@ -452,7 +452,7 @@ interface SubtabDef<T extends string> {
  * mounted in the DOM (preserving async state and letting `smoke` exercise every
  * control) while syncing `?tab=`, `localStorage`, and `[data-item]` deep-links.
  */
-function createSubtabs<T extends string>(
+export function createSubtabs<T extends string>(
   pageId: string,
   defs: SubtabDef<T>[],
   defaultTab: T,
