@@ -304,6 +304,7 @@ async fn web_of(app: &AppHandle, id: u32) -> Result<Webview, String> {
             let in_sight = is_open(app) && state().active == id && state().shown;
             if !in_sight && win.label() != BG {
                 let _ = w.hide();
+                HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_insert_with(std::time::Instant::now);
             }
             w
         }
@@ -1225,6 +1226,32 @@ fn sleep_hidden(app: &AppHandle) {
     }
 }
 
+/// A tab out of sight paints nothing, and its screenshot never came (30 Nov
+/// 2026, a tab behind the one in sight; so before the pause too). Shown for the
+/// capture outside the window's area (a child webview is cut by its window,
+/// the user sees nothing), then hidden again (`after_capture`).
+async fn paint_for_capture(app: &AppHandle, id: u32) -> bool {
+    let hidden = HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id);
+    let covered = { let s = state(); s.covered && s.active == id };
+    if !hidden && !covered {
+        return false;
+    }
+    let Some(w) = app.get_webview(&web_label(id)) else { return false };
+    let _ = w.set_position(tauri::PhysicalPosition::new(-30000, 0));
+    let _ = w.show();
+    // A frame or two to paint.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    true
+}
+
+fn after_capture(app: &AppHandle, id: u32) {
+    if let Some(w) = app.get_webview(&web_label(id)) {
+        let _ = w.hide();
+    }
+    // Shown meanwhile (the user picked it): sync puts it back in place.
+    sync(app);
+}
+
 /// A paused tab a tool is about to use: awake first.
 fn wake(w: &Webview, id: u32) {
     if !ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
@@ -2130,7 +2157,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 if asked.is_none() && w > SHOT_WIDTH {
                     scale = (SHOT_WIDTH / w).clamp(0.1, 1.0);
                 }
-                let v = cdp_on(app, tb.id, "Page.captureScreenshot", json!({ "format": "png", "clip": { "x": n(0), "y": n(1), "width": w, "height": h, "scale": scale } })).await?;
+                let shown = paint_for_capture(app, tb.id).await;
+                let v = cdp_on(app, tb.id, "Page.captureScreenshot", json!({ "format": "png", "clip": { "x": n(0), "y": n(1), "width": w, "height": h, "scale": scale } })).await;
+                if shown {
+                    after_capture(app, tb.id);
+                }
+                let v = v?;
                 let data = v.get("data").and_then(Value::as_str).ok_or_else(|| t("Schermata non riuscita.").to_string())?;
                 crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string())?
             } else {
