@@ -21,8 +21,13 @@ export interface PageFrame {
   send(event: string, value: unknown): void;
 }
 
-/** The tallest the frame grows to before the card scrolls it. */
-const MAX_HEIGHT = 4000;
+/**
+ * The tallest the frame grows to; only the card scrolls. 4,000 px cut long
+ * pages (an imported sizing page is ~6,400 px with its tables) and they
+ * scrolled inside the frame too: two bars (30 Nov 2026). The bridge stops a
+ * page that grows with its frame, so the cap only guards against a broken one.
+ */
+const MAX_HEIGHT = 40000;
 
 /** Black or white, whichever reads on `colour` (any CSS colour: the browser turns it into rgb). */
 function inkOn(colour: string): string {
