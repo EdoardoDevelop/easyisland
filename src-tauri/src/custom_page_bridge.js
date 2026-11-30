@@ -121,14 +121,28 @@
   // box hides is added, so the frame grows and the box has nothing to scroll.
   let last = 0;
   let measuring = false;
+  // What the page fills, not the document: the document is never shorter than
+  // its frame, so a page that got shorter (laid out in columns a moment after
+  // it started) kept its frame, with an empty band under it (30 Nov 2026).
+  const content = () => {
+    const b = document.body;
+    if (!b) return document.documentElement.scrollHeight;
+    const cs = getComputedStyle(b);
+    let bottom = b.getBoundingClientRect().bottom + (parseFloat(cs.marginBottom) || 0);
+    for (const el of b.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width || r.height) bottom = Math.max(bottom, r.bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) + (parseFloat(cs.paddingBottom) || 0));
+    }
+    return bottom + scrollY;
+  };
   const measure = () => {
-    const root = document.documentElement;
-    let h = Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    const base = content();
+    let h = base;
     const view = innerHeight;
     for (const el of document.querySelectorAll("body, body *")) {
       if (el.clientHeight < view - 2 || el.scrollHeight <= el.clientHeight + 1) continue;
       const o = getComputedStyle(el).overflowY;
-      if (o === "auto" || o === "scroll") h = Math.max(h, root.scrollHeight + el.scrollHeight - el.clientHeight);
+      if (o === "auto" || o === "scroll") h = Math.max(h, base + el.scrollHeight - el.clientHeight);
     }
     return Math.ceil(h);
   };
