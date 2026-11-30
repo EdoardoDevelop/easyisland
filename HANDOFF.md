@@ -35,6 +35,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 30/11 — Controllo della memoria che non scendeva e tre ritocchi
 - «Va bene così» per le segnalazioni del controllo (`controllo-va-bene.md`, `memory_check_ok`): prima i falsi allarmi restavano per sempre e il numero non scendeva.
 - Pagine delle integrazioni (app e pannello di easymemory): il frame cresce anche se la pagina scorre in un suo contenitore, non cresce più all'infinito con le pagine alte quanto la finestra, una sola barra di scorrimento; nel pannello la pagina riceve ponte e stile dell'app. Righe «dal vivo» della Panoramica su una riga; pulsanti «Condividi la nota» sotto le risposte tagliati con il testo intero nel suggerimento; il numero «da sistemare» apre il controllo quando non ci sono note sole.
+- Pagina dell'integrazione vuota e scura tornando da «Modulo» a «Pagina» (il frame riusato non ascoltava più l'isola): ora se ne crea uno nuovo; altezza ricontrollata dopo ogni invio e al ridimensionamento. Vassoio: la nota di chi manda il file è sotto il nome, non solo nel suggerimento.
 
 ### 29/11 — Accesso personale al pannello e integrazioni nel browser
 - easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.

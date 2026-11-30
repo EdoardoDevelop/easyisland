@@ -160,6 +160,10 @@
       if (h !== last) {
         last = h;
         post({ ei: 1, op: "height", args: h });
+        // Once more when the island has laid the new height: its card may get a
+        // scroll bar then, the frame narrows and the page grows, and the
+        // observers do not run while the window is hidden. Timers do.
+        setTimeout(tell, 300);
       }
     }, 30);
   };
@@ -170,6 +174,10 @@
   addEventListener("load", () => {
     tell();
     new ResizeObserver(tell).observe(document.documentElement);
+    // The frame narrowed by the card's scroll bar, which comes after the first
+    // height: the observer missed it and the page scrolled 15 px inside the
+    // frame, a second bar (30 Nov 2026, «Modulo» then «Pagina»).
+    addEventListener("resize", tell);
     // Content growing inside a box of fixed height does not resize the document.
     if (document.body) new MutationObserver(tell).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
   });

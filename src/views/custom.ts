@@ -586,6 +586,13 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       paintPage();
       return;
     }
+    // Out of the card the frame stops listening (custom-page.ts `gone`), and laid
+    // back it loads its page again: kept, it waited for the island forever, dark
+    // and empty (30 Nov 2026, «Modulo» then «Pagina»). A new one on the way back.
+    if (frame) {
+      if (pageFrames.get(c!.id) === frame) pageFrames.delete(c!.id);
+      frame = null;
+    }
     if (hasData) tab("data", t("Dati"));
     if (hasForm) {
       tab("form", d.record ? t("Scheda") : t("Nuova scheda"));
