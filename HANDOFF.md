@@ -8,6 +8,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 - [ ] **Agente personale** (priorità alta): memoria per cliente e proattività (`docs/idee.md` → Agente personale).
 - [ ] **Modello sul PC:** prima domanda in Modalità terminale a ~4.000 token sulla 840M, obiettivo 2.500 (note della memoria davanti; `docs/chat.md` → Modello sul PC).
 - [ ] **Smistatore,** tappa 3 (`docs/idee.md`).
+- [ ] **Ricerca per significato nel pannello di easymemory** (30/11): casella «Cerca» in alto che interroga memoria condivisa, schede e catalogo, utile dal telefono. Potion portato da `meaning_local.rs` (Rust, senza librerie), modello copiato da questo PC in `dati/` (niente rete dal server, fuori dall'immagine Docker); indicizzare solo ciò che è condiviso.
 - [ ] **Notizie:** riassunti del motore e argomenti cambiati dalla chat (`docs/idee.md` → Notizie).
 - [ ] **Widget della barra:** Wi-Fi, Bluetooth, temperature (`docs/idee.md`).
 - [ ] **opencode:** card per `question` anche nella chat, controllo di Ollama/LM Studio nel menu dei motori (`docs/idee.md`).
