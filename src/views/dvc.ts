@@ -40,18 +40,18 @@ type Form =
   | { kind: EntryKind; name: string; f: Record<string, string>; secret: string; description: string };
 
 /** The «+ Nuova voce» choices: label, and the (kind, cred, sub) that draws its icon. */
-const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; label: () => string; icon: [string, string, string] }[] = [
-  { kind: "cred", label: () => t("Credenziale"), icon: ["Credential", "", ""] },
-  { kind: "list", label: () => t("Lista password"), icon: ["Credential", "PasswordList", ""] },
-  { kind: "otp", label: () => "OTP", icon: ["Credential", "OTP", "OTP"] },
-  { kind: "code", label: () => t("Codice di accesso"), icon: ["Credential", "AccessCode", "AccessCode"] },
-  { kind: "note", label: () => t("Nota sicura"), icon: ["DataEntry", "", "SecureNote"] },
-  { kind: "email", label: () => t("Account email"), icon: ["DataEntry", "", "EmailAccount"] },
-  { kind: "wifi", label: () => "Wi-Fi", icon: ["DataEntry", "", "Wifi"] },
-  { kind: "asset", label: () => t("Risorsa IT"), icon: ["DataEntry", "", "ITAsset"] },
-  { kind: "rdp", label: () => "RDP", icon: ["RDPConfigured", "", ""] },
-  { kind: "ssh", label: () => "SSH", icon: ["SSHShell", "", ""] },
-  { kind: "web", label: () => t("Sito web"), icon: ["WebBrowser", "", ""] },
+const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; group: "cred" | "info" | "conn"; label: () => string; hint: () => string; icon: [string, string, string] }[] = [
+  { kind: "cred", group: "cred", label: () => t("Credenziale"), hint: () => t("utente e password"), icon: ["Credential", "", ""] },
+  { kind: "list", group: "cred", label: () => t("Lista password"), hint: () => t("unisce quelle della cartella"), icon: ["Credential", "PasswordList", ""] },
+  { kind: "otp", group: "cred", label: () => "OTP", hint: () => t("codice a 6 cifre"), icon: ["Credential", "OTP", "OTP"] },
+  { kind: "code", group: "cred", label: () => t("Codice di accesso"), hint: () => t("PIN, allarme, porta"), icon: ["Credential", "AccessCode", "AccessCode"] },
+  { kind: "note", group: "info", label: () => t("Nota sicura"), hint: () => t("testo nascosto"), icon: ["DataEntry", "", "SecureNote"] },
+  { kind: "email", group: "info", label: () => t("Account email"), hint: () => t("indirizzo e password"), icon: ["DataEntry", "", "EmailAccount"] },
+  { kind: "wifi", group: "info", label: () => "Wi-Fi", hint: () => t("rete e password"), icon: ["DataEntry", "", "Wifi"] },
+  { kind: "asset", group: "info", label: () => t("Risorsa IT"), hint: () => t("apparato, con note"), icon: ["DataEntry", "", "ITAsset"] },
+  { kind: "rdp", group: "conn", label: () => "RDP", hint: () => t("desktop remoto"), icon: ["RDPConfigured", "", ""] },
+  { kind: "ssh", group: "conn", label: () => "SSH", hint: () => t("terminale"), icon: ["SSHShell", "", ""] },
+  { kind: "web", group: "conn", label: () => t("Sito web"), hint: () => t("indirizzo e accesso"), icon: ["WebBrowser", "", ""] },
 ];
 
 function startForm(kind: Exclude<Form["kind"], "pick">) {
@@ -453,7 +453,7 @@ function typeChips(entries: DvcItem[]): HTMLElement | null {
     class: dv.typeFilter === c ? "rdm-pill on" : "rdm-pill",
     onclick: (ev: Event) => { ev.stopPropagation(); dv.typeFilter = c; draw(); },
   }, h("span", { text }));
-  return h("div", { class: "rdm-narrow-strip dvc-type-chips" },
+  return h("div", { class: "dvc-type-chips" },
     chip("", t("Tutte · {n}", { n: entries.length })),
     ...order.filter((c) => counts.has(c) || dv.typeFilter === c).map((c) => chip(c, `${typeLabel(c)} · ${counts.get(c) ?? 0}`)));
 }
@@ -537,6 +537,10 @@ async function toggleTreeFolder(vault: string, path: string) {
 async function submit(confirm: boolean) {
   const f = dv.form;
   if (!f || f.kind === "pick" || dv.busy) return;
+  if (!f.name.trim() && "f" in f) {
+    const guess = suggestedName(f.kind, f.f, f.secret);
+    if (guess) f.name = guess;
+  }
   dv.busy = true;
   dv.error = "";
   draw();
@@ -578,12 +582,67 @@ function btn(text: string, onclick: () => void, title = ""): HTMLElement {
   return h("button", { class: "link-btn", text, title, onclick: (ev: Event) => { ev.stopPropagation(); onclick(); } });
 }
 
-function field(label: string, value: string, set: (v: string) => void, type = "text", placeholder = ""): HTMLElement {
-  const input = h("input", { class: "nc-input dvc-input", type, value, placeholder, spellcheck: "false", autocomplete: "off", "data-k": label }) as HTMLInputElement;
-  input.addEventListener("input", () => { set(input.value); if (dv.preview) { dv.preview = null; draw(); input.focus(); } });
-  input.addEventListener("keydown", (e) => e.stopPropagation());
+/** After a redraw, the field with this label gets the focus back, caret at the end. */
+function refocus(label: string) {
+  const el = dv.ws?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`.dvc-form [data-k="${CSS.escape(label)}"]`);
+  if (!el) return;
+  el.focus();
+  const n = el.value.length;
+  try { el.setSelectionRange(n, n); } catch { /* not a text field */ }
+}
+
+/** Enter in a field: the preview, then (preview shown) create. */
+function enterSubmits(e: KeyboardEvent) {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  void submit(!!dv.preview);
+}
+
+/** A strong password for a new entry: 20 characters, no look-alikes. */
+function newPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@_";
+  const bytes = new Uint32Array(20);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+function field(label: string, value: string, set: (v: string) => void, type = "text", placeholder = "", opts: { generate?: boolean } = {}): HTMLElement {
+  const input = h("input", { class: "nc-input dvc-input", type, value, placeholder, spellcheck: "false", autocomplete: type === "password" ? "new-password" : "off", "data-k": label }) as HTMLInputElement;
+  input.addEventListener("input", () => { set(input.value); if (dv.preview) { dv.preview = null; draw(); refocus(label); } });
+  input.addEventListener("keydown", (e) => { e.stopPropagation(); enterSubmits(e); });
   input.addEventListener("paste", (e) => e.stopPropagation());
-  return h("label", { class: "dvc-field" }, h("span", { text: label }), input);
+  if (type !== "password") return h("label", { class: "dvc-field" }, h("span", { text: label }), input);
+  const eye = h("button", { class: "dvc-in-btn", type: "button", title: t("Mostra o nascondi"),
+    onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); input.type = input.type === "password" ? "text" : "password"; eye.classList.toggle("on", input.type === "text"); } },
+    svg(ICONS.eye, 13));
+  const gen = opts.generate ? h("button", { class: "dvc-in-btn wide", type: "button", title: t("Genera una password sicura di 20 caratteri"), text: t("Genera"),
+    onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); input.value = newPassword(); input.type = "text"; eye.classList.add("on"); set(input.value); dv.preview = null; draw(); refocus(label); } }) : null;
+  return h("label", { class: "dvc-field" }, h("span", { text: label }), h("span", { class: "dvc-input-wrap" }, input, eye, gen));
+}
+
+/** Two short fields side by side (computer and port). */
+function fieldRow(...cells: HTMLElement[]): HTMLElement {
+  return h("div", { class: "dvc-row2" }, ...cells);
+}
+
+/** What «Nome» proposes when left empty: the address, the network, the account. */
+function suggestedName(kind: EntryKind, f: Record<string, string>, secret: string): string {
+  const host = (f.host ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  switch (kind) {
+    case "rdp": case "ssh": case "web": return host;
+    case "wifi": return (f.network ?? "").trim();
+    case "email": return (f.email ?? "").trim() || (f.user ?? "").trim();
+    case "otp": {
+      const m = /^otpauth:\/\/totp\/([^?]+)/i.exec(secret.trim());
+      const label = m ? decodeURIComponent(m[1]) : "";
+      return [(f.service ?? "").trim(), (f.account ?? "").trim()].filter(Boolean).join(" · ") || label.replace(":", " · ");
+    }
+    default: return "";
+  }
+}
+
+function namePlaceholder(kind: EntryKind): string {
+  return ["rdp", "ssh", "web", "wifi", "email", "otp"].includes(kind) ? t("se vuoto, dall'indirizzo") : "";
 }
 
 /** Credentials of the open folder a connection can use instead of its own user and password. */
@@ -603,13 +662,11 @@ function textArea(label: string, value: string, set: (v: string) => void, placeh
 
 /** The fields of an OTP, a code, a note, an e-mail account, a Wi-Fi, an IT asset, an RDP, SSH or web connection. */
 function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, string> }>) {
-  const k = NEW_KINDS.find((x) => x.kind === f.kind);
   const opt = t("facoltativo");
   const v = (key: string) => f.f[key] ?? "";
   const set = (key: string) => (x: string) => { f.f[key] = x; };
-  box.append(h("b", { text: t("Nuova voce «{type}» in «{p}»", { type: k ? k.label() : "", p: dv.path }) }),
-    field(t("Nome"), f.name, (x) => { f.name = x; }));
-  const secretField = (label: string) => field(label, f.secret, (x) => { f.secret = x; }, "password");
+  box.append(field(t("Nome"), f.name, (x) => { f.name = x; }, "text", namePlaceholder(f.kind)));
+  const secretField = (label: string, generate = false) => field(label, f.secret, (x) => { f.secret = x; }, "password", "", { generate });
   const withCredential = () => {
     const creds = folderCredentials();
     const linked = v("linked");
@@ -625,7 +682,7 @@ function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, stri
     if (!linked) {
       box.append(field(t("Utente"), v("user"), set("user"), "text", opt));
       if (f.kind === "rdp") box.append(field(t("Dominio"), v("domain"), set("domain"), "text", opt));
-      box.append(secretField(t("Password")));
+      box.append(secretField(t("Password"), true));
     }
   };
   switch (f.kind) {
@@ -645,18 +702,18 @@ function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, stri
       box.append(field(t("Email"), v("email"), set("email"), "text", "nome@ditta.it"),
         field(t("Server"), v("server"), set("server"), "text", opt),
         field(t("Utente"), v("user"), set("user"), "text", opt),
-        secretField(t("Password")));
+        secretField(t("Password"), true));
       break;
     case "wifi":
-      box.append(field(t("Rete"), v("network"), set("network")), secretField(t("Password")));
+      box.append(field(t("Rete"), v("network"), set("network")), secretField(t("Password"), true));
       break;
     case "rdp":
       box.append(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")));
       withCredential();
       break;
     case "ssh":
-      box.append(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")),
-        field(t("Porta"), v("port"), set("port"), "text", "22"));
+      box.append(fieldRow(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")),
+        field(t("Porta"), v("port"), set("port"), "text", "22")));
       withCredential();
       break;
     case "web":
@@ -674,28 +731,40 @@ function formPart(): HTMLElement | null {
   if (!f) return null;
   const box = h("div", { class: "dvc-form" });
   if (f.kind === "pick") {
-    box.append(h("b", { text: t("Nuova voce in «{p}»: che tipo?", { p: dv.path }) }),
-      h("div", { class: "dvc-kinds" }, ...NEW_KINDS.map((k) => h("button", { class: "dvc-kind", type: "button",
-        onclick: (e: Event) => { e.stopPropagation(); startForm(k.kind); } },
-        rdmToneBox(k.icon[0], k.icon[1], "sm", k.icon[2]), h("span", { text: k.label() })))),
+    const groups: [string, "cred" | "info" | "conn"][] = [[t("Credenziali"), "cred"], [t("Informazioni"), "info"], [t("Connessioni"), "conn"]];
+    box.append(h("b", { text: t("Che voce crei in «{p}»?", { p: rdmFolderTail(dv.path, 1) }) }),
+      ...groups.flatMap(([title, g]) => [
+        h("div", { class: "dvc-kinds-title", text: title }),
+        h("div", { class: "dvc-kinds" }, ...NEW_KINDS.filter((k) => k.group === g).map((k) => h("button", { class: "dvc-kind", type: "button",
+          onclick: (e: Event) => { e.stopPropagation(); startForm(k.kind); } },
+          rdmToneBox(k.icon[0], k.icon[1], "sm", k.icon[2]),
+          h("span", { class: "dvc-kind-txt" }, h("b", { text: k.label() }), h("small", { text: k.hint() }))))),
+      ]),
       h("div", { class: "dvc-actions" }, h("button", { class: "teams-btn plain", text: t("Annulla"),
         onclick: (e: Event) => { e.stopPropagation(); dv.form = null; draw(); State.notify(); } })));
     return box;
   }
+  const meta = NEW_KINDS.find((x) => x.kind === f.kind);
+  if (meta) {
+    box.append(h("div", { class: "dvc-form-head" },
+      rdmToneBox(meta.icon[0], meta.icon[1], "sm", meta.icon[2]),
+      h("span", { class: "dvc-kind-txt" }, h("b", { text: t("Nuovo: {type}", { type: meta.label() }) }), h("small", { text: t("in {p}", { p: rdmFolderTail(dv.path, 2) }) })),
+      h("button", { class: "link-btn", type: "button", text: t("‹ Altro tipo"),
+        onclick: (e: Event) => { e.stopPropagation(); dv.form = { kind: "pick" }; dv.preview = null; dv.error = ""; draw(); } })));
+  }
   if (f.kind !== "cred" && f.kind !== "list") {
     entryFields(box, f);
   } else if (f.kind === "cred") {
-    box.append(h("b", { text: t("Nuova credenziale in «{p}»", { p: dv.path }) }),
-      field(t("Nome"), f.name, (v) => { f.name = v; }),
+    box.append(field(t("Nome"), f.name, (v) => { f.name = v; }),
       field(t("Utente"), f.user, (v) => { f.user = v; }),
       field(t("Dominio"), f.domain, (v) => { f.domain = v; }, "text", t("facoltativo")),
-      field(t("Password"), f.password, (v) => { f.password = v; }, "password"),
+      field(t("Password"), f.password, (v) => { f.password = v; }, "password", "", { generate: true }),
       field(t("Descrizione"), f.description, (v) => { f.description = v; }, "text", t("facoltativa")));
   } else {
     const rec = h("input", { type: "checkbox" }) as HTMLInputElement;
     rec.checked = f.recurse;
     rec.addEventListener("change", () => { f.recurse = rec.checked; dv.preview = null; draw(); });
-    box.append(h("b", { text: t("Lista password dalle credenziali di «{p}»", { p: dv.path }) }),
+    box.append(h("div", { class: "dvc-hint flush", text: t("Unisce in una voce le credenziali di «{p}»; quelle di partenza restano dove sono.", { p: rdmFolderTail(dv.path, 1) }) }),
       field(t("Nome"), f.name, (v) => { f.name = v; }),
       h("label", { class: "dvc-check" }, rec, h("span", { text: t("anche dalle sottocartelle") })));
   }
@@ -707,7 +776,7 @@ function formPart(): HTMLElement | null {
     dv.preview
       ? h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Scrivo e verifico…") : t("Conferma e crea"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(true); } })
-      : h("button", { class: "teams-btn plain", text: dv.busy ? t("Controllo…") : t("Anteprima"), disabled: dv.busy ? "true" : undefined,
+      : h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Controllo…") : t("Anteprima"), title: t("Invio"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(false); } }),
     h("button", { class: "teams-btn plain", text: t("Annulla"),
       onclick: (e: Event) => { e.stopPropagation(); dv.form = null; dv.preview = null; dv.error = ""; draw(); State.notify(); } })));
@@ -927,7 +996,7 @@ function detailPane(): HTMLElement {
     tip: t("Apri cartella"),
     onAct: () => { dv.onClearSearch?.(); dvcGoTo(e.vault, d.folder); },
   });
-  addKv(t("Cassetta"), vaultName);
+  addKv(t("Vault"), vaultName);
   addKv(t("Credenziale"), d.linked ?? "");
   if (d.description) {
     kv.append(h("div", { class: "rdm-kv-row desc" },
@@ -1011,6 +1080,7 @@ function flatEntryRow(e: DvcItem, opts: { showFolder?: boolean; prefix?: string 
   const userText = (e.user ?? "").trim();
   const folderText = opts.showFolder ? rdmFolderTail(e.folder, 2) : "";
   const subParts = [e.host, userText, folderText].filter(Boolean);
+  if (!e.host && !userText) subParts.unshift(kindInfo(e.kind, e.cred, e.sub).longLabel);
   const q = dv.searchQuery.trim();
 
   return h("div", {
@@ -1288,7 +1358,9 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
       })),
     b.path && !dv.form
       ? h("div", { class: "rdm-zone-acts" },
-        btn(t("+ Nuova voce"), () => { dv.form = { kind: "pick" }; dv.result = null; dv.preview = null; dv.error = ""; draw(); State.notify(); }, t("Crea una voce di qualsiasi tipo in questa cartella")))
+        h("button", { class: "dvc-new-btn", type: "button", title: t("Crea una voce di qualsiasi tipo in questa cartella"),
+          onclick: (ev: Event) => { ev.stopPropagation(); dv.form = { kind: "pick" }; dv.result = null; dv.preview = null; dv.error = ""; draw(); State.notify(); } },
+          h("span", { class: "dvc-new-plus", text: "+" }), h("span", { text: t("Nuova voce") })))
       : null);
   center.append(headTrail);
 
@@ -1365,6 +1437,8 @@ function draw() {
   }
 
   ws.classList.toggle("has-detail", !!dv.sel);
+  // A form open: the details step aside and the form gets their room (wide card).
+  ws.classList.toggle("has-form", !!dv.form);
   ws.append(buildTreeRail(b), buildCenterList(b), detailPane());
 
   const toastHost = ws.parentElement?.querySelector<HTMLElement>(".rdm-toast");

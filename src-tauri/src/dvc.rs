@@ -46,7 +46,7 @@ $list = @(foreach ($v in $vaults) {
     $folder = if ($kind -eq 'Group') { ($path -split '\\' | Select-Object -SkipLast 1) -join '\' } else { $path }
     $h = if ($c.Host) { [string]$c.Host } elseif ($c.Url) { [string]$c.Url } else { '' }
     $u = [string]$c.Credentials.UserName
-    if (-not $u) { foreach ($x in @($c.RDP.UserName, $c.Terminal.Username, $c.Web.UserName, $c.HostUserName)) { if ($x) { $u = [string]$x; break } } }
+    if (-not $u) { foreach ($x in @($c.RDP.UserName, $c.Terminal.Username, $c.Web.UserName, $c.HostUserName, $c.Credentials.OTPQRCodeAccountName)) { if ($x) { $u = [string]$x; break } } }
     [pscustomobject]@{ id = [string]$c.ID; name = [string]$c.Name; kind = $kind; folder = $folder; path = $path; host = $h; user = $u; cred = [string]$c.Credentials.CredentialType; sub = [string]$c.ConnectionMasterSubType; vault = $vid; parent = [string]$c.ParentID }
   }
 })
@@ -375,7 +375,7 @@ struct Index {
 
 /// 2: entries carry ParentID and are nested (nest).
 /// 3: entries carry their subtype (`sub`: OTP, notes, IT assets…, 1 Dec 2026).
-const INDEX_VERSION: u32 = 3;
+const INDEX_VERSION: u32 = 4;
 /// An old cache was sent to be read again (once per run).
 static REREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
