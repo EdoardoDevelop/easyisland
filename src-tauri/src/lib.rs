@@ -3900,6 +3900,8 @@ fn secret_present(key: String) -> bool {
 
 #[tauri::command]
 fn secret_set(key: String, value: String) -> Result<(), String> {
+    // The extension's «copy» gives «PLAYWRIGHT_MCP_EXTENSION_TOKEN=…»: only the code is kept.
+    let value = if key == chrome::TOKEN_KEY { chrome::clean_token(&value) } else { value };
     secrets::set(&key, &value)?;
     if key.starts_with("3cx-") {
         threecx::refresh();

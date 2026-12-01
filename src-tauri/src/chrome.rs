@@ -253,9 +253,21 @@ pub async fn connect() -> Result<Arc<Link>, String> {
     let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let path = format!("/extension/{}", random_hex());
-    let token = crate::secrets::get(TOKEN_KEY).filter(|t| !t.trim().is_empty());
+    let token = crate::secrets::get(TOKEN_KEY).map(|t| clean_token(&t)).filter(|t| !t.is_empty());
     open_in_chrome(&connect_url(port, &path, token.as_deref()))?;
-    serve(listener, &path).await
+    let out = serve(listener, &path).await;
+    if let Err(e) = &out {
+        crate::log::line(format!("chrome: collegamento non riuscito ({}): {e}", if token.is_some() { "con il codice" } else { "con l'approvazione" }));
+    }
+    out
+}
+
+/// The code as the extension's «copy» button gives it, «PLAYWRIGHT_MCP_EXTENSION_TOKEN=…»
+/// (an environment variable for Node), or bare, with or without quotes: the bare code.
+pub fn clean_token(raw: &str) -> String {
+    let t = raw.trim();
+    let t = t.rsplit_once('=').filter(|(k, _)| k.trim().to_ascii_uppercase().ends_with("EXTENSION_TOKEN")).map(|(_, v)| v).unwrap_or(t);
+    t.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_string()
 }
 
 /// The extension's call on `listener`, then the link once it is ready.
@@ -454,6 +466,14 @@ pub async fn release(tab: i64, ours: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_code_without_the_variable_name() {
+        assert_eq!(clean_token("PLAYWRIGHT_MCP_EXTENSION_TOKEN=Ab-c_9"), "Ab-c_9");
+        assert_eq!(clean_token(" \"Ab-c_9\" "), "Ab-c_9");
+        assert_eq!(clean_token("Ab-c_9"), "Ab-c_9");
+        assert_eq!(clean_token("set PLAYWRIGHT_MCP_EXTENSION_TOKEN=Ab-c_9"), "Ab-c_9");
+    }
 
     #[test]
     fn the_code_has_a_place_in_the_credential_manager() {
