@@ -2,6 +2,10 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 29/11 — Accesso personale al pannello e integrazioni nel browser
+- easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
+- Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.
+
 ### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
 - «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
 - Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).

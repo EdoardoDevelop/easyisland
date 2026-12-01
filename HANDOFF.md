@@ -32,6 +32,11 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 1/12 — Scheda Ticket (Zammad): collegamento dalla scheda, più spazio ai messaggi
+- Non configurato o token rifiutato: «Collega il tuo Zammad» nella scheda (indirizzo e token in Gestione credenziali, prova subito, link alla pagina dei token di Zammad); «Riprova» se non risponde. Anteprima `&vuoto`, `&rifiuta`.
+- Testata su una riga senza i conteggi doppi (stanno sulle schede delle viste, escalation in rosso, non assegnati in giallo); largo: viste in elenco.
+- Ticket aperto sull'ultimo messaggio, titolo nella barra quando si scorre, casella di scrittura su una riga finché non serve, campo e etichette con il carattere dell'isola.
+
 ### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, «+ Nuova voce», Impostazioni di RDM che si aggiornano
 - Ogni tipo del cloud con nome e icona (OTP, codici di accesso, note sicure, account email, risorse IT, documenti, iDRAC, VMware…), sottotipo letto in `sub` (`INDEX_VERSION` 3), filtri per tipo sopra le voci e parole del tipo nella ricerca.
 - OTP: codice del momento da `Get-HubEntryOTP` nel pannello, rinnovato alla scadenza, Copia/Alt+P negli appunti privati; mai alla chat. Note, password email e altri segreti delle voci informative come le password (👁, Copia). `docs/integrazioni.md`.
@@ -54,7 +59,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Pagine delle integrazioni (app e pannello di easymemory): il frame cresce anche se la pagina scorre in un suo contenitore, non cresce più all'infinito con le pagine alte quanto la finestra, una sola barra di scorrimento; nel pannello la pagina riceve ponte e stile dell'app. Righe «dal vivo» della Panoramica su una riga; pulsanti «Condividi la nota» sotto le risposte tagliati con il testo intero nel suggerimento; il numero «da sistemare» apre il controllo quando non ci sono note sole.
 - Pagina dell'integrazione vuota e scura tornando da «Modulo» a «Pagina» (il frame riusato non ascoltava più l'isola): ora se ne crea uno nuovo; altezza ricontrollata dopo ogni invio e al ridimensionamento, misurata sul contenuto (il frame ora scende: niente fascia vuota in fondo), fino a 40.000 px (Sizing ~6.400 px era tagliato a 4.000 con due barre); nel pannello la pagina scorre. Vassoio: la nota di chi manda il file è sotto il nome, non solo nel suggerimento.
 - Dalla giornata del portatile: `memory_search` segna le righe «(già in archivio)» e `memory_forget` su quelle non è più un errore (il controllo della memoria aveva fallito sei volte su note già archiviate); il log scrive ogni riga in una sola scrittura (due thread mischiavano le righe).
-
-### 29/11 — Accesso personale al pannello e integrazioni nel browser
-- easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
-- Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.

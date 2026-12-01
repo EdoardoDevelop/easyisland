@@ -246,6 +246,15 @@ html[data-scheme="light"] .zm-att-dl { background: rgba(217, 119, 6, 0.12); bord
 html[data-scheme="light"] .zm-att-dl:hover { background: #d97706; color: #ffffff; }
 html[data-scheme="light"] .zm-att-dl.saved { background: rgba(22, 163, 74, 0.12); border-color: rgba(22, 163, 74, 0.42); color: #15803d; }
 html[data-scheme="light"] .zm-inline-img { background: #f8fafc; }
+html[data-scheme="light"] .zm-field,
+html[data-scheme="light"] .zm-setup-input { background: #ffffff; color: #0f172a; }
+html[data-scheme="light"] .zm-compose.idle .zm-field:hover { background: #ffffff; border-color: rgba(217, 119, 6, 0.5); }
+html[data-scheme="light"] .zm-setup-ico { color: #b45309; border-color: rgba(217, 119, 6, 0.4); }
+html[data-scheme="light"] .zm-setup-hero.bad .zm-setup-ico { color: #be123c; }
+html[data-scheme="light"] .zm-setup-saved { color: #15803d; }
+html[data-scheme="light"] .zm-setup-err { background: rgba(220, 38, 38, 0.08); color: #b91c1c; }
+html[data-scheme="light"] .zm-tab.warn b { background: rgba(217, 119, 6, 0.2); color: #92400e; }
+html[data-scheme="light"] .zm-tab.danger b { background: rgba(220, 38, 38, 0.16); color: #b91c1c; }
 
 /* Punto 6: Panoramica/RDM/Zammad light tokens across older cards, drain bars, empty states & «?» sheet */
 html[data-scheme="light"] .int-card {

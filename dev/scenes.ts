@@ -1401,8 +1401,11 @@ export async function runScene(island: Island, scene: string) {
     }
     case "zammad": {
       // ?activeIntegrations=integration_zammad — the card with made-up tickets (Bridge mocked);
-      // &open: ticket 31012 open; &email: and «Rispondi al cliente» chosen.
+      // &open: ticket 31012 open; &email: and «Rispondi al cliente» chosen;
+      // &vuoto: not configured yet («Collega il tuo Zammad»); &rifiuta: configured, token refused (401).
       const q = new URLSearchParams(location.search);
+      const saved = { "zammad-url": !q.has("vuoto"), "zammad-token": !q.has("vuoto") } as Record<string, boolean>;
+      let refused = q.has("rifiuta");
       const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
       const states = [
         { id: 1, name: "nuovo", kind: "new" }, { id: 2, name: "aperto", kind: "open" },
@@ -1483,6 +1486,9 @@ export async function runScene(island: Island, scene: string) {
       Object.assign(Bridge, {
         zammadTickets: async (view: string | null) => {
           await wait(150);
+          if (!saved["zammad-url"]) throw new Error("Scrivi l'indirizzo di Zammad (https://…) in Impostazioni → Integrazioni");
+          if (!saved["zammad-token"]) throw new Error("Incolla il token di accesso in Impostazioni → Integrazioni → Zammad");
+          if (refused) throw new Error("Token non valido o scaduto (401)");
           const v = view && view in lists ? view : "my_assigned";
           return {
             overviews: [
@@ -1519,6 +1525,13 @@ export async function runScene(island: Island, scene: string) {
           return { ...detail, articles: [...detail.articles] };
         },
         widgetRefresh: async () => {},
+        secretPresent: async (key: string) => saved[key] ?? false,
+        secretSet: async (key: string, value: string) => {
+          await wait(200);
+          saved[key] = !!value;
+          if (key === "zammad-token") refused = false;
+        },
+        openZammad: async () => {},
         // &consiglio: the ticket's «Consiglio IA» with one older version (ticket_advice.rs).
         ticketAdviceGet: async (id: number) => q.has("consiglio") ? {
           id, title: detail.title, closed: false, error: "", updating: false,
@@ -1540,7 +1553,10 @@ export async function runScene(island: Island, scene: string) {
         ],
         ...mockClients(),
       });
-      State.widgetStatus.integration_zammad = {
+      State.widgetStatus.integration_zammad = q.has("vuoto") || q.has("rifiuta") ? {
+        id: "integration_zammad", level: "error", at: Math.floor(Date.now() / 1000) - 40,
+        summary: q.has("vuoto") ? "Scrivi l'indirizzo di Zammad (https://…) in Impostazioni → Integrazioni" : "Token non valido o scaduto (401)", fields: [],
+      } : {
         id: "integration_zammad", level: "ok", at: Math.floor(Date.now() / 1000) - 40,
         summary: "2 non assegnati · 3 assegnati a te", fields: [],
       };
