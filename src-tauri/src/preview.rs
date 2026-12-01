@@ -1680,7 +1680,13 @@ pub fn devtools(app: &AppHandle, id: u32) -> Result<(), String> {
 /// The tab's page (or the preview's own page for a file shown by it) as PNG.
 async fn screenshot_of(app: &AppHandle, id: u32) -> Result<Vec<u8>, String> {
     if let Some(c) = chrome_of(id) {
-        let v = crate::chrome::cdp(c, "Page.captureScreenshot", json!({ "format": "png" })).await?;
+        // A tab behind the user's never sends a frame for the plain capture
+        // (it waited 30 s): with the visible part as a clip Chrome draws it.
+        let vp = chrome_eval(c, "[scrollX, scrollY, innerWidth, innerHeight]").await?;
+        let n: Vec<f64> = serde_json::from_str(&vp).unwrap_or_default();
+        let at = |i: usize| n.get(i).copied().unwrap_or(0.0);
+        let clip = json!({ "x": at(0), "y": at(1), "width": at(2).max(1.0), "height": at(3).max(1.0), "scale": 1 });
+        let v = crate::chrome::cdp(c, "Page.captureScreenshot", json!({ "format": "png", "clip": clip })).await?;
         let data = v.get("data").and_then(Value::as_str).ok_or_else(|| t("Schermata non riuscita.").to_string())?;
         return crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string());
     }
@@ -2972,7 +2978,8 @@ pub(crate) async fn load_behind(app: &AppHandle, key: &str, url: &str, secs: u64
 pub async fn page_kind(app: &AppHandle) -> Value {
     let (tab, open) = {
         let s = state();
-        (s.tabs.iter().find(|tb| tb.id == s.active).cloned(), !s.tabs.is_empty())
+        // The conversation on screen only: another one's pages are not «la pagina» here.
+        (s.tabs.iter().find(|tb| tb.id == s.active).cloned(), s.tabs.iter().any(|tb| tb.owner == s.scope && tb.chrome.is_none()))
     };
     let Some(tb) = tab else { return json!({ "kind": "none", "open": open }) };
     let ext = if tb.kind == "file" { ext_of(Path::new(&tb.target)) } else { String::new() };

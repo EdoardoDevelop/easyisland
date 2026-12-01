@@ -2231,7 +2231,8 @@ export function buildPrompt(
   /** The conversation `c` on screen: its messages, its field, its buttons. */
   function show(c: ChatSessionState) {
     State.chatSid = c.sid;
-    void Bridge.previewScope(c.sid);
+    // The tips read the Anteprima of this conversation: once it is its own.
+    void Bridge.previewScope(c.sid).then(() => refreshTips(true));
     c.unread = false;
     c.at = Date.now();
     editing = null;

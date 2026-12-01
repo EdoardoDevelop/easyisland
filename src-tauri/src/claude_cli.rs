@@ -427,6 +427,10 @@ fn permission_hook(matcher: &str) -> String {
         // their list was ~2k tokens re-read at every step. The user's skills and
         // the claude.ai ones (docx, pdf, xlsx) stay. 12 Nov 2026.
         "disableBundledSkills": true,
+        // EasyIsland's delicate tools ask every time, also in «Automatica»
+        // (`--permission-mode auto` let desktop_type through without a card,
+        // 1 Dec 2026): an «ask» rule wins over the auto mode (CLAUDE.md).
+        "permissions": { "ask": delicate_easyisland_tools() },
         "hooks": {
             "PermissionRequest": [{
                 "matcher": matcher,
@@ -439,6 +443,12 @@ fn permission_hook(matcher: &str) -> String {
         }
     })
     .to_string()
+}
+
+/// EasyIsland's own tools that send, delete, run elsewhere or act in a program
+/// (`permits::delicate_tool`), as Claude Code names them.
+fn delicate_easyisland_tools() -> Vec<String> {
+    crate::claude::tool_list::tools().into_iter().filter(|t| crate::permits::delicate_tool(t.0)).map(|t| format!("mcp__easyisland__{}", t.0)).collect()
 }
 
 /// How much of a tool's result Claude Code takes in one piece (`command`).
@@ -1646,6 +1656,7 @@ fn on_control(chat: usize, line: &str) {
         if let (Some(card), Some(app)) = (card, APP.get()) {
             crate::pipe::release(app, &card);
         }
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, r)| !(*c == chat && r == id));
         return;
     }
     if kind != "control_request" {
@@ -1657,6 +1668,8 @@ fn on_control(chat: usize, line: &str) {
     tauri::async_runtime::spawn(async move {
         let response = match control_answer(chat, &id, &request).await {
             Ok(r) => serde_json::json!({ "subtype": "success", "request_id": id, "response": r }),
+            // Claude Code took the hook's answer (the card's) and cancelled this one.
+            Err(e) if e == CANCELLED => return,
             Err(e) => serde_json::json!({ "subtype": "error", "request_id": id, "error": e }),
         };
         let line = serde_json::json!({ "type": "control_response", "response": response }).to_string();
@@ -1678,7 +1691,20 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     let tool = request.get("tool_name").and_then(Value::as_str).unwrap_or_default().to_string();
     let input = request.get("input").cloned().unwrap_or_else(|| serde_json::json!({}));
     if !USER_TOOLS.contains(&tool.as_str()) {
-        // The hook gave no answer (island paused, no click in time): refused, as without the channel.
+        // Claude Code asks here and runs the PermissionRequest hook at the same
+        // time, first answer wins: refused at once, a card still up in the
+        // island lost to it (1 Dec 2026, desktop_type in «Automatica»). So this
+        // waits for the hook (its card, DECISION_BUDGET 110 s), which makes
+        // Claude Code cancel this one; with no answer there, refused as before.
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).push((chat, id.to_string()));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(115);
+        while std::time::Instant::now() < until {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            if !BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|(c, r)| *c == chat && r == id) {
+                return Err(CANCELLED.into());
+            }
+        }
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, r)| !(*c == chat && r == id));
         return Ok(refusal("Not allowed: nobody answered on EasyIsland's island."));
     }
     let channel = channel_of(chat);
@@ -1705,6 +1731,11 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     ASKING.lock().unwrap().retain(|(_, _, c)| *c != card);
     Ok(control_decision(&tool, &input, decision.as_deref()))
 }
+
+/// `can_use_tool` requests of tools the hook is asking about: (conversation, request id).
+static BEHIND_HOOK: std::sync::Mutex<Vec<(usize, String)>> = std::sync::Mutex::new(Vec::new());
+/// A request Claude Code cancelled: nothing to answer.
+const CANCELLED: &str = "cancelled by Claude Code";
 
 fn refusal(message: &str) -> Value {
     serde_json::json!({ "behavior": "deny", "message": message })
@@ -2524,6 +2555,19 @@ pub async fn session_ask(session: String, fork: Option<String>, cwd: String, que
 
 #[cfg(test)]
 mod tests {
+    /// «Automatica» (Claude Code's auto mode) never lets a delicate tool of ours through without a card.
+    #[test]
+    fn delicate_tools_always_ask() {
+        let v: serde_json::Value = serde_json::from_str(&super::permission_hook(".*")).unwrap();
+        let ask: Vec<&str> = v.pointer("/permissions/ask").and_then(|a| a.as_array()).unwrap().iter().filter_map(|x| x.as_str()).collect();
+        for t in ["desktop_click", "desktop_type", "remote_run", "preview_login", "preview_upload", "notion_delete_row", "quick_action_delete"] {
+            assert!(ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
+        }
+        for t in ["preview_snapshot", "desktop_screenshot", "memory_search", "preview_click"] {
+            assert!(!ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
+        }
+    }
+
     #[test]
     fn steps_show_what_they_gave_back_and_the_sub_agents_steps() {
         let mut p = super::Progress::default();

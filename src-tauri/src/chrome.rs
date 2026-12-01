@@ -254,12 +254,54 @@ pub async fn connect() -> Result<Arc<Link>, String> {
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let path = format!("/extension/{}", random_hex());
     let token = crate::secrets::get(TOKEN_KEY).map(|t| clean_token(&t)).filter(|t| !t.is_empty());
+    let before = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
     open_in_chrome(&connect_url(port, &path, token.as_deref()))?;
     let out = serve(listener, &path).await;
+    // With the code there is nothing to approve and the page closes itself,
+    // but Chrome came in front (the command line activates its window): the
+    // window the user was in goes back in front (1 Dec 2026).
+    if token.is_some() {
+        // Chrome activates its window a moment after the page connects.
+        for _ in 0..15 {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            give_back_focus(before);
+        }
+    }
     if let Err(e) = &out {
         crate::log::line(format!("chrome: collegamento non riuscito ({}): {e}", if token.is_some() { "con il codice" } else { "con l'approvazione" }));
     }
     out
+}
+
+/// The window that was in front before Chrome took it, back in front.
+fn give_back_focus(before: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, SetForegroundWindow};
+    if before == 0 {
+        return;
+    }
+    let now = unsafe { GetForegroundWindow() };
+    if now.0 as isize == before || crate::context::exe_of(now).as_deref() != Some("chrome.exe") {
+        return;
+    }
+    let prev = HWND(before as *mut _);
+    unsafe {
+        if !IsWindow(Some(prev)).as_bool() {
+            return;
+        }
+        // Windows lets only the window in front give the front away: for a
+        // moment our thread shares Chrome's input, then hands it back.
+        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetWindowThreadProcessId};
+        let theirs = GetWindowThreadProcessId(now, None);
+        let ours = GetCurrentThreadId();
+        let joined = theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true).as_bool();
+        let _ = BringWindowToTop(prev);
+        let _ = SetForegroundWindow(prev);
+        if joined {
+            let _ = AttachThreadInput(ours, theirs, false);
+        }
+    }
 }
 
 /// The code as the extension's «copy» button gives it, «PLAYWRIGHT_MCP_EXTENSION_TOKEN=…»
