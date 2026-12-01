@@ -984,6 +984,11 @@ export const Bridge = {
   previewSelect: (id: number) => call<void>("preview_select", { id }),
   /** The conversation on screen: the Anteprima shows its tabs (as Claude Desktop). */
   previewScope: (sid: string) => call<void>("preview_scope", { sid }),
+  /** The user's Chrome through Microsoft's Playwright Extension (chrome.rs). */
+  chromeStatus: () => call<{ installed: boolean; connected: boolean; token: boolean }>("chrome_status"),
+  chromeStore: () => callOrThrow<void>("chrome_store"),
+  chromeConnect: () => callOrThrow<number>("chrome_connect"),
+  chromeManage: () => callOrThrow<void>("chrome_manage"),
   previewClose: (id: number) => call<void>("preview_close", { id }),
   previewLayout: (x: number, y: number, w: number, h: number, covered: boolean) => call<void>("preview_layout", { x, y, w, h, covered }),
   previewNav: (id: number, action: string) => callOrThrow<void>("preview_nav", { id, action }),

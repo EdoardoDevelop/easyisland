@@ -102,6 +102,13 @@ pub struct Tab {
     /// Claude Desktop: the Anteprima shows the tabs of the one on screen.
     #[serde(skip)]
     pub owner: String,
+    /// A tab of the user's own Chrome (chrome.rs): its tabId there. Not in
+    /// the Anteprima's strip; the tools reach it through the extension.
+    #[serde(skip)]
+    pub chrome: Option<i64>,
+    /// Opened by EasyIsland (closed with it), not one the user gave.
+    #[serde(skip)]
+    pub ours: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -178,6 +185,9 @@ struct State {
     scope: String,
     /// The active tab of each other conversation, for when it comes back.
     actives: HashMap<String, u32>,
+    /// The tab each conversation's tools used last (also one in Chrome):
+    /// the tools' tab when they name none.
+    used: HashMap<String, u32>,
     next: u32,
     rect: Rect,
     /// The page hides the browser while an overlay of its own is open.
@@ -413,6 +423,12 @@ pub fn forget_owner(app: &AppHandle, sid: &str) {
             return;
         }
         let ids: Vec<u32> = s.tabs.iter().filter(|tb| tb.owner == sid).map(|tb| tb.id).collect();
+        for tb in s.tabs.iter().filter(|tb| tb.owner == sid) {
+            if let Some(c) = tb.chrome {
+                let ours = tb.ours;
+                tauri::async_runtime::spawn(async move { crate::chrome::release(c, ours).await });
+            }
+        }
         s.tabs.retain(|tb| tb.owner != sid);
         for id in &ids {
             s.console.remove(id);
@@ -455,7 +471,7 @@ fn snapshot_for(app: &AppHandle, owner: &str) -> Snapshot {
     let docked = docked_now(app);
     let s = state();
     let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
-    let tabs = s.tabs.iter().filter(|tb| tb.owner == owner).cloned().collect();
+    let tabs = s.tabs.iter().filter(|tb| tb.owner == owner && tb.chrome.is_none()).cloned().collect();
     Snapshot { tabs, active: active_for(&s, owner), view: s.view.clone(), docked, asleep }
 }
 
@@ -603,7 +619,7 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             _ => {
                 let id = s.next;
                 s.next += 1;
-                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0, owner: owner.clone() });
+                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0, owner: owner.clone(), chrome: None, ours: true });
                 set_active_for(&mut s, &owner, id);
                 // Too many in this conversation: its oldest that is not this one goes.
                 if s.tabs.iter().filter(|tb| tb.owner == owner).count() > MAX_TABS {
@@ -618,6 +634,7 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             }
         }
     };
+    state().used.insert(owner.clone(), id);
     // Another conversation's tab (its turn goes on while the user looks at
     // this one): it loads out of sight, the Anteprima stays as it is.
     let on_screen = owner == state().scope;
@@ -848,6 +865,10 @@ pub fn close_tab(app: &AppHandle, id: u32) {
         let gone = s.tabs.remove(pos);
         s.console.remove(&id);
         s.net.remove(&id);
+        if let Some(c) = gone.chrome {
+            let ours = gone.ours;
+            tauri::async_runtime::spawn(async move { crate::chrome::release(c, ours).await });
+        }
         if active_for(&s, &gone.owner) == id {
             // The next of the same conversation, else the one before.
             let same: Vec<(usize, u32)> = s.tabs.iter().enumerate().filter(|(_, tb)| tb.owner == gone.owner).map(|(i, tb)| (i, tb.id)).collect();
@@ -880,6 +901,18 @@ pub fn layout(app: &AppHandle, x: f64, y: f64, w: f64, h: f64, covered: bool) {
 /// Back, forward, reload, or a new address for a web tab.
 pub fn nav(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     let tab = state().tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Scheda chiusa.").to_string())?;
+    if let Some(c) = tab.chrome {
+        let (method, params) = match action {
+            "back" => ("Runtime.evaluate", json!({ "expression": "history.back()" })),
+            "forward" => ("Runtime.evaluate", json!({ "expression": "history.forward()" })),
+            "reload" => ("Page.reload", json!({})),
+            target => ("Page.navigate", json!({ "url": as_url(target).ok_or_else(|| t("Non è un indirizzo web.").to_string())? })),
+        };
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::chrome::cdp(c, method, params).await;
+        });
+        return Ok(());
+    }
     let label = web_label(id);
     match action {
         "back" | "forward" => {
@@ -1646,6 +1679,11 @@ pub fn devtools(app: &AppHandle, id: u32) -> Result<(), String> {
 
 /// The tab's page (or the preview's own page for a file shown by it) as PNG.
 async fn screenshot_of(app: &AppHandle, id: u32) -> Result<Vec<u8>, String> {
+    if let Some(c) = chrome_of(id) {
+        let v = crate::chrome::cdp(c, "Page.captureScreenshot", json!({ "format": "png" })).await?;
+        let data = v.get("data").and_then(Value::as_str).ok_or_else(|| t("Schermata non riuscita.").to_string())?;
+        return crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string());
+    }
     let browser = state().tabs.iter().any(|tb| tb.id == id && tb.browser);
     let w = if browser { web_of(app, id).await? } else { app.get_webview(UI).ok_or_else(|| t("L'anteprima non è aperta: un file si fotografa solo con l'Anteprima aperta.").to_string())? };
     let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
@@ -1660,8 +1698,72 @@ async fn screenshot_of(app: &AppHandle, id: u32) -> Result<Vec<u8>, String> {
     crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string())
 }
 
+/// The tabId in the user's Chrome of a tab of ours, if it is one.
+fn chrome_of(id: u32) -> Option<i64> {
+    state().tabs.iter().find(|tb| tb.id == id).and_then(|tb| tb.chrome)
+}
+
+/// A tab of the user's Chrome closed there (chrome.rs): out of the list.
+pub fn chrome_gone(tab: i64) {
+    state().tabs.retain(|tb| tb.chrome != Some(tab));
+}
+
+/// A script on a tab of Chrome: its value as JSON text, as `eval` gives it.
+async fn chrome_eval(tab: i64, script: &str) -> Result<String, String> {
+    let v = crate::chrome::cdp(tab, "Runtime.evaluate", json!({ "expression": script, "returnByValue": true, "timeout": 14000 })).await?;
+    if let Some(e) = v.get("exceptionDetails") {
+        let text = e.pointer("/exception/description").or_else(|| e.get("text")).and_then(Value::as_str).unwrap_or("Errore");
+        return Err(text.lines().next().unwrap_or_default().to_string());
+    }
+    Ok(v.pointer("/result/value").map(Value::to_string).unwrap_or_else(|| "null".into()))
+}
+
+/// Opens an address in the user's own Chrome for the chat (`browser: chrome`):
+/// the conversation's Chrome tab navigates, else a new one behind the user's.
+async fn open_chrome(url: &str) -> Result<u32, String> {
+    let url = as_url(url).ok_or_else(|| t("In Chrome si aprono solo indirizzi web.").to_string())?;
+    let owner = owner_now();
+    let reuse = {
+        let s = state();
+        s.used.get(&owner).and_then(|id| s.tabs.iter().find(|tb| tb.id == *id && tb.chrome.is_some())).map(|tb| (tb.id, tb.chrome.unwrap_or_default()))
+    };
+    if let Some((id, c)) = reuse {
+        crate::chrome::cdp(c, "Page.navigate", json!({ "url": url })).await?;
+        if let Some(tb) = state().tabs.iter_mut().find(|tb| tb.id == id) {
+            tb.target = url.clone();
+        }
+        return Ok(id);
+    }
+    let c = crate::chrome::new_tab(&url).await?;
+    let mut s = state();
+    let id = s.next;
+    s.next += 1;
+    let title = url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_string();
+    s.tabs.push(Tab { id, kind: "web", target: url, title, browser: true, loading: false, errors: 0, owner: owner.clone(), chrome: Some(c), ours: true });
+    s.used.insert(owner, id);
+    Ok(id)
+}
+
+/// The tabs the user gave on Chrome's approval page, as tabs of this conversation.
+fn adopt_given() {
+    let owner = owner_now();
+    let given = crate::chrome::given_tabs();
+    let mut s = state();
+    for (c, url, title) in given {
+        if s.tabs.iter().any(|tb| tb.chrome == Some(c)) || url.starts_with("chrome") {
+            continue;
+        }
+        let id = s.next;
+        s.next += 1;
+        s.tabs.push(Tab { id, kind: "web", target: url, title, browser: true, loading: false, errors: 0, owner: owner.clone(), chrome: Some(c), ours: false });
+    }
+}
+
 /// A script on the tab's page; its value as JSON text.
 async fn eval(app: &AppHandle, id: u32, script: &str) -> Result<String, String> {
+    if let Some(c) = chrome_of(id) {
+        return chrome_eval(c, script).await;
+    }
     let w = web_of(app, id).await?;
     let (tx, rx) = tokio::sync::oneshot::channel::<String>();
     let tx = Mutex::new(Some(tx));
@@ -1697,6 +1799,9 @@ async fn answer_of<T>(id: u32, mut rx: tokio::sync::oneshot::Receiver<T>) -> Res
 
 /// One DevTools protocol call on the tab's page, waited for: its answer.
 async fn cdp_on(app: &AppHandle, id: u32, method: &'static str, params: Value) -> Result<Value, String> {
+    if let Some(c) = chrome_of(id) {
+        return crate::chrome::cdp(c, method, params).await;
+    }
     let w = web_of(app, id).await?;
     let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
     with_core(&w, move |core| {
@@ -2117,7 +2222,8 @@ pub fn servers() -> Vec<Server> {
 fn tab_for(arg: &str) -> Result<Tab, String> {
     let owner = owner_now();
     let s = state();
-    let id: u32 = arg.trim().parse().unwrap_or_else(|_| active_for(&s, &owner));
+    let used = s.used.get(&owner).copied().filter(|id| s.tabs.iter().any(|tb| tb.id == *id));
+    let id: u32 = arg.trim().parse().unwrap_or_else(|_| used.unwrap_or_else(|| active_for(&s, &owner)));
     s.tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Nessuna scheda aperta nell'anteprima: aprine una con preview_open.").to_string())
 }
 
@@ -2139,7 +2245,8 @@ pub(crate) fn host_of(url: &str) -> Option<String> {
 fn tab_line(tb: &Tab, active: u32) -> String {
     let mark = if tb.id == active { "*" } else { " " };
     let errors = if tb.errors > 0 { format!(" · {} {}", tb.errors, t("errori")) } else { String::new() };
-    format!("{mark}{} [{}] {} — {}{errors}", tb.id, tb.kind, tb.title, tb.target)
+    let kind = if tb.chrome.is_some() { "chrome" } else { tb.kind };
+    format!("{mark}{} [{kind}] {} — {}{errors}", tb.id, tb.title, tb.target)
 }
 
 /// A preview tool of the chat. What the pages asked or said since the last
@@ -2192,13 +2299,31 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                     return Ok(t("Fatto.").into());
                 }
                 "" => {
-                    let snap = snapshot_for(app, &owner_now());
-                    if snap.tabs.is_empty() {
+                    adopt_given();
+                    let owner = owner_now();
+                    let (tabs, used) = {
+                        let s = state();
+                        let used = s.used.get(&owner).copied().unwrap_or_else(|| active_for(&s, &owner));
+                        (s.tabs.iter().filter(|tb| tb.owner == owner).cloned().collect::<Vec<_>>(), used)
+                    };
+                    if tabs.is_empty() {
                         return Ok(t("L'anteprima non ha schede aperte.").into());
                     }
-                    return Ok(snap.tabs.iter().map(|tb| tab_line(tb, snap.active)).collect::<Vec<_>>().join("\n"));
+                    return Ok(tabs.iter().map(|tb| tab_line(tb, used)).collect::<Vec<_>>().join("\n"));
                 }
                 _ => {}
+            }
+            // The user's own Chrome, with their sign-ins (chrome.rs), when they turned it on.
+            if s("browser").trim().eq_ignore_ascii_case("chrome") {
+                if !app.try_state::<crate::Shared>().is_some_and(|sh| sh.settings.lock().unwrap_or_else(|e| e.into_inner()).chrome_link) {
+                    return Err(t("Il Chrome dell'utente non è acceso per la chat: si accende in Impostazioni → Chat → Strumenti e lavoro → Chrome del PC. Intanto usa l'Anteprima.").into());
+                }
+                adopt_given();
+                let id = open_chrome(&target).await?;
+                settle(app, id).await;
+                refresh_chrome(id).await;
+                let tb = tab_for(&id.to_string())?;
+                return Ok(tf("Aperto nel Chrome dell'utente, dietro la scheda che sta guardando, scheda {id}: {what}. Gli altri strumenti preview_* ci lavorano con tab {id}; ha gli accessi dell'utente: mai acquisti, e niente che non ti abbia chiesto.", &[("id", &id.to_string()), ("what", &tb.target)]));
             }
             let background = args.get("background").and_then(Value::as_bool).unwrap_or(false);
             let place = if background || args.get("new_tab").and_then(Value::as_bool).unwrap_or(false) { Place::NewTab } else { Place::Active };
@@ -2964,12 +3089,28 @@ async fn response_body(app: &AppHandle, id: u32, request: &str) -> Result<String
 /// with `quiet` only the line (the next call reads what it needs).
 async fn after(app: &AppHandle, id: u32, done: String, args: &Value) -> Result<String, String> {
     settle(app, id).await;
+    refresh_chrome(id).await;
     if args.get("quiet").and_then(Value::as_bool).unwrap_or(false) {
         return Ok(done);
     }
     match page_view(app, id).await {
         Ok(snap) => Ok(format!("{done}\n\n{snap}")),
         Err(_) => Ok(done),
+    }
+}
+
+/// A Chrome tab's address and title as they are now: «Sempre» goes by site.
+async fn refresh_chrome(id: u32) {
+    let Some(c) = chrome_of(id) else { return };
+    if let Some((url, title)) = crate::chrome::tab_info(c).await {
+        if let Some(tb) = state().tabs.iter_mut().find(|tb| tb.id == id) {
+            if !url.is_empty() {
+                tb.target = url;
+            }
+            if !title.is_empty() {
+                tb.title = title;
+            }
+        }
     }
 }
 
@@ -3900,7 +4041,7 @@ mod tests {
 
     #[test]
     fn tabs_follow_the_conversation_on_screen() {
-        let tab = |id: u32, owner: &str| Tab { id, kind: "web", target: format!("https://x/{id}"), title: String::new(), browser: true, loading: false, errors: 0, owner: owner.into() };
+        let tab = |id: u32, owner: &str| Tab { id, kind: "web", target: format!("https://x/{id}"), title: String::new(), browser: true, loading: false, errors: 0, owner: owner.into(), chrome: None, ours: true };
         let mut s = State { next: 1, ..Default::default() };
         // Before the chat says: the tabs become the first conversation's.
         s.tabs = vec![Tab { owner: String::new(), ..tab(1, "") }];

@@ -996,7 +996,63 @@ function terminalSections(): HTMLElement[] {
         t("Un secondo motore verifica il risultato prima della risposta finale."),
         t("Prima della risposta un altro motore controlla il lavoro senza sapere chi l'ha fatto; salta le risposte brevi senza azioni. Più sicuro, ma può metterci il doppio."))));
 
-  return [workspaceSection, routingSection, teamSection];
+  return [workspaceSection, chromeSection(), routingSection, teamSection];
+}
+
+/**
+ * The user's own Chrome for the chat (chrome.rs, 1 Dec 2026): Microsoft's
+ * Playwright Extension from the Chrome Web Store, EasyIsland as its relay on
+ * 127.0.0.1. Off by default; the extension's code lives in the Credential Manager.
+ */
+function chromeSection(): HTMLElement {
+  const state = h("span", { class: "hint note" });
+  const note = h("span", { class: "hint note" });
+  const code = h("input", { type: "password", placeholder: t("codice dell'estensione"), style: "flex:1 1 auto;min-width:0", autocomplete: "off", spellcheck: "false" }) as HTMLInputElement;
+  const saveBtn = h("button", { text: t("Salva") }) as HTMLButtonElement;
+  const clearBtn = h("button", { text: t("Togli") }) as HTMLButtonElement;
+  const refresh = async () => {
+    const st = await Bridge.chromeStatus();
+    if (!st) return;
+    state.textContent = !st.installed ? t("Google Chrome non è installato su questo PC.")
+      : st.connected ? t("Collegato.") : t("Non collegato: si collega da solo quando la chat lo usa.");
+    code.placeholder = st.token ? t("codice salvato") : t("codice dell'estensione");
+    clearBtn.disabled = !st.token;
+  };
+  const act = (fn: () => Promise<unknown>, ok?: (v: unknown) => string) => async () => {
+    note.textContent = "";
+    try {
+      const v = await fn();
+      if (ok) note.textContent = ok(v);
+    } catch (e) {
+      note.textContent = String(e).replace(/^Error:\s*/, "");
+    }
+    void refresh();
+  };
+  saveBtn.addEventListener("click", act(async () => {
+    const v = code.value.trim();
+    if (!v) return;
+    await Bridge.secretSet("chrome-extension-token", v);
+    code.value = "";
+  }, () => t("Codice salvato in Gestione credenziali di Windows.")));
+  clearBtn.addEventListener("click", act(() => Bridge.secretClear("chrome-extension-token"), () => t("Codice tolto: Chrome chiederà l'approvazione.")));
+  const installBtn = h("button", { text: t("Installa l'estensione") }) as HTMLButtonElement;
+  installBtn.addEventListener("click", act(() => Bridge.chromeStore(), () => t("In Chrome premi «Aggiungi a Chrome».")));
+  const testBtn = h("button", { text: t("Prova il collegamento") }) as HTMLButtonElement;
+  testBtn.addEventListener("click", act(() => Bridge.chromeConnect(), (n) => t("Collegato: {n} schede date alla chat.", { n: String(n) })));
+  const manageBtn = h("button", { text: t("Dov'è il codice") }) as HTMLButtonElement;
+  manageBtn.addEventListener("click", act(() => Bridge.chromeManage(), () => t("In Chrome si è aperta la pagina dell'estensione: copia il codice in fondo e incollalo qui.")));
+  void refresh();
+  return h("section", { "data-item": "chrome" },
+    h("h2", {}, h("span", { text: t("Chrome del PC") })),
+    h("div", { class: "row" },
+      h("label", { text: t("Usa il mio Chrome") }),
+      toggle(settings.chromeLink === true, (v) => { settings.chromeLink = v; void save(); }),
+      moreHint(
+        t("La chat apre e usa i siti nel tuo Chrome, dove sei già collegato, quando glielo chiedi."),
+        t("Passa dall'estensione «Playwright Extension» di Microsoft, dal Chrome Web Store: EasyIsland le parla solo su questo PC. La chat apre le sue schede dietro quella che guardi; leggere non chiede niente, ogni clic o scrittura chiede Consenti / Nega per quel sito, e non compra mai. Chrome mostra una pagina di approvazione a ogni collegamento, dove scegli anche quali schede darle; con il codice dell'estensione non la mostra più, e allora la chat può usare tutto il tuo Chrome."))),
+    h("div", { class: "row" }, h("label", { text: t("Estensione") }), installBtn, testBtn, state),
+    h("div", { class: "row" }, h("label", { text: t("Codice (facoltativo)") }), code, saveBtn, clearBtn, manageBtn),
+    note);
 }
 
 /** Impostazioni → Chat → Cronologia: on, off (which empties it), or emptied now. */

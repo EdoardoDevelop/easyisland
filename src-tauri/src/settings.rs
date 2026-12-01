@@ -885,6 +885,10 @@ pub struct Settings {
     /// file is a link in the reply, a click shows it.
     #[serde(default)]
     pub preview_edits: bool,
+    /// The chat may use the user's own Chrome, with their sign-ins, through
+    /// Microsoft's Playwright Extension (chrome.rs). Off by default (1 Dec 2026).
+    #[serde(default)]
+    pub chrome_link: bool,
     /// The picture of an empty chat (src/views/chat-empty.ts): "ezzy" (default),
     /// "isola", "onde", "stelle", "aurora", "rete", "nessuna".
     #[serde(default = "default_chat_empty_art")]
@@ -1243,6 +1247,7 @@ impl Default for Settings {
             chat_folder: String::new(),
             chat_preview: true,
             preview_edits: false,
+            chrome_link: false,
             chat_empty_art: default_chat_empty_art(),
             chat_tips: true,
             chat_light: true,

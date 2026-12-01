@@ -816,6 +816,8 @@ export interface Settings {
   searchFiles?: boolean;
   /** The Anteprima opens by itself on a file the chat creates or edits; off by default. */
   previewEdits?: boolean;
+  /** The chat may use the user's own Chrome through Microsoft's Playwright Extension (chrome.rs); off by default. */
+  chromeLink?: boolean;
   /** Where notices go (notices.ts): "isola" (default), "alto-destra", "basso-destra", "dentro" (in the island). */
   noticesPlace?: string;
   /** Where the search on its own opens (search_window.rs): "centro" (default), "alto", "basso". */

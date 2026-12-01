@@ -915,12 +915,13 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_open",
-            "Apre nella finestra Anteprima di EasyIsland, accanto alla chat, un indirizzo web (anche \"localhost:5173\") o un file (percorso assoluto o relativo alla cartella della chat): Markdown, codice, immagini, CSV, HTML e PDF. Senza new_tab la scheda web attiva va al nuovo indirizzo. background: in una scheda nuova dietro quella che l'utente guarda (si legge lo stesso). target \"back\", \"forward\" o \"reload\" agisce sulla scheda (tab: il suo numero; vuoto = quella attiva), \"show\" la mette davanti, \"close\" la chiude; target vuoto elenca le schede. Un file modificato si ridisegna da solo.",
+            "Apre nella finestra Anteprima di EasyIsland, accanto alla chat, un indirizzo web (anche \"localhost:5173\") o un file (percorso assoluto o relativo alla cartella della chat): Markdown, codice, immagini, CSV, HTML e PDF. Senza new_tab la scheda web attiva va al nuovo indirizzo. background: in una scheda nuova dietro quella che l'utente guarda (si legge lo stesso). target \"back\", \"forward\" o \"reload\" agisce sulla scheda (tab: il suo numero; vuoto = quella attiva), \"show\" la mette davanti, \"close\" la chiude; target vuoto elenca le schede. Un file modificato si ridisegna da solo. browser \"chrome\": l'indirizzo nel Chrome vero dell'utente, con i suoi accessi ai siti (se l'ha acceso in Impostazioni), in una scheda dietro quella che guarda; poi gli stessi strumenti preview_* con tab. Target vuoto elenca anche le schede di Chrome che l'utente ti ha dato. Usalo quando serve un sito dove l'utente è già collegato; altrimenti l'Anteprima.",
             json!({ "type": "object", "properties": {
                 "target": { "type": "string" },
                 "new_tab": { "type": "boolean" },
                 "background": { "type": "boolean" },
-                "tab": { "type": "string" }
+                "tab": { "type": "string" },
+                "browser": { "type": "string", "enum": ["anteprima", "chrome"] }
             } }),
             true,
         ),

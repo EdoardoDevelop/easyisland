@@ -60,6 +60,14 @@ It can put **files** in a page's “Choose file” field (from the Tray or files
 
 To save tokens, the chat reads only what it needs: it looks for the words it wants in the page, reads the products already in the page (name, code, price, photos) or the data the site receives, and takes several steps at once (“open, type, Enter, wait, read”). It uses screenshots only to check how things look.
 
+## Your Chrome
+For sites where you are already signed in (web management programs, portals with a login, mail) the chat can use **your Chrome**, with your sign-ins, instead of the Preview. It is off by default: turn it on in **Settings → Chat → Tools and workspace → This PC's Chrome**.
+1. Press **Install the extension**: Chrome opens Microsoft's «Playwright Extension» page on the Chrome Web Store; press **Add to Chrome**.
+2. Turn on **Use my Chrome** and press **Test the connection**: Chrome shows a page where you approve the connection and choose which tabs to give the chat (none is fine too).
+3. Optional: **Where is the code** opens the extension's page with its code; copy it and paste it in the **Code** field. Chrome then stops asking for approval, but the chat can use all of your Chrome. The code stays in Windows Credential Manager.
+
+Then just ask, for example "open the management program in my Chrome and tell me today's orders". The chat opens its tabs **behind the one you are looking at**, reads without asking, and every click or typing asks **Allow / Deny** for that site, as in the Preview. It never buys, and cookies, permissions and downloads are blocked by the extension itself. EasyIsland talks to the extension only on this PC. On each tab the chat uses, Chrome may show a bar saying the browser is being controlled.
+
 ## Suppliers' portals and quotes
 You can teach the chat your suppliers' portals: open the portal in the Preview and ask “learn to search this portal”. The chat runs a test search, shows you what it found (code, price, photos) and you correct it (“the right price is the net one”, “prices include VAT”). The **recipe** stays in your data, not in the program: you see it in **Settings → Chat → Portals**, where you can delete it or export it for another EasyIsland.
 

@@ -167,6 +167,7 @@ Fatti il 30/10 (catalogo, opzioni, `opts`, elementi di sistema, aspetto; `archit
 Fatti passi 1–3 e argomenti scelti da un motore (`docs/chat.md` → Notizie). **Restano:** riassunti del motore (turno con strumenti, con tetto giornaliero); la chat che cambia gli argomenti («non mostrarmi più notizie su X», con Consenti/Nega); i progetti degli agenti come fonte; parole da evitare, fonti e domini preferiti/esclusi per argomento. Vincoli: controllo in Rust a orari, notizie già viste non si ripetono (URL o titolo simile), feed solo sul PC.
 
 ## Estensione per Chrome ed Edge (29/10)
+Il 1/12 la chat che usa il Chrome dell'utente è fatta con l'estensione di Microsoft (`docs/chat.md` → Chrome dell'utente), non con una nostra. Il resto qui sotto resta un'idea.
 Parla solo con EasyIsland via native messaging (niente rete); rivede la decisione dell'11/10.
 - Prima: azioni per sito nella barra (come «Nella barra con»); la chat vede la pagina (indirizzo, titolo, selezione, testo) al posto di Ctrl+A/C di `context::window_text`.
 - Poi: schede aperte nella ricerca dell'isola; card dell'integrazione che corrisponde alla pagina, «Manda a Notion»/«Salva nella memoria»; nuovi «quando» per i Flussi.

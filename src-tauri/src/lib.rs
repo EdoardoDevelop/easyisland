@@ -128,6 +128,7 @@ mod consult;
 mod custom_page_api;
 mod custom_view;
 mod winview;
+mod chrome;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;
@@ -5070,6 +5071,32 @@ async fn preview_dock(app: AppHandle, docked: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Impostazioni → Chrome (chrome.rs): Chrome installed, connected now, code saved.
+#[tauri::command]
+fn chrome_status() -> serde_json::Value {
+    serde_json::json!({ "installed": chrome::chrome_exe().is_some(), "connected": chrome::connected(), "token": secrets::get(chrome::TOKEN_KEY).is_some() })
+}
+
+/// «Installa l'estensione»: its page on the Chrome Web Store, in Chrome.
+#[tauri::command]
+fn chrome_store() -> Result<(), String> {
+    chrome::open_store()
+}
+
+/// «Prova il collegamento»: connects (Chrome shows its approval page without
+/// the code); the number of tabs the user gave.
+#[tauri::command]
+async fn chrome_connect() -> Result<usize, String> {
+    chrome::connect().await?;
+    Ok(chrome::given_tabs().len())
+}
+
+/// «Dov'è il codice»: the extension's own page with the code to copy.
+#[tauri::command]
+fn chrome_manage() -> Result<(), String> {
+    chrome::open_manage()
+}
+
 /// The island shows this conversation: the Anteprima shows its tabs.
 #[tauri::command]
 async fn preview_scope(app: AppHandle, sid: String) {
@@ -6587,6 +6614,10 @@ pub fn run() {
             preview_page_kind,
             preview_select,
             preview_scope,
+            chrome_status,
+            chrome_store,
+            chrome_connect,
+            chrome_manage,
             preview_close,
             preview_layout,
             preview_nav,

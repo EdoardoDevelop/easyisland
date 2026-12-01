@@ -60,6 +60,14 @@ Può mettere **file** in un campo «Scegli file» della pagina (dal Vassoio o fi
 
 Per risparmiare, la chat legge solo quello che serve: cerca nella pagina le parole che le interessano, legge i prodotti già pronti nella pagina (nome, codice, prezzo, foto) o i dati che il sito riceve, e fa più passi in una volta sola («apri, scrivi, Invio, aspetta, leggi»). Le schermate le usa solo per controllare l'aspetto.
 
+## Il tuo Chrome
+Per i siti dove sei già collegato (gestionali web, portali con accesso, posta) la chat può usare il **tuo Chrome**, con i tuoi accessi, invece dell'Anteprima. È spento di serie: si accende in **Impostazioni → Chat → Strumenti e lavoro → Chrome del PC**.
+1. Premi **Installa l'estensione**: in Chrome si apre la pagina di «Playwright Extension» di Microsoft sul Chrome Web Store; premi **Aggiungi a Chrome**.
+2. Accendi **Usa il mio Chrome** e premi **Prova il collegamento**: Chrome mostra una pagina dove approvi il collegamento e scegli quali schede dare alla chat (anche nessuna).
+3. Facoltativo: con **Dov'è il codice** si apre la pagina dell'estensione con il suo codice; copialo e incollalo nel campo **Codice**. Così Chrome non chiede più l'approvazione, ma la chat può usare tutto il tuo Chrome. Il codice resta in Gestione credenziali di Windows.
+
+Poi basta chiedere, per esempio «apri il gestionale nel mio Chrome e dimmi gli ordini di oggi». La chat apre le sue schede **dietro quella che stai guardando**, legge senza chiedere, e ogni clic o scrittura chiede **Consenti / Nega** per quel sito, come nell'Anteprima. Non compra mai, e i cookie, i permessi e i download li blocca l'estensione stessa. EasyIsland parla con l'estensione solo su questo PC. Su ogni scheda che la chat usa, Chrome può mostrare una barra che dice che il browser è controllato.
+
 ## Portali dei fornitori e preventivi
 Puoi insegnare alla chat i portali dei tuoi fornitori: apri il portale nell'Anteprima e chiedi «impara a cercare su questo portale». La chat fa una ricerca di prova, ti mostra cosa ha trovato (codice, prezzo, foto) e tu correggi («il prezzo giusto è il netto», «i prezzi sono IVA inclusa»). La **ricetta** resta nei tuoi dati, non nel programma: la vedi in **Impostazioni → Chat → Portali**, dove puoi eliminarla o esportarla per un altro EasyIsland.
 

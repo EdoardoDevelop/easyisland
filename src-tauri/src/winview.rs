@@ -1,5 +1,5 @@
 // winview.rs — Windows programs seen as pictures (1 Dec 2026, Edoardo: the
-// collaborators use Claude Desktop's computer use a lot, but it takes the
+// collaborators let an assistant use their PC a lot, but that takes the
 // mouse and the PC while it works). For the programs UI Automation cannot read
 // (old management programs, Java, windows drawn by the program itself) the
 // chat gets a picture of one window, also when covered by others, with the
