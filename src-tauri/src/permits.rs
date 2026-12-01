@@ -235,7 +235,9 @@ fn session_key(payload: &Value) -> Option<(String, String)> {
     // Clicks and typing in a Windows program: «Sempre» = that program, for the conversation.
     if matches!(tool_of(payload), Some("desktop_click" | "desktop_type")) {
         let r = payload.pointer("/tool_input/ref").and_then(Value::as_str).unwrap_or_default();
-        return crate::winapps::app_of_ref(r).map(|exe| (session.to_string(), format!("site:{exe}")));
+        // By the picture (winview.rs): the program of the last picture.
+        let exe = if r.trim().is_empty() { crate::winview::app_now() } else { crate::winapps::app_of_ref(r) };
+        return exe.map(|exe| (session.to_string(), format!("site:{exe}")));
     }
     let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
     let text = |k: &str| payload.pointer(&format!("/tool_input/{k}")).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());

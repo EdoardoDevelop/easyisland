@@ -131,6 +131,12 @@ pub fn zone_text(x: f64, y: f64, w: f64, h: f64) -> Result<String, String> {
 }
 
 fn ocr(img: &Rgba) -> Result<String, String> {
+    Ok(ocr_lines(img)?.into_iter().map(|(text, _)| text).collect::<Vec<_>>().join("\n"))
+}
+
+/// The lines Windows' OCR reads in a picture, each with its box (x, y, width,
+/// height) in the picture's pixels (winview.rs clicks on them).
+pub(crate) fn ocr_lines(img: &Rgba) -> Result<Vec<(String, [f64; 4])>, String> {
     use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
     use windows::Storage::Streams::DataWriter;
@@ -163,10 +169,25 @@ fn ocr(img: &Rgba) -> Result<String, String> {
         .map_err(|_| t("Nessuna lingua di Windows con il riconoscimento del testo"))?;
     let result = engine.RecognizeAsync(&bitmap).map_err(unavailable)?.get().map_err(unavailable)?;
     let mut lines = Vec::new();
+    let k = factor as f64;
     for line in result.Lines().map_err(unavailable)? {
-        lines.push(line.Text().map(|s| s.to_string()).unwrap_or_default());
+        let text = line.Text().map(|s| s.to_string()).unwrap_or_default();
+        // The line's box: all its words.
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, 0f64, 0f64);
+        if let Ok(words) = line.Words() {
+            for w in words {
+                if let Ok(r) = w.BoundingRect() {
+                    x0 = x0.min(r.X as f64);
+                    y0 = y0.min(r.Y as f64);
+                    x1 = x1.max((r.X + r.Width) as f64);
+                    y1 = y1.max((r.Y + r.Height) as f64);
+                }
+            }
+        }
+        let rect = if x1 > x0 && y1 > y0 { [x0 / k, y0 / k, (x1 - x0) / k, (y1 - y0) / k] } else { [0.0; 4] };
+        lines.push((text, rect));
     }
-    Ok(lines.join("\n"))
+    Ok(lines)
 }
 
 /// Nearest-neighbour enlargement: sharp edges are what the OCR wants.

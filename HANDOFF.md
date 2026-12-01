@@ -32,8 +32,9 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
-### 1/12 — Anteprima per conversazione
+### 1/12 — Anteprima per conversazione, programmi per immagine
 - Ogni conversazione ha le sue schede, come in Claude Desktop: cambiando conversazione l'Anteprima mostra le sue; un turno in una conversazione non in vista apre le pagine dietro, senza toccare quella a schermo; chiusa la conversazione, chiuse le schede. Gli strumenti sanno la conversazione da `EASYISLAND_CONV` (Claude Code, Antigravity) o dal turno (motori interni). `docs/chat.md`.
+- Programmi di Windows per immagine (`winview.rs`): `desktop_screenshot` fotografa una finestra anche coperta con il testo letto e le posizioni; `desktop_click`/`desktop_type` per x,y mandano messaggi alla finestra, senza mouse né tastiera dell'utente. Provato con una finestra fuori schermo (`cargo test winview -- --ignored`). `docs/chat.md`.
 
 ### 30/11 — La chat vede le integrazioni nell'Anteprima; Anteprima più leggera
 - Strumento `custom_view`: la pagina di un'integrazione nell'Anteprima con le schede vere (`custom_view.rs`, `relayPage` in custom.ts); eliminazioni e script passano dalla card nell'isola, mai da un clic nell'Anteprima. Dettagli in `docs/integrazioni.md`.

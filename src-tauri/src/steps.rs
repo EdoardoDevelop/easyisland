@@ -122,6 +122,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "desktop_windows" => t("Guarda le finestre aperte"),
         "desktop_snapshot" => t("Legge una finestra"),
         "desktop_find" => t("Cerca in una finestra"),
+        "desktop_screenshot" => t("Fotografa una finestra"),
         "desktop_click" => t("Clicca in un programma"),
         "desktop_type" => t("Scrive in un programma"),
         _ => return None,

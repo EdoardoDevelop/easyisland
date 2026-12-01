@@ -54,6 +54,9 @@ const NO_ACT: &[&str] = &[
     "cmd.exe", "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "openconsole.exe", "conhost.exe", "mintty.exe",
     "putty.exe", "regedit.exe", "mmc.exe", "taskmgr.exe", "systemsettings.exe", "securityhealthui.exe", "sechealthui.exe",
     "msconfig.exe", "control.exe", "rundll32.exe", "remotedesktopmanager.exe", "mstsc.exe",
+    // Other remote sessions: what is typed there is typed on another PC.
+    "wfica32.exe", "cdviewer.exe", "vmware-view.exe", "vncviewer.exe", "tvnviewer.exe", "anydesk.exe", "teamviewer.exe",
+    "rustdesk.exe", "msrdc.exe", "windows365.exe",
 ];
 /// Controls the user clicks, never EasyIsland (whole words of their name).
 const BLOCKED_WORDS: &[&str] = &[
@@ -124,6 +127,11 @@ async fn on_uia<T: Send + 'static>(f: impl FnOnce(&mut Uia) -> T + Send + 'stati
     }
 }
 
+/// `f` with UI Automation, on its thread (winview.rs: what is under a point).
+pub(crate) async fn with_uia<T: Send + 'static>(f: impl FnOnce(&IUIAutomation) -> T + Send + 'static) -> Result<T, String> {
+    on_uia(move |u| f(&u.uia)).await
+}
+
 /// The program of each ref given to the chat, for «Sempre» on it (permits.rs).
 static REF_APP: Mutex<Option<(String, Vec<String>)>> = Mutex::new(None);
 
@@ -136,13 +144,13 @@ pub fn app_of_ref(r: &str) -> Option<String> {
 
 // ── Windows ──────────────────────────────────────────────────────────────────
 
-struct Win {
-    hwnd: isize,
-    exe: String,
-    title: String,
+pub(crate) struct Win {
+    pub(crate) hwnd: isize,
+    pub(crate) exe: String,
+    pub(crate) title: String,
 }
 
-fn title_of(hwnd: HWND) -> String {
+pub(crate) fn title_of(hwnd: HWND) -> String {
     let mut buf = [0u16; 512];
     let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
     String::from_utf16_lossy(buf.get(..n.max(0) as usize).unwrap_or(&[]))
@@ -182,7 +190,7 @@ fn cloaked(hwnd: HWND) -> bool {
 
 /// The window the chat means: "" = the user's (in front, or the last before
 /// the island), "w123" = that one, else the first whose title or program has it.
-fn window_of(arg: &str) -> Result<Win, String> {
+pub(crate) fn window_of(arg: &str) -> Result<Win, String> {
     let a = arg.trim();
     let pick = |h: HWND| -> Result<Win, String> {
         if !unsafe { IsWindow(Some(h)) }.as_bool() {
@@ -456,12 +464,12 @@ impl Uia {
 // ── Guards ───────────────────────────────────────────────────────────────────
 
 /// A name the user clicks, never EasyIsland.
-fn blocked_name(name: &str) -> bool {
+pub(crate) fn blocked_name(name: &str) -> bool {
     name.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| BLOCKED_WORDS.contains(&w))
 }
 
 /// The program of the window can be acted on.
-fn can_act(w: &Win) -> Result<(), String> {
+pub(crate) fn can_act(w: &Win) -> Result<(), String> {
     if NO_ACT.contains(&w.exe.as_str()) {
         return Err(tf("In {e} EasyIsland non clicca e non scrive (terminali, impostazioni e strumenti di sistema, accessi remoti): lì lo fa l'utente.", &[("e", &w.exe)]));
     }
@@ -519,10 +527,12 @@ pub async fn tool(name: &str, args: &Value) -> Result<String, String> {
             }
             Ok(format!("{}\n{}", out.lines().next().unwrap_or_default(), found.join("\n")))
         }
+        "desktop_screenshot" => crate::winview::screenshot(args).await,
         "desktop_click" | "desktop_type" => {
             let r = s("ref");
+            // By the picture (winview.rs): x, y of desktop_screenshot.
             if r.is_empty() {
-                return Err(t("Manca ref: il riferimento dell'elemento (da desktop_snapshot o desktop_find).").into());
+                return crate::winview::act(name, args).await;
             }
             let typing = name == "desktop_type";
             let text = args.get("text").and_then(Value::as_str).unwrap_or_default().to_string();

@@ -3655,7 +3655,7 @@ const SHOT_MAX_B64: usize = 4_000_000;
 /// The last screenshots (path, PNG in base64), until agent::call takes them.
 static SHOTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
-fn keep_shot(path: &str, b64: String) {
+pub(crate) fn keep_shot(path: &str, b64: String) {
     let mut all = SHOTS.lock().unwrap();
     all.retain(|(p, _)| p != path);
     if b64.len() <= SHOT_MAX_B64 {

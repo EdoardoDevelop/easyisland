@@ -34,8 +34,8 @@ pub async fn call(app: &AppHandle, tool: &str, args: &Value) -> Value {
     crate::log::line(format!("agent {tool} {} ms, {size} caratteri{}", start.elapsed().as_millis(), if out.is_err() { ", errore" } else { "" }));
     crate::recipes::saw(tool, args, out.is_ok());
     match out {
-        // A screenshot of the Anteprima rides as an image (easyisland-hook mcp).
-        Ok(text) if tool.starts_with("preview_") => match crate::preview::take_shot(&text) {
+        // A screenshot of the Anteprima or of a window rides as an image (easyisland-hook mcp).
+        Ok(text) if tool.starts_with("preview_") || tool.starts_with("desktop_") => match crate::preview::take_shot(&text) {
             Some(png) => json!({ "ok": true, "text": text, "image": png, "mime": "image/png" }),
             None => json!({ "ok": true, "text": text }),
         },
@@ -515,7 +515,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
             crate::preview::tool(app, tool, args).await
         }
         "portal_list" | "portal_save" | "portal_search" => crate::portals::tool(app, tool, args).await,
-        "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
+        "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_screenshot" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
         "show_notice" => {
             let level = match arg(args, "level") {
                 "ok" | "warn" | "error" => arg(args, "level"),

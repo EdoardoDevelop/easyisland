@@ -1124,22 +1124,38 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "desktop_screenshot",
+            "Fotografa una finestra di un programma di Windows (window come desktop_snapshot; vuoto = quella dell'utente), anche se è coperta da altre, senza portarla davanti né toccare mouse e tastiera dell'utente: torna l'immagine e le righe di testo lette sulla finestra con x,y del loro centro. Per i programmi che desktop_snapshot non legge bene (gestionali vecchi, Java, finestre disegnate dal programma): poi desktop_click e desktop_type con x e y di questa foto. Non per le finestre ridotte a icona.",
+            json!({ "type": "object", "properties": { "window": { "type": "string" } } }),
+            true,
+        ),
+        (
             "desktop_click",
-            "Usa un controllo di un programma di Windows per ref (da desktop_snapshot o desktop_find) senza muovere il mouse dell'utente: preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Torna cosa è cambiato nella finestra e se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
-                "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] }
-            }, "required": ["ref"] }),
+                "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
+                "button": { "type": "string", "enum": ["left", "right", "double"] }
+            } }),
             false,
         ),
         (
             "desktop_type",
-            "Scrive text in un campo di un programma di Windows per ref (da desktop_snapshot o desktop_find), senza tastiera: sostituisce il testo, o lo aggiunge in fondo con append. Mai password, mai nei terminali né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
+            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12; niente Ctrl o Alt). Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "text": { "type": "string" },
-                "append": { "type": "boolean" }
-            }, "required": ["ref", "text"] }),
+                "append": { "type": "boolean" },
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
+                "keys": { "type": "string" }
+            } }),
             false,
         ),
         (

@@ -127,6 +127,7 @@ mod telegram;
 mod consult;
 mod custom_page_api;
 mod custom_view;
+mod winview;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;

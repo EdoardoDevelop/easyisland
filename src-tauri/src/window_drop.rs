@@ -281,7 +281,7 @@ pub(crate) fn file_description(path: &str) -> Option<String> {
 }
 
 /// The window as it looks, cropped to its visible frame.
-fn capture(hwnd: HWND) -> Option<Rgba> {
+pub(crate) fn capture(hwnd: HWND) -> Option<Rgba> {
     unsafe {
         if !IsWindow(Some(hwnd)).as_bool() {
             return None;
@@ -318,7 +318,8 @@ fn capture(hwnd: HWND) -> Option<Rgba> {
         let result = match CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0) {
             Ok(bitmap) => {
                 let old = SelectObject(dc, HGDIOBJ(bitmap.0));
-                let printed = PrintWindow(hwnd, dc, PW_RENDERFULLCONTENT).as_bool();
+                // Some windows refuse the composed picture: their own drawing then.
+                let printed = PrintWindow(hwnd, dc, PW_RENDERFULLCONTENT).as_bool() || PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(0)).as_bool();
                 let img = (printed && !bits.is_null()).then(|| {
                     let src = std::slice::from_raw_parts(bits as *const u8, (w * h * 4) as usize);
                     crop_bgra(src, w as u32, (x0 as u32, y0 as u32, x1 as u32, y1 as u32))
