@@ -1323,6 +1323,18 @@ export async function runScene(island: Island, scene: string) {
             items.push(item(items.length + 1, a.name, "Credential", a.folder, { user: a.user, cred: "Default" }));
             return { preview: [], id: id(999), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
           },
+          dvcNewEntry: async (a: { kind: string; name: string; folder: string; fields: Record<string, string>; secret: string; confirm: boolean }) => {
+            await wait(300);
+            if (!a.name.trim()) throw new Error("Scrivi un nome per la voce (al massimo 120 caratteri).");
+            const shape: Record<string, [string, string, string]> = { otp: ["Credential", "OTP", "OTP"], code: ["Credential", "AccessCode", "AccessCode"], note: ["DataEntry", "", "SecureNote"], email: ["DataEntry", "", "EmailAccount"], wifi: ["DataEntry", "", "Wifi"], asset: ["DataEntry", "", "ITAsset"], rdp: ["RDPConfigured", "", ""], ssh: ["SSHShell", "", ""], web: ["WebBrowser", "", ""] };
+            const [kind, cred, sub] = shape[a.kind] ?? ["DataEntry", "", ""];
+            if (!a.confirm) {
+              const f = a.fields;
+              return { preview: [`Nuova voce «${a.name}» (${a.kind}) in «${a.folder}»`, ...["host", "port", "account", "service", "email", "server", "network", "user"].filter((k) => f[k]).map((k) => `${k}: ${f[k]}`), a.kind === "otp" ? "Codice di 6 cifre ogni 30 secondi (SHA1)" : `Segreto: ${a.secret.length} caratteri`], id: "", rows: [] };
+            }
+            items.push(item(items.length + 1, a.name, kind, a.folder, { user: a.fields.user ?? "", cred, sub, host: a.fields.host ?? "" }));
+            return { preview: [], id: id(997), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
+          },
           dvcNewPasswordList: async (a: { name: string; folder: string; confirm: boolean }) => {
             await wait(300);
             const src = items.filter((e) => e.folder === a.folder && e.kind === "Credential" && e.cred !== "PasswordList");

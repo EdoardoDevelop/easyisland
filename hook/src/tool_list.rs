@@ -176,6 +176,36 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             false,
         ),
         (
+            "dvc_entry_preview",
+            "Devolutions Cloud, anteprima senza scrivere: cosa creerebbe dvc_new_entry (stessi parametri), con i controlli su cartella, nome già usato e campi. Usala prima di creare e mostra l'anteprima all'utente.",
+            json!({ "type": "object", "properties": {
+                "kind": { "type": "string", "enum": ["otp", "code", "email", "wifi", "asset", "rdp", "ssh", "web"] },
+                "folder_path": { "type": "string" }, "name": { "type": "string" },
+                "host": { "type": "string", "description": "rdp/ssh: nome o IP del computer; web: indirizzo del sito" },
+                "port": { "type": "string" }, "user_name": { "type": "string" }, "domain": { "type": "string" },
+                "credential_id": { "type": "string", "description": "rdp/ssh/web: id di una credenziale da usare al posto di utente e password propri" },
+                "email": { "type": "string" }, "server": { "type": "string" }, "network": { "type": "string" },
+                "account": { "type": "string" }, "service": { "type": "string" },
+                "description": { "type": "string" }, "ask_secret": { "type": "boolean" }, "vault": { "type": "string" }
+            }, "required": ["kind", "folder_path", "name"] }),
+            true,
+        ),
+        (
+            "dvc_new_entry",
+            "Devolutions Cloud: crea in folder_path una voce di un altro tipo. kind: otp (account, service; la chiave segreta o il collegamento otpauth:// del QR lo incolla l'utente in una finestra di Windows), code (codice di accesso, chiesto nella finestra), email (email, server, user_name), wifi (network), asset (risorsa IT: nome e descrizione), rdp e ssh (host, port, user_name, domain), web (host = indirizzo, user_name). Per rdp/ssh/web/email/wifi la password con ask_secret=true (finestra di Windows) oppure credential_id per usare una credenziale esistente. Segreti, chiavi OTP e codici MAI in chat né nei parametri. Le note sicure solo dalla scheda (il testo non passa dalla chat). EasyIsland rilegge e verifica; di un OTP chiede un codice di prova. Prima fai vedere l'anteprima (dvc_entry_preview).",
+            json!({ "type": "object", "properties": {
+                "kind": { "type": "string", "enum": ["otp", "code", "email", "wifi", "asset", "rdp", "ssh", "web"] },
+                "folder_path": { "type": "string" }, "name": { "type": "string" },
+                "host": { "type": "string", "description": "rdp/ssh: nome o IP del computer; web: indirizzo del sito" },
+                "port": { "type": "string" }, "user_name": { "type": "string" }, "domain": { "type": "string" },
+                "credential_id": { "type": "string", "description": "rdp/ssh/web: id di una credenziale da usare al posto di utente e password propri" },
+                "email": { "type": "string" }, "server": { "type": "string" }, "network": { "type": "string" },
+                "account": { "type": "string" }, "service": { "type": "string" },
+                "description": { "type": "string" }, "ask_secret": { "type": "boolean" }, "vault": { "type": "string" }
+            }, "required": ["kind", "folder_path", "name"] }),
+            false,
+        ),
+        (
             "read_clipboard",
             "Legge il testo attualmente negli appunti dell'utente.",
             none.clone(),

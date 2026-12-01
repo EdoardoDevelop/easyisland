@@ -466,6 +466,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "dvc_password_list_preview" => crate::dvc::tool_password_list(args, false).await,
         "dvc_new_password_list" => crate::dvc::tool_password_list(args, true).await,
         "dvc_new_credential" => crate::dvc::tool_new_credential(args).await,
+        "dvc_entry_preview" => crate::dvc::tool_new_entry(args, false).await,
+        "dvc_new_entry" => crate::dvc::tool_new_entry(args, true).await,
 
         "rdm_open" => {
             let id = arg(args, "id").trim().trim_matches(['{', '}']).to_string();

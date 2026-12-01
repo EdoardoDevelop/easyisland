@@ -32,10 +32,11 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
-### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, Impostazioni di RDM che si aggiornano
+### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, «+ Nuova voce», Impostazioni di RDM che si aggiornano
 - Ogni tipo del cloud con nome e icona (OTP, codici di accesso, note sicure, account email, risorse IT, documenti, iDRAC, VMware…), sottotipo letto in `sub` (`INDEX_VERSION` 3), filtri per tipo sopra le voci e parole del tipo nella ricerca.
 - OTP: codice del momento da `Get-HubEntryOTP` nel pannello, rinnovato alla scadenza, Copia/Alt+P negli appunti privati; mai alla chat. Note, password email e altri segreti delle voci informative come le password (👁, Copia). `docs/integrazioni.md`.
 - Impostazioni → RDM: i pallini rossi si ricontrollano da soli e dopo «Prova»; PowerShell dello Store trovato anche se installato dopo l'avvio.
+- «+ Nuova voce» (scheda) e `dvc_new_entry` (chat): OTP da chiave o otpauth://, codice di accesso, nota sicura (solo scheda), account email, Wi-Fi, risorsa IT, RDP/SSH/web con credenziale propria o collegata; riletti e verificati, l'OTP con un codice di prova. Script provato in locale con il modulo vero e il cloud finto; scrittura nel vault non ancora vista.
 
 ### 1/12 — Anteprima per conversazione, programmi per immagine, Chrome dell'utente
 - Ogni conversazione ha le sue schede, come in Claude Desktop: cambiando conversazione l'Anteprima mostra le sue; un turno in una conversazione non in vista apre le pagine dietro, senza toccare quella a schermo; chiusa la conversazione, chiuse le schede. Gli strumenti sanno la conversazione da `EASYISLAND_CONV` (Claude Code, Antigravity) o dal turno (motori interni). `docs/chat.md`.

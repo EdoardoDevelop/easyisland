@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(tool_of(&json!({ "tool_name": "easyisland_notion_add_row" })), Some("notion_add_row"));
         assert_eq!(tool_of(&json!({ "tool_name": "Bash" })), None);
         assert!(reversible("todo_add") && reversible("move_to_work_folder"));
-        for never in ["notion_delete_row", "remote_run", "open_url", "rdm_open", "dvc_new_credential", "dvc_new_password_list", "run_quick_action", "quick_action_create", "quick_action_update", "quick_action_delete", "set_setting", "read_clipboard", "custom_call"] {
+        for never in ["notion_delete_row", "remote_run", "open_url", "rdm_open", "dvc_new_credential", "dvc_new_password_list", "dvc_new_entry", "run_quick_action", "quick_action_create", "quick_action_update", "quick_action_delete", "set_setting", "read_clipboard", "custom_call"] {
             assert!(!reversible(never), "{never} must always ask");
         }
         let kept = only_reversible(&["todo_add".into(), " todo_add ".into(), "notion_delete_row".into(), "x".into()]);

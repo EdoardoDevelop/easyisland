@@ -31,9 +31,41 @@ import {
   togglePinRef,
 } from "./rdm";
 
+/** Types written by dvc.rs new_entry (KINDS); cred and list have their own commands. */
+type EntryKind = "otp" | "code" | "note" | "email" | "wifi" | "asset" | "rdp" | "ssh" | "web";
 type Form =
+  | { kind: "pick" }
   | { kind: "cred"; name: string; user: string; domain: string; password: string; description: string }
-  | { kind: "list"; name: string; recurse: boolean };
+  | { kind: "list"; name: string; recurse: boolean }
+  | { kind: EntryKind; name: string; f: Record<string, string>; secret: string; description: string };
+
+/** The «+ Nuova voce» choices: label, and the (kind, cred, sub) that draws its icon. */
+const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; label: () => string; icon: [string, string, string] }[] = [
+  { kind: "cred", label: () => t("Credenziale"), icon: ["Credential", "", ""] },
+  { kind: "list", label: () => t("Lista password"), icon: ["Credential", "PasswordList", ""] },
+  { kind: "otp", label: () => "OTP", icon: ["Credential", "OTP", "OTP"] },
+  { kind: "code", label: () => t("Codice di accesso"), icon: ["Credential", "AccessCode", "AccessCode"] },
+  { kind: "note", label: () => t("Nota sicura"), icon: ["DataEntry", "", "SecureNote"] },
+  { kind: "email", label: () => t("Account email"), icon: ["DataEntry", "", "EmailAccount"] },
+  { kind: "wifi", label: () => "Wi-Fi", icon: ["DataEntry", "", "Wifi"] },
+  { kind: "asset", label: () => t("Risorsa IT"), icon: ["DataEntry", "", "ITAsset"] },
+  { kind: "rdp", label: () => "RDP", icon: ["RDPConfigured", "", ""] },
+  { kind: "ssh", label: () => "SSH", icon: ["SSHShell", "", ""] },
+  { kind: "web", label: () => t("Sito web"), icon: ["WebBrowser", "", ""] },
+];
+
+function startForm(kind: Exclude<Form["kind"], "pick">) {
+  dv.preview = null;
+  dv.error = "";
+  dv.form = kind === "cred"
+    ? { kind, name: "", user: "", domain: "", password: "", description: "" }
+    : kind === "list"
+      ? { kind, name: t("Lista Password"), recurse: false }
+      : { kind, name: "", f: {}, secret: "", description: "" };
+  draw();
+  State.notify();
+  requestAnimationFrame(() => (dv.ws?.querySelector(".dvc-form input, .dvc-form textarea") as HTMLElement | null)?.focus());
+}
 
 /** How long a password shown with «Mostra» stays visible. */
 const SHOW_MS = 30_000;
@@ -504,18 +536,21 @@ async function toggleTreeFolder(vault: string, path: string) {
 
 async function submit(confirm: boolean) {
   const f = dv.form;
-  if (!f || dv.busy) return;
+  if (!f || f.kind === "pick" || dv.busy) return;
   dv.busy = true;
   dv.error = "";
   draw();
   try {
     const out = f.kind === "cred"
       ? await Bridge.dvcNewCredential({ vault: dv.vault, folder: dv.path, name: f.name, user: f.user, domain: f.domain, password: f.password, description: f.description, confirm })
-      : await Bridge.dvcNewPasswordList({ vault: dv.vault, folder: dv.path, name: f.name, source: dv.path, recurse: f.recurse, confirm });
+      : f.kind === "list"
+        ? await Bridge.dvcNewPasswordList({ vault: dv.vault, folder: dv.path, name: f.name, source: dv.path, recurse: f.recurse, confirm })
+        : await Bridge.dvcNewEntry({ vault: dv.vault, folder: dv.path, kind: f.kind, name: f.name, fields: f.f, secret: f.secret, description: f.description, confirm });
     if (confirm) {
       dv.result = out;
       dv.preview = null;
       if (f.kind === "cred") f.password = "";
+      if ("secret" in f) f.secret = "";
       dv.form = null;
       Sound.play(out.rows.every((r) => r.userOk && r.passwordOk) ? "send" : "error");
       dv.busy = false;
@@ -551,11 +586,105 @@ function field(label: string, value: string, set: (v: string) => void, type = "t
   return h("label", { class: "dvc-field" }, h("span", { text: label }), input);
 }
 
+/** Credentials of the open folder a connection can use instead of its own user and password. */
+function folderCredentials(): DvcItem[] {
+  return (dv.browse?.entries ?? []).filter((e) => e.kind.startsWith("Credential") && !["OTP", "PasswordList", "AccessCode"].includes(e.cred) && e.sub !== "OTP");
+}
+
+/** A multi-line field (a secure note's text): never kept anywhere but the form. */
+function textArea(label: string, value: string, set: (v: string) => void, placeholder = ""): HTMLElement {
+  const area = h("textarea", { class: "nc-input dvc-input dvc-area", placeholder, spellcheck: "false", rows: "5", "data-k": label }) as HTMLTextAreaElement;
+  area.value = value;
+  area.addEventListener("input", () => { set(area.value); if (dv.preview) { dv.preview = null; draw(); area.focus(); } });
+  area.addEventListener("keydown", (e) => e.stopPropagation());
+  area.addEventListener("paste", (e) => e.stopPropagation());
+  return h("label", { class: "dvc-field top" }, h("span", { text: label }), area);
+}
+
+/** The fields of an OTP, a code, a note, an e-mail account, a Wi-Fi, an IT asset, an RDP, SSH or web connection. */
+function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, string> }>) {
+  const k = NEW_KINDS.find((x) => x.kind === f.kind);
+  const opt = t("facoltativo");
+  const v = (key: string) => f.f[key] ?? "";
+  const set = (key: string) => (x: string) => { f.f[key] = x; };
+  box.append(h("b", { text: t("Nuova voce «{type}» in «{p}»", { type: k ? k.label() : "", p: dv.path }) }),
+    field(t("Nome"), f.name, (x) => { f.name = x; }));
+  const secretField = (label: string) => field(label, f.secret, (x) => { f.secret = x; }, "password");
+  const withCredential = () => {
+    const creds = folderCredentials();
+    const linked = v("linked");
+    if (creds.length) {
+      const sel = h("select", { class: "nc-input dvc-input" },
+        h("option", { value: "", text: t("Utente e password propri") }),
+        ...creds.map((c) => h("option", { value: c.id, text: c.user ? `${c.name} — ${c.user}` : c.name }))) as HTMLSelectElement;
+      sel.value = linked;
+      sel.addEventListener("change", () => { f.f.linked = sel.value; if (sel.value) f.secret = ""; dv.preview = null; draw(); });
+      sel.addEventListener("keydown", (e) => e.stopPropagation());
+      box.append(h("label", { class: "dvc-field" }, h("span", { text: t("Credenziali") }), sel));
+    }
+    if (!linked) {
+      box.append(field(t("Utente"), v("user"), set("user"), "text", opt));
+      if (f.kind === "rdp") box.append(field(t("Dominio"), v("domain"), set("domain"), "text", opt));
+      box.append(secretField(t("Password")));
+    }
+  };
+  switch (f.kind) {
+    case "otp":
+      box.append(secretField(t("Chiave segreta")),
+        h("div", { class: "dvc-hint", text: t("La chiave che il sito mostra sotto il codice QR, oppure il collegamento otpauth:// letto dal QR.") }),
+        field(t("Account"), v("account"), set("account"), "text", opt),
+        field(t("Servizio"), v("service"), set("service"), "text", opt));
+      break;
+    case "code":
+      box.append(secretField(t("Codice")));
+      break;
+    case "note":
+      box.append(textArea(t("Testo"), f.secret, (x) => { f.secret = x; }));
+      break;
+    case "email":
+      box.append(field(t("Email"), v("email"), set("email"), "text", "nome@ditta.it"),
+        field(t("Server"), v("server"), set("server"), "text", opt),
+        field(t("Utente"), v("user"), set("user"), "text", opt),
+        secretField(t("Password")));
+      break;
+    case "wifi":
+      box.append(field(t("Rete"), v("network"), set("network")), secretField(t("Password")));
+      break;
+    case "rdp":
+      box.append(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")));
+      withCredential();
+      break;
+    case "ssh":
+      box.append(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")),
+        field(t("Porta"), v("port"), set("port"), "text", "22"));
+      withCredential();
+      break;
+    case "web":
+      box.append(field(t("Indirizzo"), v("host"), set("host"), "text", "https://"));
+      withCredential();
+      break;
+    default:
+      break;
+  }
+  box.append(field(t("Descrizione"), f.description, (x) => { f.description = x; }, "text", t("facoltativa")));
+}
+
 function formPart(): HTMLElement | null {
   const f = dv.form;
   if (!f) return null;
   const box = h("div", { class: "dvc-form" });
-  if (f.kind === "cred") {
+  if (f.kind === "pick") {
+    box.append(h("b", { text: t("Nuova voce in «{p}»: che tipo?", { p: dv.path }) }),
+      h("div", { class: "dvc-kinds" }, ...NEW_KINDS.map((k) => h("button", { class: "dvc-kind", type: "button",
+        onclick: (e: Event) => { e.stopPropagation(); startForm(k.kind); } },
+        rdmToneBox(k.icon[0], k.icon[1], "sm", k.icon[2]), h("span", { text: k.label() })))),
+      h("div", { class: "dvc-actions" }, h("button", { class: "teams-btn plain", text: t("Annulla"),
+        onclick: (e: Event) => { e.stopPropagation(); dv.form = null; draw(); State.notify(); } })));
+    return box;
+  }
+  if (f.kind !== "cred" && f.kind !== "list") {
+    entryFields(box, f);
+  } else if (f.kind === "cred") {
     box.append(h("b", { text: t("Nuova credenziale in «{p}»", { p: dv.path }) }),
       field(t("Nome"), f.name, (v) => { f.name = v; }),
       field(t("Utente"), f.user, (v) => { f.user = v; }),
@@ -591,7 +720,7 @@ function resultPart(): HTMLElement | null {
   const ok = r.rows.every((x) => x.userOk && x.passwordOk);
   return h("div", { class: ok ? "dvc-result ok" : "dvc-result bad" },
     h("b", { text: ok ? t("Creata e verificata ✓") : t("Creata, ma la verifica non torna: controlla in RDM") }),
-    ...r.rows.map((x) => h("div", { text: `${x.userOk && x.passwordOk ? "✓" : "✗"} ${x.row}${x.userOk ? "" : ` · ${t("utente diverso")}`}${x.passwordOk ? "" : ` · ${t("password diversa")}`}` })),
+    ...r.rows.map((x) => h("div", { text: `${x.userOk && x.passwordOk ? "✓" : "✗"} ${x.row}${x.userOk ? "" : ` · ${t("dati diversi")}`}${x.passwordOk ? "" : ` · ${t("segreto diverso o codice OTP non calcolabile")}`}` })),
     btn(t("Chiudi"), () => { dv.result = null; draw(); State.notify(); }));
 }
 
@@ -1159,8 +1288,7 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
       })),
     b.path && !dv.form
       ? h("div", { class: "rdm-zone-acts" },
-        btn(t("+ Credenziale"), () => { dv.form = { kind: "cred", name: "", user: "", domain: "", password: "", description: "" }; dv.result = null; draw(); State.notify(); }),
-        btn(t("+ Lista"), () => { dv.form = { kind: "list", name: t("Lista Password"), recurse: false }; dv.result = null; draw(); State.notify(); }, t("+ Lista password da questa cartella")))
+        btn(t("+ Nuova voce"), () => { dv.form = { kind: "pick" }; dv.result = null; dv.preview = null; dv.error = ""; draw(); State.notify(); }, t("Crea una voce di qualsiasi tipo in questa cartella")))
       : null);
   center.append(headTrail);
 

@@ -1492,6 +1492,17 @@ async fn dvc_new_credential(app: AppHandle, vault: String, folder: String, name:
     Ok(out)
 }
 
+/// Any other type (dvc::KINDS): preview, or written, read back and checked.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn dvc_new_entry(app: AppHandle, vault: String, folder: String, kind: String, name: String, fields: std::collections::HashMap<String, String>, secret: String, description: String, confirm: bool) -> Result<dvc::Outcome, String> {
+    let out = dvc::new_entry(dvc::NewEntry { vault, folder, kind, name, fields, secret, description }, confirm).await?;
+    if confirm {
+        rdm::changed(&app);
+    }
+    Ok(out)
+}
+
 /// A «Lista Password» from a folder's credentials: preview, or written and checked row by row.
 #[tauri::command]
 async fn dvc_new_password_list(app: AppHandle, vault: String, folder: String, name: String, source: String, recurse: bool, confirm: bool) -> Result<dvc::Outcome, String> {
@@ -6737,6 +6748,7 @@ pub fn run() {
             dvc_search,
             dvc_new_credential,
             dvc_new_password_list,
+            dvc_new_entry,
             notion_add_note,
             notion_forget_schemas,
             inbox_drag,

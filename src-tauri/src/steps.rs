@@ -25,6 +25,8 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "dvc_password_list_preview" => t("Prepara una lista password"),
         "dvc_new_password_list" => t("Crea una lista password in Devolutions Cloud"),
         "dvc_new_credential" => t("Crea una credenziale in Devolutions Cloud"),
+        "dvc_entry_preview" => t("Prepara una voce di Devolutions Cloud"),
+        "dvc_new_entry" => t("Crea una voce in Devolutions Cloud"),
         "read_clipboard" => t("Legge gli appunti"),
         "write_clipboard" => t("Copia negli appunti"),
         "show_notice" => t("Mostra un avviso nell'isola"),

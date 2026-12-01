@@ -26,7 +26,7 @@
 | **[Notion](20-notion.md)** | Tasks with views, notes, pages, mini Notion in the island, alerts | An internal integration's token |
 | **[Telegram](22-telegram.md)** | The chat in your bot, tasks, permissions, files | A bot created with @BotFather |
 | **[Remote access](23-remote-support.md)** | Temporary WinRM or SSH connection to a client's PC | Address, user, password (in memory only) |
-| **[Remote Desktop Manager](23-remote-support.md#remote-desktop-manager)** | Finds and opens RDM connections; with Devolutions Cloud the vaults' folders with every type of entry (OTP and secure notes too), “Copy password” to the clipboard, new credentials and password lists, the customer tied to their folder | RDM installed; for the cloud an Application identity |
+| **[Remote Desktop Manager](23-remote-support.md#remote-desktop-manager)** | Finds and opens RDM connections; with Devolutions Cloud the vaults' folders with every type of entry (OTP and secure notes too), “Copy password” to the clipboard, new entries of every type (credentials, lists, OTP, notes, connections…), the customer tied to their folder | RDM installed; for the cloud an Application identity |
 | **Cal.com** | Bookings | API key |
 
 ## Development and services

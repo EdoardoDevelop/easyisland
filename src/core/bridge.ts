@@ -811,6 +811,9 @@ export const Bridge = {
     callOrThrow<DvcOutcome>("dvc_new_credential", a),
   dvcNewPasswordList: (a: { vault: string; folder: string; name: string; source: string; recurse: boolean; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_new_password_list", a),
+  /** OTP, access code, note, e-mail, Wi-Fi, IT asset, RDP, SSH, web (dvc.rs KINDS): preview, or written and checked. */
+  dvcNewEntry: (a: { vault: string; folder: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
+    callOrThrow<DvcOutcome>("dvc_new_entry", a),
   rdmOpen: (entry: RdmEntry) => callOrThrow<void>("rdm_open", { entry }),
   /** An entry used without opening it (a cloud credential copied): first in rdmRecent. */
   rdmRecentAdd: (entry: RdmEntry) => call<void>("rdm_recent_add", { entry }),
