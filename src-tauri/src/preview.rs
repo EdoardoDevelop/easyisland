@@ -63,7 +63,7 @@ const ASKING: &str = "\u{1}asking";
 /// preview_upload: files at most, and how big each.
 const MAX_UPLOADS: usize = 10;
 const MAX_UPLOAD_BYTES: u64 = 200 * 1024 * 1024;
-/// Tabs, at most: the oldest one that is not active goes.
+/// Tabs of one conversation, at most: its oldest one that is not active goes.
 const MAX_TABS: usize = 12;
 /// Console lines kept per tab.
 const MAX_CONSOLE: usize = 300;
@@ -98,6 +98,10 @@ pub struct Tab {
     pub loading: bool,
     /// Console errors since the page loaded.
     pub errors: u32,
+    /// The chat conversation (the island's `sid`) the tab belongs to, as in
+    /// Claude Desktop: the Anteprima shows the tabs of the one on screen.
+    #[serde(skip)]
+    pub owner: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -168,7 +172,12 @@ fn frame(r: Rect, v: &View, scale: f64) -> (f64, f64, f64, f64, f64) {
 #[derive(Default)]
 struct State {
     tabs: Vec<Tab>,
+    /// The active tab of the conversation on screen (`scope`).
     active: u32,
+    /// The conversation on screen (island `sid`; "" before the chat says).
+    scope: String,
+    /// The active tab of each other conversation, for when it comes back.
+    actives: HashMap<String, u32>,
     next: u32,
     rect: Rect,
     /// The page hides the browser while an overlay of its own is open.
@@ -323,6 +332,99 @@ fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+tokio::task_local! {
+    /// The conversation a chat turn works for (lib.rs chat_send, pipe.rs for
+    /// the MCP tools: EASYISLAND_CONV): its tools open and use its own tabs.
+    pub static CONV: String;
+}
+
+/// The conversation a tool works for: the turn's, else the one on screen
+/// (a click of the user, Telegram, the shared opencode server).
+pub fn owner_now() -> String {
+    CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty()).unwrap_or_else(|| state().scope.clone())
+}
+
+/// The turn's conversation for an engine's process, so its MCP tools say it.
+pub fn conv_env(cmd: &mut tokio::process::Command) {
+    if let Ok(c) = CONV.try_with(|c| c.clone()) {
+        if !c.is_empty() {
+            cmd.env("EASYISLAND_CONV", c);
+        }
+    }
+}
+
+fn active_for(s: &State, owner: &str) -> u32 {
+    if owner == s.scope {
+        s.active
+    } else {
+        s.actives.get(owner).copied().unwrap_or(0)
+    }
+}
+
+fn set_active_for(s: &mut State, owner: &str, id: u32) {
+    if owner == s.scope {
+        s.active = id;
+    } else {
+        s.actives.insert(owner.to_string(), id);
+    }
+}
+
+/// The island shows another conversation: the Anteprima shows its tabs.
+pub fn set_scope(app: &AppHandle, sid: &str) {
+    if !switch_scope(&mut state(), sid) {
+        return;
+    }
+    sync(app);
+    emit_tabs(app);
+}
+
+/// `set_scope` on the state: false when it was already that one.
+fn switch_scope(s: &mut State, sid: &str) -> bool {
+    {
+        if s.scope == sid {
+            return false;
+        }
+        // Tabs from before the chat said which conversation (startup): the first one's.
+        if s.scope.is_empty() {
+            for tb in s.tabs.iter_mut().filter(|tb| tb.owner.is_empty()) {
+                tb.owner = sid.to_string();
+            }
+        } else {
+            let (old, id) = (s.scope.clone(), s.active);
+            s.actives.insert(old, id);
+        }
+        s.scope = sid.to_string();
+        let mine = |s: &State, id: u32| s.tabs.iter().any(|tb| tb.id == id && tb.owner == sid);
+        let kept = s.actives.remove(sid).filter(|id| mine(s, *id));
+        s.active = kept.or_else(|| s.tabs.iter().rev().find(|tb| tb.owner == sid).map(|tb| tb.id)).unwrap_or(0);
+    }
+    true
+}
+
+/// A conversation closed in the island: its tabs go.
+pub fn forget_owner(app: &AppHandle, sid: &str) {
+    if sid.is_empty() {
+        return;
+    }
+    let gone: Vec<u32> = {
+        let mut s = state();
+        s.actives.remove(sid);
+        if s.scope == sid {
+            return;
+        }
+        let ids: Vec<u32> = s.tabs.iter().filter(|tb| tb.owner == sid).map(|tb| tb.id).collect();
+        s.tabs.retain(|tb| tb.owner != sid);
+        for id in &ids {
+            s.console.remove(id);
+            s.net.remove(id);
+        }
+        ids
+    };
+    for id in gone {
+        close_web(app, id);
+    }
+}
+
 fn web_label(id: u32) -> String {
     format!("{WEB}{id}")
 }
@@ -344,10 +446,17 @@ pub struct Snapshot {
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
+    let scope = state().scope.clone();
+    snapshot_for(app, &scope)
+}
+
+/// The tabs of one conversation.
+fn snapshot_for(app: &AppHandle, owner: &str) -> Snapshot {
     let docked = docked_now(app);
     let s = state();
     let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
-    Snapshot { tabs: s.tabs.clone(), active: s.active, view: s.view.clone(), docked, asleep }
+    let tabs = s.tabs.iter().filter(|tb| tb.owner == owner).cloned().collect();
+    Snapshot { tabs, active: active_for(&s, owner), view: s.view.clone(), docked, asleep }
 }
 
 /// The page's ✕ (docked: there is no frame), or the other kind chosen.
@@ -469,13 +578,15 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
         let browser = browser_file(&path);
         ("file", path.display().to_string(), file_title(&path), browser)
     };
+    let owner = owner_now();
     let id = {
         let mut s = state();
-        let same = s.tabs.iter().find(|tb| tb.kind == kind && tb.target.eq_ignore_ascii_case(&full)).map(|tb| tb.id);
-        let active_web = s.tabs.iter().find(|tb| tb.id == s.active && tb.kind == "web").map(|tb| tb.id);
+        let current = active_for(&s, &owner);
+        let same = s.tabs.iter().find(|tb| tb.owner == owner && tb.kind == kind && tb.target.eq_ignore_ascii_case(&full)).map(|tb| tb.id);
+        let active_web = s.tabs.iter().find(|tb| tb.id == current && tb.kind == "web").map(|tb| tb.id);
         match (place, same, active_web) {
             (Place::Reuse, Some(id), _) => {
-                s.active = id;
+                set_active_for(&mut s, &owner, id);
                 id
             }
             (Place::Active, _, Some(id)) if kind == "web" => {
@@ -484,7 +595,7 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
                     tb.title = title.clone();
                     tb.loading = true;
                 }
-                s.active = id;
+                set_active_for(&mut s, &owner, id);
                 drop(s);
                 navigate_web(app, id, &full);
                 id
@@ -492,11 +603,11 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             _ => {
                 let id = s.next;
                 s.next += 1;
-                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0 });
-                s.active = id;
-                // Too many: the oldest that is not this one goes.
-                if s.tabs.len() > MAX_TABS {
-                    if let Some(pos) = s.tabs.iter().position(|tb| tb.id != id) {
+                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0, owner: owner.clone() });
+                set_active_for(&mut s, &owner, id);
+                // Too many in this conversation: its oldest that is not this one goes.
+                if s.tabs.iter().filter(|tb| tb.owner == owner).count() > MAX_TABS {
+                    if let Some(pos) = s.tabs.iter().position(|tb| tb.id != id && tb.owner == owner) {
                         let gone = s.tabs.remove(pos);
                         s.console.remove(&gone.id);
                         s.net.remove(&gone.id);
@@ -507,9 +618,12 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             }
         }
     };
-    if reveal || is_open(app) {
+    // Another conversation's tab (its turn goes on while the user looks at
+    // this one): it loads out of sight, the Anteprima stays as it is.
+    let on_screen = owner == state().scope;
+    if on_screen && (reveal || is_open(app)) {
         show(app, focus)?;
-    } else {
+    } else if !is_open(app) {
         bg_window(app)?;
     }
     sync(app);
@@ -719,8 +833,8 @@ pub fn pane(app: &AppHandle, x: f64, y: f64, w: f64, h: f64) {
 pub fn select(app: &AppHandle, id: u32) {
     {
         let mut s = state();
-        if s.tabs.iter().any(|tb| tb.id == id) {
-            s.active = id;
+        if let Some(owner) = s.tabs.iter().find(|tb| tb.id == id).map(|tb| tb.owner.clone()) {
+            set_active_for(&mut s, &owner, id);
         }
     }
     sync(app);
@@ -731,11 +845,14 @@ pub fn close_tab(app: &AppHandle, id: u32) {
     {
         let mut s = state();
         let Some(pos) = s.tabs.iter().position(|tb| tb.id == id) else { return };
-        s.tabs.remove(pos);
+        let gone = s.tabs.remove(pos);
         s.console.remove(&id);
         s.net.remove(&id);
-        if s.active == id {
-            s.active = s.tabs.get(pos.min(s.tabs.len().saturating_sub(1))).map(|tb| tb.id).unwrap_or(0);
+        if active_for(&s, &gone.owner) == id {
+            // The next of the same conversation, else the one before.
+            let same: Vec<(usize, u32)> = s.tabs.iter().enumerate().filter(|(_, tb)| tb.owner == gone.owner).map(|(i, tb)| (i, tb.id)).collect();
+            let next = same.iter().find(|(i, _)| *i >= pos).or(same.last()).map(|(_, id)| *id).unwrap_or(0);
+            set_active_for(&mut s, &gone.owner, next);
         }
     }
     close_web(app, id);
@@ -1357,19 +1474,22 @@ fn net_event(id: u32, event: &str, json: &str) {
 /// What the chat is told about the preview in front of a message, when it
 /// changed since the last time: the open tabs, the active one, errors.
 pub fn hint() -> Option<String> {
-    static LAST: Mutex<String> = Mutex::new(String::new());
+    static LAST: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+    let owner = owner_now();
     let app = APP.get()?;
     let open = match app.get_window(LABEL) {
         Some(w) => w.is_visible().unwrap_or(false),
         None => is_open(app) && state().shown,
     };
-    let text = if open {
+    let on_screen = owner == state().scope;
+    let mine = state().tabs.iter().filter(|tb| tb.owner == owner).count();
+    let text = if open && on_screen {
         let s = state();
         match s.tabs.iter().find(|tb| tb.id == s.active) {
             Some(active) => {
                 let failed = s.net.get(&active.id).map(|l| l.iter().filter(|r| r.bad()).count()).unwrap_or(0);
                 tf("[Anteprima aperta accanto alla chat: {n} schede; attiva la {id} ({kind}) «{title}» — {target}; {e} errori in console, {f} richieste fallite. La puoi usare con gli strumenti preview_* (preview_snapshot per vedere la pagina).]\n\n", &[
-                    ("n", &s.tabs.len().to_string()),
+                    ("n", &mine.to_string()),
                     ("id", &active.id.to_string()),
                     ("kind", &active.kind),
                     ("title", &active.title),
@@ -1380,17 +1500,21 @@ pub fn hint() -> Option<String> {
             }
             None => String::new(),
         }
-    } else if app.get_window(BG).is_some() && !state().tabs.is_empty() {
-        let n = state().tabs.len().to_string();
+    } else if mine > 0 {
+        let n = mine.to_string();
         tf("[Anteprima chiusa: {n} schede aperte dietro, senza finestra; gli strumenti preview_* ci lavorano lo stesso. Non chiedere di aprirla: la apre l'utente se vuole vedere.]\n\n", &[("n", &n)])
     } else {
         String::new()
     };
-    let mut last = LAST.lock().unwrap();
-    if *last == text {
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.iter().any(|(o, t)| *o == owner && *t == text) {
         return None;
     }
-    *last = text.clone();
+    last.retain(|(o, _)| *o != owner);
+    last.push((owner, text.clone()));
+    if last.len() > 40 {
+        last.remove(0);
+    }
     (!text.is_empty()).then_some(text)
 }
 
@@ -1991,8 +2115,9 @@ pub fn servers() -> Vec<Server> {
 // ── The chat's tools ─────────────────────────────────────────────────────────
 
 fn tab_for(arg: &str) -> Result<Tab, String> {
+    let owner = owner_now();
     let s = state();
-    let id: u32 = arg.trim().parse().unwrap_or(s.active);
+    let id: u32 = arg.trim().parse().unwrap_or_else(|_| active_for(&s, &owner));
     s.tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Nessuna scheda aperta nell'anteprima: aprine una con preview_open.").to_string())
 }
 
@@ -2067,7 +2192,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                     return Ok(t("Fatto.").into());
                 }
                 "" => {
-                    let snap = snapshot(app);
+                    let snap = snapshot_for(app, &owner_now());
                     if snap.tabs.is_empty() {
                         return Ok(t("L'anteprima non ha schede aperte.").into());
                     }
@@ -2077,7 +2202,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             }
             let background = args.get("background").and_then(Value::as_bool).unwrap_or(false);
             let place = if background || args.get("new_tab").and_then(Value::as_bool).unwrap_or(false) { Place::NewTab } else { Place::Active };
-            let before = state().active;
+            let before = { let o = owner_now(); active_for(&state(), &o) };
             let id = open(app, &target, place, false, false)?;
             // Behind the tab the user is looking at: it loads, the chat reads it.
             if background && before != 0 && before != id {
@@ -2693,7 +2818,7 @@ pub(crate) async fn load_behind(app: &AppHandle, key: &str, url: &str, secs: u64
             id
         }
         None => {
-            let before = state().active;
+            let before = { let o = owner_now(); active_for(&state(), &o) };
             let id = open(app, url, Place::NewTab, false, false)?;
             if before != 0 && before != id {
                 select(app, before);
@@ -3771,5 +3896,30 @@ mod tests {
         let l = console_line("Log.entryAdded", r#"{"entry":{"level":"error","text":"Failed to load resource","url":"http://localhost/x.js"}}"#).unwrap();
         assert_eq!(l.text, "Failed to load resource (http://localhost/x.js)");
         assert!(console_line("Runtime.consoleAPICalled", "not json").is_none());
+    }
+
+    #[test]
+    fn tabs_follow_the_conversation_on_screen() {
+        let tab = |id: u32, owner: &str| Tab { id, kind: "web", target: format!("https://x/{id}"), title: String::new(), browser: true, loading: false, errors: 0, owner: owner.into() };
+        let mut s = State { next: 1, ..Default::default() };
+        // Before the chat says: the tabs become the first conversation's.
+        s.tabs = vec![Tab { owner: String::new(), ..tab(1, "") }];
+        s.active = 1;
+        assert!(switch_scope(&mut s, "a"));
+        assert_eq!((s.tabs[0].owner.as_str(), s.active), ("a", 1));
+        assert!(!switch_scope(&mut s, "a"));
+        // Another conversation's tab, opened by its turn: "a" keeps its own.
+        s.tabs.push(tab(2, "b"));
+        s.tabs.push(tab(3, "b"));
+        set_active_for(&mut s, "b", 2);
+        assert_eq!((s.active, active_for(&s, "b")), (1, 2));
+        // On screen: "b" with its active tab; back to "a" with its own.
+        assert!(switch_scope(&mut s, "b"));
+        assert_eq!((s.active, active_for(&s, "a")), (2, 1));
+        assert!(switch_scope(&mut s, "a"));
+        assert_eq!(s.active, 1);
+        // A conversation without tabs: none active.
+        assert!(switch_scope(&mut s, "c"));
+        assert_eq!(s.active, 0);
     }
 }

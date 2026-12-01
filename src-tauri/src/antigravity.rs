@@ -308,6 +308,7 @@ async fn run(
     auto: bool,
 ) -> Result<ChatReply, Failed> {
     let mut cmd = command(exe);
+    crate::preview::conv_env(&mut cmd);
     cmd.current_dir(dir).arg("--output-format").arg("stream-json");
     if !model.trim().is_empty() {
         cmd.arg("--model").arg(model.trim());

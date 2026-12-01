@@ -2179,6 +2179,7 @@ async fn send_mode(
     let locked = chat.read_only();
     let make = |resume: Option<&str>| {
         let mut cmd = command(&exe);
+        crate::preview::conv_env(&mut cmd);
         let mut a = match terminal {
             Some(_) => terminal_args(&dir, model, resume, extra_dir.as_deref(), &connectors, auto),
             None => args(&dir, model, resume, extra_dir.as_deref(), &connectors),

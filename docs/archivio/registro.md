@@ -2,6 +2,10 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 29/11 — File ai collaboratori tramite easymemory
+- Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.
+- Pubblicato sulla VPS e provato tra i due PC (file piccolo ok, anche dopo il riavvio). Poi: riquadro di invio a tutta larghezza, «Invia…» nella card del rilascio, «Da scaricare» in «File e schermo»; nel Launcher il rilascio usa le viste normali (`uploadActive` falso), perché la card disegnata 640×176 non prendeva i clic.
+
 ### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
 - Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
 - Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).

@@ -79,6 +79,9 @@ Product photos go to the **Tray** and the quote is made from your Word template:
 
 The shortcuts work with the cursor inside the page too.
 
+## Tabs of each conversation
+Each chat conversation has its own tabs, like a Claude Desktop session: switching to another conversation, the Preview shows that one's tabs, and coming back you find yours as they were. If the chat works in a conversation you are not looking at, the pages it opens stay there and do not change the one in front of you. Closing a conversation closes its tabs too.
+
 ## Paused tabs
 A tab you have not looked at for 5 minutes is **paused**: the page stays as it was, but uses no processor and frees memory. Its name looks lighter. When you open it, it carries on where it was; if the chat uses it, it wakes it up by itself. A page playing sound is never paused.
 

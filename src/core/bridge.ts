@@ -982,6 +982,8 @@ export const Bridge = {
   /** What the Anteprima's active tab shows, for the chat's tips (preview.rs page_kind). */
   previewPageKind: () => call<import("../views/chat-tips").PageKind>("preview_page_kind"),
   previewSelect: (id: number) => call<void>("preview_select", { id }),
+  /** The conversation on screen: the Anteprima shows its tabs (as Claude Desktop). */
+  previewScope: (sid: string) => call<void>("preview_scope", { sid }),
   previewClose: (id: number) => call<void>("preview_close", { id }),
   previewLayout: (x: number, y: number, w: number, h: number, covered: boolean) => call<void>("preview_layout", { x, y, w, h, covered }),
   previewNav: (id: number, action: string) => callOrThrow<void>("preview_nav", { id, action }),

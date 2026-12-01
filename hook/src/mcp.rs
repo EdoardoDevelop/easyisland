@@ -78,7 +78,9 @@ fn content(text: String, image: Option<(String, String)>) -> Value {
 fn call_app(tool: &str, arguments: &Value) -> Result<(String, Option<(String, String)>), String> {
     let line = format!(
         "{}\n",
-        json!({ "hook_event_name": "EasyIslandTool", "tool": tool, "arguments": arguments })
+        json!({ "hook_event_name": "EasyIslandTool", "tool": tool, "arguments": arguments,
+            // The chat conversation that started this engine: its Anteprima tabs (preview.rs CONV).
+            "conv": std::env::var("EASYISLAND_CONV").unwrap_or_default() })
     );
     let (tx, rx) = mpsc::channel::<Option<String>>();
     std::thread::spawn(move || {

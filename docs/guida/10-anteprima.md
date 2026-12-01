@@ -79,6 +79,9 @@ Le foto dei prodotti finiscono nel **Vassoio** e il preventivo si fa dal tuo mod
 
 Le scorciatoie valgono anche con il cursore dentro la pagina.
 
+## Schede di ogni conversazione
+Ogni conversazione della chat ha le sue schede, come una sessione di Claude Desktop: passando a un'altra conversazione l'Anteprima mostra le schede di quella, e tornando ritrovi le tue com'erano. Se la chat lavora in una conversazione che non stai guardando, le pagine che apre restano lì e non cambiano quella che hai davanti. Chiudendo una conversazione si chiudono anche le sue schede.
+
 ## Schede in pausa
 Una scheda che non guardi da 5 minuti va **in pausa**: la pagina resta com'era, ma non usa più processore e libera memoria. Il suo nome si vede più chiaro. Quando la apri riparte da dove era; se la chat la usa, la risveglia da sola. Una pagina che sta suonando non va in pausa.
 

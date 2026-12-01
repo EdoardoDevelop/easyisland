@@ -176,7 +176,9 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
     if event == "EasyIslandTool" {
         let tool = payload.get("tool").and_then(Value::as_str).unwrap_or_default().to_string();
         let args = payload.get("arguments").cloned().unwrap_or_else(|| json!({}));
-        let reply = crate::agent::call(&app, &tool, &args).await;
+        // The conversation of the engine that asked (EASYISLAND_CONV): its own Anteprima tabs.
+        let conv = payload.get("conv").and_then(Value::as_str).unwrap_or_default().to_string();
+        let reply = crate::preview::CONV.scope(conv, crate::agent::call(&app, &tool, &args)).await;
         let _ = pipe.write_all(format!("{reply}\n").as_bytes()).await;
         let _ = pipe.flush().await;
         // Disconnecting throws away what the relay has not read yet: a long

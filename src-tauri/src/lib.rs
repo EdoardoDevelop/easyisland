@@ -1763,12 +1763,17 @@ async fn chat_send(
     let auto = auto.unwrap_or(false);
     // What the meaning finds in this turn, for the mark under the answer.
     memory_meaning::turn_start();
-    let reply = if team == Some(true) {
-        team::run(&app, chat.clone(), &sid, query, context, engine, auto, &on_text).await?
-    } else {
-        // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
-        chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await?
-    };
+    // The Anteprima's tabs this turn opens and uses are this conversation's (preview::CONV).
+    let reply = preview::CONV
+        .scope(sid.clone(), async {
+            if team == Some(true) {
+                team::run(&app, chat.clone(), &sid, query, context, engine, auto, &on_text).await
+            } else {
+                // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
+                chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await
+            }
+        })
+        .await?;
     // The plan approved on its card: Claude Code works now, as in Claude Desktop the mode leaves «Piano».
     if chat.mode().as_deref() == Some("plan") && chat.cli_session().is_some_and(|s| permits::plan_approved(&s)) {
         chat.set_mode(None);
@@ -2002,7 +2007,9 @@ fn chat_stop(chats: State<'_, Chats>, sid: String) {
 
 /// A conversation closed in the sidebar: its engine's process ends, the history keeps it.
 #[tauri::command]
-fn chat_close(chats: State<'_, Chats>, sid: String) {
+fn chat_close(app: AppHandle, chats: State<'_, Chats>, sid: String) {
+    // Its Anteprima tabs go with it, as in Claude Desktop.
+    preview::forget_owner(&app, &sid);
     let Some(chat) = chats.0.lock().unwrap().remove(&sid) else { return };
     chat.stop.notify_waiters();
     checkpoints::forget(std::sync::Arc::as_ptr(&chat) as usize);
@@ -5062,6 +5069,12 @@ async fn preview_dock(app: AppHandle, docked: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// The island shows this conversation: the Anteprima shows its tabs.
+#[tauri::command]
+async fn preview_scope(app: AppHandle, sid: String) {
+    preview::set_scope(&app, &sid);
+}
+
 #[tauri::command]
 async fn preview_select(app: AppHandle, id: u32) {
     preview::select(&app, id);
@@ -6572,6 +6585,7 @@ pub fn run() {
             preview_state,
             preview_page_kind,
             preview_select,
+            preview_scope,
             preview_close,
             preview_layout,
             preview_nav,

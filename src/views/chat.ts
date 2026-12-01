@@ -620,6 +620,8 @@ export function buildPrompt(
   // Out of the view (in the Anteprima's panel): taken home before its window goes (popout.ts rescue).
   termRow.dataset.followsView = "";
   /** The terminals of each conversation (chat-terminal.ts), with what they printed, and the one in front. */
+  // The Anteprima shows the tabs of the conversation on screen (preview.rs set_scope).
+  void Bridge.previewScope(State.chatSid);
   const terms = new Map<string, { list: ChatTerm[]; on: number }>();
   /** The terminal in front in the conversation `sid`. */
   const activeTerm = (sid = State.chat.sid): ChatTerm | undefined => {
@@ -2229,6 +2231,7 @@ export function buildPrompt(
   /** The conversation `c` on screen: its messages, its field, its buttons. */
   function show(c: ChatSessionState) {
     State.chatSid = c.sid;
+    void Bridge.previewScope(c.sid);
     c.unread = false;
     c.at = Date.now();
     editing = null;
