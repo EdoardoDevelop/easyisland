@@ -449,13 +449,13 @@ function typeChips(entries: DvcItem[]): HTMLElement | null {
   for (const e of entries) counts.set(typeOf(e), (counts.get(typeOf(e)) ?? 0) + 1);
   if (counts.size < 2 && !dv.typeFilter) return null;
   const order: TypeCat[] = ["conn", "cred", "otp", "list", "info"];
-  const chip = (c: TypeCat | "", text: string) => h("button", {
+  const chip = (c: TypeCat | "", text: string, n: number) => h("button", {
     class: dv.typeFilter === c ? "rdm-pill on" : "rdm-pill",
     onclick: (ev: Event) => { ev.stopPropagation(); dv.typeFilter = c; draw(); },
-  }, h("span", { text }));
+  }, h("span", { text }), h("b", { text: String(n) }));
   return h("div", { class: "dvc-type-chips" },
-    chip("", t("Tutte · {n}", { n: entries.length })),
-    ...order.filter((c) => counts.has(c) || dv.typeFilter === c).map((c) => chip(c, `${typeLabel(c)} · ${counts.get(c) ?? 0}`)));
+    chip("", t("Tutte"), entries.length),
+    ...order.filter((c) => counts.has(c) || dv.typeFilter === c).map((c) => chip(c, typeLabel(c), counts.get(c) ?? 0)));
 }
 
 /** A field's name for people (RDM's own name when unknown). */
