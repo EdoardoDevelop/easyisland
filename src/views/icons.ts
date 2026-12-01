@@ -132,6 +132,8 @@ export const ICONS = {
   mail: "M3.5 6.5A1.5 1.5 0 0 1 5 5h14a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-11zM4.5 7l7.5 5.5L19.5 7",
   download: "M12 4.5v10M7.5 10.5 12 15l4.5-4.5M4.5 19h15",
   tag: "M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7a2 2 0 0 1 1.4.6l6.8 6.8a2 2 0 0 1 0 2.8l-6.3 6.3a2 2 0 0 1-2.8 0L4.1 13.6a2 2 0 0 1-.6-1.4zM8 8.2h.01",
+  // A QR code: three finder squares and a few modules (OTP from the screen, dvc.ts).
+  qr: "M3 3h8v8H3zm2 2v4h4V5zM6 6h2v2H6zM13 3h8v8h-8zm2 2v4h4V5zM16 6h2v2h-2zM3 13h8v8H3zm2 2v4h4v-4zM6 16h2v2H6zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z",
   shield: "M12 3.2 19 6v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6l7-2.8z",
   keyboard: "M3.5 6.5h17A1.5 1.5 0 0 1 22 8v8a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 16V8a1.5 1.5 0 0 1 1.5-1.5zM6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 13.5h10",
   help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.4 9.2a2.6 2.6 0 1 1 4.2 2c-.9.6-1.6 1.1-1.6 2.3M12 16.8h.01",

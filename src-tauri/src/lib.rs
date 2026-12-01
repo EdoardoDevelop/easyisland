@@ -173,6 +173,7 @@ mod redact;
 mod checkpoints;
 mod terminal;
 mod pdftext;
+mod qr;
 mod win_user;
 mod window_drop;
 mod wss;
@@ -1501,6 +1502,51 @@ async fn dvc_new_entry(app: AppHandle, vault: String, folder: String, kind: Stri
         rdm::changed(&app);
     }
     Ok(out)
+}
+
+/// «Leggi il QR» of a new OTP: the QR codes on every screen, EasyIsland's own windows
+/// left out of the picture (so a code behind the island is read too), else the
+/// picture on the clipboard (Win+Maiusc+S). Pictures stay in memory only.
+#[tauri::command]
+async fn dvc_scan_qr(app: AppHandle) -> Result<dvc::QrScan, String> {
+    let hwnds: Vec<isize> = app.webview_windows().values().filter_map(|w| w.hwnd().ok()).map(|h| h.0 as isize).collect();
+    let hide = |exclude: bool| {
+        let list = hwnds.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sent = app.run_on_main_thread(move || {
+            use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+            for h in list {
+                let hwnd = windows::Win32::Foundation::HWND(h as *mut _);
+                let _ = unsafe { SetWindowDisplayAffinity(hwnd, if exclude { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) };
+            }
+            let _ = tx.send(());
+        });
+        if sent.is_ok() {
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
+        }
+    };
+    hide(true);
+    let screens = tauri::async_runtime::spawn_blocking(|| {
+        // The compositor needs a frame to take the windows out.
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        screenshot::all_screens()
+    })
+    .await;
+    hide(false);
+    let screens = screens.map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let on_screen: Vec<String> = screens.iter().flat_map(|s| qr::decode_rgba(s.width, s.height, &s.pixels)).collect();
+        drop(screens);
+        if let Some(found) = dvc::otp_from_qr(&on_screen, "screen") {
+            return found;
+        }
+        let copied = clipimage::read().map(|img| qr::decode_rgba(img.width, img.height, &img.pixels)).unwrap_or_default();
+        dvc::otp_from_qr(&copied, "clipboard").unwrap_or_else(|| {
+            Err(t("Nessun codice QR trovato. Tieni il QR visibile sullo schermo (anche dietro EasyIsland) o copialo con Win+Maiusc+S, poi premi di nuovo.").into())
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// A «Lista Password» from a folder's credentials: preview, or written and checked row by row.
@@ -6749,6 +6795,7 @@ pub fn run() {
             dvc_new_credential,
             dvc_new_password_list,
             dvc_new_entry,
+            dvc_scan_qr,
             notion_add_note,
             notion_forget_schemas,
             inbox_drag,

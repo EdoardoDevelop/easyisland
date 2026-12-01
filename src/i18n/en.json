@@ -7285,7 +7285,6 @@
   "Creare una voce in Devolutions Cloud": "Create an entry in Devolutions Cloud",
   "Nuova voce «{type}» in «{p}»": "New «{type}» entry in «{p}»",
   "Utente e password propri": "Own user and password",
-  "La chiave che il sito mostra sotto il codice QR, oppure il collegamento otpauth:// letto dal QR.": "The key the site shows under the QR code, or the otpauth:// link read from the QR.",
   "nome o IP": "name or IP",
   "Nuova voce in «{p}»: che tipo?": "New entry in «{p}»: which type?",
   "dati diversi": "different data",
@@ -7342,5 +7341,19 @@
   "‹ Altro tipo": "‹ Other type",
   "Unisce in una voce le credenziali di «{p}»; quelle di partenza restano dove sono.": "Joins the credentials of «{p}» into one entry; the original ones stay where they are.",
   "Vault": "Vault",
-  "Nuova voce": "New entry"
+  "Nuova voce": "New entry",
+  "Cerco il QR sugli schermi…": "Looking for the QR code on your screens…",
+  "QR letto": "QR code read",
+  "codice OTP": "OTP code",
+  "dallo schermo": "from the screen",
+  "dall'immagine copiata": "from the copied picture",
+  "Hai il QR del sito sullo schermo?": "Is the site's QR code on your screen?",
+  "Premi e lo trovo da solo, anche dietro EasyIsland. Oppure copialo con Win+Maiusc+S.": "Press and I'll find it, even behind EasyIsland. Or copy it with Win+Shift+S.",
+  "Rileggi": "Read again",
+  "Leggi il QR": "Read QR code",
+  "Presa dal QR. Puoi anche incollare la chiave che il sito mostra sotto il codice.": "Taken from the QR code. You can also paste the key the site shows under the code.",
+  "Oppure la chiave che il sito mostra sotto il codice QR, o il collegamento otpauth://.": "Or the key the site shows under the QR code, or the otpauth:// link.",
+  "Questo QR esporta più account insieme e non si può importare: sul sito scegli di configurare un nuovo dispositivo e leggi quel QR.": "This QR code exports several accounts at once and can't be imported: on the site, choose to set up a new device and read that QR code.",
+  "Il codice QR trovato non è di un codice OTP.": "The QR code found is not for an OTP code.",
+  "Nessun codice QR trovato. Tieni il QR visibile sullo schermo (anche dietro EasyIsland) o copialo con Win+Maiusc+S, poi premi di nuovo.": "No QR code found. Keep the QR code visible on screen (behind EasyIsland is fine) or copy it with Win+Shift+S, then press again."
 }

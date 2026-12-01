@@ -220,6 +220,29 @@ fn monitor_under_cursor() -> Option<(i32, i32, u32, u32)> {
     }
 }
 
+/// Every screen as it looks now, one picture each (the QR reader, qr.rs). Nothing is kept.
+pub fn all_screens() -> Vec<Rgba> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
+    unsafe extern "system" fn each(_: HMONITOR, _: HDC, r: *mut RECT, data: LPARAM) -> BOOL {
+        let out = &mut *(data.0 as *mut Vec<RECT>);
+        if let Some(r) = r.as_ref() {
+            out.push(*r);
+        }
+        true.into()
+    }
+    let mut rects: Vec<RECT> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut rects as *mut _ as isize));
+    }
+    rects
+        .into_iter()
+        .filter(|r| r.right > r.left && r.bottom > r.top)
+        .filter_map(|r| grab(r.left, r.top, (r.right - r.left) as u32, (r.bottom - r.top) as u32))
+        .collect()
+}
+
 /// What is on screen in that rectangle, layered windows included (CAPTUREBLT).
 fn grab(x: i32, y: i32, w: u32, h: u32) -> Option<Rgba> {
     unsafe {

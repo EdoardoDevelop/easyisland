@@ -1265,6 +1265,35 @@ pub(crate) fn otp_seed(text: &str) -> Result<OtpSeed, String> {
     Ok(seed)
 }
 
+/// What «Leggi il QR» found: the otpauth:// link (it holds the secret: only into the
+/// form's hidden field, never in the log) and what it says in clear.
+#[derive(Serialize, Debug)]
+pub struct QrScan {
+    pub link: String,
+    pub account: String,
+    pub service: String,
+    /// "screen" or "clipboard"
+    pub from: &'static str,
+}
+
+/// The OTP link among the texts of the QR codes read from `from`; None when there were none.
+pub(crate) fn otp_from_qr(texts: &[String], from: &'static str) -> Option<Result<QrScan, String>> {
+    if texts.is_empty() {
+        return None;
+    }
+    let starts = |p: &str| texts.iter().find(|x| x.trim().to_ascii_lowercase().starts_with(p));
+    if let Some(link) = starts("otpauth://totp/") {
+        return Some(otp_seed(link).map(|seed| QrScan { link: link.trim().to_string(), account: seed.account, service: seed.service, from }));
+    }
+    Some(Err(if starts("otpauth-migration://").is_some() {
+        t("Questo QR esporta più account insieme e non si può importare: sul sito scegli di configurare un nuovo dispositivo e leggi quel QR.").to_string()
+    } else if starts("otpauth://").is_some() {
+        t("Solo i codici a tempo (TOTP): questo collegamento è di un altro tipo.").to_string()
+    } else {
+        t("Il codice QR trovato non è di un codice OTP.").to_string()
+    }))
+}
+
 /// The type in words, for the preview and the log.
 fn kind_words(kind: &str) -> String {
     match kind {
@@ -1920,6 +1949,17 @@ foreach ($k in ($pick.Keys | Sort-Object)) {
             Ok(out) => println!("{out}"),
             Err(e) => println!("errore: {e}"),
         }
+    }
+
+    #[test]
+    fn otp_links_from_qr_codes() {
+        let link = "otpauth://totp/Ditta:mario%40ditta.it?secret=JBSWY3DPEHPK3PXP&issuer=Ditta".to_string();
+        let found = otp_from_qr(&["https://altro.it".into(), link.clone()], "screen").unwrap().unwrap();
+        assert_eq!((found.link.as_str(), found.account.as_str(), found.service.as_str()), (link.as_str(), "mario@ditta.it", "Ditta"));
+        assert!(otp_from_qr(&[], "screen").is_none());
+        assert!(otp_from_qr(&["otpauth-migration://offline?data=abc".into()], "clipboard").unwrap().is_err());
+        assert!(otp_from_qr(&["otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP".into()], "screen").unwrap().is_err());
+        assert!(otp_from_qr(&["https://altro.it".into()], "screen").unwrap().is_err());
     }
 
     #[test]

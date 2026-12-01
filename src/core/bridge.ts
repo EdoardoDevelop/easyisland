@@ -814,6 +814,8 @@ export const Bridge = {
   /** OTP, access code, note, e-mail, Wi-Fi, IT asset, RDP, SSH, web (dvc.rs KINDS): preview, or written and checked. */
   dvcNewEntry: (a: { vault: string; folder: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_new_entry", a),
+  /** The OTP QR code on the screens (EasyIsland left out) or in the copied picture. */
+  dvcScanQr: () => callOrThrow<DvcQrScan>("dvc_scan_qr"),
   rdmOpen: (entry: RdmEntry) => callOrThrow<void>("rdm_open", { entry }),
   /** An entry used without opening it (a cloud credential copied): first in rdmRecent. */
   rdmRecentAdd: (entry: RdmEntry) => call<void>("rdm_recent_add", { entry }),
@@ -1443,6 +1445,8 @@ export interface DvcDetails {
   /** What an information entry, an OTP or a document keeps; a secret one only as its length. */
   fields?: { key: string; value: string; secret: boolean; length: number }[];
 }
+/** «Leggi il QR»: the otpauth:// link (holds the secret) and what it says in clear. */
+export interface DvcQrScan { link: string; account: string; service: string; from: "screen" | "clipboard" }
 export interface DvcOutcome { preview: string[]; id: string; rows: { row: string; userOk: boolean; passwordOk: boolean }[] }
 
 /** A Zammad ticket found from the field at the top (zammad.rs TicketHit). */

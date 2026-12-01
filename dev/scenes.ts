@@ -1323,6 +1323,10 @@ export async function runScene(island: Island, scene: string) {
             items.push(item(items.length + 1, a.name, "Credential", a.folder, { user: a.user, cred: "Default" }));
             return { preview: [], id: id(999), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
           },
+          dvcScanQr: async () => {
+            await wait(500);
+            return { link: "otpauth://totp/Portale%20Fornitori:assistenza%40esempio.it?secret=JBSWY3DPEHPK3PXP&issuer=Portale%20Fornitori", account: "assistenza@esempio.it", service: "Portale Fornitori", from: "screen" };
+          },
           dvcNewEntry: async (a: { kind: string; name: string; folder: string; fields: Record<string, string>; secret: string; confirm: boolean }) => {
             await wait(300);
             if (!a.name.trim()) throw new Error("Scrivi un nome per la voce (al massimo 120 caratteri).");

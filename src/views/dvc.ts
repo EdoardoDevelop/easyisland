@@ -9,7 +9,7 @@
 import { h, clear, svg, drainBar } from "./dom";
 import { ICONS } from "./icons";
 import { State } from "../core/state";
-import { Bridge, type DvcBrowse, type DvcDetails, type DvcItem, type DvcOutcome } from "../core/bridge";
+import { Bridge, type DvcBrowse, type DvcDetails, type DvcItem, type DvcOutcome, type DvcQrScan } from "../core/bridge";
 import { t } from "../core/i18n";
 import { frameFor } from "../core/motion";
 import { Sound } from "../core/sound";
@@ -57,6 +57,7 @@ const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; group: "cred" | "info" |
 function startForm(kind: Exclude<Form["kind"], "pick">) {
   dv.preview = null;
   dv.error = "";
+  dv.qr = { busy: false, found: null, error: "" };
   dv.form = kind === "cred"
     ? { kind, name: "", user: "", domain: "", password: "", description: "" }
     : kind === "list"
@@ -114,6 +115,8 @@ const dv = {
   result: null as DvcOutcome | null,
   busy: false,
   error: "",
+  /** «Leggi il QR» of the OTP form: reading, what it found, or why not. */
+  qr: { busy: false, found: null as DvcQrScan | null, error: "" },
   note: "",
   noteTimer: 0,
   tieOpen: false,
@@ -625,6 +628,49 @@ function fieldRow(...cells: HTMLElement[]): HTMLElement {
   return h("div", { class: "dvc-row2" }, ...cells);
 }
 
+/** «Leggi il QR»: the site's QR on any screen (even behind EasyIsland) or a copied picture
+ *  fills the key, the account and the service. The link stays in the hidden field. */
+function qrReader(f: Extract<Form, { f: Record<string, string> }>): HTMLElement {
+  const q = dv.qr;
+  const read = async () => {
+    if (q.busy) return;
+    q.busy = true;
+    q.error = "";
+    draw();
+    try {
+      const got = await Bridge.dvcScanQr();
+      q.found = got;
+      f.secret = got.link;
+      if (!f.f.account?.trim()) f.f.account = got.account;
+      if (!f.f.service?.trim()) f.f.service = got.service;
+      dv.preview = null;
+      Sound.play("blip");
+    } catch (e) {
+      q.found = null;
+      q.error = String(e);
+      Sound.play("error");
+    }
+    q.busy = false;
+    draw();
+  };
+  const what = q.found ? [q.found.service, q.found.account].filter(Boolean).join(" · ") : "";
+  const status = q.busy
+    ? h("span", { class: "dvc-qr-txt", text: t("Cerco il QR sugli schermi…") })
+    : q.found
+      ? h("span", { class: "dvc-qr-txt ok" }, h("b", { text: t("QR letto") }),
+        h("small", { text: (what || t("codice OTP")) + " · " + (q.found.from === "screen" ? t("dallo schermo") : t("dall'immagine copiata")) }))
+      : q.error
+        ? h("span", { class: "dvc-qr-txt err", text: q.error })
+        : h("span", { class: "dvc-qr-txt" }, h("b", { text: t("Hai il QR del sito sullo schermo?") }),
+          h("small", { text: t("Premi e lo trovo da solo, anche dietro EasyIsland. Oppure copialo con Win+Maiusc+S.") }));
+  return h("div", { class: q.found ? "dvc-qr ok" : q.error ? "dvc-qr err" : "dvc-qr" },
+    h("span", { class: "dvc-qr-icon" }, svg(q.found ? ICONS.check : ICONS.qr, 18)),
+    status,
+    h("button", { class: q.found ? "dvc-in-btn wide" : "teams-btn light dvc-go", type: "button", disabled: q.busy ? "true" : undefined,
+      text: q.busy ? t("Leggo…") : q.found ? t("Rileggi") : t("Leggi il QR"),
+      onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); void read(); } }));
+}
+
 /** What «Nome» proposes when left empty: the address, the network, the account. */
 function suggestedName(kind: EntryKind, f: Record<string, string>, secret: string): string {
   const host = (f.host ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
@@ -687,8 +733,9 @@ function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, stri
   };
   switch (f.kind) {
     case "otp":
-      box.append(secretField(t("Chiave segreta")),
-        h("div", { class: "dvc-hint", text: t("La chiave che il sito mostra sotto il codice QR, oppure il collegamento otpauth:// letto dal QR.") }),
+      box.append(qrReader(f),
+        secretField(t("Chiave segreta")),
+        h("div", { class: "dvc-hint", text: dv.qr.found ? t("Presa dal QR. Puoi anche incollare la chiave che il sito mostra sotto il codice.") : t("Oppure la chiave che il sito mostra sotto il codice QR, o il collegamento otpauth://.") }),
         field(t("Account"), v("account"), set("account"), "text", opt),
         field(t("Servizio"), v("service"), set("service"), "text", opt));
       break;
