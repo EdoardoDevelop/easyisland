@@ -1459,14 +1459,26 @@ async fn dvc_details(vault: String, id: String) -> Result<serde_json::Value, Str
 
 /// «Copia password»: on the clipboard, private, emptied after a while; never to the front end.
 #[tauri::command]
-async fn dvc_copy_password(vault: String, id: String, row: Option<usize>) -> Result<u64, String> {
-    dvc::copy_password(&vault, &id, row).await.map(|_| dvc::CLIP_SECONDS)
+async fn dvc_copy_password(vault: String, id: String, row: Option<usize>, field: Option<String>) -> Result<u64, String> {
+    dvc::copy_password(&vault, &id, row, field.as_deref()).await.map(|_| dvc::CLIP_SECONDS)
+}
+
+/// An OTP entry's code for the card: {code, left}. Never to a chat engine.
+#[tauri::command]
+async fn dvc_otp(vault: String, id: String) -> Result<serde_json::Value, String> {
+    dvc::otp(&vault, &id).await
+}
+
+/// The OTP code on the clipboard, private, emptied when it expires: the seconds.
+#[tauri::command]
+async fn dvc_copy_otp(vault: String, id: String) -> Result<u64, String> {
+    dvc::copy_otp(&vault, &id).await
 }
 
 /// The eye on a password in the RDM card: the password, shown there only.
 #[tauri::command]
-async fn dvc_reveal(vault: String, id: String, row: Option<usize>) -> Result<String, String> {
-    dvc::reveal(&vault, &id, row).await
+async fn dvc_reveal(vault: String, id: String, row: Option<usize>, field: Option<String>) -> Result<String, String> {
+    dvc::reveal(&vault, &id, row, field.as_deref()).await
 }
 
 /// A new credential: `confirm` false = the preview; true = written, read back and checked.
@@ -6720,6 +6732,8 @@ pub fn run() {
             dvc_details,
             dvc_copy_password,
             dvc_reveal,
+            dvc_otp,
+            dvc_copy_otp,
             dvc_search,
             dvc_new_credential,
             dvc_new_password_list,

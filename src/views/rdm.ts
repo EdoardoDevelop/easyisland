@@ -32,7 +32,7 @@ import {
 export const RDM = "integration_rdm";
 const COLOR = "#E8542A";
 
-export type KindTone = "rdp" | "ssh" | "web" | "vnc" | "vpn" | "ftp" | "cred" | "list" | "folder" | "other";
+export type KindTone = "rdp" | "ssh" | "web" | "vnc" | "vpn" | "ftp" | "cred" | "list" | "otp" | "info" | "folder" | "other";
 
 export interface KindMeta {
   label: string;
@@ -51,6 +51,8 @@ const TONE_COLOR: Record<KindTone, string> = {
   ftp: "#f59e0b",
   cred: "#eab308",
   list: "#E8542A",
+  otp: "#14b8a6",
+  info: "#6366f1",
   folder: "#f59e0b",
   other: "#64748b",
 };
@@ -133,14 +135,31 @@ export function rdmKey(): string {
   ].join("~");
 }
 
-/** Type metadata (tag, shaded box tone/color, SVG icon) from RDM's connection type. */
-export function kindInfo(kind: string, cred = ""): KindMeta {
+/** Type metadata (tag, shaded box tone/color, SVG icon) from RDM's connection
+ * type, its credential type and its subtype (dvc.rs Item.sub: every type of the
+ * cloud has its own name, 1 Dec 2026). */
+export function kindInfo(kind: string, cred = "", sub = ""): KindMeta {
   const mk = (label: string, longLabel: string, tone: KindTone, icon: string): KindMeta => ({
     label, longLabel, tone, color: TONE_COLOR[tone], icon,
   });
   if (kind === "Group") return mk(t("Cartella"), t("Cartella"), "folder", ICONS.rdmFolder);
   if (cred === "PasswordList") return mk(t("Lista"), t("Lista password"), "list", ICONS.rdmList);
+  if (cred === "OTP" || sub === "OTP") return mk("OTP", t("Codice OTP"), "otp", ICONS.history);
+  if (cred === "AccessCode" || sub === "AccessCode") return mk(t("Codice"), t("Codice di accesso"), "cred", ICONS.shield);
   if (kind.startsWith("Credential")) return mk(t("Cred"), t("Credenziale"), "cred", ICONS.rdmKey);
+  if (kind === "DataEntry") {
+    if (sub === "SecureNote") return mk(t("Nota"), t("Nota sicura"), "info", ICONS.pencil);
+    if (sub === "EmailAccount") return mk("Email", t("Account email"), "info", ICONS.mail);
+    if (sub === "ITAsset") return mk(t("Risorsa"), t("Risorsa IT"), "info", ICONS.rdmRdp);
+    if (sub === "CreditCard") return mk(t("Carta"), t("Carta di credito"), "info", ICONS.shield);
+    if (sub === "BankInformation") return mk(t("Banca"), t("Dati bancari"), "info", ICONS.shield);
+    if (sub === "SoftwareLicense" || sub === "Software") return mk(t("Licenza"), t("Licenza software"), "info", ICONS.rdmKey);
+    if (sub === "Wifi" || sub === "WiFi") return mk("Wi-Fi", "Wi-Fi", "info", ICONS.rdmWeb);
+    if (sub === "Contact") return mk(t("Contatto"), t("Contatto"), "info", ICONS.user);
+    return mk("Info", sub ? t("Informazioni ({t})", { t: sub }) : t("Informazioni"), "info", ICONS.doc);
+  }
+  if (kind === "Document") return mk("Doc", t("Documento"), "info", ICONS.doc);
+  if (kind === "Contact") return mk(t("Contatto"), t("Contatto"), "info", ICONS.user);
   const k = kind.toLowerCase();
   if (k.startsWith("rdp")) return mk("RDP", t("Connessione RDP"), "rdp", ICONS.rdmRdp);
   if (k.startsWith("ssh") || k.includes("putty") || k.includes("terminal") || k.includes("telnet")) {
@@ -156,13 +175,22 @@ export function kindInfo(kind: string, cred = ""): KindMeta {
   if (k.includes("anydesk")) return mk("AnyDesk", "AnyDesk", "vnc", ICONS.rdmVnc);
   if (k.includes("sftp")) return mk("SFTP", "SFTP", "ftp", ICONS.rdmFtp);
   if (k.includes("ftp") || k.includes("scp")) return mk("FTP", "FTP", "ftp", ICONS.rdmFtp);
+  if (k === "idrac") return mk("iDRAC", "Dell iDRAC", "web", ICONS.rdmWeb);
+  if (k === "ilo" || k.includes("integratedlightsout")) return mk("iLO", "HPE iLO", "web", ICONS.rdmWeb);
+  if (k.startsWith("vmware") || k === "vmrc") return mk("VMware", t("Console VMware"), "rdp", ICONS.rdmRdp);
+  if (k.startsWith("hyperv")) return mk("Hyper-V", "Hyper-V", "rdp", ICONS.rdmRdp);
+  if (k.startsWith("proxmox")) return mk("Proxmox", "Proxmox", "web", ICONS.rdmWeb);
+  if (k.startsWith("entraid") || k.startsWith("azure")) return mk("Entra", t("Console Entra ID"), "web", ICONS.cloud);
+  if (k === "fileexplorer") return mk("File", t("Esplora file"), "ftp", ICONS.rdmFolder);
+  if (k === "smartfolder") return mk(t("Smart"), t("Cartella intelligente"), "folder", ICONS.rdmFolder);
+  if (k === "sync") return mk("Sync", t("Sincronizzazione"), "other", ICONS.history);
   const short = kind.replace(/([a-z])([A-Z]).*/, "$1").slice(0, 8) || "RDM";
   return mk(short, kind || "RDM", "other", ICONS.rdmRdp);
 }
 
 /** "RDP", "SSH", "Web"… from RDM's connection type (used by search.ts too). */
-export function kindLabel(kind: string): string {
-  return kindInfo(kind).label;
+export function kindLabel(kind: string, cred = "", sub = ""): string {
+  return kindInfo(kind, cred, sub).label;
 }
 
 /** Last `levels` segments of a folder path ("A\\B\\C" → "B › C"). */
@@ -174,8 +202,8 @@ export function rdmFolderTail(group: string, levels = 2): string {
 // ── Shared Panoramica-style UI primitives ────────────────────────────────────
 
 /** Shaded gradient icon tile (matching dashboard.css .dash-stage-icon). */
-export function rdmToneBox(kind: string, cred = "", size: "sm" | "lg" = "sm"): HTMLElement {
-  const meta = kindInfo(kind, cred);
+export function rdmToneBox(kind: string, cred = "", size: "sm" | "lg" = "sm", sub = ""): HTMLElement {
+  const meta = kindInfo(kind, cred, sub);
   return h("span", {
     class: size === "lg" ? "rdm-tone-box lg" : "rdm-tone-box",
     style: `--tone:${meta.color}`,
@@ -184,8 +212,8 @@ export function rdmToneBox(kind: string, cred = "", size: "sm" | "lg" = "sm"): H
 }
 
 /** Small uppercase monospace tag (matching dashboard.css .dash-tag). */
-export function rdmTag(kind: string, cred = ""): HTMLElement {
-  const meta = kindInfo(kind, cred);
+export function rdmTag(kind: string, cred = "", sub = ""): HTMLElement {
+  const meta = kindInfo(kind, cred, sub);
   return h("span", { class: "rdm-tag", style: `--tag:${meta.color}`, text: meta.label });
 }
 

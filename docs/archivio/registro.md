@@ -2,6 +2,11 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
+- «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
+- Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
+- Installato sul portatile; rilasciato nella 1.0.60 (prima release con il pacchetto firmato in CI). Il test `ingest_copies_and_never_overwrites` ora usa un Vassoio suo (`TEST_INBOX`): usava quello vero e a volte falliva.
+
 ### 29/11 — File ai collaboratori tramite easymemory
 - Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.
 - Pubblicato sulla VPS e provato tra i due PC (file piccolo ok, anche dopo il riavvio). Poi: riquadro di invio a tutta larghezza, «Invia…» nella card del rilascio, «Da scaricare» in «File e schermo»; nel Launcher il rilascio usa le viste normali (`uploadActive` falso), perché la card disegnata 640×176 non prendeva i clic.

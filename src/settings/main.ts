@@ -2110,10 +2110,13 @@ function rdmRows(): HTMLElement {
     fix ? h("div", { class: "row", style: "padding-left:18px" }, h("code", { class: "path", text: fix }), copyBtn(fix)) : null);
 
   const state = h("div", { style: "display:flex;flex-direction:column;gap:6px" }, h("div", { class: "hint", text: t("Controllo…") }));
+  // Something red: checked again every few seconds (installing PowerShell or the module shows up by itself).
+  let missing = false;
   const check = async () => {
     const s = await Bridge.rdmStatus();
     clear(state);
     if (!s) { state.append(h("div", { class: "hint", text: t("Disponibile nell'app installata.") })); return; }
+    missing = !s.pwsh || !s.module || (!s.exe && !s.protocol);
     state.append(
       line(!!s.exe || s.protocol, "Remote Desktop Manager", (s.exe ?? (s.protocol ? t("solo i link rdm://") : t("non trovato su questo PC"))) + " · " + (s.running ? t("avviato") : t("non avviato"))),
       line(!!s.pwsh, t("PowerShell 7"), s.pwsh ?? t("manca: serve per leggere l'elenco"), s.pwsh ? undefined : "winget install Microsoft.PowerShell"),
@@ -2181,11 +2184,15 @@ function rdmRows(): HTMLElement {
       cloudNote.textContent = String(e).replace(/^Error:\s*/, "");
     }
     test.disabled = false;
+    const note = cloudNote.textContent;
+    await checkAll();
+    cloudNote.textContent = note;
   });
   const checkCloud = async () => {
     clear(cloud);
     if (!c.dvcOn) return;
     const s = await Bridge.dvcStatus();
+    if (!s?.on) missing = true;
     cloud.append(
       line(!!s?.on && (s.count ?? 0) > 0 ? true : s?.error ? false : null, "Devolutions Cloud",
         !s?.on ? t("manca indirizzo, Key o Secret qui sopra")
@@ -2195,7 +2202,12 @@ function rdmRows(): HTMLElement {
       h("div", { class: "hint", text: t("In Devolutions Cloud: Administration → Application identities → Add (es. «EasyIsland-PC-lavoro»), lascia «Is enabled», non spuntare «Is administrator»; per il vault personale spunta «Can access user vaults», per un vault condiviso dai all'identità i permessi sul vault. Copia Key e Secret (il Secret si vede una volta sola). Un'identità per PC: rigenerare il Secret scollega l'altro. L'indirizzo è quello del workspace nella barra del browser. Servono PowerShell 7 e il modulo Devolutions.PowerShell, come sopra. Le password non compaiono mai: «Copia password» le mette negli appunti, fuori dalla cronologia, e li svuota dopo 30 secondi.") }));
   };
   const check0 = check;
-  const checkAll = async () => { await check0(); await checkCloud(); };
+  let checking = false;
+  const checkAll = async () => {
+    if (checking) return;
+    checking = true;
+    try { missing = false; await check0(); await checkCloud(); } finally { checking = false; }
+  };
 
   box.append(
     state,
@@ -2207,9 +2219,12 @@ function rdmRows(): HTMLElement {
   void checkAll();
   // «Devolutions Cloud» chosen or not just above: its rows follow.
   let wasOn = !!c.dvcOn;
+  let ticks = 0;
   const watch = window.setInterval(() => {
     if (!box.isConnected) { window.clearInterval(watch); return; }
-    if (!!c.dvcOn !== wasOn) { wasOn = !!c.dvcOn; void checkAll(); }
+    ticks++;
+    if (!!c.dvcOn !== wasOn) { wasOn = !!c.dvcOn; void checkAll(); return; }
+    if (missing && ticks % 6 === 0 && !document.hidden) void checkAll();
   }, 800);
   return box;
 }

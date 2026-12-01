@@ -1237,8 +1237,8 @@ export async function runScene(island: Island, scene: string) {
         const V = "11111111-1111-4111-8111-111111111111";
         const V2 = "22222222-2222-4222-8222-222222222222";
         const vaults = many ? [{ id: V, name: "Edoardo" }, { id: V2, name: "Clienti condivisi" }] : [{ id: V, name: "Edoardo" }];
-        const item = (n: number, name: string, kind: string, folder: string, extra: Partial<{ host: string; user: string; cred: string; path: string; vault: string }> = {}) =>
-          ({ id: id(100 + n), name, kind, folder, path: extra.path ?? "", host: extra.host ?? "", user: extra.user ?? "", cred: extra.cred ?? "", vault: extra.vault ?? V });
+        const item = (n: number, name: string, kind: string, folder: string, extra: Partial<{ host: string; user: string; cred: string; path: string; vault: string; sub: string }> = {}) =>
+          ({ id: id(100 + n), name, kind, folder, path: extra.path ?? "", host: extra.host ?? "", user: extra.user ?? "", cred: extra.cred ?? "", vault: extra.vault ?? V, sub: extra.sub ?? "" });
         const items = [
           item(1, "Easytech", "Group", "", { path: "Easytech" }),
           item(2, "FARMACIA FALCHI", "Group", "Easytech", { path: "Easytech\\FARMACIA FALCHI" }),
@@ -1250,6 +1250,8 @@ export async function runScene(island: Island, scene: string) {
           item(8, "NAS", "Credential", "Easytech\\FARMACIA FALCHI\\COMUNALE 1", { host: "192.168.10.20", user: "admin", cred: "Default" }),
           item(9, "ROSSI SRL", "Group", "Easytech", { path: "Easytech\\ROSSI SRL" }),
           item(10, "VPN WireGuard", "VPN", "Easytech\\FARMACIA FALCHI", { host: "vpn.falchi.it:51820", user: "tecnico" }),
+          item(11, "2FA Microsoft 365", "Credential", "Easytech\\FARMACIA FALCHI", { cred: "OTP", sub: "OTP" }),
+          item(12, "Note del server", "DataEntry", "Easytech\\FARMACIA FALCHI", { sub: "SecureNote" }),
         ];
         if (many) {
           const clients = ["STUDIO BIANCHI", "OFFICINA VERDI", "HOTEL MIRAMARE", "CLINICA SAN MARCO", "LOGISTICA NORD", "BAR CENTRALE", "IMPRESA EDIL"];
@@ -1296,19 +1298,25 @@ export async function runScene(island: Island, scene: string) {
             const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
             if (!words.length) return [];
             return items
-              .filter((e) => words.every((w) => `${e.name} ${e.folder} ${e.host} ${e.user}`.toLowerCase().includes(w)))
+              .filter((e) => words.every((w) => `${e.name} ${e.folder} ${e.host} ${e.user} ${e.kind} ${e.cred} ${e.sub} ${e.sub === "SecureNote" ? "nota" : ""}`.toLowerCase().includes(w)))
               .slice(0, limit);
           },
           dvcDetails: async (_v: string, eid: string) => {
             await wait(200);
             const e = items.find((x) => x.id === eid);
+            if (e?.sub === "OTP") return { name: e.name, kind: "Credential", cred: "OTP", sub: "OTP", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "", rows: [], otp: true,
+              fields: [{ key: "OTPQRCodeAccountName", value: "admin@falchi.it", secret: false, length: 15 }, { key: "OTPQRCodeApplicationName", value: "Microsoft", secret: false, length: 9 }] };
+            if (e?.sub === "SecureNote") return { name: e.name, kind: "DataEntry", cred: "", sub: "SecureNote", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "", rows: [],
+              fields: [{ key: "SecureNote", value: "", secret: true, length: 80 }] };
             return e?.cred === "PasswordList"
               ? { name: e.name, kind: "Credential", cred: "PasswordList", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "",
                 rows: [{ name: "Router", host: "192.168.1.1", user: "admin", domain: "", length: 14, description: "" }, { name: "Stampante", host: "192.168.1.30", user: "admin", domain: "", length: 0, description: "" }] }
               : { name: e?.name ?? "", kind: e?.kind ?? "", cred: e?.cred ?? "", folder: e?.folder ?? "", host: e?.host ?? "", url: e?.kind === "WebBrowser" ? e.host : "", user: e?.user ?? "", domain: "", length: e?.kind === "WebBrowser" || e?.kind === "VPN" ? 0 : 16, description: "Accesso amministrativo", rows: [] };
           },
           dvcCopyPassword: async () => { await wait(200); return 30; },
-          dvcReveal: async () => { await wait(200); return "Fa1ch1!2026"; },
+          dvcReveal: async (_v: string, _id: string, _row: number | null, field: string | null = null) => { await wait(200); return field === "SecureNote" ? "Backup notturno alle 2:00.\nNon riavviare durante la chiusura del mese." : "Fa1ch1!2026"; },
+          dvcOtp: async () => { await wait(150); return { code: "482913", left: 18 }; },
+          dvcCopyOtp: async () => { await wait(150); return 18; },
           dvcNewCredential: async (a: { name: string; folder: string; user: string; password: string; confirm: boolean }) => {
             await wait(300);
             if (!a.confirm) return { preview: [`Nuova credenziale «${a.name}» in «${a.folder}»`, `Utente: ${a.user}`, `Password: ${a.password.length} caratteri`], id: "", rows: [] };

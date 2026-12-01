@@ -63,6 +63,11 @@ const dv = {
   sel: "",
   selItem: null as DvcItem | null,
   details: new Map<string, DvcDetails | string>(),
+  /** OTP codes shown in the details: id → code and when it expires, or the error. */
+  otp: new Map<string, { code: string; until: number; total: number } | string>(),
+  otpTimer: 0,
+  /** Type chips above the entries: "" all, else a category (typeOf). */
+  typeFilter: "" as TypeCat | "",
   /** Passwords shown with «Mostra»: "id|row" → password, hidden after SHOW_MS. */
   shown: new Map<string, string>(),
   shownTimers: new Map<string, number>(),
@@ -272,17 +277,19 @@ export function dvcSay(text: string) {
   draw();
 }
 
-async function copyPassword(e: DvcItem, row: number | null) {
+async function copyPassword(e: DvcItem, row: number | null, field: string | null = null) {
   try {
-    const secs = await Bridge.dvcCopyPassword(e.vault, e.id, row);
+    const secs = await Bridge.dvcCopyPassword(e.vault, e.id, row, field);
     recordDvcRecent(e);
     Sound.play("blip");
-    const key = `${e.id}|${row ?? ""}`;
+    const key = secretKey(e, row, field);
     dv.copiedKey = key;
     window.clearTimeout(dv.copiedTimer);
     dv.copiedTimer = window.setTimeout(() => { dv.copiedKey = ""; draw(); }, 2500);
     const ms = Math.max(1000, secs * 1000);
-    const note = t("Password negli appunti: si svuotano tra {s} secondi.", { s: secs });
+    const note = field
+      ? t("Copiato negli appunti: si svuotano tra {s} secondi.", { s: secs })
+      : t("Password negli appunti: si svuotano tra {s} secondi.", { s: secs });
     dv.clipWait = { key, until: Date.now() + ms, totalMs: ms, note };
     window.clearTimeout(dv.clipWaitTimer);
     dv.clipWaitTimer = window.setTimeout(() => { dv.clipWait = null; draw(); }, ms);
@@ -340,8 +347,100 @@ function hideAll() {
   dv.shown.clear();
 }
 
-async function toggleShown(e: DvcItem, row: number | null) {
-  const key = `${e.id}|${row ?? ""}`;
+/** "id|row" for a password, "id||field" for a secret field of an information entry. */
+function secretKey(e: DvcItem, row: number | null, field: string | null = null): string {
+  return field ? `${e.id}||${field}` : `${e.id}|${row ?? ""}`;
+}
+
+/** The OTP code of the entry shown, asked again when it expires while still shown. */
+async function fetchOtp(e: DvcItem) {
+  window.clearTimeout(dv.otpTimer);
+  try {
+    const o = await Bridge.dvcOtp(e.vault, e.id);
+    const total = Math.max(1, o.left) * 1000;
+    dv.otp.set(e.id, { code: o.code, until: Date.now() + total, total });
+    // Expired: the next one while the entry is still shown (the old one stays until it comes).
+    dv.otpTimer = window.setTimeout(() => {
+      if (dv.sel === e.id && dv.ws?.isConnected) void fetchOtp(e);
+      else dv.otp.delete(e.id);
+    }, total + 300);
+  } catch (err) {
+    dv.otp.set(e.id, errText(err));
+  }
+  if (dv.sel === e.id) draw();
+}
+
+async function copyOtp(e: DvcItem) {
+  const key = `${e.id}|otp`;
+  try {
+    const secs = await Bridge.dvcCopyOtp(e.vault, e.id);
+    recordDvcRecent(e);
+    Sound.play("blip");
+    dv.copiedKey = key;
+    window.clearTimeout(dv.copiedTimer);
+    dv.copiedTimer = window.setTimeout(() => { dv.copiedKey = ""; draw(); }, 2500);
+    const ms = Math.max(1000, secs * 1000);
+    const note = t("Codice negli appunti: si svuotano tra {s} secondi.", { s: secs });
+    dv.clipWait = { key, until: Date.now() + ms, totalMs: ms, note };
+    window.clearTimeout(dv.clipWaitTimer);
+    dv.clipWaitTimer = window.setTimeout(() => { dv.clipWait = null; draw(); }, ms);
+    dvcSay(note);
+    dv.onHeaderSync?.();
+  } catch (err) {
+    Sound.play("error");
+    dvcSay(errText(err));
+  }
+}
+
+type TypeCat = "conn" | "cred" | "otp" | "info" | "list";
+
+/** The chip an entry falls under. */
+function typeOf(e: DvcItem): TypeCat {
+  if (e.cred === "PasswordList") return "list";
+  if (e.cred === "OTP" || e.sub === "OTP") return "otp";
+  if (e.kind.startsWith("Credential")) return "cred";
+  if (e.kind === "DataEntry" || e.kind === "Document" || e.kind === "Contact") return "info";
+  return "conn";
+}
+
+function typeLabel(c: TypeCat): string {
+  return c === "conn" ? t("Connessioni") : c === "cred" ? t("Credenziali") : c === "otp" ? "OTP" : c === "info" ? t("Note e info") : t("Liste");
+}
+
+function byType(entries: DvcItem[]): DvcItem[] {
+  return dv.typeFilter ? entries.filter((e) => typeOf(e) === dv.typeFilter) : entries;
+}
+
+/** Chips «Tutte · Connessioni · Credenziali · OTP · …» with counts, when there are two kinds or more. */
+function typeChips(entries: DvcItem[]): HTMLElement | null {
+  const counts = new Map<TypeCat, number>();
+  for (const e of entries) counts.set(typeOf(e), (counts.get(typeOf(e)) ?? 0) + 1);
+  if (counts.size < 2 && !dv.typeFilter) return null;
+  const order: TypeCat[] = ["conn", "cred", "otp", "list", "info"];
+  const chip = (c: TypeCat | "", text: string) => h("button", {
+    class: dv.typeFilter === c ? "rdm-pill on" : "rdm-pill",
+    onclick: (ev: Event) => { ev.stopPropagation(); dv.typeFilter = c; draw(); },
+  }, h("span", { text }));
+  return h("div", { class: "rdm-narrow-strip dvc-type-chips" },
+    chip("", t("Tutte · {n}", { n: entries.length })),
+    ...order.filter((c) => counts.has(c) || dv.typeFilter === c).map((c) => chip(c, `${typeLabel(c)} · ${counts.get(c) ?? 0}`)));
+}
+
+/** A field's name for people (RDM's own name when unknown). */
+function fieldLabel(key: string): string {
+  const known: Record<string, string> = {
+    OTPQRCodeAccountName: t("Account"),
+    OTPQRCodeApplicationName: t("Servizio"),
+    Filename: t("File"),
+    SecureNote: t("Nota sicura"),
+    EmailIMAPUserName: t("Utente email"),
+    EmailIMAPPassword: t("Password email"),
+  };
+  return known[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+async function toggleShown(e: DvcItem, row: number | null, field: string | null = null) {
+  const key = secretKey(e, row, field);
   if (dv.shown.has(key)) {
     dv.shown.delete(key);
     dv.shownUntil.delete(key);
@@ -352,7 +451,7 @@ async function toggleShown(e: DvcItem, row: number | null) {
   dv.revealing = key;
   draw();
   try {
-    dv.shown.set(key, await Bridge.dvcReveal(e.vault, e.id, row));
+    dv.shown.set(key, await Bridge.dvcReveal(e.vault, e.id, row, field));
     dv.shownUntil.set(key, Date.now() + SHOW_MS);
     dv.shownTimers.set(key, window.setTimeout(() => {
       dv.shown.delete(key);
@@ -369,6 +468,8 @@ async function toggleShown(e: DvcItem, row: number | null) {
 
 async function openDetails(e: DvcItem) {
   hideAll();
+  window.clearTimeout(dv.otpTimer);
+  dv.otp.clear();
   dv.sel = e.id;
   dv.selItem = e;
   dv.form = null;
@@ -435,7 +536,7 @@ async function submit(confirm: boolean) {
 }
 
 function isConnection(e: DvcItem): boolean {
-  return e.kind !== "Group" && !e.kind.startsWith("Credential");
+  return e.kind !== "Group" && !e.kind.startsWith("Credential") && e.kind !== "Document";
 }
 
 function btn(text: string, onclick: () => void, title = ""): HTMLElement {
@@ -516,12 +617,12 @@ function detailPane(): HTMLElement {
     pane.append(h("div", { class: "rdm-detail-empty" },
       svg(ICONS.rdmKey, 26, { stroke: 1.4 }),
       h("b", { text: t("Seleziona una voce") }),
-      h("span", { text: t("Frecce ↑ ↓ per scorrere, Invio per i dettagli, Alt+P per copiare la password.") })));
+      h("span", { text: t("Frecce ↑ ↓ per scorrere, Invio per i dettagli, Alt+P per copiare la password o il codice OTP.") })));
     return pane;
   }
 
   const d = dv.details.get(e.id);
-  const info = kindInfo(e.kind, e.cred);
+  const info = kindInfo(e.kind, e.cred, e.sub);
   const pinned = isPinnedRef(e.id, e.vault);
   const conn = isConnection(e);
   const vaultName = dv.browse?.vaults.find((v) => v.id === e.vault)?.name ?? "";
@@ -533,7 +634,7 @@ function detailPane(): HTMLElement {
       svg(ICONS.xmark, 13))));
 
   pane.append(h("div", { class: "rdm-detail-hero" },
-    rdmToneBox(e.kind, e.cred, "lg"),
+    rdmToneBox(e.kind, e.cred, "lg", e.sub),
     h("div", { class: "rdm-detail-titles" },
       h("span", { class: "rdm-kicker", text: info.longLabel }),
       h("b", { class: "rdm-detail-name", text: e.name }))));
@@ -621,10 +722,77 @@ function detailPane(): HTMLElement {
       clipDrain));
   };
 
+  // The OTP code: shown as soon as the details open, asked again when it expires.
+  const addOtpRow = () => {
+    if (!d.otp) return;
+    const o = dv.otp.get(e.id);
+    const oKey = `${e.id}|otp`;
+    const copied = dv.copiedKey === oKey;
+    const clipActive = dv.clipWait?.key === oKey ? dv.clipWait : null;
+    const clipDrain = clipActive ? drainBar(clipActive.until, clipActive.totalMs, { color: "#22c55e", slim: true }) : null;
+    const code = o && typeof o !== "string" ? o.code : "";
+    kv.append(h("div", { class: `rdm-kv-row is-pw is-otp${code ? " is-revealed" : ""}${clipDrain ? " has-drain" : ""}` },
+      h("span", { class: "rdm-kv-k", text: t("Codice OTP") }),
+      h("div", { class: "rdm-pw-val" },
+        code && o && typeof o !== "string"
+          ? h("div", { class: "dvc-pw-stack" },
+            h("code", { class: "dvc-pw shown dvc-otp", text: code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code }),
+            drainBar(o.until, o.total, { color: "#14b8a6", slim: true }))
+          : h("span", { class: "rdm-pw-mask", text: typeof o === "string" ? o : t("Leggo…") })),
+      h("div", { class: "rdm-pw-acts" },
+        h("button", {
+          class: copied ? "rdm-pw-copy is-copied" : "rdm-pw-copy primary",
+          "data-act": d.length > 0 ? "copy-otp" : "copy-pw",
+          title: t("Copia il codice negli appunti privati (si svuotano quando scade)"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void copyOtp(e); },
+        }, svg(copied ? ICONS.check : ICONS.copy, 12, { stroke: 1.9 }),
+        h("span", { text: copied ? t("Copiato ✓") : t("Copia") }))),
+      clipDrain));
+    if (!o) {
+      dv.otp.set(e.id, t("Leggo…"));
+      void fetchOtp(e);
+    }
+  };
+
+  // A secret field of an information entry (a note, an e-mail password, a card number…): like a password.
+  const addSecretRow = (label: string, field: string) => {
+    const sKey = secretKey(e, null, field);
+    const shown = dv.shown.get(sKey);
+    const copied = dv.copiedKey === sKey;
+    const showDrain = shown ? drainBar(dv.shownUntil.get(sKey) ?? 0, SHOW_MS, { color: "#f59e0b", slim: true }) : null;
+    const clipActive = dv.clipWait?.key === sKey ? dv.clipWait : null;
+    const clipDrain = clipActive ? drainBar(clipActive.until, clipActive.totalMs, { color: "#22c55e", slim: true }) : null;
+    const isNote = field === "SecureNote";
+    kv.append(h("div", { class: `rdm-kv-row is-pw${shown ? " is-revealed" : ""}${clipDrain ? " has-drain" : ""}${isNote ? " is-note" : ""}` },
+      h("span", { class: "rdm-kv-k", text: label }),
+      h("div", { class: "rdm-pw-val" },
+        shown
+          ? h("div", { class: "dvc-pw-stack" }, h("code", { class: isNote ? "dvc-pw shown dvc-note" : "dvc-pw shown", text: shown }), showDrain)
+          : h("span", { class: "rdm-pw-mask", text: "••••••••" })),
+      h("div", { class: "rdm-pw-acts" },
+        h("button", {
+          class: shown ? "rdm-pw-eye on" : "rdm-pw-eye",
+          title: shown ? t("Nascondi") : t("Mostra (per 30 secondi)"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void toggleShown(e, null, field); },
+        }, svg(shown ? ICONS.eyeOff : ICONS.eye, 13, { stroke: 1.7 })),
+        h("button", {
+          class: copied ? "rdm-pw-copy is-copied" : "rdm-pw-copy",
+          title: t("Copia negli appunti privati per 30s"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void copyPassword(e, null, field); },
+        }, svg(copied ? ICONS.check : ICONS.copy, 12, { stroke: 1.9 }),
+        h("span", { text: copied ? t("Copiato ✓") : t("Copia (30 s)") }))),
+      clipDrain));
+  };
+
   addKv(t("Host"), d.host);
   addKv(t("Indirizzo"), d.url ?? "");
   addKv(t("Utente"), d.user, { act: "copy-user", tip: t("Copia utente (Alt+U)") });
   addPwRow();
+  addOtpRow();
+  for (const f of d.fields ?? []) {
+    if (f.secret) addSecretRow(fieldLabel(f.key), f.key);
+    else addKv(fieldLabel(f.key), f.value);
+  }
   addKv(t("Dominio"), d.domain);
   addKv(t("Cartella"), d.folder, {
     tip: t("Apri cartella"),
@@ -639,7 +807,7 @@ function detailPane(): HTMLElement {
   }
   pane.append(kv);
 
-  if (!d.user && !d.length && !d.rows.length && d.cred !== "PasswordList") {
+  if (!d.user && !d.length && !d.rows.length && d.cred !== "PasswordList" && !d.otp && !(d.fields ?? []).length && !d.description) {
     pane.append(h("div", { class: "notion-note", text: t("Nessun utente né password in questa voce.") }));
   }
 
@@ -729,16 +897,17 @@ function flatEntryRow(e: DvcItem, opts: { showFolder?: boolean; prefix?: string 
     },
     ondblclick: () => { if (conn) void openInRdm(e); },
   },
-  rdmToneBox(e.kind, e.cred),
+  rdmToneBox(e.kind, e.cred, "sm", e.sub),
   h("div", { class: "rdm-row-main" },
     h("div", { class: "rdm-row-title" },
       h("span", { class: "rdm-row-name" }, ...(q ? renderHighlight(e.name, q) : [e.name])),
-      rdmTag(e.kind, e.cred)),
+      rdmTag(e.kind, e.cred, e.sub)),
     subParts.length ? h("div", { class: "rdm-row-sub" },
       ...(q ? renderHighlight(subParts.join(" · "), q) : [subParts.join(" · ")])) : null),
   h("div", { class: "rdm-row-acts" },
     conn ? rdmHoverBtn(t("Apri"), ICONS.arrowUpRight, t("Apri in RDM (Alt+O)"), () => void openInRdm(e), { primary: true, act: "open" }) : null,
     hasConfirmedPw ? rdmHoverBtn(t("Password"), ICONS.rdmKey, t("Copia password negli appunti privati per 30s (Alt+P)"), () => void copyPassword(e, null), { primary: !conn, act: "copy-pw" }) : null,
+    typeOf(e) === "otp" ? rdmHoverBtn(t("Codice"), ICONS.history, t("Copia il codice OTP negli appunti privati (Alt+P)"), () => void copyOtp(e), { primary: true, act: hasConfirmedPw ? "copy-otp" : "copy-pw" }) : null,
     userText ? rdmHoverBtn(t("Utente"), ICONS.user, t("Copia utente (Alt+U)"), () => void copyUser(e), { act: "copy-user" }) : null));
 }
 
@@ -915,8 +1084,11 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
     if (dv.searchLoading && !dv.searchFound.length) {
       listEl.append(rdmSkelRows(5));
     } else {
-      const folders = dv.searchFound.filter((x) => x.kind === "Group");
-      const entries = dv.searchFound.filter((x) => x.kind !== "Group");
+      const folders = dv.typeFilter ? [] : dv.searchFound.filter((x) => x.kind === "Group");
+      const allEntries = dv.searchFound.filter((x) => x.kind !== "Group");
+      const chips = typeChips(allEntries);
+      if (chips) center.append(chips);
+      const entries = byType(allEntries);
       if (!folders.length && !entries.length) {
         listEl.append(h("div", { class: "rdm-empty-state" },
           svg(ICONS.search, 22, { stroke: 1.5 }),
@@ -1019,10 +1191,13 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
         for (const f of b.folders) listEl.append(flatFolderRow(b.vault, f));
       }
       if (b.entries.length) {
+        const chips = typeChips(b.entries);
+        const shown = byType(b.entries);
         if (b.folders.length) {
-          listEl.append(h("div", { class: "rdm-list-label" }, h("span", { text: t("Voci") }), h("em", { text: String(b.entries.length) })));
+          listEl.append(h("div", { class: "rdm-list-label" }, h("span", { text: t("Voci") }), h("em", { text: String(shown.length) })));
         }
-        for (const e of b.entries) listEl.append(flatEntryRow(e));
+        if (chips) listEl.append(chips);
+        for (const e of shown) listEl.append(flatEntryRow(e));
       }
       if (!b.folders.length && !b.entries.length && (b.path || (!getDvcPins().length && !getDvcRecents().length))) {
         listEl.append(h("div", { class: "rdm-empty-state compact" },

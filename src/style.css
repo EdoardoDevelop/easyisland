@@ -9459,6 +9459,11 @@ html:not([data-ui="classic"]) .summary-status { padding-right: 0; }
   to { transform: scaleX(0); }
 }
 .dvc-pw-stack { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+/* Devolutions: the OTP code, a secure note, the type chips (dvc.ts). */
+.dvc-pw.shown.dvc-otp { font-size: calc(18px + var(--fs-up, 0px)); letter-spacing: 0.08em; color: #14b8a6; }
+.dvc-pw.shown.dvc-note { font-family: inherit; font-weight: 500; white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+.rdm-kv-row.is-note { align-items: flex-start; }
+.dvc-type-chips { flex-wrap: wrap; margin: 2px 0 6px; }
 .rdm-kv-row.is-pw.has-drain, .dvc-sub-line.is-pw.has-drain {
   position: relative;
   padding-bottom: 8px;

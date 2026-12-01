@@ -800,9 +800,13 @@ export const Bridge = {
   dvcSearch: (query: string, limit = 5) => call<DvcItem[]>("dvc_search", { query, limit }),
   dvcDetails: (vault: string, id: string) => callOrThrow<DvcDetails>("dvc_details", { vault, id }),
   /** The password goes to the clipboard in Rust (private, emptied later): only the seconds come back. */
-  dvcCopyPassword: (vault: string, id: string, row: number | null) => callOrThrow<number>("dvc_copy_password", { vault, id, row }),
+  dvcCopyPassword: (vault: string, id: string, row: number | null, field: string | null = null) => callOrThrow<number>("dvc_copy_password", { vault, id, row, field }),
+  /** An OTP entry's code right now and its seconds left (only for the card). */
+  dvcOtp: (vault: string, id: string) => callOrThrow<{ code: string; left: number }>("dvc_otp", { vault, id }),
+  /** The OTP code on the clipboard in Rust, private, emptied when it expires: the seconds. */
+  dvcCopyOtp: (vault: string, id: string) => callOrThrow<number>("dvc_copy_otp", { vault, id }),
   /** The eye on a password in the RDM card: the password, shown there only (dvc.rs reveal). */
-  dvcReveal: (vault: string, id: string, row: number | null) => callOrThrow<string>("dvc_reveal", { vault, id, row }),
+  dvcReveal: (vault: string, id: string, row: number | null, field: string | null = null) => callOrThrow<string>("dvc_reveal", { vault, id, row, field }),
   dvcNewCredential: (a: { vault: string; folder: string; name: string; user: string; domain: string; password: string; description: string; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_new_credential", a),
   dvcNewPasswordList: (a: { vault: string; folder: string; name: string; source: string; recurse: boolean; confirm: boolean }) =>
@@ -1417,7 +1421,11 @@ export interface MemoryHit {
 export interface DvcVault { id: string; name: string }
 export interface DvcStatus { on: boolean; count?: number; vaults?: DvcVault[]; at?: number; error?: string | null }
 /** An entry of a vault, never a secret: kind Group = a folder; cred PasswordList = a list. */
-export interface DvcItem { id: string; name: string; kind: string; folder: string; path: string; host: string; user: string; cred: string; vault: string }
+export interface DvcItem {
+  id: string; name: string; kind: string; folder: string; path: string; host: string; user: string; cred: string; vault: string;
+  /** RDM's subtype: OTP, AccessCode, SecureNote, EmailAccount, ITAsset, Image… (dvc.rs Item.sub). */
+  sub?: string;
+}
 export interface DvcBrowse { vault: string; path: string; vaults: DvcVault[]; folders: { name: string; path: string; count: number }[]; entries: DvcItem[] }
 export interface DvcDetails {
   name: string; kind: string; cred: string; folder: string; host: string; user: string; domain: string;
@@ -1426,6 +1434,11 @@ export interface DvcDetails {
   /** The password's length: never the password. */
   length: number; description: string;
   rows: { name: string; host: string; user: string; domain: string; length: number; description: string }[];
+  sub?: string;
+  /** A code can be asked with dvcOtp (an OTP entry, or a credential with an OTP). */
+  otp?: boolean;
+  /** What an information entry, an OTP or a document keeps; a secret one only as its length. */
+  fields?: { key: string; value: string; secret: boolean; length: number }[];
 }
 export interface DvcOutcome { preview: string[]; id: string; rows: { row: string; userOk: boolean; passwordOk: boolean }[] }
 

@@ -32,6 +32,11 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, Impostazioni di RDM che si aggiornano
+- Ogni tipo del cloud con nome e icona (OTP, codici di accesso, note sicure, account email, risorse IT, documenti, iDRAC, VMware…), sottotipo letto in `sub` (`INDEX_VERSION` 3), filtri per tipo sopra le voci e parole del tipo nella ricerca.
+- OTP: codice del momento da `Get-HubEntryOTP` nel pannello, rinnovato alla scadenza, Copia/Alt+P negli appunti privati; mai alla chat. Note, password email e altri segreti delle voci informative come le password (👁, Copia). `docs/integrazioni.md`.
+- Impostazioni → RDM: i pallini rossi si ricontrollano da soli e dopo «Prova»; PowerShell dello Store trovato anche se installato dopo l'avvio.
+
 ### 1/12 — Anteprima per conversazione, programmi per immagine, Chrome dell'utente
 - Ogni conversazione ha le sue schede, come in Claude Desktop: cambiando conversazione l'Anteprima mostra le sue; un turno in una conversazione non in vista apre le pagine dietro, senza toccare quella a schermo; chiusa la conversazione, chiuse le schede. Gli strumenti sanno la conversazione da `EASYISLAND_CONV` (Claude Code, Antigravity) o dal turno (motori interni). `docs/chat.md`.
 - Chrome dell'utente con l'estensione di Microsoft (`chrome.rs`): EasyIsland fa da relay WebSocket locale, `preview_open` con `browser: "chrome"` e poi gli stessi strumenti `preview_*`; spento di serie, Impostazioni → Chat → Strumenti e lavoro → Chrome del PC. Provato con un'estensione finta (`cargo test chrome`). `docs/chat.md`.
@@ -52,9 +57,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 29/11 — Accesso personale al pannello e integrazioni nel browser
 - easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
 - Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.
-
-### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
-- «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
-- Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
-- Installato sul portatile; rilasciato nella 1.0.60 (prima release con il pacchetto firmato in CI). Il test `ingest_copies_and_never_overwrites` ora usa un Vassoio suo (`TEST_INBOX`): usava quello vero e a volte falliva.
-

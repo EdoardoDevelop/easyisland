@@ -78,9 +78,16 @@ pub(crate) fn pwsh() -> Option<PathBuf> {
     if let Some(p) = crate::find_on_path("pwsh") {
         return Some(p);
     }
-    std::env::var_os("ProgramFiles")
-        .map(|p| PathBuf::from(p).join("PowerShell").join("7").join("pwsh.exe"))
-        .filter(|p| p.is_file())
+    // Installed after EasyIsland started (its PATH is the old one): the
+    // installer's folder, or the Microsoft Store's alias.
+    let mut places: Vec<PathBuf> = Vec::new();
+    if let Some(p) = std::env::var_os("ProgramFiles") {
+        places.push(PathBuf::from(p).join("PowerShell").join("7").join("pwsh.exe"));
+    }
+    if let Some(p) = std::env::var_os("LOCALAPPDATA") {
+        places.push(PathBuf::from(p).join("Microsoft").join("WindowsApps").join("pwsh.exe"));
+    }
+    places.into_iter().find(|p| p.is_file() || std::fs::symlink_metadata(p).is_ok())
 }
 
 // ── Running the module ────────────────────────────────────────────────────────
