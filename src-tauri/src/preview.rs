@@ -3872,7 +3872,10 @@ const FIND: &str = r#"(q, act, typing, guard) => {
     const want = q.text.trim().toLowerCase();
     const all = docs.flatMap((d) => Array.from(d.querySelectorAll("a, button, input, textarea, select, label, summary, [role=button], [role=link], [role=tab], [role=menuitem], [onclick], [contenteditable=true]")));
     const name = (e) => [e.innerText, e.value, e.getAttribute("aria-label"), e.getAttribute("placeholder"), e.getAttribute("title"), e.getAttribute("name")].filter(Boolean).join(" ").trim().toLowerCase();
-    el = all.find((e) => name(e) === want) || all.find((e) => name(e).includes(want));
+    // Typing: the fields first («Cerca» took the button «Ricerca» before «Cerca in Wikipedia», 1 Dec 2026).
+    const field = (e) => { const c = e.tagName === "LABEL" && e.control ? e.control : e; return c.matches("textarea, select, [contenteditable=true], input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=image])"); };
+    const pick = (list) => list.find((e) => name(e) === want) || list.find((e) => name(e).includes(want));
+    el = (typing && pick(all.filter(field))) || pick(all);
     if (el && el.tagName === "LABEL" && el.control) el = el.control;
   }
   if (!el) return { missing: true, error: "Elemento non trovato nella pagina: se è cambiata (ricaricata, un'altra schermata), guardala di nuovo con preview_snapshot o preview_find." };
