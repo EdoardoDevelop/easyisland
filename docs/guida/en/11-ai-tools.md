@@ -28,6 +28,8 @@ Anything that opens, runs or changes something asks **Allow / Deny** in the isla
 
 **Permission levels.** Reading is always free. Actions that can be undone (adding or changing Notion rows and To Do tasks, putting files in the Tray, moving them to the work folder) also have **Always** on the card: from then on the chat does them without asking, until you take them away in **Settings → Chat → Tool permissions**. «Always» is in Telegram's buttons too. **What I did** lists every action that changed something, from the chat, Telegram or a task, with **Undo** for those that can be undone: it is in Settings → Chat and in the island (type «what I did» in the field at the top). When an action goes through without asking, the island tells you, with **Undo** one click away. Sending, deleting, opening, running and changing settings ask every time.
 
+**For the whole job.** When you want the chat to carry a long job on by itself (filling a management program, repeating the same steps on many rows), press **For the whole job** on the first confirmation: the next requests of that question go through without asking, the delicate ones too, until the chat has finished and answered you. With the next question the confirmations come back. The tools' own limits stay: no purchases, no buttons that send or delete in programs, no passwords typed by the chat, and signing in to sites with Devolutions passwords always asks.
+
 Rules that never change:
 - no tool runs **arbitrary commands on this PC** (that's what terminal mode is for, with a permission for each command);
 - no tool **sends email**;

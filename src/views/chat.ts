@@ -502,7 +502,7 @@ export function buildPrompt(
     /** The island on a view (opens it if shut). */
     setView(v: "prompt"): void;
     runAction(a: QuickAction): void;
-    decide(d: "allow" | "deny" | "always"): void;
+    decide(d: "allow" | "deny" | "always" | "job"): void;
     answerQuestions(answers: Record<string, string>): void;
     popOut(key: string): void;
     dockBack(key: string): void;
@@ -783,13 +783,19 @@ export function buildPrompt(
     askRisk.style.display = risks.length ? "" : "none";
     askAlways.textContent = req.always ? t("Sempre: {rule}", { rule: req.always }) : "";
     askAlways.style.display = req.always ? "" : "none";
-    const b = (label: string, kind: string, d: "allow" | "deny" | "always") =>
+    const b = (label: string, kind: string, d: "allow" | "deny" | "always" | "job") =>
       h("button", { class: `btn ${kind}`, onclick: () => actions.decide(d) }, h("span", { text: label }));
     askRow.replaceChildren(b(t("Nega"), "secondary", "deny"));
     if (req.always) {
       const always = b(t("Sempre"), "secondary", "always");
       always.title = t("Consenti e non chiedere più per quanto scritto sopra");
       askRow.append(always);
+    }
+    // «Per tutto il lavoro» (permits.rs JOBS, 1 Dec 2026): this request of the chat goes on by itself until it is done.
+    if (req.source === "chat" && req.sessionId) {
+      const job = b(t("Per tutto il lavoro"), "secondary", "job");
+      job.title = t("Consenti questa e le prossime richieste finché la chat non ha finito questo lavoro (mai acquisti, invii o eliminazioni nei programmi, password)");
+      askRow.append(job);
     }
     askRow.append(b(t("Consenti"), "primary", "allow"));
   }

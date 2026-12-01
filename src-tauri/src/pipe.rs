@@ -284,6 +284,10 @@ pub async fn request_decision_id(app: &AppHandle, id: &str, mut payload: Value) 
         request_decision_as(app, id, payload).await
     };
     crate::permits::note_decision(&asked, decision.as_deref());
+    // The engine and the relay know allow and deny: «Per tutto il lavoro» is an allow.
+    if decision.as_deref() == Some("job") {
+        return Some("allow".into());
+    }
     decision
 }
 
@@ -393,6 +397,8 @@ pub fn answer(app: &AppHandle, request_id: &str, decision: &str) {
     let word = match decision {
         "allow" => "allow",
         "always" => "always",
+        // «Per tutto il lavoro» (permits.rs JOBS): allowed, and the rest of this request too.
+        "job" => "job",
         _ => "deny",
     };
     log::line(format!("decision id={request_id} {word}"));

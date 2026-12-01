@@ -300,6 +300,44 @@ pub fn annotate_site(payload: &mut Value) {
     }
 }
 
+/// «Per tutto il lavoro» clicked on a card of the chat (Edoardo, 1 Dec 2026:
+/// «devo dare modo di far automatizzare i processi»): the engine sessions whose
+/// requests pass with no card until the chat has finished that request
+/// (`end_job`, lib.rs chat_send). In memory only. What the tools refuse by
+/// themselves stays refused (purchases, buttons that send or delete in a
+/// program, passwords typed); sign-ins with the vault's passwords still ask.
+static JOBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Tools a job never covers: the vault's passwords.
+fn job_excluded(tool: &str) -> bool {
+    tool.ends_with("preview_login") || tool.contains("dvc_")
+}
+
+/// The chat's request is over (or a new one starts): its job's permission goes.
+pub fn end_job(session: &str) {
+    if session.is_empty() {
+        return;
+    }
+    let mut all = JOBS.lock().unwrap_or_else(|e| e.into_inner());
+    if all.iter().any(|s| s == session) {
+        all.retain(|s| s != session);
+        crate::log::line("permessi: lavoro finito, le conferme tornano".to_string());
+    }
+}
+
+fn job_allows(payload: &Value) -> bool {
+    if payload.get("easyisland_chat").and_then(Value::as_bool) != Some(true) {
+        return false;
+    }
+    let Some(session) = payload.get("session_id").and_then(Value::as_str).filter(|s| !s.is_empty()) else { return false };
+    let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
+    // Questions and plans are the user's to answer, never a permission.
+    if crate::claude_cli::USER_TOOLS.contains(&tool) || job_excluded(tool) {
+        return false;
+    }
+    JOBS.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|s| s == session)
+}
+
 /// Sessions whose plan (ExitPlanMode) was approved on its card, for the chat to leave «Piano».
 static PLANS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -317,6 +355,15 @@ pub fn note_decision(payload: &Value, decision: Option<&str>) {
     if matches!(word, "allow" | "always") && payload.get("tool_name").and_then(Value::as_str) == Some("ExitPlanMode") {
         if let Some(s) = payload.get("session_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
             PLANS.lock().unwrap().push(s.to_string());
+        }
+    }
+    if decision == Some("job") {
+        if let Some(s) = payload.get("session_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            let mut all = JOBS.lock().unwrap_or_else(|e| e.into_inner());
+            if !all.iter().any(|x| x == s) {
+                all.push(s.to_string());
+            }
+            crate::log::line("permessi: consentito per tutto il lavoro in corso".to_string());
         }
     }
     if decision.is_some_and(|d| d.split(' ').next() == Some("always")) {
@@ -344,6 +391,12 @@ pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
     if agy_auto(payload) {
         let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
         crate::log::line(format!("permessi: {tool} di Antigravity consentito in «Automatica»"));
+        return true;
+    }
+    // «Per tutto il lavoro» clicked during this request.
+    if job_allows(payload) {
+        let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
+        crate::log::line(format!("permessi: {tool} consentito per il lavoro in corso"));
         return true;
     }
     // «Sempre» already clicked for this, in this session (Claude Code's own rule, kept here).
@@ -604,6 +657,21 @@ mod tests {
             let t = all.iter().find(|t| t.0 == *r).unwrap_or_else(|| panic!("{r} is not a tool"));
             assert!(!t.3, "{r} is read-only, so it is never asked anyway");
         }
+    }
+
+    #[test]
+    fn a_job_lets_the_rest_of_the_request_through() {
+        let p = |tool: &str| json!({ "tool_name": tool, "tool_input": {}, "session_id": "s-lavoro", "easyisland_chat": true });
+        assert!(!job_allows(&p("mcp__easyisland__desktop_type")));
+        note_decision(&p("mcp__easyisland__desktop_type"), Some("job"));
+        assert!(job_allows(&p("mcp__easyisland__desktop_click")));
+        assert!(job_allows(&p("Bash")));
+        // Never: the vault's passwords, the user's questions, another session.
+        assert!(!job_allows(&p("mcp__easyisland__preview_login")));
+        assert!(!job_allows(&p("AskUserQuestion")));
+        assert!(!job_allows(&json!({ "tool_name": "Bash", "session_id": "altra", "easyisland_chat": true })));
+        end_job("s-lavoro");
+        assert!(!job_allows(&p("mcp__easyisland__desktop_click")));
     }
 
     #[test]

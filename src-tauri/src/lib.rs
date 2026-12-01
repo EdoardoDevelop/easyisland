@@ -1765,6 +1765,10 @@ async fn chat_send(
     let auto = auto.unwrap_or(false);
     // What the meaning finds in this turn, for the mark under the answer.
     memory_meaning::turn_start();
+    // «Per tutto il lavoro» belongs to one request: a new one starts with the cards back.
+    if let Some(s) = chat.cli_session() {
+        permits::end_job(&s);
+    }
     // The Anteprima's tabs this turn opens and uses are this conversation's (preview::CONV).
     let reply = preview::CONV
         .scope(sid.clone(), async {
@@ -1775,7 +1779,11 @@ async fn chat_send(
                 chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await
             }
         })
-        .await?;
+        .await;
+    if let Some(s) = chat.cli_session() {
+        permits::end_job(&s);
+    }
+    let reply = reply?;
     // The plan approved on its card: Claude Code works now, as in Claude Desktop the mode leaves «Piano».
     if chat.mode().as_deref() == Some("plan") && chat.cli_session().is_some_and(|s| permits::plan_approved(&s)) {
         chat.set_mode(None);

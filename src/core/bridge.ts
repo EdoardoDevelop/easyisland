@@ -553,7 +553,7 @@ export const Bridge = {
   hooksApply: (install: boolean, fingerprint: string, agent?: string) =>
     callOrThrow<string>("hooks_apply", { install, fingerprint, agent: agent ?? null }),
 
-  approvalDecision: (requestId: string, decision: "allow" | "deny" | "always") =>
+  approvalDecision: (requestId: string, decision: "allow" | "deny" | "always" | "job") =>
     call<void>("approval_decision", { requestId, decision }),
   /** "The card is up" — until this lands the relay only waits a moment. */
   approvalAck: (requestId: string) => call<void>("approval_ack", { requestId }),
