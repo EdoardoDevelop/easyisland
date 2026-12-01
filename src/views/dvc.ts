@@ -33,14 +33,17 @@ import {
 
 /** Types written by dvc.rs new_entry (KINDS); cred and list have their own commands. */
 type EntryKind = "otp" | "code" | "note" | "email" | "wifi" | "asset" | "rdp" | "ssh" | "web";
+/** An entry being changed («Modifica»): which one, and where it is. */
+type EditOf = { vault: string; id: string; folder: string };
 type Form =
   | { kind: "pick" }
-  | { kind: "cred"; name: string; user: string; domain: string; password: string; description: string }
+  | { kind: "cred"; name: string; user: string; domain: string; password: string; description: string; edit?: EditOf }
   | { kind: "list"; name: string; recurse: boolean }
-  | { kind: EntryKind; name: string; f: Record<string, string>; secret: string; description: string };
+  | { kind: "other"; name: string; description: string; edit: EditOf }
+  | { kind: EntryKind; name: string; f: Record<string, string>; secret: string; description: string; edit?: EditOf };
 
 /** The «+ Nuova voce» choices: label, and the (kind, cred, sub) that draws its icon. */
-const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; group: "cred" | "info" | "conn"; label: () => string; hint: () => string; icon: [string, string, string] }[] = [
+const NEW_KINDS: { kind: Exclude<Form["kind"], "pick" | "other">; group: "cred" | "info" | "conn"; label: () => string; hint: () => string; icon: [string, string, string] }[] = [
   { kind: "cred", group: "cred", label: () => t("Credenziale"), hint: () => t("utente e password"), icon: ["Credential", "", ""] },
   { kind: "list", group: "cred", label: () => t("Lista password"), hint: () => t("unisce quelle della cartella"), icon: ["Credential", "PasswordList", ""] },
   { kind: "otp", group: "cred", label: () => "OTP", hint: () => t("codice a 6 cifre"), icon: ["Credential", "OTP", "OTP"] },
@@ -54,7 +57,7 @@ const NEW_KINDS: { kind: Exclude<Form["kind"], "pick">; group: "cred" | "info" |
   { kind: "web", group: "conn", label: () => t("Sito web"), hint: () => t("indirizzo e accesso"), icon: ["WebBrowser", "", ""] },
 ];
 
-function startForm(kind: Exclude<Form["kind"], "pick">) {
+function startForm(kind: Exclude<Form["kind"], "pick" | "other">) {
   dv.preview = null;
   dv.error = "";
   dv.qr = { busy: false, found: null, error: "" };
@@ -63,6 +66,36 @@ function startForm(kind: Exclude<Form["kind"], "pick">) {
     : kind === "list"
       ? { kind, name: t("Lista Password"), recurse: false }
       : { kind, name: "", f: {}, secret: "", description: "" };
+  draw();
+  State.notify();
+  requestAnimationFrame(() => (dv.ws?.querySelector(".dvc-form input, .dvc-form textarea") as HTMLElement | null)?.focus());
+}
+
+/** «Modifica»: the entry's values as they are now (never a secret) in the same form as a new one. */
+async function startEdit(e: DvcItem) {
+  if (dv.editLoading) return;
+  dv.editLoading = e.id;
+  dv.preview = null;
+  dv.error = "";
+  dv.result = null;
+  dv.qr = { busy: false, found: null, error: "" };
+  draw();
+  try {
+    const v = await Bridge.dvcEditValues(e.vault, e.id);
+    const edit: EditOf = { vault: e.vault, id: e.id, folder: e.folder };
+    const fields = v.fields ?? {};
+    dv.form = v.kind === "cred"
+      ? { kind: "cred", name: v.name, user: fields.user ?? "", domain: fields.domain ?? "", password: "", description: v.description, edit }
+      : (NEW_KINDS.some((k) => k.kind === v.kind) && v.kind !== "list")
+        ? { kind: v.kind as EntryKind, name: v.name, f: { ...fields }, secret: "", description: v.description, edit }
+        : { kind: "other", name: v.name, description: v.description, edit };
+  } catch (err) {
+    Sound.play("error");
+    dv.editLoading = "";
+    dvcSay(errText(err));
+    return;
+  }
+  dv.editLoading = "";
   draw();
   State.notify();
   requestAnimationFrame(() => (dv.ws?.querySelector(".dvc-form input, .dvc-form textarea") as HTMLElement | null)?.focus());
@@ -113,6 +146,10 @@ const dv = {
   form: null as Form | null,
   preview: null as string[] | null,
   result: null as DvcOutcome | null,
+  /** The result above is of a change («Modifica»), not of a new entry. */
+  resultEdit: false,
+  /** «Modifica» reading the entry's values: its id. */
+  editLoading: "",
   busy: false,
   error: "",
   /** «Leggi il QR» of the OTP form: reading, what it found, or why not. */
@@ -548,13 +585,27 @@ async function submit(confirm: boolean) {
   dv.error = "";
   draw();
   try {
-    const out = f.kind === "cred"
+    const ed = "edit" in f ? f.edit : undefined;
+    const out = ed
+      ? await Bridge.dvcEditEntry({
+        vault: ed.vault, id: ed.id, kind: f.kind, name: f.name,
+        fields: f.kind === "cred" ? { user: f.user, domain: f.domain } : "f" in f ? f.f : {},
+        secret: f.kind === "cred" ? f.password : "secret" in f ? f.secret : "",
+        description: "description" in f ? f.description : "", confirm })
+      : f.kind === "other"
+        ? (() => { throw new Error(t("Voce non valida")); })()
+      : f.kind === "cred"
       ? await Bridge.dvcNewCredential({ vault: dv.vault, folder: dv.path, name: f.name, user: f.user, domain: f.domain, password: f.password, description: f.description, confirm })
       : f.kind === "list"
         ? await Bridge.dvcNewPasswordList({ vault: dv.vault, folder: dv.path, name: f.name, source: dv.path, recurse: f.recurse, confirm })
         : await Bridge.dvcNewEntry({ vault: dv.vault, folder: dv.path, kind: f.kind, name: f.name, fields: f.f, secret: f.secret, description: f.description, confirm });
     if (confirm) {
       dv.result = out;
+      dv.resultEdit = !!ed;
+      if (ed) {
+        dv.details.delete(ed.id);
+        dv.otp.delete(ed.id);
+      }
       dv.preview = null;
       if (f.kind === "cred") f.password = "";
       if ("secret" in f) f.secret = "";
@@ -711,14 +762,19 @@ function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, stri
   const opt = t("facoltativo");
   const v = (key: string) => f.f[key] ?? "";
   const set = (key: string) => (x: string) => { f.f[key] = x; };
-  box.append(field(t("Nome"), f.name, (x) => { f.name = x; }, "text", namePlaceholder(f.kind)));
-  const secretField = (label: string, generate = false) => field(label, f.secret, (x) => { f.secret = x; }, "password", "", { generate });
+  box.append(field(t("Nome"), f.name, (x) => { f.name = x; }, "text", f.edit ? "" : namePlaceholder(f.kind)));
+  const keep = f.edit ? t("vuoto = resta quella di prima") : "";
+  const secretField = (label: string, generate = false) => field(label, f.secret, (x) => { f.secret = x; }, "password", keep, { generate });
   const withCredential = () => {
     const creds = folderCredentials();
     const linked = v("linked");
-    if (creds.length) {
+    // An entry being changed may use a credential of another folder: it stays in the list.
+    const elsewhere = linked && !creds.some((c) => c.id.toLowerCase() === linked.toLowerCase().replace(/[{}]/g, ""))
+      ? h("option", { value: linked, text: findEntryById(linked.replace(/[{}]/g, ""))?.name ?? t("Credenziale collegata (altra cartella)") }) : null;
+    if (creds.length || elsewhere) {
       const sel = h("select", { class: "nc-input dvc-input" },
         h("option", { value: "", text: t("Utente e password propri") }),
+        elsewhere,
         ...creds.map((c) => h("option", { value: c.id, text: c.user ? `${c.name} — ${c.user}` : c.name }))) as HTMLSelectElement;
       sel.value = linked;
       sel.addEventListener("change", () => { f.f.linked = sel.value; if (sel.value) f.secret = ""; dv.preview = null; draw(); });
@@ -743,7 +799,7 @@ function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, stri
       box.append(secretField(t("Codice")));
       break;
     case "note":
-      box.append(textArea(t("Testo"), f.secret, (x) => { f.secret = x; }));
+      box.append(textArea(t("Testo"), f.secret, (x) => { f.secret = x; }, f.edit ? t("Vuoto = il testo resta quello di prima. Scrivi qui il testo nuovo per sostituirlo.") : ""));
       break;
     case "email":
       box.append(field(t("Email"), v("email"), set("email"), "text", "nome@ditta.it"),
@@ -791,21 +847,33 @@ function formPart(): HTMLElement | null {
         onclick: (e: Event) => { e.stopPropagation(); dv.form = null; draw(); State.notify(); } })));
     return box;
   }
+  const ed = "edit" in f ? f.edit : undefined;
   const meta = NEW_KINDS.find((x) => x.kind === f.kind);
-  if (meta) {
+  if (ed) {
+    const item = findEntryById(ed.id);
+    const icon: [string, string, string] = meta ? meta.icon : [item?.kind ?? "", item?.cred ?? "", item?.sub ?? ""];
+    box.append(h("div", { class: "dvc-form-head" },
+      rdmToneBox(icon[0], icon[1], "sm", icon[2]),
+      h("span", { class: "dvc-kind-txt" }, h("b", { text: t("Modifica: {name}", { name: item?.name ?? f.name }) }),
+        h("small", { text: `${meta ? meta.label() : kindInfo(icon[0], icon[1], icon[2]).longLabel} · ${t("in {p}", { p: rdmFolderTail(ed.folder, 2) })}` }))));
+  } else if (meta) {
     box.append(h("div", { class: "dvc-form-head" },
       rdmToneBox(meta.icon[0], meta.icon[1], "sm", meta.icon[2]),
       h("span", { class: "dvc-kind-txt" }, h("b", { text: t("Nuovo: {type}", { type: meta.label() }) }), h("small", { text: t("in {p}", { p: rdmFolderTail(dv.path, 2) }) })),
       h("button", { class: "link-btn", type: "button", text: t("‹ Altro tipo"),
         onclick: (e: Event) => { e.stopPropagation(); dv.form = { kind: "pick" }; dv.preview = null; dv.error = ""; draw(); } })));
   }
-  if (f.kind !== "cred" && f.kind !== "list") {
+  if (f.kind === "other") {
+    box.append(field(t("Nome"), f.name, (v) => { f.name = v; }),
+      field(t("Descrizione"), f.description, (v) => { f.description = v; }, "text", t("facoltativa")),
+      h("div", { class: "dvc-hint flush", text: t("Di questo tipo qui cambi nome e descrizione; il resto si modifica in RDM.") }));
+  } else if (f.kind !== "cred" && f.kind !== "list") {
     entryFields(box, f);
   } else if (f.kind === "cred") {
     box.append(field(t("Nome"), f.name, (v) => { f.name = v; }),
       field(t("Utente"), f.user, (v) => { f.user = v; }),
       field(t("Dominio"), f.domain, (v) => { f.domain = v; }, "text", t("facoltativo")),
-      field(t("Password"), f.password, (v) => { f.password = v; }, "password", "", { generate: true }),
+      field(t("Password"), f.password, (v) => { f.password = v; }, "password", f.edit ? t("vuoto = resta quella di prima") : "", { generate: true }),
       field(t("Descrizione"), f.description, (v) => { f.description = v; }, "text", t("facoltativa")));
   } else {
     const rec = h("input", { type: "checkbox" }) as HTMLInputElement;
@@ -821,7 +889,7 @@ function formPart(): HTMLElement | null {
   if (dv.error) box.append(h("div", { class: "notion-note bad", text: dv.error }));
   box.append(h("div", { class: "dvc-actions" },
     dv.preview
-      ? h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Scrivo e verifico…") : t("Conferma e crea"), disabled: dv.busy ? "true" : undefined,
+      ? h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Scrivo e verifico…") : ed ? t("Conferma e salva") : t("Conferma e crea"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(true); } })
       : h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Controllo…") : t("Anteprima"), title: t("Invio"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(false); } }),
@@ -835,7 +903,9 @@ function resultPart(): HTMLElement | null {
   if (!r) return null;
   const ok = r.rows.every((x) => x.userOk && x.passwordOk);
   return h("div", { class: ok ? "dvc-result ok" : "dvc-result bad" },
-    h("b", { text: ok ? t("Creata e verificata ✓") : t("Creata, ma la verifica non torna: controlla in RDM") }),
+    h("b", { text: dv.resultEdit
+      ? (ok ? t("Modificata e verificata ✓") : t("Modificata, ma la verifica non torna: controlla in RDM"))
+      : (ok ? t("Creata e verificata ✓") : t("Creata, ma la verifica non torna: controlla in RDM")) }),
     ...r.rows.map((x) => h("div", { text: `${x.userOk && x.passwordOk ? "✓" : "✗"} ${x.row}${x.userOk ? "" : ` · ${t("dati diversi")}`}${x.passwordOk ? "" : ` · ${t("segreto diverso o codice OTP non calcolabile")}`}` })),
     btn(t("Chiudi"), () => { dv.result = null; draw(); State.notify(); }));
 }
@@ -899,7 +969,13 @@ function detailPane(): HTMLElement {
       class: pinned ? "rdm-big-btn on" : "rdm-big-btn",
       title: pinned ? t("Togli dai preferiti") : t("Aggiungi ai preferiti"),
       onclick: () => { togglePinRef(dvcToRef(e)); draw(); dv.onHeaderSync?.(); },
-    }, svg(ICONS.star, 13), h("span", { text: t("Preferito") }))));
+    }, svg(ICONS.star, 13), h("span", { text: t("Preferito") })),
+    e.kind !== "Group" ? h("button", {
+      class: "rdm-big-btn",
+      title: t("Cambia nome, dati e password di questa voce (anteprima prima di salvare)"),
+      disabled: dv.editLoading ? "true" : undefined,
+      onclick: () => void startEdit(e),
+    }, svg(ICONS.pencil, 13), h("span", { text: dv.editLoading === e.id ? t("Leggo…") : t("Modifica") })) : null));
 
   if (!d || typeof d === "string") {
     const previewKv = h("div", { class: "rdm-kv-list" });

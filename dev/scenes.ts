@@ -1323,6 +1323,31 @@ export async function runScene(island: Island, scene: string) {
             items.push(item(items.length + 1, a.name, "Credential", a.folder, { user: a.user, cred: "Default" }));
             return { preview: [], id: id(999), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
           },
+          dvcEditValues: async (_vault: string, eid: string) => {
+            await wait(250);
+            const it = items.find((x) => x.id === eid);
+            if (!it) throw new Error("Voce non trovata: premi Sincronizza");
+            const [dom, usr] = it.user.includes("\\") ? it.user.split("\\") : ["", it.user];
+            const kind = it.kind === "Credential" ? (it.cred === "Default" ? "cred" : it.cred === "OTP" ? "otp" : "other")
+              : it.kind === "RDPConfigured" ? "rdp" : it.kind === "SSHShell" ? "ssh" : it.kind === "WebBrowser" ? "web" : it.sub === "SecureNote" ? "note" : "other";
+            return { kind, name: it.name, description: "", fields: { host: it.host, user: usr, domain: dom } };
+          },
+          dvcEditEntry: async (a: { id: string; name: string; fields: Record<string, string>; secret: string; confirm: boolean }) => {
+            await wait(300);
+            const it = items.find((x) => x.id === a.id);
+            if (!it) throw new Error("Voce non trovata: premi Sincronizza");
+            if (!a.confirm) {
+              const lines = [`Modifica di «${it.name}» in «${it.folder}»`];
+              if (a.name !== it.name) lines.push(`Nome: ${it.name} → ${a.name}`);
+              if ((a.fields.host ?? it.host) !== it.host) lines.push(`Computer: ${it.host} → ${a.fields.host}`);
+              if (a.secret) lines.push(`Nuova password: ${a.secret.length} caratteri`);
+              if (lines.length === 1) throw new Error("Non hai cambiato niente.");
+              return { preview: lines, id: "", rows: [] };
+            }
+            it.name = a.name;
+            if (a.fields.host) it.host = a.fields.host;
+            return { preview: [], id: a.id, rows: [{ row: a.name, userOk: true, passwordOk: true }] };
+          },
           dvcScanQr: async () => {
             await wait(500);
             return { link: "otpauth://totp/Portale%20Fornitori:assistenza%40esempio.it?secret=JBSWY3DPEHPK3PXP&issuer=Portale%20Fornitori", account: "assistenza@esempio.it", service: "Portale Fornitori", from: "screen" };

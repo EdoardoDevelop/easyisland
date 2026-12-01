@@ -1504,6 +1504,23 @@ async fn dvc_new_entry(app: AppHandle, vault: String, folder: String, kind: Stri
     Ok(out)
 }
 
+/// An entry's values for the «Modifica» form: never a secret.
+#[tauri::command]
+async fn dvc_edit_values(vault: String, id: String) -> Result<dvc::EditValues, String> {
+    dvc::edit_values(&vault, &id).await
+}
+
+/// A change to an entry: preview against the vault as it is, or written, read back and checked.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn dvc_edit_entry(app: AppHandle, vault: String, id: String, kind: String, name: String, fields: std::collections::HashMap<String, String>, secret: String, description: String, confirm: bool) -> Result<dvc::Outcome, String> {
+    let out = dvc::edit_entry(dvc::EditEntry { vault, id, kind, name, fields, secret, description }, confirm).await?;
+    if confirm {
+        rdm::changed(&app);
+    }
+    Ok(out)
+}
+
 /// «Leggi il QR» of a new OTP: the QR codes on every screen, EasyIsland's own windows
 /// left out of the picture (so a code behind the island is read too), else the
 /// picture on the clipboard (Win+Maiusc+S). Pictures stay in memory only.
@@ -6796,6 +6813,8 @@ pub fn run() {
             dvc_new_password_list,
             dvc_new_entry,
             dvc_scan_qr,
+            dvc_edit_values,
+            dvc_edit_entry,
             notion_add_note,
             notion_forget_schemas,
             inbox_drag,

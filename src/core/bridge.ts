@@ -816,6 +816,12 @@ export const Bridge = {
     callOrThrow<DvcOutcome>("dvc_new_entry", a),
   /** The OTP QR code on the screens (EasyIsland left out) or in the copied picture. */
   dvcScanQr: () => callOrThrow<DvcQrScan>("dvc_scan_qr"),
+  /** «Modifica»: an entry's values as they are now, never a secret. */
+  dvcEditValues: (vault: string, id: string) =>
+    callOrThrow<{ kind: string; name: string; description: string; fields: Record<string, string> }>("dvc_edit_values", { vault, id }),
+  /** A change: preview, or written, read back and checked; `secret` empty = unchanged. */
+  dvcEditEntry: (a: { vault: string; id: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
+    callOrThrow<DvcOutcome>("dvc_edit_entry", a),
   rdmOpen: (entry: RdmEntry) => callOrThrow<void>("rdm_open", { entry }),
   /** An entry used without opening it (a cloud credential copied): first in rdmRecent. */
   rdmRecentAdd: (entry: RdmEntry) => call<void>("rdm_recent_add", { entry }),
