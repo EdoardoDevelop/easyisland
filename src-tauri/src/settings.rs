@@ -909,6 +909,10 @@ pub struct Settings {
     /// instead of memory_note steps in the middle of the work (memory_learn.rs).
     #[serde(default = "default_true")]
     pub chat_learn: bool,
+    /// The same pass after the answers of Claude Code outside the island
+    /// (terminal, VS Code, Claude Desktop), at its «Stop» (memory_learn.rs).
+    #[serde(default = "default_true")]
+    pub learn_claude_code: bool,
     /// The preview as a panel on the right of the open island (resizable by
     /// its edge) instead of a window of its own.
     #[serde(default)]
@@ -1253,6 +1257,7 @@ impl Default for Settings {
             chat_light: true,
             chat_direct: true,
             chat_learn: true,
+            learn_claude_code: true,
             preview_docked: false,
             preview_width: 0.0,
             chat_instructions: String::new(),

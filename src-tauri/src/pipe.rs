@@ -227,6 +227,9 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
     if event != "PermissionRequest" {
         log::line(format!("hook {event}"));
         crate::recap::observe(&app, &payload);
+        if event == "Stop" {
+            crate::memory_learn::from_claude_code(&app, &payload);
+        }
         let _ = app.emit_to(WINDOW_LABEL, "hook", payload);
         let _ = pipe.disconnect();
         return;

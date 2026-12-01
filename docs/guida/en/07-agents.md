@@ -43,7 +43,12 @@ The agent calls a small program, `easyisland-hook.exe`, at every event (start, t
 **Settings → Coding agents → EasyIsland's tools in Claude Code** adds EasyIsland's MCP server to Claude Code for every project (after a dated copy of `.claude.json`). So Claude Code, in any project, can:
 - show a **card with buttons** in the island and wait for your choice (`show_card`);
 - put a file in the **Tray** (`add_to_tray`);
-- use all of EasyIsland's tools described in [Terminal mode and tools](11-ai-tools.md).
+- use all of EasyIsland's tools described in [Terminal mode and tools](11-ai-tools.md);
+- use EasyIsland's **memory**: it searches it (`memory_search`, `memory_page`) only when the request needs it, for example a customer, a device or a procedure, and writes a note if you ask it to remember something. The remote PC of «Remote access» stays in the island's chat only.
+
+This also works in Claude Desktop's **Code** tab, which uses Claude Code's configuration. For **Claude Desktop's regular chat** there is **EasyIsland tools in Claude Desktop**: EasyIsland adds its entry to `claude_desktop_config.json` after a dated copy and leaves the rest as it is; it applies after restarting Claude Desktop.
+
+With **Memory from Claude Code too → Learn from the answers** (on by default), after every answer of Claude Code outside the island EasyIsland passes question and answer to the light model of «Memory after the answer», which notes at most 3 lines or nothing, as in the chat.
 
 ## Recaps
 - **Daily recap**: in the morning (yesterday's agent time) and at the end of the day (from the hour you choose, 18:00 by default), with repositories that have modified files or commits to push and **pull requests** waiting for review (with `gh` or a GitHub token). In **AI summary** choose an engine (the memory's, the chat's or another): at the recap's hour it writes today's day (in the morning) or tomorrow's (in the evening) from Notion, To Do, Outlook, tickets and weather, shown at the top of the card; if it is not there yet, **Ask the AI for the summary**. With **Telegram too** the linked bot gets the summary and the agents' time on time, even with the island closed. Each summary is one turn of the engine.

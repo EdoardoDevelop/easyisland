@@ -653,6 +653,9 @@ fn read_event() -> Option<Event> {
         if let Some(m) = diff::last_message(map) {
             map.insert("easyisland_last_message".into(), serde_json::Value::String(m));
         }
+        if let Some(q) = diff::last_question(map) {
+            map.insert("easyisland_last_question".into(), serde_json::Value::String(q));
+        }
     }
 
     for field in DROPPED_FIELDS {

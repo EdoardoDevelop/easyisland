@@ -153,6 +153,40 @@ pub fn last_message(payload: &serde_json::Map<String, Value>) -> Option<String> 
     last_text_in(&tail(std::path::Path::new(path), 512 * 1024)?)
 }
 
+/// The user's last question in a Claude Code transcript (for the memory after
+/// the answer, memory_learn.rs): tool results, side chains, meta lines and
+/// slash command output skipped.
+pub fn last_question(payload: &serde_json::Map<String, Value>) -> Option<String> {
+    let path = payload.get("transcript_path").and_then(Value::as_str)?;
+    last_question_in(&tail(std::path::Path::new(path), 512 * 1024)?)
+}
+
+fn last_question_in(jsonl: &str) -> Option<String> {
+    for line in jsonl.lines().rev() {
+        let Ok(entry) = serde_json::from_str::<Value>(line) else { continue };
+        let flag = |k: &str| entry.get(k).and_then(Value::as_bool) == Some(true);
+        if entry.get("type").and_then(Value::as_str) != Some("user") || flag("isSidechain") || flag("isMeta") {
+            continue;
+        }
+        let text = match entry.pointer("/message/content") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Array(parts)) => parts
+                .iter()
+                .filter(|p| p.get("type").and_then(Value::as_str) == Some("text"))
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => String::new(),
+        };
+        let text = text.trim();
+        if text.is_empty() || text.starts_with("<command-") || text.starts_with("<local-command") || text.starts_with("<system-reminder>") {
+            continue;
+        }
+        return Some(text.to_string());
+    }
+    None
+}
+
 /// The last `max` bytes of a file, from the start of a line.
 fn tail(path: &std::path::Path, max: u64) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
@@ -196,6 +230,24 @@ fn last_text_in(jsonl: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_question_of_a_transcript() {
+        let lines = [
+            r#"{"type":"user","message":{"role":"user","content":"vecchia domanda"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Qual è il gateway della Farmacia Falchi?"}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"memory_search","input":{}}]}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"192.168.10.1"}]}}"#,
+            r#"{"type":"user","isSidechain":true,"message":{"content":"sotto-agente"}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Il gateway è 192.168.10.1."}]}}"#,
+            r#"{"type":"user","isMeta":true,"message":{"content":"<system-reminder>x</system-reminder>"}}"#,
+            r#"{"type":"user","message":{"content":"<local-command-stdout>ok</local-command-stdout>"}}"#,
+            "non json",
+        ];
+        assert_eq!(last_question_in(&lines.join("\n")).as_deref(), Some("Qual è il gateway della Farmacia Falchi?"));
+        assert_eq!(last_text_in(&lines.join("\n")).as_deref(), Some("Il gateway è 192.168.10.1."));
+        assert!(last_question_in("").is_none());
+    }
 
     #[test]
     fn structured_patch_wins() {

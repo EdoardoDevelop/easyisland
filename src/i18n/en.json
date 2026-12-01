@@ -7376,5 +7376,19 @@
   "Nuovo testo: {n} caratteri": "New text: {n} characters",
   "Nuovo codice: {n} caratteri": "New code: {n} characters",
   "Nuova password: {n} caratteri": "New password: {n} characters",
-  "Non hai cambiato niente.": "You didn't change anything."
+  "Non hai cambiato niente.": "You didn't change anything.",
+  "Claude Code (terminale, VS Code, scheda Code di Claude Desktop) usa gli strumenti di EasyIsland: memoria, Anteprima, documenti, Notion, Devolutions, card e Vassoio.": "Claude Code (terminal, VS Code, Claude Desktop's Code tab) uses EasyIsland's tools: memory, Preview, documents, Notion, Devolutions, cards and Tray.",
+  "La memoria la cerca solo quando la richiesta ne ha bisogno, non a ogni domanda. La chat dell'isola li ha già integrati. Claude Code chiede comunque il permesso prima di usare uno strumento.": "It searches the memory only when the request needs it, not at every question. The island's chat already has them built in. Claude Code still asks permission before using a tool.",
+  "Strumenti di EasyIsland in Claude Desktop": "EasyIsland tools in Claude Desktop",
+  "La chat normale di Claude Desktop usa gli stessi strumenti, memoria compresa.": "Claude Desktop's regular chat uses the same tools, memory included.",
+  "EasyIsland aggiunge la sua voce a claude_desktop_config.json dopo una copia del file e lascia com'è tutto il resto. Vale dopo aver riavviato Claude Desktop.": "EasyIsland adds its entry to claude_desktop_config.json after a copy of the file and leaves everything else as it is. It applies after restarting Claude Desktop.",
+  "Memoria anche da Claude Code": "Memory from Claude Code too",
+  "Impara dalle risposte": "Learn from the answers",
+  "Dopo ogni risposta di Claude Code fuori dall'isola annota ciò che vale per le prossime volte, come nella chat.": "After every answer of Claude Code outside the island, notes what will matter next time, as in the chat.",
+  "Alla fine della risposta EasyIsland passa domanda e risposta, senza il resto della sessione, allo stesso modello leggero della «Memoria dopo la risposta» (Impostazioni → Chat), che salva al massimo 3 righe o niente. Serve la «Memoria dopo la risposta» accesa.": "When the answer ends, EasyIsland passes question and answer, without the rest of the session, to the same light model as «Memory after the answer» (Settings → Chat), which saves at most 3 lines or nothing. «Memory after the answer» must be on.",
+  "Claude Desktop non è installato su questo PC.": "Claude Desktop is not installed on this PC.",
+  "EasyIsland aggiunge questa voce a claude_desktop_config.json di Claude Desktop, dopo una copia del file; il resto resta com'è:": "EasyIsland adds this entry to Claude Desktop's claude_desktop_config.json, after a copy of the file; the rest stays as it is:",
+  "EasyIsland toglie la voce «easyisland» da claude_desktop_config.json, dopo una copia del file.": "EasyIsland removes the «easyisland» entry from claude_desktop_config.json, after a copy of the file.",
+  "Vale dopo aver riavviato Claude Desktop.": "It applies after restarting Claude Desktop.",
+  "Il file di configurazione di Claude Desktop non è JSON valido: non lo tocco.": "Claude Desktop's configuration file is not valid JSON: I won't touch it."
 }

@@ -6764,6 +6764,8 @@ pub fn run() {
             chat_second,
             mcp_setup::mcp_agy_status,
             mcp_setup::mcp_agy_apply,
+            mcp_setup::mcp_desktop_status,
+            mcp_setup::mcp_desktop_apply,
             recap_show,
             daily_show,
             restart_app,

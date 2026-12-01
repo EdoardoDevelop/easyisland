@@ -1286,6 +1286,9 @@ export const Bridge = {
   /** EasyIsland's tools in Claude Code's user configuration (mcp_setup.rs). */
   mcpClaudeStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_claude_status"),
   mcpClaudeApply: (install: boolean) => callOrThrow<string>("mcp_claude_apply", { install }),
+  /** Claude Desktop's own chat (claude_desktop_config.json, mcp_setup.rs). */
+  mcpDesktopStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_desktop_status"),
+  mcpDesktopApply: (install: boolean) => callOrThrow<string>("mcp_desktop_apply", { install }),
   mcpAgyStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_agy_status"),
   mcpAgyApply: (install: boolean) => callOrThrow<string>("mcp_agy_apply", { install }),
   recapClear: () => call<void>("recap_clear"),

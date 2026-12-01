@@ -112,6 +112,31 @@ pub fn after(app: &AppHandle, question: &str, answer: &str) {
     });
 }
 
+// ── Claude Code outside the island (1 Dec 2026) ───────────────────────────────
+// Its sessions (terminal, VS Code, Claude Desktop) learn too: at «Stop» the hook
+// relay reads the user's last question and the final answer from the
+// transcript (easyisland-hook diff.rs) and they go through the same pass as the
+// chat's. Impostazioni → Agenti → «Memoria anche da Claude Code».
+
+/// A «Stop» of a Claude Code session outside the island (pipe.rs).
+pub fn from_claude_code(app: &AppHandle, payload: &serde_json::Value) {
+    let agent = payload.pointer("/easyisland_agent/id").and_then(serde_json::Value::as_str).unwrap_or("claude");
+    let flag = |k: &str| payload.get(k).and_then(serde_json::Value::as_bool) == Some(true);
+    // The island's own chat learns in chat_turn already.
+    if agent != "claude" || flag("stop_hook_active") || payload.get("easyisland_chat").is_some() {
+        return;
+    }
+    let on = app.try_state::<crate::Shared>().is_some_and(|s| s.settings.lock().map(|s| s.learn_claude_code).unwrap_or(false));
+    if !on {
+        return;
+    }
+    let text = |k: &str| payload.get(k).and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+    let (question, answer) = (text("easyisland_last_question"), text("easyisland_last_message"));
+    if !question.is_empty() && !answer.is_empty() {
+        after(app, &question, &answer);
+    }
+}
+
 fn cut(text: &str, max: usize) -> String {
     let n = text.chars().count();
     if n <= max {

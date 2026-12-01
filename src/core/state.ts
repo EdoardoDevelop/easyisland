@@ -1015,6 +1015,8 @@ export interface Settings {
   chatDirect?: boolean;
   /** The memory written by EasyIsland after the answer (memory_learn.rs); off only when false. */
   chatLearn?: boolean;
+  /** Memory after the answers of Claude Code outside the island too (memory_learn.rs). */
+  learnClaudeCode?: boolean;
   /** The preview stuck to the open island instead of a window of its own. */
   previewDocked?: boolean;
   /** The panel's width in the island, logical px (dragged by its edge); 0 = the usual. */

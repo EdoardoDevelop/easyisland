@@ -317,15 +317,29 @@ function dailySection(): HTMLElement {
       h("span", { class: "hint note", text: t("il bot riceve riassunto dell'IA e tempo degli agenti, anche con l'isola chiusa") })));
 }
 
-/** EasyIsland's tools in Claude Code everywhere (mcp_setup.rs). */
+/** EasyIsland's tools in Claude Code everywhere and in Claude Desktop's chat (mcp_setup.rs). */
 function mcpSection(): HTMLElement {
   return h("section", {},
     h("h2", {}, h("span", { text: t("Strumenti di EasyIsland in Claude Code") })),
     moreHint(
-      t("Permette a Claude Code di mostrare card, avvisi e file nel Vassoio dell'isola."),
-      t("La chat dell'isola li ha già integrati. Claude Code chiede comunque il permesso prima di usare uno strumento."),
+      t("Claude Code (terminale, VS Code, scheda Code di Claude Desktop) usa gli strumenti di EasyIsland: memoria, Anteprima, documenti, Notion, Devolutions, card e Vassoio."),
+      t("La memoria la cerca solo quando la richiesta ne ha bisogno, non a ogni domanda. La chat dell'isola li ha già integrati. Claude Code chiede comunque il permesso prima di usare uno strumento."),
     ),
-    mcpStatus(false));
+    mcpStatus("claude"),
+    h("h2", {}, h("span", { text: t("Strumenti di EasyIsland in Claude Desktop") })),
+    moreHint(
+      t("La chat normale di Claude Desktop usa gli stessi strumenti, memoria compresa."),
+      t("EasyIsland aggiunge la sua voce a claude_desktop_config.json dopo una copia del file e lascia com'è tutto il resto. Vale dopo aver riavviato Claude Desktop."),
+    ),
+    mcpStatus("desktop"),
+    h("h2", {}, h("span", { text: t("Memoria anche da Claude Code") })),
+    h("div", { class: "row" },
+      h("label", { text: t("Impara dalle risposte") }),
+      toggle(settings.learnClaudeCode !== false, (v) => { settings.learnClaudeCode = v; void save(); }),
+      moreHint(
+        t("Dopo ogni risposta di Claude Code fuori dall'isola annota ciò che vale per le prossime volte, come nella chat."),
+        t("Alla fine della risposta EasyIsland passa domanda e risposta, senza il resto della sessione, allo stesso modello leggero della «Memoria dopo la risposta» (Impostazioni → Chat), che salva al massimo 3 righe o niente. Serve la «Memoria dopo la risposta» accesa."),
+      )));
 }
 
 /** Impostazioni → Agenti di codice: split connection/tools from scheduled recaps. */
@@ -345,17 +359,23 @@ function agentsSections(claudeStatus: HookStatus): HTMLElement[] {
 }
 
 /** Status, «Aggiungi…» / «Togli…» and the confirmation, for Claude Code or Antigravity (mcp_setup.rs). */
-function mcpStatus(agy: boolean): HTMLElement {
+function mcpStatus(kind: "claude" | "agy" | "desktop"): HTMLElement {
+  const agy = kind === "agy";
+  const desktop = kind === "desktop";
   const body = h("div", {});
   const draw = async () => {
-    const s = agy ? await Bridge.mcpAgyStatus() : await Bridge.mcpClaudeStatus();
+    const s = agy ? await Bridge.mcpAgyStatus() : desktop ? await Bridge.mcpDesktopStatus() : await Bridge.mcpClaudeStatus();
     clear(body);
     if (!s) return;
-    const state = !s.cli ? (agy ? t("Antigravity (agy) non è installato su questo PC.") : t("Claude Code non è installato")) : s.current ? t("Aggiunti") : s.installed ? t("Aggiunti, ma con un percorso vecchio") : t("Non aggiunti");
+    const state = !s.cli ? (agy ? t("Antigravity (agy) non è installato su questo PC.") : desktop ? t("Claude Desktop non è installato su questo PC.") : t("Claude Code non è installato")) : s.current ? t("Aggiunti") : s.installed ? t("Aggiunti, ma con un percorso vecchio") : t("Non aggiunti");
     const detail = h("div", {});
     const ask = (install: boolean) => {
       clear(detail);
-      const what = agy
+      const what = desktop
+        ? install
+          ? t("EasyIsland aggiunge questa voce a claude_desktop_config.json di Claude Desktop, dopo una copia del file; il resto resta com'è:")
+          : t("EasyIsland toglie la voce «easyisland» da claude_desktop_config.json, dopo una copia del file.")
+        : agy
         ? install
           ? t("Antigravity aggiunge questa voce ai suoi server MCP (~/.gemini/config/mcp_config.json, per la CLI, l'IDE e l'app), dopo una copia del file:")
           : t("Antigravity toglie la voce «easyisland» dai suoi server MCP, dopo una copia del file.")
@@ -366,9 +386,9 @@ function mcpStatus(agy: boolean): HTMLElement {
       confirm.addEventListener("click", async () => {
         confirm.disabled = true;
         try {
-          const backup = agy ? await Bridge.mcpAgyApply(install) : await Bridge.mcpClaudeApply(install);
+          const backup = agy ? await Bridge.mcpAgyApply(install) : desktop ? await Bridge.mcpDesktopApply(install) : await Bridge.mcpClaudeApply(install);
           clear(detail);
-          const next = !install ? "" : agy ? t("Vale dalla prossima domanda ad Antigravity.") : t("Vale dalla prossima sessione di Claude Code.");
+          const next = desktop ? t("Vale dopo aver riavviato Claude Desktop.") : !install ? "" : agy ? t("Vale dalla prossima domanda ad Antigravity.") : t("Vale dalla prossima sessione di Claude Code.");
           detail.append(h("div", { class: "notice ok", text: `${backup ? t("Fatto. Copia di prima in {path}.", { path: backup }) : t("Fatto.")} ${next}` }));
           window.setTimeout(() => void draw(), 6000);
         } catch (err) {
@@ -1117,7 +1137,7 @@ async function antigravityHowTo(): Promise<HTMLElement> {
     h("div", { class: "hint", text: t("Lavora con i suoi strumenti nella cartella della modalità terminale o, se non c'è, nella cartella di lavoro. Comandi e strumenti MCP chiedono Consenti / Nega nell'isola tramite i suoi hook; senza hook li salta. Il modello vuoto = quello predefinito del tuo account.") }),
     h("b", { text: t("Strumenti di EasyIsland in Antigravity") }),
     h("div", { class: "hint", text: t("Con questi Antigravity usa le integrazioni di EasyIsland come gli altri motori: Notion (leggere e aggiungere righe), Vassoio, azioni rapide, stato del PC, appunti, musica. Quelli che leggono vanno da soli, gli altri chiedono Consenti / Nega.") }),
-    mcpStatus(true));
+    mcpStatus("agy"));
 }
 
 /** What each engine is, in one line under the picker. */
