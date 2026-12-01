@@ -456,6 +456,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_code_has_a_place_in_the_credential_manager() {
+        assert!(crate::secrets::KNOWN_KEYS.contains(&TOKEN_KEY));
+    }
+
+    #[test]
     fn handshake_key_as_rfc_6455() {
         // The example of RFC 6455, section 1.3.
         assert_eq!(accept_key("dGhlIHNhbXBsZSBub25jZQ==").unwrap(), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
