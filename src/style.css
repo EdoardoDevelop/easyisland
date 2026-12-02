@@ -7759,7 +7759,17 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
     border-right: 1px solid var(--zm-line);
   }
   .zm-detail-pane { display: flex !important; padding: 8px 2px 2px 14px; }
-  .zm-back-btn { display: none !important; }
+  /* Home: no ticket open, the list fills the card; the views stay a rail on the left. */
+  .zm-workspace.is-home { grid-template-columns: minmax(0, 1fr); }
+  .zm-workspace.is-home .zm-detail-pane { display: none !important; }
+  .zm-workspace.is-home .zm-queue { flex-direction: row; gap: 14px; border-right: 0; padding-right: 0; }
+  .zm-workspace.is-home .zm-tabs { flex: 0 0 200px; align-self: flex-start; }
+  .zm-workspace.is-home .zm-row {
+    display: grid;
+    grid-template-columns: minmax(230px, 250px) minmax(0, 1fr) minmax(140px, 220px);
+    align-items: center;
+    column-gap: 14px;
+  }
   /* Next to the ticket: the views as a short list, count on the right. */
   .zm-tabs { flex-direction: column; flex-wrap: nowrap; gap: 1px; }
   .zm-tab { max-width: none; width: 100%; justify-content: space-between; height: 27px; padding: 0 6px 0 9px; border-color: transparent; border-radius: 7px; }
@@ -7768,6 +7778,10 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 }
 
 .zm-queue { gap: 7px; padding-top: 8px; }
+.zm-queue-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.zm-when { margin-left: auto; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.zm-when time { font: 500 calc(10.5px + var(--fs-up, 0px)) var(--mono); color: #a9aeb6; }
+.zm-when .int-ago { margin-left: 0; }
 .zm-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .zm-tab {
   display: inline-flex;
@@ -7841,6 +7855,8 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .zm-bar-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 calc(12px + var(--fs-up, 0px)) var(--font); color: var(--ink); opacity: 0; transition: opacity 140ms ease; }
 .zm-bar.show-title .zm-bar-title { opacity: 1; }
 .zm-bar.show-title .zm-back-btn span { display: none; }
+/* Home: also next to the list (RDM hides its back button there). */
+.zm-bar .zm-back-btn { display: inline-flex !important; }
 .zm-rdm-btn { font-weight: 600; }
 
 .zm-hero-block { display: flex; flex-direction: column; gap: 5px; }
@@ -7941,6 +7957,8 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .zm-type-ico { display: inline-flex; align-items: center; color: #8e939c; flex: 0 0 auto; }
 .zm-meta b { font: 600 calc(11.5px + var(--fs-up, 0px)) var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zm-meta .int-ago { margin-left: auto; white-space: nowrap; padding-left: 8px; }
+.zm-meta .zm-when { padding-left: 8px; }
+.zm-meta .zm-when .int-ago { margin-left: 0; padding-left: 0; }
 .zm-to { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zm-note-tag { padding: 0 6px; border-radius: 6px; background: rgba(250, 204, 21, 0.16); color: #fde68a; white-space: nowrap; font-size: 10px; }
 .zm-cc { display: flex; align-items: baseline; gap: 5px; margin-top: 2px; font: 400 calc(10.5px + var(--fs-up, 0px)) var(--font); color: #8e939c; min-width: 0; }

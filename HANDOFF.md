@@ -36,6 +36,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Non configurato o token rifiutato: «Collega il tuo Zammad» nella scheda (indirizzo e token in Gestione credenziali, prova subito, link alla pagina dei token di Zammad); «Riprova» se non risponde. Anteprima `&vuoto`, `&rifiuta`.
 - Testata su una riga senza i conteggi doppi (stanno sulle schede delle viste, escalation in rosso, non assegnati in giallo); largo: viste in elenco.
 - Ticket aperto sull'ultimo messaggio, titolo nella barra quando si scorre, casella di scrittura su una riga finché non serve, campo e etichette con il carattere dell'isola.
+- 2/12: largo senza ticket aperto, l'elenco riempie la scheda (viste a sinistra, righe su una linea); casetta nella barra del ticket per tornarci (anche clic sulla vista attiva); ora dei messaggi («14:32», «ieri 14:32», «3 dic 14:32») accanto a «3h».
 
 ### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, «+ Nuova voce», Impostazioni di RDM che si aggiornano
 - Ogni tipo del cloud con nome e icona (OTP, codici di accesso, note sicure, account email, risorse IT, documenti, iDRAC, VMware…), sottotipo letto in `sub` (`INDEX_VERSION` 3), filtri per tipo sopra le voci e parole del tipo nella ricerca.

@@ -192,6 +192,22 @@ function fullDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
 }
 
+/** Message time: «14:32» today, «ieri 14:32», «3 dic 14:32», with the year when it is another one. */
+function clockOf(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const now = new Date();
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return hm;
+  if (diff === 1) return `${t("ieri")} ${hm}`;
+  const date = d.toLocaleDateString([], d.getFullYear() === now.getFullYear()
+    ? { day: "numeric", month: "short" }
+    : { day: "numeric", month: "short", year: "numeric" });
+  return `${date} ${hm}`;
+}
+
 function shortName(from: string): string {
   const m = from.match(/^\s*"?([^"<]+?)"?\s*<[^>]+>\s*$/);
   return (m ? m[1] : from).trim();
@@ -621,7 +637,8 @@ function draw(toBottom = false) {
   }
   el.append(head());
 
-  const ws = h("div", { class: zm.openId ? "zm-workspace has-detail" : "zm-workspace" },
+  // No ticket open: the list takes the whole card (the «home»).
+  const ws = h("div", { class: zm.openId ? "zm-workspace has-detail" : "zm-workspace is-home" },
     queuePane(),
     detailPane());
   el.append(ws);
@@ -817,7 +834,13 @@ function queuePane(): HTMLElement {
         role: "tab",
         "aria-selected": o.link === zm.view ? "true" : "false",
         title: o.name,
-        onclick: (e: Event) => { e.stopPropagation(); if (o.link !== zm.view) { zm.filter = ""; void loadList(o.link); } },
+        onclick: (e: Event) => {
+          e.stopPropagation();
+          if (o.link === zm.view) { if (zm.openId) back(); return; }
+          zm.filter = "";
+          if (zm.openId) { zm.openId = 0; zm.open = null; zm.draftProps = null; zm.lightbox = null; }
+          void loadList(o.link);
+        },
       }, h("span", { text: o.name }), h("b", { text: String(o.count) })))));
   }
 
@@ -878,18 +901,20 @@ function queuePane(): HTMLElement {
     e.stopPropagation();
   });
 
+  const main = h("div", { class: "zm-queue-main" });
   if (list?.tickets.length || zm.filter) {
-    pane.append(h("div", { class: "rdm-search-zone zm-search-zone" },
+    main.append(h("div", { class: "rdm-search-zone zm-search-zone" },
       h("span", { class: "rdm-search-ico" }, svg(ICONS.search, 14, { stroke: 1.9 })),
       filterInput,
       kbdHint,
       clearBtn));
   }
 
-  if (zm.error) pane.append(h("div", { class: "notion-note bad", text: zm.error }));
+  if (zm.error) main.append(h("div", { class: "notion-note bad", text: zm.error }));
   renderRows();
-  pane.append(rowsBox);
-  if (zm.loading && list) pane.append(h("div", { class: "zm-loading", text: t("Aggiorno…") }));
+  main.append(rowsBox);
+  if (zm.loading && list) main.append(h("div", { class: "zm-loading", text: t("Aggiorno…") }));
+  pane.append(main);
   return pane;
 }
 
@@ -987,9 +1012,9 @@ function detailPane(): HTMLElement {
   pane.append(h("div", { class: "zm-bar" },
     h("button", {
       class: "rdm-back-btn zm-back-btn",
-      title: t("Torna all'elenco"),
+      title: t("Tutti i ticket"),
       onclick: (e: Event) => { e.stopPropagation(); back(); },
-    }, svg(ICONS.chevronLeft, 12, { stroke: 2 }), h("span", { text: t("Ticket") })),
+    }, svg(ICONS.house, 13, { stroke: 1.8 }), h("span", { text: t("Ticket") })),
     d ? h("span", { class: "zm-num", text: `#${d.number}` }) : null,
     d && stOpt ? stateBadge(stOpt.kind ?? "", stOpt.name) : null,
     h("span", { class: "zm-grow zm-bar-title", text: d?.title ?? "", title: d?.title ?? "" }),
@@ -1314,7 +1339,9 @@ function message(a: ZammadArticle, d: ZammadTicket): HTMLElement {
       h("b", { text: shortName(a.from) || (side === "customer" ? d.customer : t("Sistema")), title: a.from }),
       a.internal ? h("span", { class: "zm-note-tag", text: t("nota interna") }) : null,
       a.to && a.kind === "email" ? h("span", { class: "zm-to", text: `→ ${shortName(a.to)}`, title: a.to }) : null,
-      h("span", { class: "int-ago", text: timeAgo(a.at), title: fullDate(a.at) })),
+      h("span", { class: "zm-when", title: `${fullDate(a.at)} · ${timeAgo(a.at)}` },
+        h("time", { text: clockOf(a.at) }),
+        h("span", { class: "int-ago", text: timeAgo(a.at) }))),
     a.cc ? h("div", { class: "zm-cc", title: a.cc },
       h("span", { class: "zm-cc-k", text: "CC" }),
       h("span", { class: "zm-cc-v", text: a.cc })) : null,
