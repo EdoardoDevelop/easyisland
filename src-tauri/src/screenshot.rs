@@ -131,6 +131,12 @@ pub fn zone_text(x: f64, y: f64, w: f64, h: f64) -> Result<String, String> {
 }
 
 fn ocr(img: &Rgba) -> Result<String, String> {
+    Ok(ocr_lines(img)?.into_iter().map(|(text, _)| text).collect::<Vec<_>>().join("\n"))
+}
+
+/// The lines Windows' OCR reads in a picture, each with its box (x, y, width,
+/// height) in the picture's pixels (winview.rs clicks on them).
+pub(crate) fn ocr_lines(img: &Rgba) -> Result<Vec<(String, [f64; 4])>, String> {
     use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
     use windows::Storage::Streams::DataWriter;
@@ -163,10 +169,25 @@ fn ocr(img: &Rgba) -> Result<String, String> {
         .map_err(|_| t("Nessuna lingua di Windows con il riconoscimento del testo"))?;
     let result = engine.RecognizeAsync(&bitmap).map_err(unavailable)?.get().map_err(unavailable)?;
     let mut lines = Vec::new();
+    let k = factor as f64;
     for line in result.Lines().map_err(unavailable)? {
-        lines.push(line.Text().map(|s| s.to_string()).unwrap_or_default());
+        let text = line.Text().map(|s| s.to_string()).unwrap_or_default();
+        // The line's box: all its words.
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, 0f64, 0f64);
+        if let Ok(words) = line.Words() {
+            for w in words {
+                if let Ok(r) = w.BoundingRect() {
+                    x0 = x0.min(r.X as f64);
+                    y0 = y0.min(r.Y as f64);
+                    x1 = x1.max((r.X + r.Width) as f64);
+                    y1 = y1.max((r.Y + r.Height) as f64);
+                }
+            }
+        }
+        let rect = if x1 > x0 && y1 > y0 { [x0 / k, y0 / k, (x1 - x0) / k, (y1 - y0) / k] } else { [0.0; 4] };
+        lines.push((text, rect));
     }
-    Ok(lines.join("\n"))
+    Ok(lines)
 }
 
 /// Nearest-neighbour enlargement: sharp edges are what the OCR wants.
@@ -197,6 +218,29 @@ fn monitor_under_cursor() -> Option<(i32, i32, u32, u32)> {
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         (w > 0 && h > 0).then_some((r.left, r.top, w as u32, h as u32))
     }
+}
+
+/// Every screen as it looks now, one picture each (the QR reader, qr.rs). Nothing is kept.
+pub fn all_screens() -> Vec<Rgba> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
+    unsafe extern "system" fn each(_: HMONITOR, _: HDC, r: *mut RECT, data: LPARAM) -> BOOL {
+        let out = &mut *(data.0 as *mut Vec<RECT>);
+        if let Some(r) = r.as_ref() {
+            out.push(*r);
+        }
+        true.into()
+    }
+    let mut rects: Vec<RECT> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut rects as *mut _ as isize));
+    }
+    rects
+        .into_iter()
+        .filter(|r| r.right > r.left && r.bottom > r.top)
+        .filter_map(|r| grab(r.left, r.top, (r.right - r.left) as u32, (r.bottom - r.top) as u32))
+        .collect()
 }
 
 /// What is on screen in that rectangle, layered windows included (CAPTUREBLT).

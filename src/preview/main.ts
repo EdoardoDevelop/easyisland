@@ -151,8 +151,8 @@ function drawTabs(): void {
     const icon = tab.kind === "web" ? "◍" : fileIcon(tab.target);
     const close = h("span", { class: "pv-tab-x", text: "×", title: t("Chiudi (Ctrl+W)") });
     const el = h("div", {
-      class: "pv-tab" + (tab.id === state.active ? " on" : "") + (tab.loading ? " loading" : ""),
-      role: "tab", title: tab.target,
+      class: "pv-tab" + (tab.id === state.active ? " on" : "") + (tab.loading ? " loading" : "") + (state.asleep?.includes(tab.id) ? " asleep" : ""),
+      role: "tab", title: state.asleep?.includes(tab.id) ? `${tab.target}\n${t("In pausa per risparmiare memoria: si riprende quando la apri.")}` : tab.target,
     },
     h("span", { class: "pv-tab-icon", text: icon }),
     h("span", { class: "pv-tab-name", text: tab.title || tab.target }),
@@ -644,26 +644,41 @@ document.addEventListener("click", (e) => {
   if (menuOpen && !menu.contains(e.target as Node) && e.target !== moreBtn) closeOverlays();
 });
 
+/** The tab strip's shortcuts: from this page's keys, or from the page in the tab (preview.rs `shortcuts`). */
+function shortcut(key: "l" | "t" | "w" | "next" | "prev"): void {
+  const tb = active();
+  if (key === "l") {
+    address.focus();
+    address.select();
+  } else if (key === "w") {
+    if (tb) void closeTab(tb.id);
+  } else if (key === "t") {
+    plusBtn.click();
+  } else if (state.tabs.length > 1) {
+    const i = state.tabs.findIndex((x) => x.id === state.active);
+    const next = state.tabs[(i + (key === "prev" ? -1 : 1) + state.tabs.length) % state.tabs.length];
+    void select(next.id);
+  }
+}
+
 document.addEventListener("keydown", (e) => {
   const tb = active();
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === "l") {
     e.preventDefault();
-    address.focus();
+    shortcut("l");
   } else if ((ctrl && e.key.toLowerCase() === "r") || e.key === "F5") {
     e.preventDefault();
     reload();
   } else if (ctrl && e.key.toLowerCase() === "w") {
     e.preventDefault();
-    if (tb) void closeTab(tb.id);
+    shortcut("w");
   } else if (ctrl && e.key.toLowerCase() === "t") {
     e.preventDefault();
-    plusBtn.click();
+    shortcut("t");
   } else if (ctrl && e.key === "Tab" && state.tabs.length > 1) {
     e.preventDefault();
-    const i = state.tabs.findIndex((x) => x.id === state.active);
-    const next = state.tabs[(i + (e.shiftKey ? -1 : 1) + state.tabs.length) % state.tabs.length];
-    void select(next.id);
+    shortcut(e.shiftKey ? "prev" : "next");
   } else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && tb?.kind === "web") {
     e.preventDefault();
     void Bridge.previewNav(tb.id, e.key === "ArrowLeft" ? "back" : "forward");
@@ -673,6 +688,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ── Events from preview.rs ───────────────────────────────────────────────────
+
+void onEvent<"l" | "t" | "w" | "next" | "prev">("preview-key", (key) => shortcut(key));
 
 void onEvent<PreviewState>("preview-tabs", (s) => {
   const before = state.active;

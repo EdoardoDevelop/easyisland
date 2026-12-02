@@ -23,7 +23,9 @@ pub fn line(message: impl AsRef<str>) {
         let _ = std::fs::remove_file(&path);
     }
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{stamp} {}", mask(message.as_ref()));
+        // One write per line: writeln! on a File writes in pieces, and two threads
+        // mixed their lines ("10:44:312026-11-30 10:44:31 ...", laptop log, 30 Nov 2026).
+        let _ = file.write_all(format!("{stamp} {}\n", mask(message.as_ref())).as_bytes());
     }
 }
 

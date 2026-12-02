@@ -60,6 +60,14 @@ It can put **files** in a page's “Choose file” field (from the Tray or files
 
 To save tokens, the chat reads only what it needs: it looks for the words it wants in the page, reads the products already in the page (name, code, price, photos) or the data the site receives, and takes several steps at once (“open, type, Enter, wait, read”). It uses screenshots only to check how things look.
 
+## Your Chrome
+For sites where you are already signed in (web management programs, portals with a login, mail) the chat can use **your Chrome**, with your sign-ins, instead of the Preview. It is off by default: turn it on in **Settings → Chat → Tools and workspace → This PC's Chrome**.
+1. Press **Install the extension**: Chrome opens Microsoft's «Playwright Extension» page on the Chrome Web Store; press **Add to Chrome**.
+2. Turn on **Use my Chrome** and press **Test the connection**: Chrome shows a page where you approve the connection and choose which tabs to give the chat (none is fine too).
+3. Optional: **Where is the code** opens the extension's page with its code; copy it and paste it in the **Code** field. Chrome then stops asking for approval, but the chat can use all of your Chrome. The code stays in Windows Credential Manager.
+
+Then just ask, for example "open the management program in my Chrome and tell me today's orders". The chat opens its tabs **behind the one you are looking at**, reads without asking, and every click or typing asks **Allow / Deny** for that site, as in the Preview. It never buys, and cookies, permissions and downloads are blocked by the extension itself. EasyIsland talks to the extension only on this PC. On each tab the chat uses, Chrome may show a bar saying the browser is being controlled.
+
 ## Suppliers' portals and quotes
 You can teach the chat your suppliers' portals: open the portal in the Preview and ask “learn to search this portal”. The chat runs a test search, shows you what it found (code, price, photos) and you correct it (“the right price is the net one”, “prices include VAT”). The **recipe** stays in your data, not in the program: you see it in **Settings → Chat → Portals**, where you can delete it or export it for another EasyIsland.
 
@@ -76,5 +84,13 @@ Product photos go to the **Tray** and the quote is made from your Word template:
 | Ctrl+W | Closes the tab |
 | Ctrl+Tab | Next tab |
 | Alt+← / Alt+→ | Back / forward |
+
+The shortcuts work with the cursor inside the page too.
+
+## Tabs of each conversation
+Each chat conversation has its own tabs, like a Claude Desktop session: switching to another conversation, the Preview shows that one's tabs, and coming back you find yours as they were. If the chat works in a conversation you are not looking at, the pages it opens stay there and do not change the one in front of you. Closing a conversation closes its tabs too.
+
+## Paused tabs
+A tab you have not looked at for 5 minutes is **paused**: the page stays as it was, but uses no processor and frees memory. Its name looks lighter. When you open it, it carries on where it was; if the chat uses it, it wakes it up by itself. A page playing sound is never paused.
 
 Once the window is closed nothing keeps running, except the pages the chat is using behind (they close after 10 minutes unused); the tabs come back the same the next time.

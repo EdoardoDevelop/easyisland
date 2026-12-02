@@ -87,6 +87,8 @@ Your confirmations stay:
 - a script still waits for your **Run**;
 - the page never sees the keys, and they go only to the services written in the description.
 
+When the chat creates or changes a page it opens it in the **Preview**, next to the chat, with your real records: it looks at it, looks for errors and tries it as you would before telling you it is ready. It does so when it uses an integration too, to show you the result. Records saved there are really saved, but deleting a record or starting a script always waits for your click in the island, where the integration opens in a window of its own. If the page or the records change elsewhere, the Preview refreshes by itself.
+
 Every time the description changes, the previous one stays among the **Versions…** (Settings → Integrations → Made by you), where you restore it with a click.
 
 ### From a Claude artifact
@@ -101,7 +103,7 @@ The pages and small apps Claude makes for you (**artifacts**) become integration
 Services' keys and tokens are written as `{{secret:name}}` and entered in **Settings → Integrations → Made by you**: they go into the Credential Manager, only EasyIsland reads them at call time and **neither the island nor the chat ever sees them**.
 
 ## Records shared with collaborators
-With this PC linked to easymemory, in **Settings → Sharing → Shared integrations** (or Integrations → Made by you) turn on **Records shared with the group**: that integration's records update on every PC of the group that has it. A collaborator installs it from the **Catalogue** and sees the same records at once.
+With this PC linked to easymemory, in **Settings → Sharing → Integrations** (or Integrations → Made by you) turn on **Records shared with the group**: that integration's records update on every PC of the group that has it. A collaborator installs it from the **Catalogue** and sees the same records at once.
 - Without network you keep working: changes leave when it is back.
 - Every record says who made it and who changed it last.
 - If you and a collaborator change different fields of the same record, both are kept. If you change **the same field** differently, the record becomes **to sort out**: pick yours or theirs field by field, or fix it and save.
@@ -112,6 +114,12 @@ With this PC linked to easymemory, in **Settings → Sharing → Shared integrat
 - **Shared integrations** says for each one when it last updated, what is waiting to leave and what is to sort out. It also tells you if the collaborators don't have it yet (**Publish…** puts it in the catalogue) and if it picks records from another integration that is not shared.
 - **Recently deleted** (in the card and in Settings) brings back a record deleted by anyone. **Earlier versions**, inside a record, puts an earlier version in the form, to save if it suits you.
 - When a collaborator publishes something in the catalogue, or a new version of what you installed, the island tells you.
+
+## From the browser and the phone
+Integrations with shared records can also be used from the **easymemory panel**, from any browser and the phone, looking as in the app: **New record**, **Saved records**, linked fields (for example the DDT's customer), preview and PDF (with the browser's «Save as PDF»). Progressive numbers stay unique for the whole group.
+- In the panel, in **Catalogue**, press **Use in the browser** on the integrations you want: they appear in **Integrations**. The others stay in the app only.
+- Everyone enters with their own login: the first time from EasyIsland (Settings → Sharing → Open the panel), then in **My login** they create user name, password and authenticator app.
+- What needs the PC is missing in the browser: scripts, quick actions, files from the PC, «Fill from text» and the chat.
 
 ## From the chat and tasks
 The chat and tasks can **read records**, **add them** (with Allow / Deny), **read sources** and **call the actions** of your integrations: "how many quotes did I make in October?", "log a 2-hour intervention for Rossi", "check the servers and tell me if anything's wrong".

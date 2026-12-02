@@ -34,8 +34,8 @@ pub async fn call(app: &AppHandle, tool: &str, args: &Value) -> Value {
     crate::log::line(format!("agent {tool} {} ms, {size} caratteri{}", start.elapsed().as_millis(), if out.is_err() { ", errore" } else { "" }));
     crate::recipes::saw(tool, args, out.is_ok());
     match out {
-        // A screenshot of the Anteprima rides as an image (easyisland-hook mcp).
-        Ok(text) if tool.starts_with("preview_") => match crate::preview::take_shot(&text) {
+        // A screenshot of the Anteprima or of a window rides as an image (easyisland-hook mcp).
+        Ok(text) if tool.starts_with("preview_") || tool.starts_with("desktop_") => match crate::preview::take_shot(&text) {
             Some(png) => json!({ "ok": true, "text": text, "image": png, "mime": "image/png" }),
             None => json!({ "ok": true, "text": text }),
         },
@@ -241,6 +241,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "memory_inbox" => crate::brain::tool_inbox(arg(args, "file")),
         "memory_inbox_done" => crate::brain::changed(app, crate::brain::tool_inbox_done(arg(args, "file"))),
         "memory_check" => Ok(crate::brain::tool_check()),
+        "memory_check_ok" => crate::brain::changed(app, crate::brain::tool_check_ok(args)),
         "memory_forget" => crate::brain::changed(app, crate::brain::tool_forget(arg(args, "note"), arg(args, "page"))),
         // Compiti (tasks.rs): the running task's own state; create and list from the chat.
         "task_plan" => crate::tasks::tool_plan(app, args),
@@ -278,6 +279,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "easymemory_send_file" => crate::easymemory_file::tool_send(app, args).await,
         "custom_get" => crate::custom::tool_get(arg(args, "id"), arg(args, "part")),
         "custom_preview" => crate::custom::tool_preview(app, args).await,
+        "custom_view" => crate::custom_view::tool_view(app, args),
         "custom_records" => crate::custom::tool_records(arg(args, "id"), arg(args, "query"), args.get("limit").and_then(Value::as_u64).unwrap_or(30) as usize),
         "custom_add_record" => crate::custom::tool_add_record(app, args),
         "custom_fetch" => crate::custom::tool_fetch(arg(args, "id"), arg(args, "source")).await,
@@ -464,6 +466,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "dvc_password_list_preview" => crate::dvc::tool_password_list(args, false).await,
         "dvc_new_password_list" => crate::dvc::tool_password_list(args, true).await,
         "dvc_new_credential" => crate::dvc::tool_new_credential(args).await,
+        "dvc_entry_preview" => crate::dvc::tool_new_entry(args, false).await,
+        "dvc_new_entry" => crate::dvc::tool_new_entry(args, true).await,
 
         "rdm_open" => {
             let id = arg(args, "id").trim().trim_matches(['{', '}']).to_string();
@@ -513,7 +517,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
             crate::preview::tool(app, tool, args).await
         }
         "portal_list" | "portal_save" | "portal_search" => crate::portals::tool(app, tool, args).await,
-        "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
+        "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_screenshot" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
         "show_notice" => {
             let level = match arg(args, "level") {
                 "ok" | "warn" | "error" => arg(args, "level"),

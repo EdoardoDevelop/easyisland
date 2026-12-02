@@ -748,7 +748,7 @@ fn def_file(id: &str) -> PathBuf {
     dir().join(format!("{id}.json"))
 }
 
-fn records_file(id: &str) -> PathBuf {
+pub(crate) fn records_file(id: &str) -> PathBuf {
     dir().join(format!("{id}.schede.json"))
 }
 

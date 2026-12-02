@@ -80,10 +80,10 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
 
 ## Ultime versioni
 
+- **1.0.61** — **memoria di EasyIsland anche in Claude Code e Claude Desktop**; **Devolutions** con OTP, nuove voci, QR e modifica; **Anteprima per conversazione**; programmi di Windows per immagine; **scheda Ticket** rifatta.
 - **1.0.60** — **file ai collaboratori** tramite il servizio del gruppo, ricevuti fissati nel Vassoio; **clic destro in Esplora file** (menu nuovo di Windows 11) per chiedere alla chat o inviare; **integrazioni nel menu della barra delle applicazioni** con il loro logo.
 - **1.0.59** — **memoria con il gruppo** (uguale su tutti i tuoi PC, condivisa con i collaboratori, catalogo del gruppo e schede delle integrazioni condivise); **artefatti di Claude in integrazioni**; pagine delle integrazioni come app; lo stile **«Carta»**.
 - **1.0.58** — **modalità Launcher** (l'isola come finestra di Windows, parte chiusa); **integrazioni nel menu Start** con una pagina curata da sola; **grafici** in chat e tutti i diagrammi Mermaid; **bozze di mail in Outlook**; un solo insieme di impostazioni al posto dei profili; suggerimenti che spariscono subito.
-- **1.0.57** — **modifiche ai file come in un editor** (righe tolte e aggiunte, affiancate, anche nella richiesta Consenti/Nega); **versioni** delle domande modificate (‹ 2/2 ›); **Chiedi su questo** su un pezzo di risposta; **mappa** della conversazione; pulsanti con sfondo pieno e pannelli che si chiudono puliti.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).
 
 ---

@@ -317,15 +317,29 @@ function dailySection(): HTMLElement {
       h("span", { class: "hint note", text: t("il bot riceve riassunto dell'IA e tempo degli agenti, anche con l'isola chiusa") })));
 }
 
-/** EasyIsland's tools in Claude Code everywhere (mcp_setup.rs). */
+/** EasyIsland's tools in Claude Code everywhere and in Claude Desktop's chat (mcp_setup.rs). */
 function mcpSection(): HTMLElement {
   return h("section", {},
     h("h2", {}, h("span", { text: t("Strumenti di EasyIsland in Claude Code") })),
     moreHint(
-      t("Permette a Claude Code di mostrare card, avvisi e file nel Vassoio dell'isola."),
-      t("La chat dell'isola li ha già integrati. Claude Code chiede comunque il permesso prima di usare uno strumento."),
+      t("Claude Code (terminale, VS Code, scheda Code di Claude Desktop) usa gli strumenti di EasyIsland: memoria, Anteprima, documenti, Notion, Devolutions, card e Vassoio."),
+      t("La memoria la cerca solo quando la richiesta ne ha bisogno, non a ogni domanda. La chat dell'isola li ha già integrati. Claude Code chiede comunque il permesso prima di usare uno strumento."),
     ),
-    mcpStatus(false));
+    mcpStatus("claude"),
+    h("h2", {}, h("span", { text: t("Strumenti di EasyIsland in Claude Desktop") })),
+    moreHint(
+      t("La chat normale di Claude Desktop usa gli stessi strumenti, memoria compresa."),
+      t("EasyIsland aggiunge la sua voce a claude_desktop_config.json dopo una copia del file e lascia com'è tutto il resto. Vale dopo aver riavviato Claude Desktop."),
+    ),
+    mcpStatus("desktop"),
+    h("h2", {}, h("span", { text: t("Memoria anche da Claude Code") })),
+    h("div", { class: "row" },
+      h("label", { text: t("Impara dalle risposte") }),
+      toggle(settings.learnClaudeCode !== false, (v) => { settings.learnClaudeCode = v; void save(); }),
+      moreHint(
+        t("Dopo ogni risposta di Claude Code fuori dall'isola annota ciò che vale per le prossime volte, come nella chat."),
+        t("Alla fine della risposta EasyIsland passa domanda e risposta, senza il resto della sessione, allo stesso modello leggero della «Memoria dopo la risposta» (Impostazioni → Chat), che salva al massimo 3 righe o niente. Serve la «Memoria dopo la risposta» accesa."),
+      )));
 }
 
 /** Impostazioni → Agenti di codice: split connection/tools from scheduled recaps. */
@@ -345,17 +359,23 @@ function agentsSections(claudeStatus: HookStatus): HTMLElement[] {
 }
 
 /** Status, «Aggiungi…» / «Togli…» and the confirmation, for Claude Code or Antigravity (mcp_setup.rs). */
-function mcpStatus(agy: boolean): HTMLElement {
+function mcpStatus(kind: "claude" | "agy" | "desktop"): HTMLElement {
+  const agy = kind === "agy";
+  const desktop = kind === "desktop";
   const body = h("div", {});
   const draw = async () => {
-    const s = agy ? await Bridge.mcpAgyStatus() : await Bridge.mcpClaudeStatus();
+    const s = agy ? await Bridge.mcpAgyStatus() : desktop ? await Bridge.mcpDesktopStatus() : await Bridge.mcpClaudeStatus();
     clear(body);
     if (!s) return;
-    const state = !s.cli ? (agy ? t("Antigravity (agy) non è installato su questo PC.") : t("Claude Code non è installato")) : s.current ? t("Aggiunti") : s.installed ? t("Aggiunti, ma con un percorso vecchio") : t("Non aggiunti");
+    const state = !s.cli ? (agy ? t("Antigravity (agy) non è installato su questo PC.") : desktop ? t("Claude Desktop non è installato su questo PC.") : t("Claude Code non è installato")) : s.current ? t("Aggiunti") : s.installed ? t("Aggiunti, ma con un percorso vecchio") : t("Non aggiunti");
     const detail = h("div", {});
     const ask = (install: boolean) => {
       clear(detail);
-      const what = agy
+      const what = desktop
+        ? install
+          ? t("EasyIsland aggiunge questa voce a claude_desktop_config.json di Claude Desktop, dopo una copia del file; il resto resta com'è:")
+          : t("EasyIsland toglie la voce «easyisland» da claude_desktop_config.json, dopo una copia del file.")
+        : agy
         ? install
           ? t("Antigravity aggiunge questa voce ai suoi server MCP (~/.gemini/config/mcp_config.json, per la CLI, l'IDE e l'app), dopo una copia del file:")
           : t("Antigravity toglie la voce «easyisland» dai suoi server MCP, dopo una copia del file.")
@@ -366,9 +386,9 @@ function mcpStatus(agy: boolean): HTMLElement {
       confirm.addEventListener("click", async () => {
         confirm.disabled = true;
         try {
-          const backup = agy ? await Bridge.mcpAgyApply(install) : await Bridge.mcpClaudeApply(install);
+          const backup = agy ? await Bridge.mcpAgyApply(install) : desktop ? await Bridge.mcpDesktopApply(install) : await Bridge.mcpClaudeApply(install);
           clear(detail);
-          const next = !install ? "" : agy ? t("Vale dalla prossima domanda ad Antigravity.") : t("Vale dalla prossima sessione di Claude Code.");
+          const next = desktop ? t("Vale dopo aver riavviato Claude Desktop.") : !install ? "" : agy ? t("Vale dalla prossima domanda ad Antigravity.") : t("Vale dalla prossima sessione di Claude Code.");
           detail.append(h("div", { class: "notice ok", text: `${backup ? t("Fatto. Copia di prima in {path}.", { path: backup }) : t("Fatto.")} ${next}` }));
           window.setTimeout(() => void draw(), 6000);
         } catch (err) {
@@ -452,7 +472,7 @@ interface SubtabDef<T extends string> {
  * mounted in the DOM (preserving async state and letting `smoke` exercise every
  * control) while syncing `?tab=`, `localStorage`, and `[data-item]` deep-links.
  */
-function createSubtabs<T extends string>(
+export function createSubtabs<T extends string>(
   pageId: string,
   defs: SubtabDef<T>[],
   defaultTab: T,
@@ -996,7 +1016,63 @@ function terminalSections(): HTMLElement[] {
         t("Un secondo motore verifica il risultato prima della risposta finale."),
         t("Prima della risposta un altro motore controlla il lavoro senza sapere chi l'ha fatto; salta le risposte brevi senza azioni. Più sicuro, ma può metterci il doppio."))));
 
-  return [workspaceSection, routingSection, teamSection];
+  return [workspaceSection, chromeSection(), routingSection, teamSection];
+}
+
+/**
+ * The user's own Chrome for the chat (chrome.rs, 1 Dec 2026): Microsoft's
+ * Playwright Extension from the Chrome Web Store, EasyIsland as its relay on
+ * 127.0.0.1. Off by default; the extension's code lives in the Credential Manager.
+ */
+function chromeSection(): HTMLElement {
+  const state = h("span", { class: "hint note" });
+  const note = h("span", { class: "hint note" });
+  const code = h("input", { type: "password", placeholder: t("codice dell'estensione"), style: "flex:1 1 auto;min-width:0", autocomplete: "off", spellcheck: "false" }) as HTMLInputElement;
+  const saveBtn = h("button", { text: t("Salva") }) as HTMLButtonElement;
+  const clearBtn = h("button", { text: t("Togli") }) as HTMLButtonElement;
+  const refresh = async () => {
+    const st = await Bridge.chromeStatus();
+    if (!st) return;
+    state.textContent = !st.installed ? t("Google Chrome non è installato su questo PC.")
+      : st.connected ? t("Collegato.") : t("Non collegato: si collega da solo quando la chat lo usa.");
+    code.placeholder = st.token ? t("codice salvato") : t("codice dell'estensione");
+    clearBtn.disabled = !st.token;
+  };
+  const act = (fn: () => Promise<unknown>, ok?: (v: unknown) => string) => async () => {
+    note.textContent = "";
+    try {
+      const v = await fn();
+      if (ok) note.textContent = ok(v);
+    } catch (e) {
+      note.textContent = String(e).replace(/^Error:\s*/, "");
+    }
+    void refresh();
+  };
+  saveBtn.addEventListener("click", act(async () => {
+    const v = code.value.trim();
+    if (!v) return;
+    await Bridge.secretSet("chrome-extension-token", v);
+    code.value = "";
+  }, () => t("Codice salvato in Gestione credenziali di Windows.")));
+  clearBtn.addEventListener("click", act(() => Bridge.secretClear("chrome-extension-token"), () => t("Codice tolto: Chrome chiederà l'approvazione.")));
+  const installBtn = h("button", { text: t("Installa l'estensione") }) as HTMLButtonElement;
+  installBtn.addEventListener("click", act(() => Bridge.chromeStore(), () => t("In Chrome premi «Aggiungi a Chrome».")));
+  const testBtn = h("button", { text: t("Prova il collegamento") }) as HTMLButtonElement;
+  testBtn.addEventListener("click", act(() => Bridge.chromeConnect(), (n) => t("Collegato: {n} schede date alla chat.", { n: String(n) })));
+  const manageBtn = h("button", { text: t("Dov'è il codice") }) as HTMLButtonElement;
+  manageBtn.addEventListener("click", act(() => Bridge.chromeManage(), () => t("In Chrome si è aperta la pagina dell'estensione: copia il codice in fondo e incollalo qui.")));
+  void refresh();
+  return h("section", { "data-item": "chrome" },
+    h("h2", {}, h("span", { text: t("Chrome del PC") })),
+    h("div", { class: "row" },
+      h("label", { text: t("Usa il mio Chrome") }),
+      toggle(settings.chromeLink === true, (v) => { settings.chromeLink = v; void save(); }),
+      moreHint(
+        t("La chat apre e usa i siti nel tuo Chrome, dove sei già collegato, quando glielo chiedi."),
+        t("Passa dall'estensione «Playwright Extension» di Microsoft, dal Chrome Web Store: EasyIsland le parla solo su questo PC. La chat apre le sue schede dietro quella che guardi; leggere non chiede niente, ogni clic o scrittura chiede Consenti / Nega per quel sito, e non compra mai. Chrome mostra una pagina di approvazione a ogni collegamento, dove scegli anche quali schede darle; con il codice dell'estensione non la mostra più, e allora la chat può usare tutto il tuo Chrome."))),
+    h("div", { class: "row" }, h("label", { text: t("Estensione") }), installBtn, testBtn, state),
+    h("div", { class: "row" }, h("label", { text: t("Codice (facoltativo)") }), code, saveBtn, clearBtn, manageBtn),
+    note);
 }
 
 /** Impostazioni → Chat → Cronologia: on, off (which empties it), or emptied now. */
@@ -1061,7 +1137,7 @@ async function antigravityHowTo(): Promise<HTMLElement> {
     h("div", { class: "hint", text: t("Lavora con i suoi strumenti nella cartella della modalità terminale o, se non c'è, nella cartella di lavoro. Comandi e strumenti MCP chiedono Consenti / Nega nell'isola tramite i suoi hook; senza hook li salta. Il modello vuoto = quello predefinito del tuo account.") }),
     h("b", { text: t("Strumenti di EasyIsland in Antigravity") }),
     h("div", { class: "hint", text: t("Con questi Antigravity usa le integrazioni di EasyIsland come gli altri motori: Notion (leggere e aggiungere righe), Vassoio, azioni rapide, stato del PC, appunti, musica. Quelli che leggono vanno da soli, gli altri chiedono Consenti / Nega.") }),
-    mcpStatus(true));
+    mcpStatus("agy"));
 }
 
 /** What each engine is, in one line under the picker. */
@@ -2054,10 +2130,13 @@ function rdmRows(): HTMLElement {
     fix ? h("div", { class: "row", style: "padding-left:18px" }, h("code", { class: "path", text: fix }), copyBtn(fix)) : null);
 
   const state = h("div", { style: "display:flex;flex-direction:column;gap:6px" }, h("div", { class: "hint", text: t("Controllo…") }));
+  // Something red: checked again every few seconds (installing PowerShell or the module shows up by itself).
+  let missing = false;
   const check = async () => {
     const s = await Bridge.rdmStatus();
     clear(state);
     if (!s) { state.append(h("div", { class: "hint", text: t("Disponibile nell'app installata.") })); return; }
+    missing = !s.pwsh || !s.module || (!s.exe && !s.protocol);
     state.append(
       line(!!s.exe || s.protocol, "Remote Desktop Manager", (s.exe ?? (s.protocol ? t("solo i link rdm://") : t("non trovato su questo PC"))) + " · " + (s.running ? t("avviato") : t("non avviato"))),
       line(!!s.pwsh, t("PowerShell 7"), s.pwsh ?? t("manca: serve per leggere l'elenco"), s.pwsh ? undefined : "winget install Microsoft.PowerShell"),
@@ -2125,11 +2204,15 @@ function rdmRows(): HTMLElement {
       cloudNote.textContent = String(e).replace(/^Error:\s*/, "");
     }
     test.disabled = false;
+    const note = cloudNote.textContent;
+    await checkAll();
+    cloudNote.textContent = note;
   });
   const checkCloud = async () => {
     clear(cloud);
     if (!c.dvcOn) return;
     const s = await Bridge.dvcStatus();
+    if (!s?.on) missing = true;
     cloud.append(
       line(!!s?.on && (s.count ?? 0) > 0 ? true : s?.error ? false : null, "Devolutions Cloud",
         !s?.on ? t("manca indirizzo, Key o Secret qui sopra")
@@ -2139,7 +2222,12 @@ function rdmRows(): HTMLElement {
       h("div", { class: "hint", text: t("In Devolutions Cloud: Administration → Application identities → Add (es. «EasyIsland-PC-lavoro»), lascia «Is enabled», non spuntare «Is administrator»; per il vault personale spunta «Can access user vaults», per un vault condiviso dai all'identità i permessi sul vault. Copia Key e Secret (il Secret si vede una volta sola). Un'identità per PC: rigenerare il Secret scollega l'altro. L'indirizzo è quello del workspace nella barra del browser. Servono PowerShell 7 e il modulo Devolutions.PowerShell, come sopra. Le password non compaiono mai: «Copia password» le mette negli appunti, fuori dalla cronologia, e li svuota dopo 30 secondi.") }));
   };
   const check0 = check;
-  const checkAll = async () => { await check0(); await checkCloud(); };
+  let checking = false;
+  const checkAll = async () => {
+    if (checking) return;
+    checking = true;
+    try { missing = false; await check0(); await checkCloud(); } finally { checking = false; }
+  };
 
   box.append(
     state,
@@ -2151,9 +2239,12 @@ function rdmRows(): HTMLElement {
   void checkAll();
   // «Devolutions Cloud» chosen or not just above: its rows follow.
   let wasOn = !!c.dvcOn;
+  let ticks = 0;
   const watch = window.setInterval(() => {
     if (!box.isConnected) { window.clearInterval(watch); return; }
-    if (!!c.dvcOn !== wasOn) { wasOn = !!c.dvcOn; void checkAll(); }
+    ticks++;
+    if (!!c.dvcOn !== wasOn) { wasOn = !!c.dvcOn; void checkAll(); return; }
+    if (missing && ticks % 6 === 0 && !document.hidden) void checkAll();
   }, 800);
   return box;
 }

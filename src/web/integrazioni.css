@@ -1,0 +1,45 @@
+/* The web page of integrations (src/web/integrazioni.ts): the app's card on a
+   page of its own, in the panel's frame. The card keeps the app's look (light
+   scheme); here only the page around it, the menu of chips and the phone. */
+html, body { margin: 0; min-height: 100%; background: #f6f1e8; color: #1c1b19; }
+/* The island's style.css holds its window still (height 100%, overflow hidden):
+   here the page scrolls, or a long integration page was cut at the bottom
+   (30 Nov 2026, «Sizing» in the panel). */
+html, body { height: auto; overflow: visible; }
+html { overflow-y: auto; }
+body { font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+#app { max-width: 980px; margin: 0 auto; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+
+.web-menu { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+.web-menu::-webkit-scrollbar { display: none; }
+.web-chip {
+  flex: 0 0 auto; border: 1px solid rgba(0, 0, 0, 0.1); background: #fffdf8; color: #2a2825;
+  border-radius: 999px; padding: 7px 14px; font: 600 13px/1 inherit; cursor: pointer;
+}
+.web-chip.on { background: var(--c); border-color: var(--c); color: #fff; }
+
+/* The card: as wide as the page, no fixed height (the page scrolls, not the card),
+   and no room on the left for the island's character (there is none here). */
+.web-area .int-card { width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 14px 16px !important; }
+.web-area .custom-body { max-height: none !important; overflow: visible !important; }
+
+.web-vuoto { padding: 40px 18px; text-align: center; color: #6b655c; }
+.web-vuoto b { display: block; color: #1c1b19; font-size: 16px; margin-bottom: 6px; }
+
+.web-toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  max-width: calc(100vw - 32px); background: #1f1d1a; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); transition: opacity 0.4s; z-index: 50;
+}
+.web-toast.ko { background: #9b3b28; }
+.web-toast.via { opacity: 0; }
+
+@media (max-width: 560px) {
+  #app { padding: 10px 10px calc(20px + env(safe-area-inset-bottom)); }
+  /* Rows of the form one under the other; inputs big enough not to zoom on iOS. */
+  .web-area .custom-form { grid-template-columns: minmax(0, 1fr) !important; }
+  .web-area input, .web-area select, .web-area textarea { font-size: 16px !important; }
+  /* A table of rows (the DDT's goods) keeps its columns and scrolls sideways. */
+  .web-area .custom-rows { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .web-area .custom-table { min-width: 560px; }
+}

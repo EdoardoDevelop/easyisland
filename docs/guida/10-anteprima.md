@@ -60,6 +60,14 @@ Può mettere **file** in un campo «Scegli file» della pagina (dal Vassoio o fi
 
 Per risparmiare, la chat legge solo quello che serve: cerca nella pagina le parole che le interessano, legge i prodotti già pronti nella pagina (nome, codice, prezzo, foto) o i dati che il sito riceve, e fa più passi in una volta sola («apri, scrivi, Invio, aspetta, leggi»). Le schermate le usa solo per controllare l'aspetto.
 
+## Il tuo Chrome
+Per i siti dove sei già collegato (gestionali web, portali con accesso, posta) la chat può usare il **tuo Chrome**, con i tuoi accessi, invece dell'Anteprima. È spento di serie: si accende in **Impostazioni → Chat → Strumenti e lavoro → Chrome del PC**.
+1. Premi **Installa l'estensione**: in Chrome si apre la pagina di «Playwright Extension» di Microsoft sul Chrome Web Store; premi **Aggiungi a Chrome**.
+2. Accendi **Usa il mio Chrome** e premi **Prova il collegamento**: Chrome mostra una pagina dove approvi il collegamento e scegli quali schede dare alla chat (anche nessuna).
+3. Facoltativo: con **Dov'è il codice** si apre la pagina dell'estensione con il suo codice; copialo e incollalo nel campo **Codice**. Così Chrome non chiede più l'approvazione, ma la chat può usare tutto il tuo Chrome. Il codice resta in Gestione credenziali di Windows.
+
+Poi basta chiedere, per esempio «apri il gestionale nel mio Chrome e dimmi gli ordini di oggi». La chat apre le sue schede **dietro quella che stai guardando**, legge senza chiedere, e ogni clic o scrittura chiede **Consenti / Nega** per quel sito, come nell'Anteprima. Non compra mai, e i cookie, i permessi e i download li blocca l'estensione stessa. EasyIsland parla con l'estensione solo su questo PC. Su ogni scheda che la chat usa, Chrome può mostrare una barra che dice che il browser è controllato.
+
 ## Portali dei fornitori e preventivi
 Puoi insegnare alla chat i portali dei tuoi fornitori: apri il portale nell'Anteprima e chiedi «impara a cercare su questo portale». La chat fa una ricerca di prova, ti mostra cosa ha trovato (codice, prezzo, foto) e tu correggi («il prezzo giusto è il netto», «i prezzi sono IVA inclusa»). La **ricetta** resta nei tuoi dati, non nel programma: la vedi in **Impostazioni → Chat → Portali**, dove puoi eliminarla o esportarla per un altro EasyIsland.
 
@@ -76,5 +84,13 @@ Le foto dei prodotti finiscono nel **Vassoio** e il preventivo si fa dal tuo mod
 | Ctrl+W | Chiude la scheda |
 | Ctrl+Tab | Scheda successiva |
 | Alt+← / Alt+→ | Indietro / avanti |
+
+Le scorciatoie valgono anche con il cursore dentro la pagina.
+
+## Schede di ogni conversazione
+Ogni conversazione della chat ha le sue schede, come una sessione di Claude Desktop: passando a un'altra conversazione l'Anteprima mostra le schede di quella, e tornando ritrovi le tue com'erano. Se la chat lavora in una conversazione che non stai guardando, le pagine che apre restano lì e non cambiano quella che hai davanti. Chiudendo una conversazione si chiudono anche le sue schede.
+
+## Schede in pausa
+Una scheda che non guardi da 5 minuti va **in pausa**: la pagina resta com'era, ma non usa più processore e libera memoria. Il suo nome si vede più chiaro. Quando la apri riparte da dove era; se la chat la usa, la risveglia da sola. Una pagina che sta suonando non va in pausa.
 
 Chiusa la finestra non resta niente in esecuzione, salvo le pagine che la chat sta usando dietro (si chiudono dopo 10 minuti senza uso); le schede si riaprono uguali la volta dopo.

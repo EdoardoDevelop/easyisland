@@ -502,7 +502,7 @@ export function buildPrompt(
     /** The island on a view (opens it if shut). */
     setView(v: "prompt"): void;
     runAction(a: QuickAction): void;
-    decide(d: "allow" | "deny" | "always"): void;
+    decide(d: "allow" | "deny" | "always" | "job"): void;
     answerQuestions(answers: Record<string, string>): void;
     popOut(key: string): void;
     dockBack(key: string): void;
@@ -620,6 +620,8 @@ export function buildPrompt(
   // Out of the view (in the Anteprima's panel): taken home before its window goes (popout.ts rescue).
   termRow.dataset.followsView = "";
   /** The terminals of each conversation (chat-terminal.ts), with what they printed, and the one in front. */
+  // The Anteprima shows the tabs of the conversation on screen (preview.rs set_scope).
+  void Bridge.previewScope(State.chatSid);
   const terms = new Map<string, { list: ChatTerm[]; on: number }>();
   /** The terminal in front in the conversation `sid`. */
   const activeTerm = (sid = State.chat.sid): ChatTerm | undefined => {
@@ -781,13 +783,19 @@ export function buildPrompt(
     askRisk.style.display = risks.length ? "" : "none";
     askAlways.textContent = req.always ? t("Sempre: {rule}", { rule: req.always }) : "";
     askAlways.style.display = req.always ? "" : "none";
-    const b = (label: string, kind: string, d: "allow" | "deny" | "always") =>
+    const b = (label: string, kind: string, d: "allow" | "deny" | "always" | "job") =>
       h("button", { class: `btn ${kind}`, onclick: () => actions.decide(d) }, h("span", { text: label }));
     askRow.replaceChildren(b(t("Nega"), "secondary", "deny"));
     if (req.always) {
       const always = b(t("Sempre"), "secondary", "always");
       always.title = t("Consenti e non chiedere più per quanto scritto sopra");
       askRow.append(always);
+    }
+    // «Per tutto il lavoro» (permits.rs JOBS, 1 Dec 2026): this request of the chat goes on by itself until it is done.
+    if (req.source === "chat" && req.sessionId) {
+      const job = b(t("Per tutto il lavoro"), "secondary", "job");
+      job.title = t("Consenti questa e le prossime richieste finché la chat non ha finito questo lavoro (mai acquisti, invii o eliminazioni nei programmi, password)");
+      askRow.append(job);
     }
     askRow.append(b(t("Consenti"), "primary", "allow"));
   }
@@ -2044,9 +2052,12 @@ export function buildPrompt(
     if (m.role === "assistant" && m.saved?.length) {
       const box = h("div", { class: "msg-share-box" });
       for (const s of m.saved) {
-        const b = shareButton(s.kind, s.key, box, `🔗 ${s.kind === "pagina" ? t("Condividi la pagina «{l}»", { l: s.label }) : t("Condividi la nota «{l}»", { l: s.label })}`);
+        const label = s.kind === "pagina" ? t("Condividi la pagina «{l}»", { l: s.label }) : t("Condividi la nota «{l}»", { l: s.label });
+        const b = shareButton(s.kind, s.key, box, `🔗 ${label}`);
         if (b) {
-          b.classList.add("msg-act");
+          // A note's label is its whole text: one cut line, all of it in the tooltip.
+          b.classList.add("msg-act", "msg-share");
+          b.title = label;
           bar.append(b);
         }
       }
@@ -2226,6 +2237,8 @@ export function buildPrompt(
   /** The conversation `c` on screen: its messages, its field, its buttons. */
   function show(c: ChatSessionState) {
     State.chatSid = c.sid;
+    // The tips read the Anteprima of this conversation: once it is its own.
+    void Bridge.previewScope(c.sid).then(() => refreshTips(true));
     c.unread = false;
     c.at = Date.now();
     editing = null;

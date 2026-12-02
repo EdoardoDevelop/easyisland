@@ -126,6 +126,9 @@ mod team;
 mod telegram;
 mod consult;
 mod custom_page_api;
+mod custom_view;
+mod winview;
+mod chrome;
 mod easymemory;
 mod easymemory_personale;
 mod easymemory_condivisa;
@@ -170,6 +173,7 @@ mod redact;
 mod checkpoints;
 mod terminal;
 mod pdftext;
+mod qr;
 mod win_user;
 mod window_drop;
 mod wss;
@@ -1456,14 +1460,26 @@ async fn dvc_details(vault: String, id: String) -> Result<serde_json::Value, Str
 
 /// «Copia password»: on the clipboard, private, emptied after a while; never to the front end.
 #[tauri::command]
-async fn dvc_copy_password(vault: String, id: String, row: Option<usize>) -> Result<u64, String> {
-    dvc::copy_password(&vault, &id, row).await.map(|_| dvc::CLIP_SECONDS)
+async fn dvc_copy_password(vault: String, id: String, row: Option<usize>, field: Option<String>) -> Result<u64, String> {
+    dvc::copy_password(&vault, &id, row, field.as_deref()).await.map(|_| dvc::CLIP_SECONDS)
+}
+
+/// An OTP entry's code for the card: {code, left}. Never to a chat engine.
+#[tauri::command]
+async fn dvc_otp(vault: String, id: String) -> Result<serde_json::Value, String> {
+    dvc::otp(&vault, &id).await
+}
+
+/// The OTP code on the clipboard, private, emptied when it expires: the seconds.
+#[tauri::command]
+async fn dvc_copy_otp(vault: String, id: String) -> Result<u64, String> {
+    dvc::copy_otp(&vault, &id).await
 }
 
 /// The eye on a password in the RDM card: the password, shown there only.
 #[tauri::command]
-async fn dvc_reveal(vault: String, id: String, row: Option<usize>) -> Result<String, String> {
-    dvc::reveal(&vault, &id, row).await
+async fn dvc_reveal(vault: String, id: String, row: Option<usize>, field: Option<String>) -> Result<String, String> {
+    dvc::reveal(&vault, &id, row, field.as_deref()).await
 }
 
 /// A new credential: `confirm` false = the preview; true = written, read back and checked.
@@ -1475,6 +1491,79 @@ async fn dvc_new_credential(app: AppHandle, vault: String, folder: String, name:
         rdm::changed(&app);
     }
     Ok(out)
+}
+
+/// Any other type (dvc::KINDS): preview, or written, read back and checked.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn dvc_new_entry(app: AppHandle, vault: String, folder: String, kind: String, name: String, fields: std::collections::HashMap<String, String>, secret: String, description: String, confirm: bool) -> Result<dvc::Outcome, String> {
+    let out = dvc::new_entry(dvc::NewEntry { vault, folder, kind, name, fields, secret, description }, confirm).await?;
+    if confirm {
+        rdm::changed(&app);
+    }
+    Ok(out)
+}
+
+/// An entry's values for the «Modifica» form: never a secret.
+#[tauri::command]
+async fn dvc_edit_values(vault: String, id: String) -> Result<dvc::EditValues, String> {
+    dvc::edit_values(&vault, &id).await
+}
+
+/// A change to an entry: preview against the vault as it is, or written, read back and checked.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn dvc_edit_entry(app: AppHandle, vault: String, id: String, kind: String, name: String, fields: std::collections::HashMap<String, String>, secret: String, description: String, confirm: bool) -> Result<dvc::Outcome, String> {
+    let out = dvc::edit_entry(dvc::EditEntry { vault, id, kind, name, fields, secret, description }, confirm).await?;
+    if confirm {
+        rdm::changed(&app);
+    }
+    Ok(out)
+}
+
+/// «Leggi il QR» of a new OTP: the QR codes on every screen, EasyIsland's own windows
+/// left out of the picture (so a code behind the island is read too), else the
+/// picture on the clipboard (Win+Maiusc+S). Pictures stay in memory only.
+#[tauri::command]
+async fn dvc_scan_qr(app: AppHandle) -> Result<dvc::QrScan, String> {
+    let hwnds: Vec<isize> = app.webview_windows().values().filter_map(|w| w.hwnd().ok()).map(|h| h.0 as isize).collect();
+    let hide = |exclude: bool| {
+        let list = hwnds.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sent = app.run_on_main_thread(move || {
+            use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+            for h in list {
+                let hwnd = windows::Win32::Foundation::HWND(h as *mut _);
+                let _ = unsafe { SetWindowDisplayAffinity(hwnd, if exclude { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) };
+            }
+            let _ = tx.send(());
+        });
+        if sent.is_ok() {
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
+        }
+    };
+    hide(true);
+    let screens = tauri::async_runtime::spawn_blocking(|| {
+        // The compositor needs a frame to take the windows out.
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        screenshot::all_screens()
+    })
+    .await;
+    hide(false);
+    let screens = screens.map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let on_screen: Vec<String> = screens.iter().flat_map(|s| qr::decode_rgba(s.width, s.height, &s.pixels)).collect();
+        drop(screens);
+        if let Some(found) = dvc::otp_from_qr(&on_screen, "screen") {
+            return found;
+        }
+        let copied = clipimage::read().map(|img| qr::decode_rgba(img.width, img.height, &img.pixels)).unwrap_or_default();
+        dvc::otp_from_qr(&copied, "clipboard").unwrap_or_else(|| {
+            Err(t("Nessun codice QR trovato. Tieni il QR visibile sullo schermo (anche dietro EasyIsland) o copialo con Win+Maiusc+S, poi premi di nuovo.").into())
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// A «Lista Password» from a folder's credentials: preview, or written and checked row by row.
@@ -1762,12 +1851,25 @@ async fn chat_send(
     let auto = auto.unwrap_or(false);
     // What the meaning finds in this turn, for the mark under the answer.
     memory_meaning::turn_start();
-    let reply = if team == Some(true) {
-        team::run(&app, chat.clone(), &sid, query, context, engine, auto, &on_text).await?
-    } else {
-        // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
-        chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await?
-    };
+    // «Per tutto il lavoro» belongs to one request: a new one starts with the cards back.
+    if let Some(s) = chat.cli_session() {
+        permits::end_job(&s);
+    }
+    // The Anteprima's tabs this turn opens and uses are this conversation's (preview::CONV).
+    let reply = preview::CONV
+        .scope(sid.clone(), async {
+            if team == Some(true) {
+                team::run(&app, chat.clone(), &sid, query, context, engine, auto, &on_text).await
+            } else {
+                // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
+                chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await
+            }
+        })
+        .await;
+    if let Some(s) = chat.cli_session() {
+        permits::end_job(&s);
+    }
+    let reply = reply?;
     // The plan approved on its card: Claude Code works now, as in Claude Desktop the mode leaves «Piano».
     if chat.mode().as_deref() == Some("plan") && chat.cli_session().is_some_and(|s| permits::plan_approved(&s)) {
         chat.set_mode(None);
@@ -2001,7 +2103,9 @@ fn chat_stop(chats: State<'_, Chats>, sid: String) {
 
 /// A conversation closed in the sidebar: its engine's process ends, the history keeps it.
 #[tauri::command]
-fn chat_close(chats: State<'_, Chats>, sid: String) {
+fn chat_close(app: AppHandle, chats: State<'_, Chats>, sid: String) {
+    // Its Anteprima tabs go with it, as in Claude Desktop.
+    preview::forget_owner(&app, &sid);
     let Some(chat) = chats.0.lock().unwrap().remove(&sid) else { return };
     chat.stop.notify_waiters();
     checkpoints::forget(std::sync::Arc::as_ptr(&chat) as usize);
@@ -3185,6 +3289,12 @@ fn memory_job(app: AppHandle, kind: String) -> Result<(), String> {
     tasks::memory_job(&app, &kind)
 }
 
+/// The memory window's «Va bene così» on a finding of the check; none: all back.
+#[tauri::command]
+fn memory_check_fine(app: AppHandle, lines: Vec<String>) -> Result<String, String> {
+    brain::changed(&app, brain::check_set_fine(&lines))
+}
+
 /// The file behind a node of the memory window, in its editor; "inbox": the da-leggere folder.
 #[tauri::command]
 fn memory_node_open(id: String) -> Result<(), String> {
@@ -3884,6 +3994,8 @@ fn secret_present(key: String) -> bool {
 
 #[tauri::command]
 fn secret_set(key: String, value: String) -> Result<(), String> {
+    // The extension's «copy» gives «PLAYWRIGHT_MCP_EXTENSION_TOKEN=…»: only the code is kept.
+    let value = if key == chrome::TOKEN_KEY { chrome::clean_token(&value) } else { value };
     secrets::set(&key, &value)?;
     if key.starts_with("3cx-") {
         threecx::refresh();
@@ -5055,6 +5167,38 @@ async fn preview_dock(app: AppHandle, docked: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Impostazioni → Chrome (chrome.rs): Chrome installed, connected now, code saved.
+#[tauri::command]
+fn chrome_status() -> serde_json::Value {
+    serde_json::json!({ "installed": chrome::chrome_exe().is_some(), "connected": chrome::connected(), "token": secrets::get(chrome::TOKEN_KEY).is_some() })
+}
+
+/// «Installa l'estensione»: its page on the Chrome Web Store, in Chrome.
+#[tauri::command]
+fn chrome_store() -> Result<(), String> {
+    chrome::open_store()
+}
+
+/// «Prova il collegamento»: connects (Chrome shows its approval page without
+/// the code); the number of tabs the user gave.
+#[tauri::command]
+async fn chrome_connect() -> Result<usize, String> {
+    chrome::connect().await?;
+    Ok(chrome::given_tabs().len())
+}
+
+/// «Dov'è il codice»: the extension's own page with the code to copy.
+#[tauri::command]
+fn chrome_manage() -> Result<(), String> {
+    chrome::open_manage()
+}
+
+/// The island shows this conversation: the Anteprima shows its tabs.
+#[tauri::command]
+async fn preview_scope(app: AppHandle, sid: String) {
+    preview::set_scope(&app, &sid);
+}
+
 #[tauri::command]
 async fn preview_select(app: AppHandle, id: u32) {
     preview::select(&app, id);
@@ -5558,6 +5702,12 @@ fn custom_counters(id: String) -> serde_json::Map<String, serde_json::Value> {
 #[tauri::command]
 fn custom_preview_file(id: String, html: String) -> Result<String, String> {
     custom::preview_file(&id, &html).map(|p| p.display().to_string())
+}
+
+/// The island's answer to a request of a page shown in the Anteprima (custom_view.rs).
+#[tauri::command]
+fn custom_page_relay_done(req: String, ok: bool, value: serde_json::Value, error: String) {
+    custom_view::relay_done(&req, ok, value, error);
 }
 
 /// The page the island made for the chat's `custom_preview`.
@@ -6148,7 +6298,21 @@ pub fn run() {
 
     tauri::Builder::default()
         // An integration's own page (custom.rs `page_response`), in a sandboxed frame of the island.
-        .register_uri_scheme_protocol(custom::PAGE_SCHEME, |_ctx, req| custom::page_response(req.uri().path()))
+        // Its page in the Anteprima too (custom_view.rs): the wrapper, and the page's
+        // requests passed to the island, answered when the island has answered.
+        .register_asynchronous_uri_scheme_protocol(custom::PAGE_SCHEME, |ctx, req, responder| {
+            let path = req.uri().path().to_string();
+            if custom_view::is_op(&path) {
+                let app = ctx.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(custom_view::op_response(&app, req).await);
+                });
+            } else if custom_view::is_view(&path) {
+                responder.respond(custom_view::view_response(&path));
+            } else {
+                responder.respond(custom::page_response(&path));
+            }
+        })
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // Explorer's right-click menu (shell_menu.rs): chat or send with those paths.
             if let Some((kind, paths)) = shell_menu::args(&argv) {
@@ -6247,6 +6411,7 @@ pub fn run() {
             custom_counters,
             custom_preview_file,
             custom_preview_done,
+            custom_page_relay_done,
             custom_copy,
             custom_fill,
             custom_http,
@@ -6442,6 +6607,7 @@ pub fn run() {
             popout_maximize,
             memory_job,
             memory_node_open,
+            memory_check_fine,
             memory_window_open,
             memory_inbox_add,
             memory_remember,
@@ -6543,6 +6709,11 @@ pub fn run() {
             preview_state,
             preview_page_kind,
             preview_select,
+            preview_scope,
+            chrome_status,
+            chrome_store,
+            chrome_connect,
+            chrome_manage,
             preview_close,
             preview_layout,
             preview_nav,
@@ -6593,6 +6764,8 @@ pub fn run() {
             chat_second,
             mcp_setup::mcp_agy_status,
             mcp_setup::mcp_agy_apply,
+            mcp_setup::mcp_desktop_status,
+            mcp_setup::mcp_desktop_apply,
             recap_show,
             daily_show,
             restart_app,
@@ -6635,9 +6808,15 @@ pub fn run() {
             dvc_details,
             dvc_copy_password,
             dvc_reveal,
+            dvc_otp,
+            dvc_copy_otp,
             dvc_search,
             dvc_new_credential,
             dvc_new_password_list,
+            dvc_new_entry,
+            dvc_scan_qr,
+            dvc_edit_values,
+            dvc_edit_entry,
             notion_add_note,
             notion_forget_schemas,
             inbox_drag,

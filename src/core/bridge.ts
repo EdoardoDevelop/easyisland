@@ -553,7 +553,7 @@ export const Bridge = {
   hooksApply: (install: boolean, fingerprint: string, agent?: string) =>
     callOrThrow<string>("hooks_apply", { install, fingerprint, agent: agent ?? null }),
 
-  approvalDecision: (requestId: string, decision: "allow" | "deny" | "always") =>
+  approvalDecision: (requestId: string, decision: "allow" | "deny" | "always" | "job") =>
     call<void>("approval_decision", { requestId, decision }),
   /** "The card is up" — until this lands the relay only waits a moment. */
   approvalAck: (requestId: string) => call<void>("approval_ack", { requestId }),
@@ -800,13 +800,28 @@ export const Bridge = {
   dvcSearch: (query: string, limit = 5) => call<DvcItem[]>("dvc_search", { query, limit }),
   dvcDetails: (vault: string, id: string) => callOrThrow<DvcDetails>("dvc_details", { vault, id }),
   /** The password goes to the clipboard in Rust (private, emptied later): only the seconds come back. */
-  dvcCopyPassword: (vault: string, id: string, row: number | null) => callOrThrow<number>("dvc_copy_password", { vault, id, row }),
+  dvcCopyPassword: (vault: string, id: string, row: number | null, field: string | null = null) => callOrThrow<number>("dvc_copy_password", { vault, id, row, field }),
+  /** An OTP entry's code right now and its seconds left (only for the card). */
+  dvcOtp: (vault: string, id: string) => callOrThrow<{ code: string; left: number }>("dvc_otp", { vault, id }),
+  /** The OTP code on the clipboard in Rust, private, emptied when it expires: the seconds. */
+  dvcCopyOtp: (vault: string, id: string) => callOrThrow<number>("dvc_copy_otp", { vault, id }),
   /** The eye on a password in the RDM card: the password, shown there only (dvc.rs reveal). */
-  dvcReveal: (vault: string, id: string, row: number | null) => callOrThrow<string>("dvc_reveal", { vault, id, row }),
+  dvcReveal: (vault: string, id: string, row: number | null, field: string | null = null) => callOrThrow<string>("dvc_reveal", { vault, id, row, field }),
   dvcNewCredential: (a: { vault: string; folder: string; name: string; user: string; domain: string; password: string; description: string; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_new_credential", a),
   dvcNewPasswordList: (a: { vault: string; folder: string; name: string; source: string; recurse: boolean; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_new_password_list", a),
+  /** OTP, access code, note, e-mail, Wi-Fi, IT asset, RDP, SSH, web (dvc.rs KINDS): preview, or written and checked. */
+  dvcNewEntry: (a: { vault: string; folder: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
+    callOrThrow<DvcOutcome>("dvc_new_entry", a),
+  /** The OTP QR code on the screens (EasyIsland left out) or in the copied picture. */
+  dvcScanQr: () => callOrThrow<DvcQrScan>("dvc_scan_qr"),
+  /** «Modifica»: an entry's values as they are now, never a secret. */
+  dvcEditValues: (vault: string, id: string) =>
+    callOrThrow<{ kind: string; name: string; description: string; fields: Record<string, string> }>("dvc_edit_values", { vault, id }),
+  /** A change: preview, or written, read back and checked; `secret` empty = unchanged. */
+  dvcEditEntry: (a: { vault: string; id: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
+    callOrThrow<DvcOutcome>("dvc_edit_entry", a),
   rdmOpen: (entry: RdmEntry) => callOrThrow<void>("rdm_open", { entry }),
   /** An entry used without opening it (a cloud credential copied): first in rdmRecent. */
   rdmRecentAdd: (entry: RdmEntry) => call<void>("rdm_recent_add", { entry }),
@@ -884,6 +899,8 @@ export const Bridge = {
   customCounters: (id: string) => call<Record<string, unknown>>("custom_counters", { id }).then((r) => r ?? {}),
   customPreviewFile: (id: string, html: string) => callOrThrow<string>("custom_preview_file", { id, html }),
   customPreviewDone: (req: string, html: string, text: string) => call<void>("custom_preview_done", { req, html, text }),
+  customPageRelayDone: (req: string, ok: boolean, value: unknown, error: string) =>
+    call<void>("custom_page_relay_done", { req, ok, value: value === undefined ? null : value, error }),
   customCopy: (text: string) => callOrThrow<void>("custom_copy", { text }),
   /** An integration's call to a service (keys put in by Rust) and a source read now. */
   customPageAsk: (id: string, question: string, context: unknown) => callOrThrow<string>("custom_page_ask", { id, question, context: context ?? null }),
@@ -950,6 +967,7 @@ export const Bridge = {
   /** «Collega con l'IA» (memory_ai.rs): what the engine added. */
   memoryLink: (source = "") => callOrThrow<string>("memory_link", { source }),
   memoryJob: (kind: "inbox" | "check") => callOrThrow<void>("memory_job", { kind }),
+  memoryCheckFine: (lines: string[]) => callOrThrow<string>("memory_check_fine", { lines }),
   memoryNodeOpen: (id: string) => callOrThrow<void>("memory_node_open", { id }),
   /** Which of two versions to keep: "questa" (this PC's), "quella" (the other PC's), "unisci". */
   memoryConflictResolve: (file: string, keep: "questa" | "quella" | "unisci") => callOrThrow<void>("memory_conflict_resolve", { file, keep }),
@@ -979,6 +997,13 @@ export const Bridge = {
   /** What the Anteprima's active tab shows, for the chat's tips (preview.rs page_kind). */
   previewPageKind: () => call<import("../views/chat-tips").PageKind>("preview_page_kind"),
   previewSelect: (id: number) => call<void>("preview_select", { id }),
+  /** The conversation on screen: the Anteprima shows its tabs (as Claude Desktop). */
+  previewScope: (sid: string) => call<void>("preview_scope", { sid }),
+  /** The user's Chrome through Microsoft's Playwright Extension (chrome.rs). */
+  chromeStatus: () => call<{ installed: boolean; connected: boolean; token: boolean }>("chrome_status"),
+  chromeStore: () => callOrThrow<void>("chrome_store"),
+  chromeConnect: () => callOrThrow<number>("chrome_connect"),
+  chromeManage: () => callOrThrow<void>("chrome_manage"),
   previewClose: (id: number) => call<void>("preview_close", { id }),
   previewLayout: (x: number, y: number, w: number, h: number, covered: boolean) => call<void>("preview_layout", { x, y, w, h, covered }),
   previewNav: (id: number, action: string) => callOrThrow<void>("preview_nav", { id, action }),
@@ -1261,6 +1286,9 @@ export const Bridge = {
   /** EasyIsland's tools in Claude Code's user configuration (mcp_setup.rs). */
   mcpClaudeStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_claude_status"),
   mcpClaudeApply: (install: boolean) => callOrThrow<string>("mcp_claude_apply", { install }),
+  /** Claude Desktop's own chat (claude_desktop_config.json, mcp_setup.rs). */
+  mcpDesktopStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_desktop_status"),
+  mcpDesktopApply: (install: boolean) => callOrThrow<string>("mcp_desktop_apply", { install }),
   mcpAgyStatus: () => call<{ cli: boolean; installed: boolean; current: boolean; entry: string }>("mcp_agy_status"),
   mcpAgyApply: (install: boolean) => callOrThrow<string>("mcp_agy_apply", { install }),
   recapClear: () => call<void>("recap_clear"),
@@ -1407,7 +1435,11 @@ export interface MemoryHit {
 export interface DvcVault { id: string; name: string }
 export interface DvcStatus { on: boolean; count?: number; vaults?: DvcVault[]; at?: number; error?: string | null }
 /** An entry of a vault, never a secret: kind Group = a folder; cred PasswordList = a list. */
-export interface DvcItem { id: string; name: string; kind: string; folder: string; path: string; host: string; user: string; cred: string; vault: string }
+export interface DvcItem {
+  id: string; name: string; kind: string; folder: string; path: string; host: string; user: string; cred: string; vault: string;
+  /** RDM's subtype: OTP, AccessCode, SecureNote, EmailAccount, ITAsset, Image… (dvc.rs Item.sub). */
+  sub?: string;
+}
 export interface DvcBrowse { vault: string; path: string; vaults: DvcVault[]; folders: { name: string; path: string; count: number }[]; entries: DvcItem[] }
 export interface DvcDetails {
   name: string; kind: string; cred: string; folder: string; host: string; user: string; domain: string;
@@ -1416,7 +1448,14 @@ export interface DvcDetails {
   /** The password's length: never the password. */
   length: number; description: string;
   rows: { name: string; host: string; user: string; domain: string; length: number; description: string }[];
+  sub?: string;
+  /** A code can be asked with dvcOtp (an OTP entry, or a credential with an OTP). */
+  otp?: boolean;
+  /** What an information entry, an OTP or a document keeps; a secret one only as its length. */
+  fields?: { key: string; value: string; secret: boolean; length: number }[];
 }
+/** «Leggi il QR»: the otpauth:// link (holds the secret) and what it says in clear. */
+export interface DvcQrScan { link: string; account: string; service: string; from: "screen" | "clipboard" }
 export interface DvcOutcome { preview: string[]; id: string; rows: { row: string; userOk: boolean; passwordOk: boolean }[] }
 
 /** A Zammad ticket found from the field at the top (zammad.rs TicketHit). */

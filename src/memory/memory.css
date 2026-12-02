@@ -1182,6 +1182,28 @@ svg {
   margin-top: 4px;
 }
 
+/* A finding of the check with «Va bene così» on its right. */
+.mem-list li.with-ok > span {
+  margin-right: 6px;
+}
+
+.mem-check-ok {
+  padding: 0 7px;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font: 500 11px var(--font);
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mem-check-ok:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--control-hover);
+}
+
 .mem-note {
   color: var(--dim);
   font-size: 12.5px;

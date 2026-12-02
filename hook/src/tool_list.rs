@@ -176,6 +176,36 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             false,
         ),
         (
+            "dvc_entry_preview",
+            "Devolutions Cloud, anteprima senza scrivere: cosa creerebbe dvc_new_entry (stessi parametri), con i controlli su cartella, nome già usato e campi. Usala prima di creare e mostra l'anteprima all'utente.",
+            json!({ "type": "object", "properties": {
+                "kind": { "type": "string", "enum": ["otp", "code", "email", "wifi", "asset", "rdp", "ssh", "web"] },
+                "folder_path": { "type": "string" }, "name": { "type": "string" },
+                "host": { "type": "string", "description": "rdp/ssh: nome o IP del computer; web: indirizzo del sito" },
+                "port": { "type": "string" }, "user_name": { "type": "string" }, "domain": { "type": "string" },
+                "credential_id": { "type": "string", "description": "rdp/ssh/web: id di una credenziale da usare al posto di utente e password propri" },
+                "email": { "type": "string" }, "server": { "type": "string" }, "network": { "type": "string" },
+                "account": { "type": "string" }, "service": { "type": "string" },
+                "description": { "type": "string" }, "ask_secret": { "type": "boolean" }, "vault": { "type": "string" }
+            }, "required": ["kind", "folder_path", "name"] }),
+            true,
+        ),
+        (
+            "dvc_new_entry",
+            "Devolutions Cloud: crea in folder_path una voce di un altro tipo. kind: otp (account, service; la chiave segreta o il collegamento otpauth:// del QR lo incolla l'utente in una finestra di Windows), code (codice di accesso, chiesto nella finestra), email (email, server, user_name), wifi (network), asset (risorsa IT: nome e descrizione), rdp e ssh (host, port, user_name, domain), web (host = indirizzo, user_name). Per rdp/ssh/web/email/wifi la password con ask_secret=true (finestra di Windows) oppure credential_id per usare una credenziale esistente. Segreti, chiavi OTP e codici MAI in chat né nei parametri. Le note sicure solo dalla scheda (il testo non passa dalla chat). EasyIsland rilegge e verifica; di un OTP chiede un codice di prova. Prima fai vedere l'anteprima (dvc_entry_preview).",
+            json!({ "type": "object", "properties": {
+                "kind": { "type": "string", "enum": ["otp", "code", "email", "wifi", "asset", "rdp", "ssh", "web"] },
+                "folder_path": { "type": "string" }, "name": { "type": "string" },
+                "host": { "type": "string", "description": "rdp/ssh: nome o IP del computer; web: indirizzo del sito" },
+                "port": { "type": "string" }, "user_name": { "type": "string" }, "domain": { "type": "string" },
+                "credential_id": { "type": "string", "description": "rdp/ssh/web: id di una credenziale da usare al posto di utente e password propri" },
+                "email": { "type": "string" }, "server": { "type": "string" }, "network": { "type": "string" },
+                "account": { "type": "string" }, "service": { "type": "string" },
+                "description": { "type": "string" }, "ask_secret": { "type": "boolean" }, "vault": { "type": "string" }
+            }, "required": ["kind", "folder_path", "name"] }),
+            false,
+        ),
+        (
             "read_clipboard",
             "Legge il testo attualmente negli appunti dell'utente.",
             none.clone(),
@@ -397,6 +427,14 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             "memory_check",
             "Controlla la memoria: note simili o vecchie, collegamenti a pagine che non esistono, pagine isolate o sullo stesso argomento, file da leggere.",
             json!({ "type": "object", "properties": {} }),
+            true,
+        ),
+        (
+            "memory_check_ok",
+            "Toglie dal conto del controllo le segnalazioni che l'utente ha detto di lasciare così (note simili che dicono cose diverse, una pagina sola apposta, una nota vecchia ancora valida). items: le segnalazioni copiate come le scrive memory_check. Solo dopo il sì dell'utente.",
+            json!({ "type": "object", "properties": {
+                "items": { "type": "array", "items": { "type": "string" } }
+            }, "required": ["items"] }),
             true,
         ),
         (
@@ -652,7 +690,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "custom_update",
-            "Cambia un'integrazione personale (vedi custom_get per la descrizione attuale). id, e poi: definition intera come in custom_create, OPPURE solo i pezzi da cambiare, preferibili (non rimandare un template lungo per cambiare un campo): name, description, icon, color, title, titleField, template, templateFrom, secrets, page (la pagina HTML intera: tieni le regole d'aspetto di custom_create e, se la pagina di prima non le segue, sistemala mentre la cambi), hosts; field: un campo intero (sostituisce quello con lo stesso id, altrimenti si aggiunge; after: l'id del campo dopo cui metterlo; proprietà di un campo: id, label, kind, options, required, default, help, columns, formula, format, prefix, digits, showIf, source, fill, remember, summary, optionsFrom, accept per i campi file: \"audio\", \"immagini\", \"video\", \"pdf\", \"word\", \"excel\", \"testo\" o estensioni \"mp3,wav\"; il significato di ciascuna è in custom_create); fields: più campi così; remove_fields: [id]; action / actions: azioni intere (per label, sostituite o aggiunte); remove_actions: [label]; source / remove_sources come per le fonti. new_id: un id nuovo (schede, cartella delle immagini, campi link delle altre integrazioni e posto nel menu seguono). Le schede salvate restano; la versione di prima viene copiata; la risposta dice cosa è cambiato. L'utente conferma.",
+            "Cambia un'integrazione personale (vedi custom_get per la descrizione attuale). id, e poi: definition intera come in custom_create, OPPURE solo i pezzi da cambiare, preferibili (non rimandare un template lungo per cambiare un campo): name, description, icon, color, title, titleField, template, templateFrom, secrets, page (la pagina HTML intera: tieni le regole d'aspetto di custom_create e, se la pagina di prima non le segue, sistemala mentre la cambi; poi guardala con custom_view), hosts; field: un campo intero (sostituisce quello con lo stesso id, altrimenti si aggiunge; after: l'id del campo dopo cui metterlo; proprietà di un campo: id, label, kind, options, required, default, help, columns, formula, format, prefix, digits, showIf, source, fill, remember, summary, optionsFrom, accept per i campi file: \"audio\", \"immagini\", \"video\", \"pdf\", \"word\", \"excel\", \"testo\" o estensioni \"mp3,wav\"; il significato di ciascuna è in custom_create); fields: più campi così; remove_fields: [id]; action / actions: azioni intere (per label, sostituite o aggiunte); remove_actions: [label]; source / remove_sources come per le fonti. new_id: un id nuovo (schede, cartella delle immagini, campi link delle altre integrazioni e posto nel menu seguono). Le schede salvate restano; la versione di prima viene copiata; la risposta dice cosa è cambiato. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "id": { "type": "string" },
                 "definition": { "type": "object" },
@@ -841,6 +879,12 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "custom_view",
+            "Apre la pagina di un'integrazione personale nell'Anteprima accanto alla chat, con le schede vere, come la vede l'utente nell'isola. Poi preview_screenshot o preview_snapshot per vederla, preview_console per gli errori, preview_click e preview_type per usarla (le schede si salvano davvero; eliminazioni e script aspettano il clic dell'utente nell'isola). Usalo dopo aver cambiato la pagina con custom_update, prima di dire che è pronta, e quando usi un'integrazione per mostrare all'utente il risultato. Solo per le integrazioni con una pagina loro; per il documento c'è custom_preview.",
+            json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),
+            true,
+        ),
+        (
             "custom_records",
             "Le schede salvate di un'integrazione personale, dalle più recenti. id; query: parole da cercare (facoltativa); limit (predefinito 30).",
             json!({ "type": "object", "properties": {
@@ -901,12 +945,13 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_open",
-            "Apre nella finestra Anteprima di EasyIsland, accanto alla chat, un indirizzo web (anche \"localhost:5173\") o un file (percorso assoluto o relativo alla cartella della chat): Markdown, codice, immagini, CSV, HTML e PDF. Senza new_tab la scheda web attiva va al nuovo indirizzo. background: in una scheda nuova dietro quella che l'utente guarda (si legge lo stesso). target \"back\", \"forward\" o \"reload\" agisce sulla scheda (tab: il suo numero; vuoto = quella attiva), \"show\" la mette davanti, \"close\" la chiude; target vuoto elenca le schede. Un file modificato si ridisegna da solo.",
+            "Apre nella finestra Anteprima di EasyIsland, accanto alla chat, un indirizzo web (anche \"localhost:5173\") o un file (percorso assoluto o relativo alla cartella della chat): Markdown, codice, immagini, CSV, HTML e PDF. Senza new_tab la scheda web attiva va al nuovo indirizzo. background: in una scheda nuova dietro quella che l'utente guarda (si legge lo stesso). target \"back\", \"forward\" o \"reload\" agisce sulla scheda (tab: il suo numero; vuoto = quella attiva), \"show\" la mette davanti, \"close\" la chiude; target vuoto elenca le schede. Un file modificato si ridisegna da solo. browser \"chrome\": l'indirizzo nel Chrome vero dell'utente, con i suoi accessi ai siti (se l'ha acceso in Impostazioni), in una scheda dietro quella che guarda; poi gli stessi strumenti preview_* con tab. Target vuoto elenca anche le schede di Chrome che l'utente ti ha dato. Usalo quando serve un sito dove l'utente è già collegato; altrimenti l'Anteprima.",
             json!({ "type": "object", "properties": {
                 "target": { "type": "string" },
                 "new_tab": { "type": "boolean" },
                 "background": { "type": "boolean" },
-                "tab": { "type": "string" }
+                "tab": { "type": "string" },
+                "browser": { "type": "string", "enum": ["anteprima", "chrome"] }
             } }),
             true,
         ),
@@ -1110,22 +1155,38 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "desktop_screenshot",
+            "Fotografa una finestra di un programma di Windows (window come desktop_snapshot; vuoto = quella dell'utente), anche se è coperta da altre, senza portarla davanti né toccare mouse e tastiera dell'utente: torna l'immagine e le righe di testo lette sulla finestra con x,y del loro centro. Per i programmi che desktop_snapshot non legge bene (gestionali vecchi, Java, finestre disegnate dal programma): poi desktop_click e desktop_type con x e y di questa foto. Non per le finestre ridotte a icona.",
+            json!({ "type": "object", "properties": { "window": { "type": "string" } } }),
+            true,
+        ),
+        (
             "desktop_click",
-            "Usa un controllo di un programma di Windows per ref (da desktop_snapshot o desktop_find) senza muovere il mouse dell'utente: preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Torna cosa è cambiato nella finestra e se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
-                "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] }
-            }, "required": ["ref"] }),
+                "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
+                "button": { "type": "string", "enum": ["left", "right", "double"] }
+            } }),
             false,
         ),
         (
             "desktop_type",
-            "Scrive text in un campo di un programma di Windows per ref (da desktop_snapshot o desktop_find), senza tastiera: sostituisce il testo, o lo aggiunge in fondo con append. Mai password, mai nei terminali né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
+            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12; niente Ctrl o Alt). Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "text": { "type": "string" },
-                "append": { "type": "boolean" }
-            }, "required": ["ref", "text"] }),
+                "append": { "type": "boolean" },
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
+                "keys": { "type": "string" }
+            } }),
             false,
         ),
         (

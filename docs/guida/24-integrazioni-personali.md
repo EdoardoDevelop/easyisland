@@ -87,6 +87,8 @@ Restano le tue conferme:
 - uno script aspetta comunque il tuo **Esegui**;
 - le chiavi la pagina non le vede mai e vanno solo ai servizi scritti nella descrizione.
 
+Quando la chat crea o cambia una pagina la apre nell'**Anteprima**, accanto alla chat, con le tue schede vere: la guarda, cerca gli errori e la prova come faresti tu prima di dirti che è pronta. Lo fa anche quando usa un'integrazione, per mostrarti il risultato. Lì le schede si salvano davvero, ma eliminare una scheda o far partire uno script aspetta sempre il tuo clic nell'isola, dove l'integrazione si apre in una finestra sua. Se la pagina o le schede cambiano altrove, l'Anteprima si aggiorna da sola.
+
 Ogni volta che la descrizione cambia, quella di prima resta tra le **Versioni…** (Impostazioni → Integrazioni → Create da te), da dove la ripristini con un clic.
 
 ### Da un artefatto di Claude
@@ -101,7 +103,7 @@ Le pagine e le piccole app che Claude ti fa (gli **artefatti**) diventano integr
 Le chiavi e i token dei servizi si scrivono come `{{secret:nome}}` e si inseriscono in **Impostazioni → Integrazioni → Create da te**: vanno in Gestione credenziali, le legge solo EasyIsland al momento della chiamata e **né l'isola né la chat le vedono mai**.
 
 ## Schede condivise con i collaboratori
-Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Integrazioni condivise** (o in Integrazioni → Create da te) accendi **Schede condivise con il gruppo**: le schede di quell'integrazione si aggiornano su tutti i PC del gruppo che ce l'hanno. Un collaboratore la installa dal **Catalogo** e vede subito le stesse schede.
+Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Integrazioni** (o in Integrazioni → Create da te) accendi **Schede condivise con il gruppo**: le schede di quell'integrazione si aggiornano su tutti i PC del gruppo che ce l'hanno. Un collaboratore la installa dal **Catalogo** e vede subito le stesse schede.
 - Senza rete lavori lo stesso: le modifiche partono quando torna.
 - Ogni scheda dice chi l'ha creata e chi l'ha cambiata per ultimo.
 - Se tu e un collaboratore cambiate campi diversi della stessa scheda, si tengono tutti e due. Se cambiate **lo stesso campo** in modo diverso, la scheda diventa **da sistemare**: scegli campo per campo la tua o la sua, oppure correggi e salva.
@@ -112,6 +114,12 @@ Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Int
 - **Integrazioni condivise** dice per ognuna quando si è aggiornata, cosa aspetta di partire e cosa è da sistemare. Ti avvisa anche se i collaboratori non l'hanno ancora (con **Pubblica…** la metti nel catalogo) e se prende schede da un'altra integrazione non condivisa.
 - **Eliminate di recente** (nella card e in Impostazioni) riporta indietro una scheda eliminata da chiunque. **Versioni precedenti**, dentro una scheda, mette nel modulo una versione di prima, da salvare se ti va bene.
 - Quando un collaboratore pubblica qualcosa nel catalogo, o una nuova versione di ciò che hai installato, l'isola te lo dice.
+
+## Dal browser e dal telefono
+Le integrazioni con le schede condivise si usano anche dal **pannello di easymemory**, da qualsiasi browser e dal telefono, con la stessa grafica dell'app: **Nuova scheda**, **Schede salvate**, campi collegati (per esempio il cliente del DDT), anteprima e PDF (con «Salva come PDF» del browser). I numeri progressivi restano unici per tutto il gruppo.
+- Nel pannello, in **Catalogo**, premi **Usa nel browser** sulle integrazioni che vuoi: compaiono in **Integrazioni**. Le altre restano solo nell'app.
+- Si entra con il proprio accesso: la prima volta da EasyIsland (Impostazioni → Condivisione → Apri il pannello), poi in **Il mio accesso** si creano utente, password e app di autenticazione.
+- Dal browser mancano ciò che usa il PC: script, azioni rapide, file presi dal PC, «Compila da testo» e la chat.
 
 ## Dalla chat e dai compiti
 La chat e i compiti possono **leggere le schede**, **aggiungerne** (con Consenti / Nega), **leggere le fonti** e **chiamare le azioni** delle tue integrazioni: «quanti preventivi ho fatto a ottobre?», «registra un intervento di 2 ore per Rossi», «controlla i server e dimmi se c'è qualcosa».

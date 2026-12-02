@@ -78,10 +78,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
 
 ## Latest versions
 
+- **1.0.61** — **EasyIsland's memory in Claude Code and Claude Desktop too**; **Devolutions** with OTP, new entries, QR and editing; **Preview per conversation**; Windows programs by image; a redone **Ticket card**.
 - **1.0.60** — **files to collaborators** through your group's service, received pinned in the Tray; **right-click in File Explorer** (Windows 11's new menu) to ask the chat or send; **integrations in the taskbar menu** with their logos.
 - **1.0.59** — **memory with your group** (the same on all your PCs, shared with collaborators, a group catalogue and shared integration records); **Claude's artifacts as integrations**; integration pages as apps; the **"Carta"** style.
 - **1.0.58** — **Launcher mode** (the island as a Windows window, starts closed); **integrations in the Start menu** with a page that looks after itself; **charts** in the chat and every Mermaid diagram; **Outlook mail drafts**; a single set of settings instead of profiles; tips that vanish at once.
-- **1.0.57** — **changes to files as in an editor** (removed and added lines, side by side, also in the Allow/Deny request); **versions** of edited questions (‹ 2/2 ›); **Ask about this** on a piece of an answer; a conversation **map**; solid buttons and panels that close cleanly.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---

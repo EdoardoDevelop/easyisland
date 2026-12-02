@@ -934,8 +934,22 @@ function renderOverview() {
   panel.append(h("h3", { text: t("Controllo") }));
   if (g?.check.length) {
     const ul = h("ul", { class: "mem-list" });
-    for (const c of g.check.slice(0, 40)) ul.append(h("li", { text: c }));
-    panel.append(ul, h("div", { class: "mem-note", text: t("«Controlla» chiede all'agente di cercare anche le contraddizioni e di proporti le correzioni: fa solo quelle che approvi, e non cancella niente.") }));
+    for (const c of g.check.slice(0, 40)) {
+      // «Va bene così»: out of the count (controllo-va-bene.md in the memory), as the check task does after your yes.
+      const ok = h("button", { class: "mem-check-ok", text: t("Va bene così"), title: t("Non contarla più: due note simili che dicono cose diverse, una pagina sola apposta, una nota vecchia ancora valida") }) as HTMLButtonElement;
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        try {
+          feedback.textContent = await Bridge.memoryCheckFine([c]);
+          await load();
+        } catch (e) {
+          ok.disabled = false;
+          fail(e);
+        }
+      });
+      ul.append(h("li", { class: WEB ? "" : "with-ok" }, h("span", { text: c }), WEB ? "" : ok));
+    }
+    panel.append(ul, h("div", { class: "mem-note", text: t("«Controlla» chiede all'agente di cercare anche le contraddizioni e di proporti le correzioni: fa solo quelle che approvi, e non cancella niente. Quelle che lasci così non vengono più contate (elenco in controllo-va-bene.md, nella cartella della memoria).") }));
   } else {
     panel.append(h("div", { class: "mem-note", text: t("Niente da sistemare.") }));
   }

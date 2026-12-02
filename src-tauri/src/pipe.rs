@@ -176,7 +176,9 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
     if event == "EasyIslandTool" {
         let tool = payload.get("tool").and_then(Value::as_str).unwrap_or_default().to_string();
         let args = payload.get("arguments").cloned().unwrap_or_else(|| json!({}));
-        let reply = crate::agent::call(&app, &tool, &args).await;
+        // The conversation of the engine that asked (EASYISLAND_CONV): its own Anteprima tabs.
+        let conv = payload.get("conv").and_then(Value::as_str).unwrap_or_default().to_string();
+        let reply = crate::preview::CONV.scope(conv, crate::agent::call(&app, &tool, &args)).await;
         let _ = pipe.write_all(format!("{reply}\n").as_bytes()).await;
         let _ = pipe.flush().await;
         // Disconnecting throws away what the relay has not read yet: a long
@@ -225,6 +227,9 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
     if event != "PermissionRequest" {
         log::line(format!("hook {event}"));
         crate::recap::observe(&app, &payload);
+        if event == "Stop" {
+            crate::memory_learn::from_claude_code(&app, &payload);
+        }
         let _ = app.emit_to(WINDOW_LABEL, "hook", payload);
         let _ = pipe.disconnect();
         return;
@@ -282,6 +287,10 @@ pub async fn request_decision_id(app: &AppHandle, id: &str, mut payload: Value) 
         request_decision_as(app, id, payload).await
     };
     crate::permits::note_decision(&asked, decision.as_deref());
+    // The engine and the relay know allow and deny: «Per tutto il lavoro» is an allow.
+    if decision.as_deref() == Some("job") {
+        return Some("allow".into());
+    }
     decision
 }
 
@@ -391,6 +400,8 @@ pub fn answer(app: &AppHandle, request_id: &str, decision: &str) {
     let word = match decision {
         "allow" => "allow",
         "always" => "always",
+        // «Per tutto il lavoro» (permits.rs JOBS): allowed, and the rest of this request too.
+        "job" => "job",
         _ => "deny",
     };
     log::line(format!("decision id={request_id} {word}"));

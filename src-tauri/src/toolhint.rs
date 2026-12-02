@@ -19,7 +19,7 @@ const GROUPS: &[(&[&str], &[&str])] = &[
      &["notion_map", "notion_search", "notion_query", "notion_read", "notion_add_row", "notion_update_row"]),
     // The user's own integrations.
     (&["integrazion", "campo", "campi", "scheda", "cruscott", "modulo"],
-     &["custom_list", "custom_get", "custom_update", "custom_records", "custom_add_record", "custom_preview"]),
+     &["custom_list", "custom_get", "custom_update", "custom_records", "custom_add_record", "custom_preview", "custom_view"]),
     // The island's own buttons and tabs (island_layout.rs).
     (&["isola", "pulsant", "bottone", "tab", "schede", "menu", "testata", "panoramica", "footer", "piede"],
      &["island_layout", "island_layout_set", "island_layout_undo", "list_quick_actions"]),

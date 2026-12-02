@@ -2,6 +2,30 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 29/11 — Accesso personale al pannello e integrazioni nel browser
+- easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
+- Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.
+
+### 29/11 — Clic destro in Esplora file (menu nuovo di Windows 11)
+- «EasyIsland» → «Chiedi alla chat» / «Invia a un collaboratore…» su file e cartelle: DLL `shell/` (`IExplorerCommand`), pacchetto sparso firmato `CN=EasyIsland` (`packaging/shell/`, `scripts/shell-pack.mjs`, segreti CI `EASYISLAND_SHELL_PFX*`), `shell_menu.rs`, Impostazioni → Generale (UAC una volta). Dettagli in `docs/strumenti.md`.
+- Provato da Edoardo qui (funziona). Poi: le integrazioni accese, con il loro logo, nella jump list della barra delle applicazioni (`jumplist.rs`, icone di `startmenu::icon_file`).
+- Installato sul portatile; rilasciato nella 1.0.60 (prima release con il pacchetto firmato in CI). Il test `ingest_copies_and_never_overwrites` ora usa un Vassoio suo (`TEST_INBOX`): usava quello vero e a volte falliva.
+
+### 29/11 — File ai collaboratori tramite easymemory
+- Vassoio «⋯» → «Invia a un collaboratore…», Impostazioni → Condivisione → File, chat `easymemory_send_file`: a persone, «I miei PC» o tutto il gruppo; ricevuti nel Vassoio già fissati con «da …» (`easymemory_file.rs`, `docs/strumenti.md`). Server: `easymemory/src/file.rs` (ramo `claude/schede-mappa`), pannello «File inviati», test `file_tra_due_persone`.
+- Pubblicato sulla VPS e provato tra i due PC (file piccolo ok, anche dopo il riavvio). Poi: riquadro di invio a tutta larghezza, «Invia…» nella card del rilascio, «Da scaricare» in «File e schermo»; nel Launcher il rilascio usa le viste normali (`uploadActive` falso), perché la card disegnata 640×176 non prendeva i clic.
+
+### 29/11 — Versione 1.0.59: artefatti di Claude in integrazioni
+- Impostazioni → Integrazioni → Create da te → «Importa un artefatto…» e strumenti `artifact_list`/`artifact_import` (`artifacts.rs`, `artifact_compat.js`, `artifact_ui.js`, `src/settings/artefatti.ts`): HTML com'è, JSX compilato all'apertura, `window.storage`/`localStorage` nelle schede, domande a Claude dal motore della chat.
+- Corretto: un salvataggio dalla pagina di un'integrazione ricostruiva la card e ricaricava il frame (stato perso).
+
+### 29/11 — Proposte dalle abitudini tolte
+- Via `habits.rs` (Edoardo: «inutili»; il toast «Preparo il tuo Inizio giornata?» era loro): impostazioni `habitsEnabled`, `habitsExcluded`, `suggestionsDismissed`, `suggestionsSnoozed`, la card con Crea / Non ora / No, mai, la sezione in Impostazioni → Flussi, `origin` delle automazioni, `habits.jsonl` nel backup. All'avvio `forget_habits` cancella `habits.jsonl`. Le automazioni già create restano.
+- Guida 16, 27, README, sito aggiornati; `docs/decisioni.md` → Niente proposte dalle abitudini.
+
+### 28/11 — Stile «Carta»
+- Nuovo stile in Aspetto → Tema → Stile: colori del pannello di easymemory (crema e corallo nel chiaro, nero caldo e corallo nello scuro, titoli serif) con la disposizione dell'isola di Monolite. `src/style-carta.css`, `src/settings/settings-carta.css`, `memory.css`; `docs/architettura.md` → Stile.
+
 ### 27/11 — Agent Chat tolta, «Condividi» dalla chat
 - Agent Chat fuori da EasyIsland (Edoardo): via `agentchat.rs`, `agentchat_map.rs`, `memshare.rs`, scheda, impostazioni, strumenti `agentchat_*`, `memory_note` con `shared`. Restano `consult.rs` (`consult_engines`, `clean_reply`). Container `agentchat` fermato sulla VPS (dati in `/opt/agentchat`). `docs/integrazioni.md` → Agent Chat — tolta.
 - Chat: «🔗 Condividi la pagina/nota» sotto la risposta quando la chat scrive nella memoria e il PC è collegato (`memory-saved`); nota condivisa poi modificata resta la stessa voce (`changed_note`). `docs/chat.md` → easymemory.

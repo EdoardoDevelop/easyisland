@@ -58,9 +58,10 @@ const sign = (args) => execFileSync(signtool, ["sign", "/fd", "SHA256", ...args,
 const pfx64 = process.env.EASYISLAND_SHELL_PFX;
 if (pfx64) {
   const pfx = join(tmpdir(), `easyisland-shell-${process.pid}.pfx`);
-  writeFileSync(pfx, Buffer.from(pfx64, "base64"));
+  writeFileSync(pfx, Buffer.from(pfx64.trim(), "base64"));
   try {
-    sign(["/f", pfx, "/p", process.env.EASYISLAND_SHELL_PFX_PASSWORD ?? ""]);
+    // A secret set through a pipe can end with a line break: never part of the password.
+    sign(["/f", pfx, "/p", (process.env.EASYISLAND_SHELL_PFX_PASSWORD ?? "").trim()]);
   } finally {
     rmSync(pfx, { force: true });
   }

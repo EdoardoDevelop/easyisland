@@ -28,6 +28,8 @@ Anything that opens, runs or changes something asks **Allow / Deny** in the isla
 
 **Permission levels.** Reading is always free. Actions that can be undone (adding or changing Notion rows and To Do tasks, putting files in the Tray, moving them to the work folder) also have **Always** on the card: from then on the chat does them without asking, until you take them away in **Settings → Chat → Tool permissions**. «Always» is in Telegram's buttons too. **What I did** lists every action that changed something, from the chat, Telegram or a task, with **Undo** for those that can be undone: it is in Settings → Chat and in the island (type «what I did» in the field at the top). When an action goes through without asking, the island tells you, with **Undo** one click away. Sending, deleting, opening, running and changing settings ask every time.
 
+**For the whole job.** When you want the chat to carry a long job on by itself (filling a management program, repeating the same steps on many rows), press **For the whole job** on the first confirmation: the next requests of that question go through without asking, the delicate ones too, until the chat has finished and answered you. With the next question the confirmations come back. The tools' own limits stay: no purchases, no buttons that send or delete in programs, no passwords typed by the chat, and signing in to sites with Devolutions passwords always asks.
+
 Rules that never change:
 - no tool runs **arbitrary commands on this PC** (that's what terminal mode is for, with a permission for each command);
 - no tool **sends email**;
@@ -38,7 +40,8 @@ You can ask in plain words: "open Outlook and the suppliers' portal", "how is th
 ## Windows programs
 The chat can also use the **PC's programs** that have no integration (a management program, a control panel, Outlook, File Explorer): it reads the window as screen readers do, with buttons, fields, checkboxes and lists, without taking pictures and **without moving your mouse** or keyboard. So it can press a button, tick a box, choose an item or fill a field while you work.
 - Reading asks nothing; every click or typing asks **Allow / Deny**, also in Automatic; with **Always** it stops asking **in that program** until the end of the conversation.
-- It never touches sign-in and password windows, never types passwords, never clicks buttons that send, delete, pay or buy, and never acts in terminals, Windows settings or «Run»: those are yours.
+- It never touches sign-in and password windows, never types passwords, never clicks buttons that send, delete, pay or buy, and never acts in terminals, Windows settings, remote sessions or «Run»: those are yours.
+- **Programs that cannot be read** (old management programs, Java programs, windows the program draws itself): the chat **takes a picture of that window only**, even when it is behind the others, reads the text on it and clicks or types in the right spot by sending the commands straight to the window. Your mouse stays where it is and the window is not brought in front, so you keep working meanwhile. A minimized window cannot be pictured: restore it, even behind the others. The same confirmations and limits apply.
 
 ## Word and PDF documents
 The chat reads **Word documents** (`.docx`) and **PDFs**: drag them into the chat or the Tray, or say where they are ("read the contract in Documents\Rossi.pdf"). In Word files it also reads the header, tables and footer; in PDFs the text page by page. **Scans** (photos of paper) and password-protected PDFs cannot be read. The same text reaches every engine, even those that cannot open documents themselves, and the memory when you put a PDF or a Word file in "to read".

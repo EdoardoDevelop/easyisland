@@ -2,6 +2,13 @@
 
 Dettagli di ciò che `HANDOFF.md` riassume in una riga; per ogni voce solo ciò che resta. Idee più vecchie e analisi di 3CX: `archivio/HANDOFF-fino-al-6-ottobre.md`, sezione 7.
 
+## Diagnostica dal gruppo (29/11/2026, Edoardo: «memorizza questa funzione, ne riparleremo più in là»)
+- Cosa: analizzare dalla VPS gli EasyIsland dei collaboratori, come oggi il portatile via WinRM a fine giornata, per migliorare l'app.
+- Proposta scelta per ora: rapporto giornaliero verso easymemory, **spento di serie** e acceso da ciascuno in Impostazioni con l'anteprima di cosa parte; solo errori del log, blocchi, versione, numeri d'uso (funzioni usate, tempi, passi e token dal registro dei turni, 👎, domande riscritte, «Chiedi al motore» dopo una diretta, permessi negati). Più un pulsante «Invia diagnostica» per il dettaglio di un problema.
+- Mai di serie il testo di domande e risposte, la memoria, i file; mai le password. Il testo delle domande solo per chi lo accende esplicitamente (terza scelta, delicata).
+- Pannello «Diagnostica» su easymemory con gli errori raggruppati per versione; conservazione 30 giorni.
+- Da sistemare prima: la regola «Nessuna telemetria» di `CLAUDE.md` diventerebbe «nessuna telemetria verso terzi; solo verso il servizio del gruppo, se l'utente la accende» (decisione di Edoardo, non ancora presa). Statuto dei lavoratori art. 4 e GDPR: informativa ai collaboratori, ognuno vede e spegne.
+
 ## Integrazioni eseguite sulla VPS (28/11/2026, Edoardo; «mettiamolo nelle idee da decidere e ragionare»)
 - Cosa: le parti compatibili delle integrazioni girano su easymemory anche a PC spento, una volta per il gruppo.
 - Cosa potrebbe girare lì:
@@ -125,11 +132,6 @@ Obiettivo: EasyIsland agente personale programmabile, che riceve obiettivi, lavo
   - memoria: cartella a scelta (per editor di note a grafo), testo dai PDF senza dipendenze;
   - secondo cervello: mail di Outlook classico (testo via COM), trascrizione della chiamata quando 3CX la registra.
 
-## 3CX + Zammad: ticket sulla chiamata in arrivo
-- Quando squilla, sotto il chiamante i suoi ticket aperti (titolo, stato, da quanto), clic apre. Numero normalizzato (`+39`, spazi, zeri) → cliente in Zammad → ticket non chiusi suoi o dell'organizzazione.
-- Da verificare: `/api/v1/users/search` e `/api/v1/tickets/search` senza Elasticsearch?
-- Solo con entrambe accese, tutto in memoria, niente davanti al cliente, niente azioni senza clic. Seguito: «Nuovo ticket» dalla chiamata.
-
 ## Soluzioni proposte per i ticket Zammad (30/10)
 Su un ticket nuovo EasyIsland cerca una soluzione; sceglie e agisce sempre l'utente. Oggi `zammad.rs` legge solo conteggi e titoli (`ticket_overviews`).
 - **Quando:** ticket nuovo assegnato o «Da assegnare» (`new_ticket_event`) o «Cerca una soluzione» a mano. È un compito con motore e limiti delle Impostazioni.
@@ -165,16 +167,12 @@ Fatti il 30/10 (catalogo, opzioni, `opts`, elementi di sistema, aspetto; `archit
 Fatti passi 1–3 e argomenti scelti da un motore (`docs/chat.md` → Notizie). **Restano:** riassunti del motore (turno con strumenti, con tetto giornaliero); la chat che cambia gli argomenti («non mostrarmi più notizie su X», con Consenti/Nega); i progetti degli agenti come fonte; parole da evitare, fonti e domini preferiti/esclusi per argomento. Vincoli: controllo in Rust a orari, notizie già viste non si ripetono (URL o titolo simile), feed solo sul PC.
 
 ## Estensione per Chrome ed Edge (29/10)
+Il 1/12 la chat che usa il Chrome dell'utente è fatta con l'estensione di Microsoft (`docs/chat.md` → Chrome dell'utente), non con una nostra. Il resto qui sotto resta un'idea.
 Parla solo con EasyIsland via native messaging (niente rete); rivede la decisione dell'11/10.
 - Prima: azioni per sito nella barra (come «Nella barra con»); la chat vede la pagina (indirizzo, titolo, selezione, testo) al posto di Ctrl+A/C di `context::window_text`.
 - Poi: schede aperte nella ricerca dell'isola; card dell'integrazione che corrisponde alla pagina, «Manda a Notion»/«Salva nella memoria»; nuovi «quando» per i Flussi.
 - Ultimo, delicato: la chat che usa il browser con Consenti/Nega a ogni passo.
 - Costi: Chrome Web Store (o criteri aziendali), registro del canale nell'installer, Firefox a parte, un pezzo in più da tenere allineato; JS semplice.
-
-## Notion, seconda parte
-- «Manda a Notion» da Appunti e dalla risposta della chat (dal testo selezionato c'è).
-- **Clienti:** database clienti con proprietà telefono; su chiamata 3CX o ticket Zammad la scheda del cliente con «Apri in Notion».
-- Attività assegnate a me: serve scegliere la persona (l'API vede il bot).
 
 ## Remote Desktop Manager, dopo le prove
 - API REST di DVLS (`Search-DSEntry`/`Get-DSEntry`) o Hub (`Get-HubEntry`) se il modulo non va bene in azienda.
@@ -293,7 +291,6 @@ Decisioni di Edoardo in `decisioni.md` → Memoria condivisa.
   3. migrazione di `memshare.rs`;
   4. via Agent Chat.
 - **Da verificare:** Gestione credenziali nel Windows in Docker della VPS (persiste al riavvio?).
-- **Solo chat o tutto EasyIsland:** è indipendente, ancora da ragionare. Serve un inventario di cosa parte all'avvio in `lib.rs`.
 
 ## EasyIsland collegati: memoria condivisa (31/10, superata dalla Memoria master)
 Notebook spesso spento; VPS con Windows 11 in Docker sempre accesa con un secondo EasyIsland usato da Telegram. Si condivide solo la memoria, anche con due EasyIsland al lavoro insieme (nessun custode). (Agent Chat ha poi aggiunto una memoria condivisa via server: `memshare.rs`.)

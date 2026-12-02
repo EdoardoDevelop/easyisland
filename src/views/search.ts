@@ -518,9 +518,9 @@ export function buildSearch(actions: SearchActions): SearchHost {
       }
       // The cloud: a folder opens in the RDM card, an entry with its pane (user, password with the eye).
       for (const e of rdmFound.cloud) {
-        const mark = e.kind === "Group" ? "📁" : e.cred === "PasswordList" ? "📋" : e.kind.startsWith("Credential") ? "🔑" : "";
+        const mark = e.kind === "Group" ? "📁" : e.cred === "PasswordList" ? "📋" : e.cred === "OTP" || e.sub === "OTP" ? "⏱" : e.kind.startsWith("Credential") ? "🔑" : "";
         out.push({ kind: "Cloud", name: e.folder ? `${e.name} · ${e.folder.split(/[\\/]/).pop()}` : e.name, score: Math.max(1, score(e.name, q)),
-          icon: () => mark ? h("span", { text: mark }) : h("span", { class: "rdm-kind", text: kindLabel(e.kind) }),
+          icon: () => mark ? h("span", { text: mark }) : h("span", { class: "rdm-kind", text: kindLabel(e.kind, e.cred, e.sub) }),
           run: () => { actions.openTask("integration_rdm"); rdmShowEntry(e); } });
       }
     }

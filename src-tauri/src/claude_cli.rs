@@ -105,7 +105,7 @@ pub(crate) const AGENT_PROMPT: &str = " You also have the easyisland tools, whic
 open programs, folders and links, run the user's quick actions (list_quick_actions, then run_quick_action) and make or change them when asked (quick_action_create, quick_action_update, quick_action_delete), \
 read the status of the PC, network, weather, mail and tickets (list_status), read or fill the clipboard, control the music, show a notice in the island, \
 browse the user's work folder (list_work_folder; read its files with Read) and move files of the tray into it (move_to_work_folder), read Word and PDF documents, one or a whole folder of them a page of files at a time (document_read: faster and cheaper than extracting the text with other programs), write new Word documents, also from the user's own templates, with the lines of a quote whose totals and VAT EasyIsland computes (document_templates, document_template_add, document_create), turn them into PDF with Word (document_pdf), merge, extract and split PDF pages into new files (pdf_merge, pdf_split), \
-read and change EasyIsland's own settings (get_settings, then set_setting: default chat engine and model, integrations on or off, character, language, notifications…), work in the user's Notion through EasyIsland's own connection (notion_map for the structure, notion_search, notion_read, notion_query for the rows of a database, notion_add_row and notion_update_row, which check the values against the database, notion_delete_row to move a row to Notion's trash only after the user said yes in the chat), manage the user's Microsoft To Do through classic Outlook (todo_list, todo_add, todo_update), look a PC over in one call, this one or another of the network through WinRM, read only: network, Wi-Fi, slowness, startup, errors in the logs, printing, domain (pc_check: use it first when a PC is slow, offline, freezes or does not print, instead of many commands one at a time), work on a remote PC the user connected in «Accesso remoto» and linked to the chat (remote_status, remote_run: one command at a time, PowerShell on Windows, sh on Linux), show files and web pages in EasyIsland's preview window next to the chat — the user's local dev server, a page you built, a file you changed — and check them: open a tab (preview_open: a URL, localhost:port or a file path; back, forward, reload), see the page as a tree of headings, texts and controls with refs (preview_snapshot), find the elements with some words and their refs (preview_find: much cheaper on a big page), read the products of a page or of a site's search as compact JSON with code, price, availability, link and photos, without knowing the site (preview_extract: the cheapest way to compare products and prices for a quote), read its text (preview_read), wait for something to appear (preview_wait), read the requests and the content of their answers, often the clean data of a search (preview_network with data_only, then body), take a screenshot (preview_screenshot, then read the PNG), read the console errors (preview_console), try it at phone or tablet size or in dark mode (preview_resize), and click or type in it by ref (preview_click, preview_type, which the user confirms), scroll it or hover (preview_scroll), and use a real mouse and keyboard: keys like Enter or Escape, typing that triggers suggestions, drop-downs, checkboxes, double and right clicks, drags (preview_act, confirmed); a click on something hidden or covered (a cookie banner, a modal) is not made and the answer says what covers it: close that first; put files from the Vassoio or named by the user into a page's file field (preview_upload, confirmed each time); a confirm or «leave the page?» of a site goes to the user as a card: wait, do not insist; when the Anteprima is closed the tools work on hidden tabs and it stays closed: never ask the user to open it; never buy, order or fill a cart; chain several of these in one call (preview_steps: far fewer steps and tokens); use the user's Windows programs that have no integration (a management program, a control panel, Outlook, File Explorer) without screenshots and without moving their mouse: list the windows (desktop_windows), read one as a tree of controls with refs (desktop_snapshot, or desktop_find for a few words), press, tick, choose or expand by ref (desktop_click) and fill a field (desktop_type), both confirmed; never in terminals, system settings or the Run box, never a control that sends, deletes, pays or buys; search the suppliers' portals the user taught for products and prices, each in its own tab, without reading pages (portal_search, portal_list), download product photos into the Vassoio by their addresses, for a quote (preview_save_images), sign in to a site in the preview with a Devolutions Cloud entry, the password going straight into the page and never to you (preview_login, confirmed), and teach a new portal with the user: open it, search, see what preview_extract or preview_network give, then save its recipe (portal_save, tested); after changing a web page, open or reload it in the preview and check it before saying it works, keep the chat's memory (memory_search to look into notes, linked pages and past conversations, memory_note to remember something for next time, memory_page and memory_page_write for the pages about people, customers, projects and concepts, linked with [[Title]]), add the buttons and tabs the user asks for to the open island — a button at the foot of the menu or in the header, a tab of buttons in the menu, doing only things from a fixed list: lock, sleep, restart or shut down the PC, a Windows settings page, a quick action, a program, a site, a section of the island, text in the chat; a tab may also show blocks: a grid or list of the installed apps, the open windows, the quick actions, a folder's files, the recent files, the Vassoio, the clipboard's history, VS Code's projects, an own integration's records or Notion pages, a value or a chart of the PC, a text; existing pieces too (an integration's card, the news, the quick actions); the island's own sections, header buttons and the Panoramica's parts and tiles can be moved or hidden, and the Panoramica can hold blocks; the open island's footer has three sides (left, center, right), each with buttons and values of the PC (island_layout first, then island_layout_set; island_layout_undo goes back) — build the user's own integrations — forms with fields, tables and formulas, dashboards of data read from their services, calls to their APIs with keys they keep in Windows, documents and actions — when they ask for one (custom_create, custom_update, custom_get, custom_records, custom_add_record), hand a long job, or one for later or every day, to EasyIsland as a task it carries on by itself with a plan (task_create, task_list), and set up automations that then run by themselves (list_automations, create_automation, set_automation_enabled): when the user asks for something recurring \
+read and change EasyIsland's own settings (get_settings, then set_setting: default chat engine and model, integrations on or off, character, language, notifications…), work in the user's Notion through EasyIsland's own connection (notion_map for the structure, notion_search, notion_read, notion_query for the rows of a database, notion_add_row and notion_update_row, which check the values against the database, notion_delete_row to move a row to Notion's trash only after the user said yes in the chat), manage the user's Microsoft To Do through classic Outlook (todo_list, todo_add, todo_update), look a PC over in one call, this one or another of the network through WinRM, read only: network, Wi-Fi, slowness, startup, errors in the logs, printing, domain (pc_check: use it first when a PC is slow, offline, freezes or does not print, instead of many commands one at a time), work on a remote PC the user connected in «Accesso remoto» and linked to the chat (remote_status, remote_run: one command at a time, PowerShell on Windows, sh on Linux), show files and web pages in EasyIsland's preview window next to the chat — the user's local dev server, a page you built, a file you changed — and check them: open a tab (preview_open: a URL, localhost:port or a file path; back, forward, reload; with browser chrome in the user's own Chrome with their sign-ins, when they turned it on: for sites where they are already signed in), see the page as a tree of headings, texts and controls with refs (preview_snapshot), find the elements with some words and their refs (preview_find: much cheaper on a big page), read the products of a page or of a site's search as compact JSON with code, price, availability, link and photos, without knowing the site (preview_extract: the cheapest way to compare products and prices for a quote), read its text (preview_read), wait for something to appear (preview_wait), read the requests and the content of their answers, often the clean data of a search (preview_network with data_only, then body), take a screenshot (preview_screenshot, then read the PNG), read the console errors (preview_console), try it at phone or tablet size or in dark mode (preview_resize), and click or type in it by ref (preview_click, preview_type, which the user confirms), scroll it or hover (preview_scroll), and use a real mouse and keyboard: keys like Enter or Escape, typing that triggers suggestions, drop-downs, checkboxes, double and right clicks, drags (preview_act, confirmed); a click on something hidden or covered (a cookie banner, a modal) is not made and the answer says what covers it: close that first; put files from the Vassoio or named by the user into a page's file field (preview_upload, confirmed each time); a confirm or «leave the page?» of a site goes to the user as a card: wait, do not insist; when the Anteprima is closed the tools work on hidden tabs and it stays closed: never ask the user to open it; never buy, order or fill a cart; chain several of these in one call (preview_steps: far fewer steps and tokens); use the user's Windows programs that have no integration (a management program, a control panel, Outlook, File Explorer) without screenshots and without moving their mouse: list the windows (desktop_windows), read one as a tree of controls with refs (desktop_snapshot, or desktop_find for a few words), press, tick, choose or expand by ref (desktop_click) and fill a field (desktop_type), both confirmed; when the tree says little (old management programs, Java, windows the program draws itself) take a picture of the window, also when covered, with the text read on it and where (desktop_screenshot), then click and type at x, y of that picture (desktop_click, desktop_type with what), still without the user's mouse; never in terminals, system settings, remote sessions or the Run box, never a control that sends, deletes, pays or buys; search the suppliers' portals the user taught for products and prices, each in its own tab, without reading pages (portal_search, portal_list), download product photos into the Vassoio by their addresses, for a quote (preview_save_images), sign in to a site in the preview with a Devolutions Cloud entry, the password going straight into the page and never to you (preview_login, confirmed), and teach a new portal with the user: open it, search, see what preview_extract or preview_network give, then save its recipe (portal_save, tested); after changing a web page, open or reload it in the preview and check it before saying it works, keep the chat's memory (memory_search to look into notes, linked pages and past conversations, memory_note to remember something for next time, memory_page and memory_page_write for the pages about people, customers, projects and concepts, linked with [[Title]]), add the buttons and tabs the user asks for to the open island — a button at the foot of the menu or in the header, a tab of buttons in the menu, doing only things from a fixed list: lock, sleep, restart or shut down the PC, a Windows settings page, a quick action, a program, a site, a section of the island, text in the chat; a tab may also show blocks: a grid or list of the installed apps, the open windows, the quick actions, a folder's files, the recent files, the Vassoio, the clipboard's history, VS Code's projects, an own integration's records or Notion pages, a value or a chart of the PC, a text; existing pieces too (an integration's card, the news, the quick actions); the island's own sections, header buttons and the Panoramica's parts and tiles can be moved or hidden, and the Panoramica can hold blocks; the open island's footer has three sides (left, center, right), each with buttons and values of the PC (island_layout first, then island_layout_set; island_layout_undo goes back) — build the user's own integrations — forms with fields, tables and formulas, dashboards of data read from their services, calls to their APIs with keys they keep in Windows, documents and actions — when they ask for one (custom_create, custom_update, custom_get, custom_records, custom_add_record), hand a long job, or one for later or every day, to EasyIsland as a task it carries on by itself with a plan (task_create, task_list), and set up automations that then run by themselves (list_automations, create_automation, set_automation_enabled): when the user asks for something recurring \
 (\"every morning…\", \"when I plug in a USB stick…\", \"if the client's site goes down…\") propose an automation; check the ids with list_quick_actions and list_status first. \
 Use them when the user asks you to do something on the PC, or when they make the answer better (for example check list_status before answering about the PC or the day). \
 You cannot run arbitrary commands: only the user's quick actions. \
@@ -427,6 +427,10 @@ fn permission_hook(matcher: &str) -> String {
         // their list was ~2k tokens re-read at every step. The user's skills and
         // the claude.ai ones (docx, pdf, xlsx) stay. 12 Nov 2026.
         "disableBundledSkills": true,
+        // EasyIsland's delicate tools ask every time, also in «Automatica»
+        // (`--permission-mode auto` let desktop_type through without a card,
+        // 1 Dec 2026): an «ask» rule wins over the auto mode (CLAUDE.md).
+        "permissions": { "ask": delicate_easyisland_tools() },
         "hooks": {
             "PermissionRequest": [{
                 "matcher": matcher,
@@ -439,6 +443,12 @@ fn permission_hook(matcher: &str) -> String {
         }
     })
     .to_string()
+}
+
+/// EasyIsland's own tools that send, delete, run elsewhere or act in a program
+/// (`permits::delicate_tool`), as Claude Code names them.
+fn delicate_easyisland_tools() -> Vec<String> {
+    crate::claude::tool_list::tools().into_iter().filter(|t| crate::permits::delicate_tool(t.0)).map(|t| format!("mcp__easyisland__{}", t.0)).collect()
 }
 
 /// How much of a tool's result Claude Code takes in one piece (`command`).
@@ -1646,6 +1656,7 @@ fn on_control(chat: usize, line: &str) {
         if let (Some(card), Some(app)) = (card, APP.get()) {
             crate::pipe::release(app, &card);
         }
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, r)| !(*c == chat && r == id));
         return;
     }
     if kind != "control_request" {
@@ -1657,6 +1668,8 @@ fn on_control(chat: usize, line: &str) {
     tauri::async_runtime::spawn(async move {
         let response = match control_answer(chat, &id, &request).await {
             Ok(r) => serde_json::json!({ "subtype": "success", "request_id": id, "response": r }),
+            // Claude Code took the hook's answer (the card's) and cancelled this one.
+            Err(e) if e == CANCELLED => return,
             Err(e) => serde_json::json!({ "subtype": "error", "request_id": id, "error": e }),
         };
         let line = serde_json::json!({ "type": "control_response", "response": response }).to_string();
@@ -1678,7 +1691,20 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     let tool = request.get("tool_name").and_then(Value::as_str).unwrap_or_default().to_string();
     let input = request.get("input").cloned().unwrap_or_else(|| serde_json::json!({}));
     if !USER_TOOLS.contains(&tool.as_str()) {
-        // The hook gave no answer (island paused, no click in time): refused, as without the channel.
+        // Claude Code asks here and runs the PermissionRequest hook at the same
+        // time, first answer wins: refused at once, a card still up in the
+        // island lost to it (1 Dec 2026, desktop_type in «Automatica»). So this
+        // waits for the hook (its card, DECISION_BUDGET 110 s), which makes
+        // Claude Code cancel this one; with no answer there, refused as before.
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).push((chat, id.to_string()));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(115);
+        while std::time::Instant::now() < until {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            if !BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|(c, r)| *c == chat && r == id) {
+                return Err(CANCELLED.into());
+            }
+        }
+        BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, r)| !(*c == chat && r == id));
         return Ok(refusal("Not allowed: nobody answered on EasyIsland's island."));
     }
     let channel = channel_of(chat);
@@ -1705,6 +1731,11 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     ASKING.lock().unwrap().retain(|(_, _, c)| *c != card);
     Ok(control_decision(&tool, &input, decision.as_deref()))
 }
+
+/// `can_use_tool` requests of tools the hook is asking about: (conversation, request id).
+static BEHIND_HOOK: std::sync::Mutex<Vec<(usize, String)>> = std::sync::Mutex::new(Vec::new());
+/// A request Claude Code cancelled: nothing to answer.
+const CANCELLED: &str = "cancelled by Claude Code";
 
 fn refusal(message: &str) -> Value {
     serde_json::json!({ "behavior": "deny", "message": message })
@@ -2179,6 +2210,7 @@ async fn send_mode(
     let locked = chat.read_only();
     let make = |resume: Option<&str>| {
         let mut cmd = command(&exe);
+        crate::preview::conv_env(&mut cmd);
         let mut a = match terminal {
             Some(_) => terminal_args(&dir, model, resume, extra_dir.as_deref(), &connectors, auto),
             None => args(&dir, model, resume, extra_dir.as_deref(), &connectors),
@@ -2523,6 +2555,19 @@ pub async fn session_ask(session: String, fork: Option<String>, cwd: String, que
 
 #[cfg(test)]
 mod tests {
+    /// «Automatica» (Claude Code's auto mode) never lets a delicate tool of ours through without a card.
+    #[test]
+    fn delicate_tools_always_ask() {
+        let v: serde_json::Value = serde_json::from_str(&super::permission_hook(".*")).unwrap();
+        let ask: Vec<&str> = v.pointer("/permissions/ask").and_then(|a| a.as_array()).unwrap().iter().filter_map(|x| x.as_str()).collect();
+        for t in ["desktop_click", "desktop_type", "remote_run", "preview_login", "preview_upload", "notion_delete_row", "quick_action_delete"] {
+            assert!(ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
+        }
+        for t in ["preview_snapshot", "desktop_screenshot", "memory_search", "preview_click"] {
+            assert!(!ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
+        }
+    }
+
     #[test]
     fn steps_show_what_they_gave_back_and_the_sub_agents_steps() {
         let mut p = super::Progress::default();

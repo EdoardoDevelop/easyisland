@@ -816,6 +816,8 @@ export interface Settings {
   searchFiles?: boolean;
   /** The Anteprima opens by itself on a file the chat creates or edits; off by default. */
   previewEdits?: boolean;
+  /** The chat may use the user's own Chrome through Microsoft's Playwright Extension (chrome.rs); off by default. */
+  chromeLink?: boolean;
   /** Where notices go (notices.ts): "isola" (default), "alto-destra", "basso-destra", "dentro" (in the island). */
   noticesPlace?: string;
   /** Where the search on its own opens (search_window.rs): "centro" (default), "alto", "basso". */
@@ -1013,6 +1015,8 @@ export interface Settings {
   chatDirect?: boolean;
   /** The memory written by EasyIsland after the answer (memory_learn.rs); off only when false. */
   chatLearn?: boolean;
+  /** Memory after the answers of Claude Code outside the island too (memory_learn.rs). */
+  learnClaudeCode?: boolean;
   /** The preview stuck to the open island instead of a window of its own. */
   previewDocked?: boolean;
   /** The panel's width in the island, logical px (dragged by its edge); 0 = the usual. */

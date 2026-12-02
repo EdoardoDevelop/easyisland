@@ -13,7 +13,7 @@ import "./character/roster";
 import { Bridge, IS_TAURI, onEvent, type DoneItem, type UpdateInfo } from "./core/bridge";
 import { Sound } from "./core/sound";
 import { State, barEdge, barThickness, type BarSys, type Custom, type IslandLayout, type NewsItem, type Settings } from "./core/state";
-import { forgetRecords, previewFor, receiveSource } from "./views/custom";
+import { forgetRecords, previewFor, receiveSource, relayPage } from "./views/custom";
 import { Island } from "./island/island";
 import { installTooltips } from "./core/tooltip";
 import { registerHookHandlers } from "./island/hooks";
@@ -421,6 +421,16 @@ function linkCharacterWindow(island: Island) {
     void previewFor(p.id, p.values ?? {})
       .then((r) => Bridge.customPreviewDone(p.req, r.html, r.text))
       .catch((e: unknown) => Bridge.customPreviewDone(p.req, "", `${t("Anteprima non riuscita")}: ${String(e).replace(/^Error:\s*/, "")}`));
+  });
+  // An integration's page in the Anteprima (custom_view.rs): its requests, answered as the card answers its own page.
+  void onEvent<{ req: string; id: string; op: string; args: Record<string, unknown> }>("custom-page-relay", (p) => {
+    void relayPage(p.id, p.op, p.args ?? {}, {
+      askChat: (q) => island.askChat(q),
+      showNotice: (n) => island.showNotice(n),
+      popOut: (key) => island.popOutWhenReady(key),
+    })
+      .then((v) => Bridge.customPageRelayDone(p.req, true, v, ""))
+      .catch((e: unknown) => Bridge.customPageRelayDone(p.req, false, null, String(e instanceof Error ? e.message : e).replace(/^Error:\s*/, "")));
   });
   void onEvent<{ exe?: string; name?: string; title?: string; icon?: string }>("bar-window", (v) => {
     State.barWindow = v ?? null;

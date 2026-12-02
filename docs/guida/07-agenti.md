@@ -43,7 +43,12 @@ L'agente chiama un piccolo programma, `easyisland-hook.exe`, a ogni evento (iniz
 **Impostazioni → Agenti di codice → Strumenti di EasyIsland in Claude Code** aggiunge il server MCP di EasyIsland a Claude Code per tutti i progetti (dopo una copia datata di `.claude.json`). Così Claude Code, in qualsiasi progetto, può:
 - mostrare una **card con pulsanti** nell'isola e aspettare la tua scelta (`show_card`);
 - mettere un file nel **Vassoio** (`add_to_tray`);
-- usare tutti gli strumenti di EasyIsland descritti in [Modalità terminale e strumenti](11-strumenti-ai.md).
+- usare tutti gli strumenti di EasyIsland descritti in [Modalità terminale e strumenti](11-strumenti-ai.md);
+- usare la **memoria** di EasyIsland: la cerca (`memory_search`, `memory_page`) solo quando la richiesta ne ha bisogno, per esempio un cliente, un apparato o una procedura, e scrive una nota se gli chiedi di ricordare qualcosa. Il PC remoto di «Accesso remoto» resta solo nella chat dell'isola.
+
+Vale anche nella scheda **Code** di Claude Desktop, che usa la configurazione di Claude Code. Per la **chat normale di Claude Desktop** c'è **Strumenti di EasyIsland in Claude Desktop**: EasyIsland aggiunge la sua voce a `claude_desktop_config.json` dopo una copia datata e lascia com'è il resto; vale dopo aver riavviato Claude Desktop.
+
+Con **Memoria anche da Claude Code → Impara dalle risposte** (acceso di serie), dopo ogni risposta di Claude Code fuori dall'isola EasyIsland passa domanda e risposta al modello leggero della «Memoria dopo la risposta», che annota al massimo 3 righe o niente, come nella chat.
 
 ## Riepiloghi
 - **Riepilogo del giorno**: al mattino (il tempo degli agenti di ieri) e a fine giornata (dall'ora che scegli, 18 di serie), con i repository che hanno file modificati o commit da inviare e le **pull request** in attesa di revisione (con `gh` o un token GitHub). In **Riassunto dell'IA** scegli un motore (quello della memoria, della chat o un altro): all'ora del riepilogo scrive la giornata di oggi (al mattino) o di domani (alla sera) da Notion, To Do, Outlook, ticket e meteo, e la vedi in cima alla card; se non c'è ancora, **Chiedi il riassunto all'IA**. Con **Anche su Telegram** il bot collegato riceve il riassunto e il tempo degli agenti all'ora giusta, anche con l'isola chiusa. Ogni riassunto è un turno del motore.

@@ -35,6 +35,8 @@ pub const KNOWN_KEYS: &[&str] = &[
     "dvc-url",
     "dvc-key",
     "dvc-secret",
+    // The code of Microsoft's Playwright Extension in the user's Chrome (chrome.rs).
+    "chrome-extension-token",
 ];
 
 /// Widget header secrets: `widget:<widget id>:<header name>`, plain characters

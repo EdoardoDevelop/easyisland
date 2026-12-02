@@ -1237,8 +1237,8 @@ export async function runScene(island: Island, scene: string) {
         const V = "11111111-1111-4111-8111-111111111111";
         const V2 = "22222222-2222-4222-8222-222222222222";
         const vaults = many ? [{ id: V, name: "Edoardo" }, { id: V2, name: "Clienti condivisi" }] : [{ id: V, name: "Edoardo" }];
-        const item = (n: number, name: string, kind: string, folder: string, extra: Partial<{ host: string; user: string; cred: string; path: string; vault: string }> = {}) =>
-          ({ id: id(100 + n), name, kind, folder, path: extra.path ?? "", host: extra.host ?? "", user: extra.user ?? "", cred: extra.cred ?? "", vault: extra.vault ?? V });
+        const item = (n: number, name: string, kind: string, folder: string, extra: Partial<{ host: string; user: string; cred: string; path: string; vault: string; sub: string }> = {}) =>
+          ({ id: id(100 + n), name, kind, folder, path: extra.path ?? "", host: extra.host ?? "", user: extra.user ?? "", cred: extra.cred ?? "", vault: extra.vault ?? V, sub: extra.sub ?? "" });
         const items = [
           item(1, "Easytech", "Group", "", { path: "Easytech" }),
           item(2, "FARMACIA FALCHI", "Group", "Easytech", { path: "Easytech\\FARMACIA FALCHI" }),
@@ -1250,6 +1250,8 @@ export async function runScene(island: Island, scene: string) {
           item(8, "NAS", "Credential", "Easytech\\FARMACIA FALCHI\\COMUNALE 1", { host: "192.168.10.20", user: "admin", cred: "Default" }),
           item(9, "ROSSI SRL", "Group", "Easytech", { path: "Easytech\\ROSSI SRL" }),
           item(10, "VPN WireGuard", "VPN", "Easytech\\FARMACIA FALCHI", { host: "vpn.falchi.it:51820", user: "tecnico" }),
+          item(11, "2FA Microsoft 365", "Credential", "Easytech\\FARMACIA FALCHI", { cred: "OTP", sub: "OTP" }),
+          item(12, "Note del server", "DataEntry", "Easytech\\FARMACIA FALCHI", { sub: "SecureNote" }),
         ];
         if (many) {
           const clients = ["STUDIO BIANCHI", "OFFICINA VERDI", "HOTEL MIRAMARE", "CLINICA SAN MARCO", "LOGISTICA NORD", "BAR CENTRALE", "IMPRESA EDIL"];
@@ -1296,24 +1298,71 @@ export async function runScene(island: Island, scene: string) {
             const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
             if (!words.length) return [];
             return items
-              .filter((e) => words.every((w) => `${e.name} ${e.folder} ${e.host} ${e.user}`.toLowerCase().includes(w)))
+              .filter((e) => words.every((w) => `${e.name} ${e.folder} ${e.host} ${e.user} ${e.kind} ${e.cred} ${e.sub} ${e.sub === "SecureNote" ? "nota" : ""}`.toLowerCase().includes(w)))
               .slice(0, limit);
           },
           dvcDetails: async (_v: string, eid: string) => {
             await wait(200);
             const e = items.find((x) => x.id === eid);
+            if (e?.sub === "OTP") return { name: e.name, kind: "Credential", cred: "OTP", sub: "OTP", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "", rows: [], otp: true,
+              fields: [{ key: "OTPQRCodeAccountName", value: "admin@falchi.it", secret: false, length: 15 }, { key: "OTPQRCodeApplicationName", value: "Microsoft", secret: false, length: 9 }] };
+            if (e?.sub === "SecureNote") return { name: e.name, kind: "DataEntry", cred: "", sub: "SecureNote", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "", rows: [],
+              fields: [{ key: "SecureNote", value: "", secret: true, length: 80 }] };
             return e?.cred === "PasswordList"
               ? { name: e.name, kind: "Credential", cred: "PasswordList", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "",
                 rows: [{ name: "Router", host: "192.168.1.1", user: "admin", domain: "", length: 14, description: "" }, { name: "Stampante", host: "192.168.1.30", user: "admin", domain: "", length: 0, description: "" }] }
               : { name: e?.name ?? "", kind: e?.kind ?? "", cred: e?.cred ?? "", folder: e?.folder ?? "", host: e?.host ?? "", url: e?.kind === "WebBrowser" ? e.host : "", user: e?.user ?? "", domain: "", length: e?.kind === "WebBrowser" || e?.kind === "VPN" ? 0 : 16, description: "Accesso amministrativo", rows: [] };
           },
           dvcCopyPassword: async () => { await wait(200); return 30; },
-          dvcReveal: async () => { await wait(200); return "Fa1ch1!2026"; },
+          dvcReveal: async (_v: string, _id: string, _row: number | null, field: string | null = null) => { await wait(200); return field === "SecureNote" ? "Backup notturno alle 2:00.\nNon riavviare durante la chiusura del mese." : "Fa1ch1!2026"; },
+          dvcOtp: async () => { await wait(150); return { code: "482913", left: 18 }; },
+          dvcCopyOtp: async () => { await wait(150); return 18; },
           dvcNewCredential: async (a: { name: string; folder: string; user: string; password: string; confirm: boolean }) => {
             await wait(300);
             if (!a.confirm) return { preview: [`Nuova credenziale «${a.name}» in «${a.folder}»`, `Utente: ${a.user}`, `Password: ${a.password.length} caratteri`], id: "", rows: [] };
             items.push(item(items.length + 1, a.name, "Credential", a.folder, { user: a.user, cred: "Default" }));
             return { preview: [], id: id(999), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
+          },
+          dvcEditValues: async (_vault: string, eid: string) => {
+            await wait(250);
+            const it = items.find((x) => x.id === eid);
+            if (!it) throw new Error("Voce non trovata: premi Sincronizza");
+            const [dom, usr] = it.user.includes("\\") ? it.user.split("\\") : ["", it.user];
+            const kind = it.kind === "Credential" ? (it.cred === "Default" ? "cred" : it.cred === "OTP" ? "otp" : "other")
+              : it.kind === "RDPConfigured" ? "rdp" : it.kind === "SSHShell" ? "ssh" : it.kind === "WebBrowser" ? "web" : it.sub === "SecureNote" ? "note" : "other";
+            return { kind, name: it.name, description: "", fields: { host: it.host, user: usr, domain: dom } };
+          },
+          dvcEditEntry: async (a: { id: string; name: string; fields: Record<string, string>; secret: string; confirm: boolean }) => {
+            await wait(300);
+            const it = items.find((x) => x.id === a.id);
+            if (!it) throw new Error("Voce non trovata: premi Sincronizza");
+            if (!a.confirm) {
+              const lines = [`Modifica di «${it.name}» in «${it.folder}»`];
+              if (a.name !== it.name) lines.push(`Nome: ${it.name} → ${a.name}`);
+              if ((a.fields.host ?? it.host) !== it.host) lines.push(`Computer: ${it.host} → ${a.fields.host}`);
+              if (a.secret) lines.push(`Nuova password: ${a.secret.length} caratteri`);
+              if (lines.length === 1) throw new Error("Non hai cambiato niente.");
+              return { preview: lines, id: "", rows: [] };
+            }
+            it.name = a.name;
+            if (a.fields.host) it.host = a.fields.host;
+            return { preview: [], id: a.id, rows: [{ row: a.name, userOk: true, passwordOk: true }] };
+          },
+          dvcScanQr: async () => {
+            await wait(500);
+            return { link: "otpauth://totp/Portale%20Fornitori:assistenza%40esempio.it?secret=JBSWY3DPEHPK3PXP&issuer=Portale%20Fornitori", account: "assistenza@esempio.it", service: "Portale Fornitori", from: "screen" };
+          },
+          dvcNewEntry: async (a: { kind: string; name: string; folder: string; fields: Record<string, string>; secret: string; confirm: boolean }) => {
+            await wait(300);
+            if (!a.name.trim()) throw new Error("Scrivi un nome per la voce (al massimo 120 caratteri).");
+            const shape: Record<string, [string, string, string]> = { otp: ["Credential", "OTP", "OTP"], code: ["Credential", "AccessCode", "AccessCode"], note: ["DataEntry", "", "SecureNote"], email: ["DataEntry", "", "EmailAccount"], wifi: ["DataEntry", "", "Wifi"], asset: ["DataEntry", "", "ITAsset"], rdp: ["RDPConfigured", "", ""], ssh: ["SSHShell", "", ""], web: ["WebBrowser", "", ""] };
+            const [kind, cred, sub] = shape[a.kind] ?? ["DataEntry", "", ""];
+            if (!a.confirm) {
+              const f = a.fields;
+              return { preview: [`Nuova voce «${a.name}» (${a.kind}) in «${a.folder}»`, ...["host", "port", "account", "service", "email", "server", "network", "user"].filter((k) => f[k]).map((k) => `${k}: ${f[k]}`), a.kind === "otp" ? "Codice di 6 cifre ogni 30 secondi (SHA1)" : `Segreto: ${a.secret.length} caratteri`], id: "", rows: [] };
+            }
+            items.push(item(items.length + 1, a.name, kind, a.folder, { user: a.fields.user ?? "", cred, sub, host: a.fields.host ?? "" }));
+            return { preview: [], id: id(997), rows: [{ row: a.name, userOk: true, passwordOk: true }] };
           },
           dvcNewPasswordList: async (a: { name: string; folder: string; confirm: boolean }) => {
             await wait(300);
@@ -1352,8 +1401,11 @@ export async function runScene(island: Island, scene: string) {
     }
     case "zammad": {
       // ?activeIntegrations=integration_zammad — the card with made-up tickets (Bridge mocked);
-      // &open: ticket 31012 open; &email: and «Rispondi al cliente» chosen.
+      // &open: ticket 31012 open; &email: and «Rispondi al cliente» chosen;
+      // &vuoto: not configured yet («Collega il tuo Zammad»); &rifiuta: configured, token refused (401).
       const q = new URLSearchParams(location.search);
+      const saved = { "zammad-url": !q.has("vuoto"), "zammad-token": !q.has("vuoto") } as Record<string, boolean>;
+      let refused = q.has("rifiuta");
       const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
       const states = [
         { id: 1, name: "nuovo", kind: "new" }, { id: 2, name: "aperto", kind: "open" },
@@ -1434,6 +1486,9 @@ export async function runScene(island: Island, scene: string) {
       Object.assign(Bridge, {
         zammadTickets: async (view: string | null) => {
           await wait(150);
+          if (!saved["zammad-url"]) throw new Error("Scrivi l'indirizzo di Zammad (https://…) in Impostazioni → Integrazioni");
+          if (!saved["zammad-token"]) throw new Error("Incolla il token di accesso in Impostazioni → Integrazioni → Zammad");
+          if (refused) throw new Error("Token non valido o scaduto (401)");
           const v = view && view in lists ? view : "my_assigned";
           return {
             overviews: [
@@ -1470,6 +1525,13 @@ export async function runScene(island: Island, scene: string) {
           return { ...detail, articles: [...detail.articles] };
         },
         widgetRefresh: async () => {},
+        secretPresent: async (key: string) => saved[key] ?? false,
+        secretSet: async (key: string, value: string) => {
+          await wait(200);
+          saved[key] = !!value;
+          if (key === "zammad-token") refused = false;
+        },
+        openZammad: async () => {},
         // &consiglio: the ticket's «Consiglio IA» with one older version (ticket_advice.rs).
         ticketAdviceGet: async (id: number) => q.has("consiglio") ? {
           id, title: detail.title, closed: false, error: "", updating: false,
@@ -1491,7 +1553,10 @@ export async function runScene(island: Island, scene: string) {
         ],
         ...mockClients(),
       });
-      State.widgetStatus.integration_zammad = {
+      State.widgetStatus.integration_zammad = q.has("vuoto") || q.has("rifiuta") ? {
+        id: "integration_zammad", level: "error", at: Math.floor(Date.now() / 1000) - 40,
+        summary: q.has("vuoto") ? "Scrivi l'indirizzo di Zammad (https://…) in Impostazioni → Integrazioni" : "Token non valido o scaduto (401)", fields: [],
+      } : {
         id: "integration_zammad", level: "ok", at: Math.floor(Date.now() / 1000) - 40,
         summary: "2 non assegnati · 3 assegnati a te", fields: [],
       };

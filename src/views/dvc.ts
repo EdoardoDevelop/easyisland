@@ -9,7 +9,7 @@
 import { h, clear, svg, drainBar } from "./dom";
 import { ICONS } from "./icons";
 import { State } from "../core/state";
-import { Bridge, type DvcBrowse, type DvcDetails, type DvcItem, type DvcOutcome } from "../core/bridge";
+import { Bridge, type DvcBrowse, type DvcDetails, type DvcItem, type DvcOutcome, type DvcQrScan } from "../core/bridge";
 import { t } from "../core/i18n";
 import { frameFor } from "../core/motion";
 import { Sound } from "../core/sound";
@@ -31,9 +31,75 @@ import {
   togglePinRef,
 } from "./rdm";
 
+/** Types written by dvc.rs new_entry (KINDS); cred and list have their own commands. */
+type EntryKind = "otp" | "code" | "note" | "email" | "wifi" | "asset" | "rdp" | "ssh" | "web";
+/** An entry being changed («Modifica»): which one, and where it is. */
+type EditOf = { vault: string; id: string; folder: string };
 type Form =
-  | { kind: "cred"; name: string; user: string; domain: string; password: string; description: string }
-  | { kind: "list"; name: string; recurse: boolean };
+  | { kind: "pick" }
+  | { kind: "cred"; name: string; user: string; domain: string; password: string; description: string; edit?: EditOf }
+  | { kind: "list"; name: string; recurse: boolean }
+  | { kind: "other"; name: string; description: string; edit: EditOf }
+  | { kind: EntryKind; name: string; f: Record<string, string>; secret: string; description: string; edit?: EditOf };
+
+/** The «+ Nuova voce» choices: label, and the (kind, cred, sub) that draws its icon. */
+const NEW_KINDS: { kind: Exclude<Form["kind"], "pick" | "other">; group: "cred" | "info" | "conn"; label: () => string; hint: () => string; icon: [string, string, string] }[] = [
+  { kind: "cred", group: "cred", label: () => t("Credenziale"), hint: () => t("utente e password"), icon: ["Credential", "", ""] },
+  { kind: "list", group: "cred", label: () => t("Lista password"), hint: () => t("unisce quelle della cartella"), icon: ["Credential", "PasswordList", ""] },
+  { kind: "otp", group: "cred", label: () => "OTP", hint: () => t("codice a 6 cifre"), icon: ["Credential", "OTP", "OTP"] },
+  { kind: "code", group: "cred", label: () => t("Codice di accesso"), hint: () => t("PIN, allarme, porta"), icon: ["Credential", "AccessCode", "AccessCode"] },
+  { kind: "note", group: "info", label: () => t("Nota sicura"), hint: () => t("testo nascosto"), icon: ["DataEntry", "", "SecureNote"] },
+  { kind: "email", group: "info", label: () => t("Account email"), hint: () => t("indirizzo e password"), icon: ["DataEntry", "", "EmailAccount"] },
+  { kind: "wifi", group: "info", label: () => "Wi-Fi", hint: () => t("rete e password"), icon: ["DataEntry", "", "Wifi"] },
+  { kind: "asset", group: "info", label: () => t("Risorsa IT"), hint: () => t("apparato, con note"), icon: ["DataEntry", "", "ITAsset"] },
+  { kind: "rdp", group: "conn", label: () => "RDP", hint: () => t("desktop remoto"), icon: ["RDPConfigured", "", ""] },
+  { kind: "ssh", group: "conn", label: () => "SSH", hint: () => t("terminale"), icon: ["SSHShell", "", ""] },
+  { kind: "web", group: "conn", label: () => t("Sito web"), hint: () => t("indirizzo e accesso"), icon: ["WebBrowser", "", ""] },
+];
+
+function startForm(kind: Exclude<Form["kind"], "pick" | "other">) {
+  dv.preview = null;
+  dv.error = "";
+  dv.qr = { busy: false, found: null, error: "" };
+  dv.form = kind === "cred"
+    ? { kind, name: "", user: "", domain: "", password: "", description: "" }
+    : kind === "list"
+      ? { kind, name: t("Lista Password"), recurse: false }
+      : { kind, name: "", f: {}, secret: "", description: "" };
+  draw();
+  State.notify();
+  requestAnimationFrame(() => (dv.ws?.querySelector(".dvc-form input, .dvc-form textarea") as HTMLElement | null)?.focus());
+}
+
+/** «Modifica»: the entry's values as they are now (never a secret) in the same form as a new one. */
+async function startEdit(e: DvcItem) {
+  if (dv.editLoading) return;
+  dv.editLoading = e.id;
+  dv.preview = null;
+  dv.error = "";
+  dv.result = null;
+  dv.qr = { busy: false, found: null, error: "" };
+  draw();
+  try {
+    const v = await Bridge.dvcEditValues(e.vault, e.id);
+    const edit: EditOf = { vault: e.vault, id: e.id, folder: e.folder };
+    const fields = v.fields ?? {};
+    dv.form = v.kind === "cred"
+      ? { kind: "cred", name: v.name, user: fields.user ?? "", domain: fields.domain ?? "", password: "", description: v.description, edit }
+      : (NEW_KINDS.some((k) => k.kind === v.kind) && v.kind !== "list")
+        ? { kind: v.kind as EntryKind, name: v.name, f: { ...fields }, secret: "", description: v.description, edit }
+        : { kind: "other", name: v.name, description: v.description, edit };
+  } catch (err) {
+    Sound.play("error");
+    dv.editLoading = "";
+    dvcSay(errText(err));
+    return;
+  }
+  dv.editLoading = "";
+  draw();
+  State.notify();
+  requestAnimationFrame(() => (dv.ws?.querySelector(".dvc-form input, .dvc-form textarea") as HTMLElement | null)?.focus());
+}
 
 /** How long a password shown with «Mostra» stays visible. */
 const SHOW_MS = 30_000;
@@ -63,6 +129,11 @@ const dv = {
   sel: "",
   selItem: null as DvcItem | null,
   details: new Map<string, DvcDetails | string>(),
+  /** OTP codes shown in the details: id → code and when it expires, or the error. */
+  otp: new Map<string, { code: string; until: number; total: number } | string>(),
+  otpTimer: 0,
+  /** Type chips above the entries: "" all, else a category (typeOf). */
+  typeFilter: "" as TypeCat | "",
   /** Passwords shown with «Mostra»: "id|row" → password, hidden after SHOW_MS. */
   shown: new Map<string, string>(),
   shownTimers: new Map<string, number>(),
@@ -75,8 +146,14 @@ const dv = {
   form: null as Form | null,
   preview: null as string[] | null,
   result: null as DvcOutcome | null,
+  /** The result above is of a change («Modifica»), not of a new entry. */
+  resultEdit: false,
+  /** «Modifica» reading the entry's values: its id. */
+  editLoading: "",
   busy: false,
   error: "",
+  /** «Leggi il QR» of the OTP form: reading, what it found, or why not. */
+  qr: { busy: false, found: null as DvcQrScan | null, error: "" },
   note: "",
   noteTimer: 0,
   tieOpen: false,
@@ -272,17 +349,19 @@ export function dvcSay(text: string) {
   draw();
 }
 
-async function copyPassword(e: DvcItem, row: number | null) {
+async function copyPassword(e: DvcItem, row: number | null, field: string | null = null) {
   try {
-    const secs = await Bridge.dvcCopyPassword(e.vault, e.id, row);
+    const secs = await Bridge.dvcCopyPassword(e.vault, e.id, row, field);
     recordDvcRecent(e);
     Sound.play("blip");
-    const key = `${e.id}|${row ?? ""}`;
+    const key = secretKey(e, row, field);
     dv.copiedKey = key;
     window.clearTimeout(dv.copiedTimer);
     dv.copiedTimer = window.setTimeout(() => { dv.copiedKey = ""; draw(); }, 2500);
     const ms = Math.max(1000, secs * 1000);
-    const note = t("Password negli appunti: si svuotano tra {s} secondi.", { s: secs });
+    const note = field
+      ? t("Copiato negli appunti: si svuotano tra {s} secondi.", { s: secs })
+      : t("Password negli appunti: si svuotano tra {s} secondi.", { s: secs });
     dv.clipWait = { key, until: Date.now() + ms, totalMs: ms, note };
     window.clearTimeout(dv.clipWaitTimer);
     dv.clipWaitTimer = window.setTimeout(() => { dv.clipWait = null; draw(); }, ms);
@@ -340,8 +419,100 @@ function hideAll() {
   dv.shown.clear();
 }
 
-async function toggleShown(e: DvcItem, row: number | null) {
-  const key = `${e.id}|${row ?? ""}`;
+/** "id|row" for a password, "id||field" for a secret field of an information entry. */
+function secretKey(e: DvcItem, row: number | null, field: string | null = null): string {
+  return field ? `${e.id}||${field}` : `${e.id}|${row ?? ""}`;
+}
+
+/** The OTP code of the entry shown, asked again when it expires while still shown. */
+async function fetchOtp(e: DvcItem) {
+  window.clearTimeout(dv.otpTimer);
+  try {
+    const o = await Bridge.dvcOtp(e.vault, e.id);
+    const total = Math.max(1, o.left) * 1000;
+    dv.otp.set(e.id, { code: o.code, until: Date.now() + total, total });
+    // Expired: the next one while the entry is still shown (the old one stays until it comes).
+    dv.otpTimer = window.setTimeout(() => {
+      if (dv.sel === e.id && dv.ws?.isConnected) void fetchOtp(e);
+      else dv.otp.delete(e.id);
+    }, total + 300);
+  } catch (err) {
+    dv.otp.set(e.id, errText(err));
+  }
+  if (dv.sel === e.id) draw();
+}
+
+async function copyOtp(e: DvcItem) {
+  const key = `${e.id}|otp`;
+  try {
+    const secs = await Bridge.dvcCopyOtp(e.vault, e.id);
+    recordDvcRecent(e);
+    Sound.play("blip");
+    dv.copiedKey = key;
+    window.clearTimeout(dv.copiedTimer);
+    dv.copiedTimer = window.setTimeout(() => { dv.copiedKey = ""; draw(); }, 2500);
+    const ms = Math.max(1000, secs * 1000);
+    const note = t("Codice negli appunti: si svuotano tra {s} secondi.", { s: secs });
+    dv.clipWait = { key, until: Date.now() + ms, totalMs: ms, note };
+    window.clearTimeout(dv.clipWaitTimer);
+    dv.clipWaitTimer = window.setTimeout(() => { dv.clipWait = null; draw(); }, ms);
+    dvcSay(note);
+    dv.onHeaderSync?.();
+  } catch (err) {
+    Sound.play("error");
+    dvcSay(errText(err));
+  }
+}
+
+type TypeCat = "conn" | "cred" | "otp" | "info" | "list";
+
+/** The chip an entry falls under. */
+function typeOf(e: DvcItem): TypeCat {
+  if (e.cred === "PasswordList") return "list";
+  if (e.cred === "OTP" || e.sub === "OTP") return "otp";
+  if (e.kind.startsWith("Credential")) return "cred";
+  if (e.kind === "DataEntry" || e.kind === "Document" || e.kind === "Contact") return "info";
+  return "conn";
+}
+
+function typeLabel(c: TypeCat): string {
+  return c === "conn" ? t("Connessioni") : c === "cred" ? t("Credenziali") : c === "otp" ? "OTP" : c === "info" ? t("Note e info") : t("Liste");
+}
+
+function byType(entries: DvcItem[]): DvcItem[] {
+  return dv.typeFilter ? entries.filter((e) => typeOf(e) === dv.typeFilter) : entries;
+}
+
+/** Chips «Tutte · Connessioni · Credenziali · OTP · …» with counts, when there are two kinds or more. */
+function typeChips(entries: DvcItem[]): HTMLElement | null {
+  const counts = new Map<TypeCat, number>();
+  for (const e of entries) counts.set(typeOf(e), (counts.get(typeOf(e)) ?? 0) + 1);
+  if (counts.size < 2 && !dv.typeFilter) return null;
+  const order: TypeCat[] = ["conn", "cred", "otp", "list", "info"];
+  const chip = (c: TypeCat | "", text: string, n: number) => h("button", {
+    class: dv.typeFilter === c ? "rdm-pill on" : "rdm-pill",
+    onclick: (ev: Event) => { ev.stopPropagation(); dv.typeFilter = c; draw(); },
+  }, h("span", { text }), h("b", { text: String(n) }));
+  return h("div", { class: "dvc-type-chips" },
+    chip("", t("Tutte"), entries.length),
+    ...order.filter((c) => counts.has(c) || dv.typeFilter === c).map((c) => chip(c, typeLabel(c), counts.get(c) ?? 0)));
+}
+
+/** A field's name for people (RDM's own name when unknown). */
+function fieldLabel(key: string): string {
+  const known: Record<string, string> = {
+    OTPQRCodeAccountName: t("Account"),
+    OTPQRCodeApplicationName: t("Servizio"),
+    Filename: t("File"),
+    SecureNote: t("Nota sicura"),
+    EmailIMAPUserName: t("Utente email"),
+    EmailIMAPPassword: t("Password email"),
+  };
+  return known[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+async function toggleShown(e: DvcItem, row: number | null, field: string | null = null) {
+  const key = secretKey(e, row, field);
   if (dv.shown.has(key)) {
     dv.shown.delete(key);
     dv.shownUntil.delete(key);
@@ -352,7 +523,7 @@ async function toggleShown(e: DvcItem, row: number | null) {
   dv.revealing = key;
   draw();
   try {
-    dv.shown.set(key, await Bridge.dvcReveal(e.vault, e.id, row));
+    dv.shown.set(key, await Bridge.dvcReveal(e.vault, e.id, row, field));
     dv.shownUntil.set(key, Date.now() + SHOW_MS);
     dv.shownTimers.set(key, window.setTimeout(() => {
       dv.shown.delete(key);
@@ -369,6 +540,8 @@ async function toggleShown(e: DvcItem, row: number | null) {
 
 async function openDetails(e: DvcItem) {
   hideAll();
+  window.clearTimeout(dv.otpTimer);
+  dv.otp.clear();
   dv.sel = e.id;
   dv.selItem = e;
   dv.form = null;
@@ -403,18 +576,39 @@ async function toggleTreeFolder(vault: string, path: string) {
 
 async function submit(confirm: boolean) {
   const f = dv.form;
-  if (!f || dv.busy) return;
+  if (!f || f.kind === "pick" || dv.busy) return;
+  if (!f.name.trim() && "f" in f) {
+    const guess = suggestedName(f.kind, f.f, f.secret);
+    if (guess) f.name = guess;
+  }
   dv.busy = true;
   dv.error = "";
   draw();
   try {
-    const out = f.kind === "cred"
+    const ed = "edit" in f ? f.edit : undefined;
+    const out = ed
+      ? await Bridge.dvcEditEntry({
+        vault: ed.vault, id: ed.id, kind: f.kind, name: f.name,
+        fields: f.kind === "cred" ? { user: f.user, domain: f.domain } : "f" in f ? f.f : {},
+        secret: f.kind === "cred" ? f.password : "secret" in f ? f.secret : "",
+        description: "description" in f ? f.description : "", confirm })
+      : f.kind === "other"
+        ? (() => { throw new Error(t("Voce non valida")); })()
+      : f.kind === "cred"
       ? await Bridge.dvcNewCredential({ vault: dv.vault, folder: dv.path, name: f.name, user: f.user, domain: f.domain, password: f.password, description: f.description, confirm })
-      : await Bridge.dvcNewPasswordList({ vault: dv.vault, folder: dv.path, name: f.name, source: dv.path, recurse: f.recurse, confirm });
+      : f.kind === "list"
+        ? await Bridge.dvcNewPasswordList({ vault: dv.vault, folder: dv.path, name: f.name, source: dv.path, recurse: f.recurse, confirm })
+        : await Bridge.dvcNewEntry({ vault: dv.vault, folder: dv.path, kind: f.kind, name: f.name, fields: f.f, secret: f.secret, description: f.description, confirm });
     if (confirm) {
       dv.result = out;
+      dv.resultEdit = !!ed;
+      if (ed) {
+        dv.details.delete(ed.id);
+        dv.otp.delete(ed.id);
+      }
       dv.preview = null;
       if (f.kind === "cred") f.password = "";
+      if ("secret" in f) f.secret = "";
       dv.form = null;
       Sound.play(out.rows.every((r) => r.userOk && r.passwordOk) ? "send" : "error");
       dv.busy = false;
@@ -435,37 +629,257 @@ async function submit(confirm: boolean) {
 }
 
 function isConnection(e: DvcItem): boolean {
-  return e.kind !== "Group" && !e.kind.startsWith("Credential");
+  return e.kind !== "Group" && !e.kind.startsWith("Credential") && e.kind !== "Document";
 }
 
 function btn(text: string, onclick: () => void, title = ""): HTMLElement {
   return h("button", { class: "link-btn", text, title, onclick: (ev: Event) => { ev.stopPropagation(); onclick(); } });
 }
 
-function field(label: string, value: string, set: (v: string) => void, type = "text", placeholder = ""): HTMLElement {
-  const input = h("input", { class: "nc-input dvc-input", type, value, placeholder, spellcheck: "false", autocomplete: "off", "data-k": label }) as HTMLInputElement;
-  input.addEventListener("input", () => { set(input.value); if (dv.preview) { dv.preview = null; draw(); input.focus(); } });
-  input.addEventListener("keydown", (e) => e.stopPropagation());
+/** After a redraw, the field with this label gets the focus back, caret at the end. */
+function refocus(label: string) {
+  const el = dv.ws?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`.dvc-form [data-k="${CSS.escape(label)}"]`);
+  if (!el) return;
+  el.focus();
+  const n = el.value.length;
+  try { el.setSelectionRange(n, n); } catch { /* not a text field */ }
+}
+
+/** Enter in a field: the preview, then (preview shown) create. */
+function enterSubmits(e: KeyboardEvent) {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  void submit(!!dv.preview);
+}
+
+/** A strong password for a new entry: 20 characters, no look-alikes. */
+function newPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@_";
+  const bytes = new Uint32Array(20);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+function field(label: string, value: string, set: (v: string) => void, type = "text", placeholder = "", opts: { generate?: boolean } = {}): HTMLElement {
+  const input = h("input", { class: "nc-input dvc-input", type, value, placeholder, spellcheck: "false", autocomplete: type === "password" ? "new-password" : "off", "data-k": label }) as HTMLInputElement;
+  input.addEventListener("input", () => { set(input.value); if (dv.preview) { dv.preview = null; draw(); refocus(label); } });
+  input.addEventListener("keydown", (e) => { e.stopPropagation(); enterSubmits(e); });
   input.addEventListener("paste", (e) => e.stopPropagation());
-  return h("label", { class: "dvc-field" }, h("span", { text: label }), input);
+  if (type !== "password") return h("label", { class: "dvc-field" }, h("span", { text: label }), input);
+  const eye = h("button", { class: "dvc-in-btn", type: "button", title: t("Mostra o nascondi"),
+    onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); input.type = input.type === "password" ? "text" : "password"; eye.classList.toggle("on", input.type === "text"); } },
+    svg(ICONS.eye, 13));
+  const gen = opts.generate ? h("button", { class: "dvc-in-btn wide", type: "button", title: t("Genera una password sicura di 20 caratteri"), text: t("Genera"),
+    onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); input.value = newPassword(); input.type = "text"; eye.classList.add("on"); set(input.value); dv.preview = null; draw(); refocus(label); } }) : null;
+  return h("label", { class: "dvc-field" }, h("span", { text: label }), h("span", { class: "dvc-input-wrap" }, input, eye, gen));
+}
+
+/** Two short fields side by side (computer and port). */
+function fieldRow(...cells: HTMLElement[]): HTMLElement {
+  return h("div", { class: "dvc-row2" }, ...cells);
+}
+
+/** «Leggi il QR»: the site's QR on any screen (even behind EasyIsland) or a copied picture
+ *  fills the key, the account and the service. The link stays in the hidden field. */
+function qrReader(f: Extract<Form, { f: Record<string, string> }>): HTMLElement {
+  const q = dv.qr;
+  const read = async () => {
+    if (q.busy) return;
+    q.busy = true;
+    q.error = "";
+    draw();
+    try {
+      const got = await Bridge.dvcScanQr();
+      q.found = got;
+      f.secret = got.link;
+      if (!f.f.account?.trim()) f.f.account = got.account;
+      if (!f.f.service?.trim()) f.f.service = got.service;
+      dv.preview = null;
+      Sound.play("blip");
+    } catch (e) {
+      q.found = null;
+      q.error = String(e);
+      Sound.play("error");
+    }
+    q.busy = false;
+    draw();
+  };
+  const what = q.found ? [q.found.service, q.found.account].filter(Boolean).join(" · ") : "";
+  const status = q.busy
+    ? h("span", { class: "dvc-qr-txt", text: t("Cerco il QR sugli schermi…") })
+    : q.found
+      ? h("span", { class: "dvc-qr-txt ok" }, h("b", { text: t("QR letto") }),
+        h("small", { text: (what || t("codice OTP")) + " · " + (q.found.from === "screen" ? t("dallo schermo") : t("dall'immagine copiata")) }))
+      : q.error
+        ? h("span", { class: "dvc-qr-txt err", text: q.error })
+        : h("span", { class: "dvc-qr-txt" }, h("b", { text: t("Hai il QR del sito sullo schermo?") }),
+          h("small", { text: t("Premi e lo trovo da solo, anche dietro EasyIsland. Oppure copialo con Win+Maiusc+S.") }));
+  return h("div", { class: q.found ? "dvc-qr ok" : q.error ? "dvc-qr err" : "dvc-qr" },
+    h("span", { class: "dvc-qr-icon" }, svg(q.found ? ICONS.check : ICONS.qr, 18)),
+    status,
+    h("button", { class: q.found ? "dvc-in-btn wide" : "teams-btn light dvc-go", type: "button", disabled: q.busy ? "true" : undefined,
+      text: q.busy ? t("Leggo…") : q.found ? t("Rileggi") : t("Leggi il QR"),
+      onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); void read(); } }));
+}
+
+/** What «Nome» proposes when left empty: the address, the network, the account. */
+function suggestedName(kind: EntryKind, f: Record<string, string>, secret: string): string {
+  const host = (f.host ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  switch (kind) {
+    case "rdp": case "ssh": case "web": return host;
+    case "wifi": return (f.network ?? "").trim();
+    case "email": return (f.email ?? "").trim() || (f.user ?? "").trim();
+    case "otp": {
+      const m = /^otpauth:\/\/totp\/([^?]+)/i.exec(secret.trim());
+      const label = m ? decodeURIComponent(m[1]) : "";
+      return [(f.service ?? "").trim(), (f.account ?? "").trim()].filter(Boolean).join(" · ") || label.replace(":", " · ");
+    }
+    default: return "";
+  }
+}
+
+function namePlaceholder(kind: EntryKind): string {
+  return ["rdp", "ssh", "web", "wifi", "email", "otp"].includes(kind) ? t("se vuoto, dall'indirizzo") : "";
+}
+
+/** Credentials of the open folder a connection can use instead of its own user and password. */
+function folderCredentials(): DvcItem[] {
+  return (dv.browse?.entries ?? []).filter((e) => e.kind.startsWith("Credential") && !["OTP", "PasswordList", "AccessCode"].includes(e.cred) && e.sub !== "OTP");
+}
+
+/** A multi-line field (a secure note's text): never kept anywhere but the form. */
+function textArea(label: string, value: string, set: (v: string) => void, placeholder = ""): HTMLElement {
+  const area = h("textarea", { class: "nc-input dvc-input dvc-area", placeholder, spellcheck: "false", rows: "5", "data-k": label }) as HTMLTextAreaElement;
+  area.value = value;
+  area.addEventListener("input", () => { set(area.value); if (dv.preview) { dv.preview = null; draw(); area.focus(); } });
+  area.addEventListener("keydown", (e) => e.stopPropagation());
+  area.addEventListener("paste", (e) => e.stopPropagation());
+  return h("label", { class: "dvc-field top" }, h("span", { text: label }), area);
+}
+
+/** The fields of an OTP, a code, a note, an e-mail account, a Wi-Fi, an IT asset, an RDP, SSH or web connection. */
+function entryFields(box: HTMLElement, f: Extract<Form, { f: Record<string, string> }>) {
+  const opt = t("facoltativo");
+  const v = (key: string) => f.f[key] ?? "";
+  const set = (key: string) => (x: string) => { f.f[key] = x; };
+  box.append(field(t("Nome"), f.name, (x) => { f.name = x; }, "text", f.edit ? "" : namePlaceholder(f.kind)));
+  const keep = f.edit ? t("vuoto = resta quella di prima") : "";
+  const secretField = (label: string, generate = false) => field(label, f.secret, (x) => { f.secret = x; }, "password", keep, { generate });
+  const withCredential = () => {
+    const creds = folderCredentials();
+    const linked = v("linked");
+    // An entry being changed may use a credential of another folder: it stays in the list.
+    const elsewhere = linked && !creds.some((c) => c.id.toLowerCase() === linked.toLowerCase().replace(/[{}]/g, ""))
+      ? h("option", { value: linked, text: findEntryById(linked.replace(/[{}]/g, ""))?.name ?? t("Credenziale collegata (altra cartella)") }) : null;
+    if (creds.length || elsewhere) {
+      const sel = h("select", { class: "nc-input dvc-input" },
+        h("option", { value: "", text: t("Utente e password propri") }),
+        elsewhere,
+        ...creds.map((c) => h("option", { value: c.id, text: c.user ? `${c.name} — ${c.user}` : c.name }))) as HTMLSelectElement;
+      sel.value = linked;
+      sel.addEventListener("change", () => { f.f.linked = sel.value; if (sel.value) f.secret = ""; dv.preview = null; draw(); });
+      sel.addEventListener("keydown", (e) => e.stopPropagation());
+      box.append(h("label", { class: "dvc-field" }, h("span", { text: t("Credenziali") }), sel));
+    }
+    if (!linked) {
+      box.append(field(t("Utente"), v("user"), set("user"), "text", opt));
+      if (f.kind === "rdp") box.append(field(t("Dominio"), v("domain"), set("domain"), "text", opt));
+      box.append(secretField(t("Password"), true));
+    }
+  };
+  switch (f.kind) {
+    case "otp":
+      box.append(qrReader(f),
+        secretField(t("Chiave segreta")),
+        h("div", { class: "dvc-hint", text: dv.qr.found ? t("Presa dal QR. Puoi anche incollare la chiave che il sito mostra sotto il codice.") : t("Oppure la chiave che il sito mostra sotto il codice QR, o il collegamento otpauth://.") }),
+        field(t("Account"), v("account"), set("account"), "text", opt),
+        field(t("Servizio"), v("service"), set("service"), "text", opt));
+      break;
+    case "code":
+      box.append(secretField(t("Codice")));
+      break;
+    case "note":
+      box.append(textArea(t("Testo"), f.secret, (x) => { f.secret = x; }, f.edit ? t("Vuoto = il testo resta quello di prima. Scrivi qui il testo nuovo per sostituirlo.") : ""));
+      break;
+    case "email":
+      box.append(field(t("Email"), v("email"), set("email"), "text", "nome@ditta.it"),
+        field(t("Server"), v("server"), set("server"), "text", opt),
+        field(t("Utente"), v("user"), set("user"), "text", opt),
+        secretField(t("Password"), true));
+      break;
+    case "wifi":
+      box.append(field(t("Rete"), v("network"), set("network")), secretField(t("Password"), true));
+      break;
+    case "rdp":
+      box.append(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")));
+      withCredential();
+      break;
+    case "ssh":
+      box.append(fieldRow(field(t("Computer"), v("host"), set("host"), "text", t("nome o IP")),
+        field(t("Porta"), v("port"), set("port"), "text", "22")));
+      withCredential();
+      break;
+    case "web":
+      box.append(field(t("Indirizzo"), v("host"), set("host"), "text", "https://"));
+      withCredential();
+      break;
+    default:
+      break;
+  }
+  box.append(field(t("Descrizione"), f.description, (x) => { f.description = x; }, "text", t("facoltativa")));
 }
 
 function formPart(): HTMLElement | null {
   const f = dv.form;
   if (!f) return null;
   const box = h("div", { class: "dvc-form" });
-  if (f.kind === "cred") {
-    box.append(h("b", { text: t("Nuova credenziale in «{p}»", { p: dv.path }) }),
-      field(t("Nome"), f.name, (v) => { f.name = v; }),
+  if (f.kind === "pick") {
+    const groups: [string, "cred" | "info" | "conn"][] = [[t("Credenziali"), "cred"], [t("Informazioni"), "info"], [t("Connessioni"), "conn"]];
+    box.append(h("b", { text: t("Che voce crei in «{p}»?", { p: rdmFolderTail(dv.path, 1) }) }),
+      ...groups.flatMap(([title, g]) => [
+        h("div", { class: "dvc-kinds-title", text: title }),
+        h("div", { class: "dvc-kinds" }, ...NEW_KINDS.filter((k) => k.group === g).map((k) => h("button", { class: "dvc-kind", type: "button",
+          onclick: (e: Event) => { e.stopPropagation(); startForm(k.kind); } },
+          rdmToneBox(k.icon[0], k.icon[1], "sm", k.icon[2]),
+          h("span", { class: "dvc-kind-txt" }, h("b", { text: k.label() }), h("small", { text: k.hint() }))))),
+      ]),
+      h("div", { class: "dvc-actions" }, h("button", { class: "teams-btn plain", text: t("Annulla"),
+        onclick: (e: Event) => { e.stopPropagation(); dv.form = null; draw(); State.notify(); } })));
+    return box;
+  }
+  const ed = "edit" in f ? f.edit : undefined;
+  const meta = NEW_KINDS.find((x) => x.kind === f.kind);
+  if (ed) {
+    const item = findEntryById(ed.id);
+    const icon: [string, string, string] = meta ? meta.icon : [item?.kind ?? "", item?.cred ?? "", item?.sub ?? ""];
+    box.append(h("div", { class: "dvc-form-head" },
+      rdmToneBox(icon[0], icon[1], "sm", icon[2]),
+      h("span", { class: "dvc-kind-txt" }, h("b", { text: t("Modifica: {name}", { name: item?.name ?? f.name }) }),
+        h("small", { text: `${meta ? meta.label() : kindInfo(icon[0], icon[1], icon[2]).longLabel} · ${t("in {p}", { p: rdmFolderTail(ed.folder, 2) })}` }))));
+  } else if (meta) {
+    box.append(h("div", { class: "dvc-form-head" },
+      rdmToneBox(meta.icon[0], meta.icon[1], "sm", meta.icon[2]),
+      h("span", { class: "dvc-kind-txt" }, h("b", { text: t("Nuovo: {type}", { type: meta.label() }) }), h("small", { text: t("in {p}", { p: rdmFolderTail(dv.path, 2) }) })),
+      h("button", { class: "link-btn", type: "button", text: t("‹ Altro tipo"),
+        onclick: (e: Event) => { e.stopPropagation(); dv.form = { kind: "pick" }; dv.preview = null; dv.error = ""; draw(); } })));
+  }
+  if (f.kind === "other") {
+    box.append(field(t("Nome"), f.name, (v) => { f.name = v; }),
+      field(t("Descrizione"), f.description, (v) => { f.description = v; }, "text", t("facoltativa")),
+      h("div", { class: "dvc-hint flush", text: t("Di questo tipo qui cambi nome e descrizione; il resto si modifica in RDM.") }));
+  } else if (f.kind !== "cred" && f.kind !== "list") {
+    entryFields(box, f);
+  } else if (f.kind === "cred") {
+    box.append(field(t("Nome"), f.name, (v) => { f.name = v; }),
       field(t("Utente"), f.user, (v) => { f.user = v; }),
       field(t("Dominio"), f.domain, (v) => { f.domain = v; }, "text", t("facoltativo")),
-      field(t("Password"), f.password, (v) => { f.password = v; }, "password"),
+      field(t("Password"), f.password, (v) => { f.password = v; }, "password", f.edit ? t("vuoto = resta quella di prima") : "", { generate: true }),
       field(t("Descrizione"), f.description, (v) => { f.description = v; }, "text", t("facoltativa")));
   } else {
     const rec = h("input", { type: "checkbox" }) as HTMLInputElement;
     rec.checked = f.recurse;
     rec.addEventListener("change", () => { f.recurse = rec.checked; dv.preview = null; draw(); });
-    box.append(h("b", { text: t("Lista password dalle credenziali di «{p}»", { p: dv.path }) }),
+    box.append(h("div", { class: "dvc-hint flush", text: t("Unisce in una voce le credenziali di «{p}»; quelle di partenza restano dove sono.", { p: rdmFolderTail(dv.path, 1) }) }),
       field(t("Nome"), f.name, (v) => { f.name = v; }),
       h("label", { class: "dvc-check" }, rec, h("span", { text: t("anche dalle sottocartelle") })));
   }
@@ -475,9 +889,9 @@ function formPart(): HTMLElement | null {
   if (dv.error) box.append(h("div", { class: "notion-note bad", text: dv.error }));
   box.append(h("div", { class: "dvc-actions" },
     dv.preview
-      ? h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Scrivo e verifico…") : t("Conferma e crea"), disabled: dv.busy ? "true" : undefined,
+      ? h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Scrivo e verifico…") : ed ? t("Conferma e salva") : t("Conferma e crea"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(true); } })
-      : h("button", { class: "teams-btn plain", text: dv.busy ? t("Controllo…") : t("Anteprima"), disabled: dv.busy ? "true" : undefined,
+      : h("button", { class: "teams-btn light dvc-go", text: dv.busy ? t("Controllo…") : t("Anteprima"), title: t("Invio"), disabled: dv.busy ? "true" : undefined,
         onclick: (e: Event) => { e.stopPropagation(); void submit(false); } }),
     h("button", { class: "teams-btn plain", text: t("Annulla"),
       onclick: (e: Event) => { e.stopPropagation(); dv.form = null; dv.preview = null; dv.error = ""; draw(); State.notify(); } })));
@@ -489,8 +903,10 @@ function resultPart(): HTMLElement | null {
   if (!r) return null;
   const ok = r.rows.every((x) => x.userOk && x.passwordOk);
   return h("div", { class: ok ? "dvc-result ok" : "dvc-result bad" },
-    h("b", { text: ok ? t("Creata e verificata ✓") : t("Creata, ma la verifica non torna: controlla in RDM") }),
-    ...r.rows.map((x) => h("div", { text: `${x.userOk && x.passwordOk ? "✓" : "✗"} ${x.row}${x.userOk ? "" : ` · ${t("utente diverso")}`}${x.passwordOk ? "" : ` · ${t("password diversa")}`}` })),
+    h("b", { text: dv.resultEdit
+      ? (ok ? t("Modificata e verificata ✓") : t("Modificata, ma la verifica non torna: controlla in RDM"))
+      : (ok ? t("Creata e verificata ✓") : t("Creata, ma la verifica non torna: controlla in RDM")) }),
+    ...r.rows.map((x) => h("div", { text: `${x.userOk && x.passwordOk ? "✓" : "✗"} ${x.row}${x.userOk ? "" : ` · ${t("dati diversi")}`}${x.passwordOk ? "" : ` · ${t("segreto diverso o codice OTP non calcolabile")}`}` })),
     btn(t("Chiudi"), () => { dv.result = null; draw(); State.notify(); }));
 }
 
@@ -516,12 +932,12 @@ function detailPane(): HTMLElement {
     pane.append(h("div", { class: "rdm-detail-empty" },
       svg(ICONS.rdmKey, 26, { stroke: 1.4 }),
       h("b", { text: t("Seleziona una voce") }),
-      h("span", { text: t("Frecce ↑ ↓ per scorrere, Invio per i dettagli, Alt+P per copiare la password.") })));
+      h("span", { text: t("Frecce ↑ ↓ per scorrere, Invio per i dettagli, Alt+P per copiare la password o il codice OTP.") })));
     return pane;
   }
 
   const d = dv.details.get(e.id);
-  const info = kindInfo(e.kind, e.cred);
+  const info = kindInfo(e.kind, e.cred, e.sub);
   const pinned = isPinnedRef(e.id, e.vault);
   const conn = isConnection(e);
   const vaultName = dv.browse?.vaults.find((v) => v.id === e.vault)?.name ?? "";
@@ -533,7 +949,7 @@ function detailPane(): HTMLElement {
       svg(ICONS.xmark, 13))));
 
   pane.append(h("div", { class: "rdm-detail-hero" },
-    rdmToneBox(e.kind, e.cred, "lg"),
+    rdmToneBox(e.kind, e.cred, "lg", e.sub),
     h("div", { class: "rdm-detail-titles" },
       h("span", { class: "rdm-kicker", text: info.longLabel }),
       h("b", { class: "rdm-detail-name", text: e.name }))));
@@ -553,7 +969,13 @@ function detailPane(): HTMLElement {
       class: pinned ? "rdm-big-btn on" : "rdm-big-btn",
       title: pinned ? t("Togli dai preferiti") : t("Aggiungi ai preferiti"),
       onclick: () => { togglePinRef(dvcToRef(e)); draw(); dv.onHeaderSync?.(); },
-    }, svg(ICONS.star, 13), h("span", { text: t("Preferito") }))));
+    }, svg(ICONS.star, 13), h("span", { text: t("Preferito") })),
+    e.kind !== "Group" ? h("button", {
+      class: "rdm-big-btn",
+      title: t("Cambia nome, dati e password di questa voce (anteprima prima di salvare)"),
+      disabled: dv.editLoading ? "true" : undefined,
+      onclick: () => void startEdit(e),
+    }, svg(ICONS.pencil, 13), h("span", { text: dv.editLoading === e.id ? t("Leggo…") : t("Modifica") })) : null));
 
   if (!d || typeof d === "string") {
     const previewKv = h("div", { class: "rdm-kv-list" });
@@ -621,16 +1043,83 @@ function detailPane(): HTMLElement {
       clipDrain));
   };
 
+  // The OTP code: shown as soon as the details open, asked again when it expires.
+  const addOtpRow = () => {
+    if (!d.otp) return;
+    const o = dv.otp.get(e.id);
+    const oKey = `${e.id}|otp`;
+    const copied = dv.copiedKey === oKey;
+    const clipActive = dv.clipWait?.key === oKey ? dv.clipWait : null;
+    const clipDrain = clipActive ? drainBar(clipActive.until, clipActive.totalMs, { color: "#22c55e", slim: true }) : null;
+    const code = o && typeof o !== "string" ? o.code : "";
+    kv.append(h("div", { class: `rdm-kv-row is-pw is-otp${code ? " is-revealed" : ""}${clipDrain ? " has-drain" : ""}` },
+      h("span", { class: "rdm-kv-k", text: t("Codice OTP") }),
+      h("div", { class: "rdm-pw-val" },
+        code && o && typeof o !== "string"
+          ? h("div", { class: "dvc-pw-stack" },
+            h("code", { class: "dvc-pw shown dvc-otp", text: code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code }),
+            drainBar(o.until, o.total, { color: "#14b8a6", slim: true }))
+          : h("span", { class: "rdm-pw-mask", text: typeof o === "string" ? o : t("Leggo…") })),
+      h("div", { class: "rdm-pw-acts" },
+        h("button", {
+          class: copied ? "rdm-pw-copy is-copied" : "rdm-pw-copy primary",
+          "data-act": d.length > 0 ? "copy-otp" : "copy-pw",
+          title: t("Copia il codice negli appunti privati (si svuotano quando scade)"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void copyOtp(e); },
+        }, svg(copied ? ICONS.check : ICONS.copy, 12, { stroke: 1.9 }),
+        h("span", { text: copied ? t("Copiato ✓") : t("Copia") }))),
+      clipDrain));
+    if (!o) {
+      dv.otp.set(e.id, t("Leggo…"));
+      void fetchOtp(e);
+    }
+  };
+
+  // A secret field of an information entry (a note, an e-mail password, a card number…): like a password.
+  const addSecretRow = (label: string, field: string) => {
+    const sKey = secretKey(e, null, field);
+    const shown = dv.shown.get(sKey);
+    const copied = dv.copiedKey === sKey;
+    const showDrain = shown ? drainBar(dv.shownUntil.get(sKey) ?? 0, SHOW_MS, { color: "#f59e0b", slim: true }) : null;
+    const clipActive = dv.clipWait?.key === sKey ? dv.clipWait : null;
+    const clipDrain = clipActive ? drainBar(clipActive.until, clipActive.totalMs, { color: "#22c55e", slim: true }) : null;
+    const isNote = field === "SecureNote";
+    kv.append(h("div", { class: `rdm-kv-row is-pw${shown ? " is-revealed" : ""}${clipDrain ? " has-drain" : ""}${isNote ? " is-note" : ""}` },
+      h("span", { class: "rdm-kv-k", text: label }),
+      h("div", { class: "rdm-pw-val" },
+        shown
+          ? h("div", { class: "dvc-pw-stack" }, h("code", { class: isNote ? "dvc-pw shown dvc-note" : "dvc-pw shown", text: shown }), showDrain)
+          : h("span", { class: "rdm-pw-mask", text: "••••••••" })),
+      h("div", { class: "rdm-pw-acts" },
+        h("button", {
+          class: shown ? "rdm-pw-eye on" : "rdm-pw-eye",
+          title: shown ? t("Nascondi") : t("Mostra (per 30 secondi)"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void toggleShown(e, null, field); },
+        }, svg(shown ? ICONS.eyeOff : ICONS.eye, 13, { stroke: 1.7 })),
+        h("button", {
+          class: copied ? "rdm-pw-copy is-copied" : "rdm-pw-copy",
+          title: t("Copia negli appunti privati per 30s"),
+          onclick: (ev: Event) => { ev.stopPropagation(); void copyPassword(e, null, field); },
+        }, svg(copied ? ICONS.check : ICONS.copy, 12, { stroke: 1.9 }),
+        h("span", { text: copied ? t("Copiato ✓") : t("Copia (30 s)") }))),
+      clipDrain));
+  };
+
   addKv(t("Host"), d.host);
   addKv(t("Indirizzo"), d.url ?? "");
   addKv(t("Utente"), d.user, { act: "copy-user", tip: t("Copia utente (Alt+U)") });
   addPwRow();
+  addOtpRow();
+  for (const f of d.fields ?? []) {
+    if (f.secret) addSecretRow(fieldLabel(f.key), f.key);
+    else addKv(fieldLabel(f.key), f.value);
+  }
   addKv(t("Dominio"), d.domain);
   addKv(t("Cartella"), d.folder, {
     tip: t("Apri cartella"),
     onAct: () => { dv.onClearSearch?.(); dvcGoTo(e.vault, d.folder); },
   });
-  addKv(t("Cassetta"), vaultName);
+  addKv(t("Vault"), vaultName);
   addKv(t("Credenziale"), d.linked ?? "");
   if (d.description) {
     kv.append(h("div", { class: "rdm-kv-row desc" },
@@ -639,7 +1128,7 @@ function detailPane(): HTMLElement {
   }
   pane.append(kv);
 
-  if (!d.user && !d.length && !d.rows.length && d.cred !== "PasswordList") {
+  if (!d.user && !d.length && !d.rows.length && d.cred !== "PasswordList" && !d.otp && !(d.fields ?? []).length && !d.description) {
     pane.append(h("div", { class: "notion-note", text: t("Nessun utente né password in questa voce.") }));
   }
 
@@ -714,6 +1203,7 @@ function flatEntryRow(e: DvcItem, opts: { showFolder?: boolean; prefix?: string 
   const userText = (e.user ?? "").trim();
   const folderText = opts.showFolder ? rdmFolderTail(e.folder, 2) : "";
   const subParts = [e.host, userText, folderText].filter(Boolean);
+  if (!e.host && !userText) subParts.unshift(kindInfo(e.kind, e.cred, e.sub).longLabel);
   const q = dv.searchQuery.trim();
 
   return h("div", {
@@ -729,16 +1219,17 @@ function flatEntryRow(e: DvcItem, opts: { showFolder?: boolean; prefix?: string 
     },
     ondblclick: () => { if (conn) void openInRdm(e); },
   },
-  rdmToneBox(e.kind, e.cred),
+  rdmToneBox(e.kind, e.cred, "sm", e.sub),
   h("div", { class: "rdm-row-main" },
     h("div", { class: "rdm-row-title" },
       h("span", { class: "rdm-row-name" }, ...(q ? renderHighlight(e.name, q) : [e.name])),
-      rdmTag(e.kind, e.cred)),
+      rdmTag(e.kind, e.cred, e.sub)),
     subParts.length ? h("div", { class: "rdm-row-sub" },
       ...(q ? renderHighlight(subParts.join(" · "), q) : [subParts.join(" · ")])) : null),
   h("div", { class: "rdm-row-acts" },
     conn ? rdmHoverBtn(t("Apri"), ICONS.arrowUpRight, t("Apri in RDM (Alt+O)"), () => void openInRdm(e), { primary: true, act: "open" }) : null,
     hasConfirmedPw ? rdmHoverBtn(t("Password"), ICONS.rdmKey, t("Copia password negli appunti privati per 30s (Alt+P)"), () => void copyPassword(e, null), { primary: !conn, act: "copy-pw" }) : null,
+    typeOf(e) === "otp" ? rdmHoverBtn(t("Codice"), ICONS.history, t("Copia il codice OTP negli appunti privati (Alt+P)"), () => void copyOtp(e), { primary: true, act: hasConfirmedPw ? "copy-otp" : "copy-pw" }) : null,
     userText ? rdmHoverBtn(t("Utente"), ICONS.user, t("Copia utente (Alt+U)"), () => void copyUser(e), { act: "copy-user" }) : null));
 }
 
@@ -915,8 +1406,11 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
     if (dv.searchLoading && !dv.searchFound.length) {
       listEl.append(rdmSkelRows(5));
     } else {
-      const folders = dv.searchFound.filter((x) => x.kind === "Group");
-      const entries = dv.searchFound.filter((x) => x.kind !== "Group");
+      const folders = dv.typeFilter ? [] : dv.searchFound.filter((x) => x.kind === "Group");
+      const allEntries = dv.searchFound.filter((x) => x.kind !== "Group");
+      const chips = typeChips(allEntries);
+      if (chips) center.append(chips);
+      const entries = byType(allEntries);
       if (!folders.length && !entries.length) {
         listEl.append(h("div", { class: "rdm-empty-state" },
           svg(ICONS.search, 22, { stroke: 1.5 }),
@@ -987,8 +1481,9 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
       })),
     b.path && !dv.form
       ? h("div", { class: "rdm-zone-acts" },
-        btn(t("+ Credenziale"), () => { dv.form = { kind: "cred", name: "", user: "", domain: "", password: "", description: "" }; dv.result = null; draw(); State.notify(); }),
-        btn(t("+ Lista"), () => { dv.form = { kind: "list", name: t("Lista Password"), recurse: false }; dv.result = null; draw(); State.notify(); }, t("+ Lista password da questa cartella")))
+        h("button", { class: "dvc-new-btn", type: "button", title: t("Crea una voce di qualsiasi tipo in questa cartella"),
+          onclick: (ev: Event) => { ev.stopPropagation(); dv.form = { kind: "pick" }; dv.result = null; dv.preview = null; dv.error = ""; draw(); State.notify(); } },
+          h("span", { class: "dvc-new-plus", text: "+" }), h("span", { text: t("Nuova voce") })))
       : null);
   center.append(headTrail);
 
@@ -1019,10 +1514,13 @@ function buildCenterList(b: DvcBrowse): HTMLElement {
         for (const f of b.folders) listEl.append(flatFolderRow(b.vault, f));
       }
       if (b.entries.length) {
+        const chips = typeChips(b.entries);
+        const shown = byType(b.entries);
         if (b.folders.length) {
-          listEl.append(h("div", { class: "rdm-list-label" }, h("span", { text: t("Voci") }), h("em", { text: String(b.entries.length) })));
+          listEl.append(h("div", { class: "rdm-list-label" }, h("span", { text: t("Voci") }), h("em", { text: String(shown.length) })));
         }
-        for (const e of b.entries) listEl.append(flatEntryRow(e));
+        if (chips) listEl.append(chips);
+        for (const e of shown) listEl.append(flatEntryRow(e));
       }
       if (!b.folders.length && !b.entries.length && (b.path || (!getDvcPins().length && !getDvcRecents().length))) {
         listEl.append(h("div", { class: "rdm-empty-state compact" },
@@ -1062,6 +1560,8 @@ function draw() {
   }
 
   ws.classList.toggle("has-detail", !!dv.sel);
+  // A form open: the details step aside and the form gets their room (wide card).
+  ws.classList.toggle("has-form", !!dv.form);
   ws.append(buildTreeRail(b), buildCenterList(b), detailPane());
 
   const toastHost = ws.parentElement?.querySelector<HTMLElement>(".rdm-toast");

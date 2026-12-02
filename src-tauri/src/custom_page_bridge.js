@@ -114,13 +114,72 @@
   });
 
   // The frame as tall as the page (the island caps it and scrolls).
+  // Pages made elsewhere (imported artifacts) often scroll inside the body or
+  // a box as tall as the window (height: 100vh; overflow: auto): there the
+  // document is never taller than the frame, and the frame stayed at its
+  // first 160 px (30 Nov 2026, «Sizing» imported on the laptop). What such a
+  // box hides is added, so the frame grows and the box has nothing to scroll.
   let last = 0;
-  const tell = () => {
-    const h = Math.ceil(document.documentElement.scrollHeight);
-    if (h !== last) {
-      last = h;
-      post({ ei: 1, op: "height", args: h });
+  let measuring = false;
+  // What the page fills, not the document: the document is never shorter than
+  // its frame, so a page that got shorter (laid out in columns a moment after
+  // it started) kept its frame, with an empty band under it (30 Nov 2026).
+  const content = () => {
+    const b = document.body;
+    if (!b) return document.documentElement.scrollHeight;
+    const cs = getComputedStyle(b);
+    let bottom = b.getBoundingClientRect().bottom + (parseFloat(cs.marginBottom) || 0);
+    for (const el of b.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width || r.height) bottom = Math.max(bottom, r.bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) + (parseFloat(cs.paddingBottom) || 0));
     }
+    return bottom + scrollY;
+  };
+  const measure = () => {
+    const base = content();
+    let h = base;
+    const view = innerHeight;
+    for (const el of document.querySelectorAll("body, body *")) {
+      if (el.clientHeight < view - 2 || el.scrollHeight <= el.clientHeight + 1) continue;
+      const o = getComputedStyle(el).overflowY;
+      if (o === "auto" || o === "scroll") h = Math.max(h, base + el.scrollHeight - el.clientHeight);
+    }
+    return Math.ceil(h);
+  };
+  // A page tied to its window (height: 100% plus a margin) is always a bit
+  // taller than the frame: each new height made it taller again, up to the
+  // cap. The same overflow over the window with the page unchanged is that
+  // loop, and the frame stops there.
+  let slack = -1;
+  let shape = "";
+  const tell = () => {
+    if (measuring) return;
+    measuring = true;
+    // A timer, not an animation frame: those never come while the window is hidden.
+    setTimeout(() => {
+      measuring = false;
+      const h = measure();
+      const s = h - innerHeight;
+      const b = document.body;
+      const now = b ? `${b.getElementsByTagName("*").length}:${b.textContent.length}` : "";
+      const loop = s > 0 && s === slack && now === shape && innerHeight >= last - 1;
+      slack = s;
+      shape = now;
+      if (loop) {
+        // What is left over is the margin around a page as tall as its
+        // window: no second scroll bar for it, the island's card scrolls.
+        document.documentElement.style.overflowY = "hidden";
+        return;
+      }
+      if (h !== last) {
+        last = h;
+        post({ ei: 1, op: "height", args: h });
+        // Once more when the island has laid the new height: its card may get a
+        // scroll bar then, the frame narrows and the page grows, and the
+        // observers do not run while the window is hidden. Timers do.
+        setTimeout(tell, 300);
+      }
+    }, 30);
   };
   // A field of the page in use: the island takes the keyboard and stays open (its own fields do the same).
   const typing = (el) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -129,6 +188,12 @@
   addEventListener("load", () => {
     tell();
     new ResizeObserver(tell).observe(document.documentElement);
+    // The frame narrowed by the card's scroll bar, which comes after the first
+    // height: the observer missed it and the page scrolled 15 px inside the
+    // frame, a second bar (30 Nov 2026, «Modulo» then «Pagina»).
+    addEventListener("resize", tell);
+    // Content growing inside a box of fixed height does not resize the document.
+    if (document.body) new MutationObserver(tell).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
   });
 
   const api = {

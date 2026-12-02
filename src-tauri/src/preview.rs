@@ -63,7 +63,7 @@ const ASKING: &str = "\u{1}asking";
 /// preview_upload: files at most, and how big each.
 const MAX_UPLOADS: usize = 10;
 const MAX_UPLOAD_BYTES: u64 = 200 * 1024 * 1024;
-/// Tabs, at most: the oldest one that is not active goes.
+/// Tabs of one conversation, at most: its oldest one that is not active goes.
 const MAX_TABS: usize = 12;
 /// Console lines kept per tab.
 const MAX_CONSOLE: usize = 300;
@@ -98,6 +98,17 @@ pub struct Tab {
     pub loading: bool,
     /// Console errors since the page loaded.
     pub errors: u32,
+    /// The chat conversation (the island's `sid`) the tab belongs to, as in
+    /// Claude Desktop: the Anteprima shows the tabs of the one on screen.
+    #[serde(skip)]
+    pub owner: String,
+    /// A tab of the user's own Chrome (chrome.rs): its tabId there. Not in
+    /// the Anteprima's strip; the tools reach it through the extension.
+    #[serde(skip)]
+    pub chrome: Option<i64>,
+    /// Opened by EasyIsland (closed with it), not one the user gave.
+    #[serde(skip)]
+    pub ours: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -168,7 +179,15 @@ fn frame(r: Rect, v: &View, scale: f64) -> (f64, f64, f64, f64, f64) {
 #[derive(Default)]
 struct State {
     tabs: Vec<Tab>,
+    /// The active tab of the conversation on screen (`scope`).
     active: u32,
+    /// The conversation on screen (island `sid`; "" before the chat says).
+    scope: String,
+    /// The active tab of each other conversation, for when it comes back.
+    actives: HashMap<String, u32>,
+    /// The tab each conversation's tools used last (also one in Chrome):
+    /// the tools' tab when they name none.
+    used: HashMap<String, u32>,
     next: u32,
     rect: Rect,
     /// The page hides the browser while an overlay of its own is open.
@@ -279,6 +298,7 @@ fn close_bg(app: &AppHandle, w: &tauri::Window) {
 async fn web_of(app: &AppHandle, id: u32) -> Result<Webview, String> {
     LAST_USE.store(now_secs(), std::sync::atomic::Ordering::Relaxed);
     if let Some(w) = app.get_webview(&web_label(id)) {
+        wake(&w, id);
         return Ok(w);
     }
     let no_page = || t("Questa scheda non ha una pagina web aperta.").to_string();
@@ -303,6 +323,7 @@ async fn web_of(app: &AppHandle, id: u32) -> Result<Webview, String> {
             let in_sight = is_open(app) && state().active == id && state().shown;
             if !in_sight && win.label() != BG {
                 let _ = w.hide();
+                HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_insert_with(std::time::Instant::now);
             }
             w
         }
@@ -321,6 +342,105 @@ fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+tokio::task_local! {
+    /// The conversation a chat turn works for (lib.rs chat_send, pipe.rs for
+    /// the MCP tools: EASYISLAND_CONV): its tools open and use its own tabs.
+    pub static CONV: String;
+}
+
+/// The conversation a tool works for: the turn's, else the one on screen
+/// (a click of the user, Telegram, the shared opencode server).
+pub fn owner_now() -> String {
+    CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty()).unwrap_or_else(|| state().scope.clone())
+}
+
+/// The turn's conversation for an engine's process, so its MCP tools say it.
+pub fn conv_env(cmd: &mut tokio::process::Command) {
+    if let Ok(c) = CONV.try_with(|c| c.clone()) {
+        if !c.is_empty() {
+            cmd.env("EASYISLAND_CONV", c);
+        }
+    }
+}
+
+fn active_for(s: &State, owner: &str) -> u32 {
+    if owner == s.scope {
+        s.active
+    } else {
+        s.actives.get(owner).copied().unwrap_or(0)
+    }
+}
+
+fn set_active_for(s: &mut State, owner: &str, id: u32) {
+    if owner == s.scope {
+        s.active = id;
+    } else {
+        s.actives.insert(owner.to_string(), id);
+    }
+}
+
+/// The island shows another conversation: the Anteprima shows its tabs.
+pub fn set_scope(app: &AppHandle, sid: &str) {
+    if !switch_scope(&mut state(), sid) {
+        return;
+    }
+    sync(app);
+    emit_tabs(app);
+}
+
+/// `set_scope` on the state: false when it was already that one.
+fn switch_scope(s: &mut State, sid: &str) -> bool {
+    {
+        if s.scope == sid {
+            return false;
+        }
+        // Tabs from before the chat said which conversation (startup): the first one's.
+        if s.scope.is_empty() {
+            for tb in s.tabs.iter_mut().filter(|tb| tb.owner.is_empty()) {
+                tb.owner = sid.to_string();
+            }
+        } else {
+            let (old, id) = (s.scope.clone(), s.active);
+            s.actives.insert(old, id);
+        }
+        s.scope = sid.to_string();
+        let mine = |s: &State, id: u32| s.tabs.iter().any(|tb| tb.id == id && tb.owner == sid);
+        let kept = s.actives.remove(sid).filter(|id| mine(s, *id));
+        s.active = kept.or_else(|| s.tabs.iter().rev().find(|tb| tb.owner == sid).map(|tb| tb.id)).unwrap_or(0);
+    }
+    true
+}
+
+/// A conversation closed in the island: its tabs go.
+pub fn forget_owner(app: &AppHandle, sid: &str) {
+    if sid.is_empty() {
+        return;
+    }
+    let gone: Vec<u32> = {
+        let mut s = state();
+        s.actives.remove(sid);
+        if s.scope == sid {
+            return;
+        }
+        let ids: Vec<u32> = s.tabs.iter().filter(|tb| tb.owner == sid).map(|tb| tb.id).collect();
+        for tb in s.tabs.iter().filter(|tb| tb.owner == sid) {
+            if let Some(c) = tb.chrome {
+                let ours = tb.ours;
+                tauri::async_runtime::spawn(async move { crate::chrome::release(c, ours).await });
+            }
+        }
+        s.tabs.retain(|tb| tb.owner != sid);
+        for id in &ids {
+            s.console.remove(id);
+            s.net.remove(id);
+        }
+        ids
+    };
+    for id in gone {
+        close_web(app, id);
+    }
+}
+
 fn web_label(id: u32) -> String {
     format!("{WEB}{id}")
 }
@@ -337,12 +457,22 @@ pub struct Snapshot {
     pub view: View,
     /// The page is the island's panel (no frame: the page shows its own ✕).
     pub docked: bool,
+    /// Tabs paused while out of sight (`sleep_hidden`): drawn dimmed.
+    pub asleep: Vec<u32>,
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
+    let scope = state().scope.clone();
+    snapshot_for(app, &scope)
+}
+
+/// The tabs of one conversation.
+fn snapshot_for(app: &AppHandle, owner: &str) -> Snapshot {
     let docked = docked_now(app);
     let s = state();
-    Snapshot { tabs: s.tabs.clone(), active: s.active, view: s.view.clone(), docked }
+    let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
+    let tabs = s.tabs.iter().filter(|tb| tb.owner == owner && tb.chrome.is_none()).cloned().collect();
+    Snapshot { tabs, active: active_for(&s, owner), view: s.view.clone(), docked, asleep }
 }
 
 /// The page's ✕ (docked: there is no frame), or the other kind chosen.
@@ -464,13 +594,15 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
         let browser = browser_file(&path);
         ("file", path.display().to_string(), file_title(&path), browser)
     };
+    let owner = owner_now();
     let id = {
         let mut s = state();
-        let same = s.tabs.iter().find(|tb| tb.kind == kind && tb.target.eq_ignore_ascii_case(&full)).map(|tb| tb.id);
-        let active_web = s.tabs.iter().find(|tb| tb.id == s.active && tb.kind == "web").map(|tb| tb.id);
+        let current = active_for(&s, &owner);
+        let same = s.tabs.iter().find(|tb| tb.owner == owner && tb.kind == kind && tb.target.eq_ignore_ascii_case(&full)).map(|tb| tb.id);
+        let active_web = s.tabs.iter().find(|tb| tb.id == current && tb.kind == "web").map(|tb| tb.id);
         match (place, same, active_web) {
             (Place::Reuse, Some(id), _) => {
-                s.active = id;
+                set_active_for(&mut s, &owner, id);
                 id
             }
             (Place::Active, _, Some(id)) if kind == "web" => {
@@ -479,7 +611,7 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
                     tb.title = title.clone();
                     tb.loading = true;
                 }
-                s.active = id;
+                set_active_for(&mut s, &owner, id);
                 drop(s);
                 navigate_web(app, id, &full);
                 id
@@ -487,11 +619,11 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             _ => {
                 let id = s.next;
                 s.next += 1;
-                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0 });
-                s.active = id;
-                // Too many: the oldest that is not this one goes.
-                if s.tabs.len() > MAX_TABS {
-                    if let Some(pos) = s.tabs.iter().position(|tb| tb.id != id) {
+                s.tabs.push(Tab { id, kind, target: full.clone(), title, browser, loading: browser, errors: 0, owner: owner.clone(), chrome: None, ours: true });
+                set_active_for(&mut s, &owner, id);
+                // Too many in this conversation: its oldest that is not this one goes.
+                if s.tabs.iter().filter(|tb| tb.owner == owner).count() > MAX_TABS {
+                    if let Some(pos) = s.tabs.iter().position(|tb| tb.id != id && tb.owner == owner) {
                         let gone = s.tabs.remove(pos);
                         s.console.remove(&gone.id);
                         s.net.remove(&gone.id);
@@ -502,9 +634,13 @@ pub fn open(app: &AppHandle, target: &str, place: Place, focus: bool, reveal: bo
             }
         }
     };
-    if reveal || is_open(app) {
+    state().used.insert(owner.clone(), id);
+    // Another conversation's tab (its turn goes on while the user looks at
+    // this one): it loads out of sight, the Anteprima stays as it is.
+    let on_screen = owner == state().scope;
+    if on_screen && (reveal || is_open(app)) {
         show(app, focus)?;
-    } else {
+    } else if !is_open(app) {
         bg_window(app)?;
     }
     sync(app);
@@ -714,8 +850,8 @@ pub fn pane(app: &AppHandle, x: f64, y: f64, w: f64, h: f64) {
 pub fn select(app: &AppHandle, id: u32) {
     {
         let mut s = state();
-        if s.tabs.iter().any(|tb| tb.id == id) {
-            s.active = id;
+        if let Some(owner) = s.tabs.iter().find(|tb| tb.id == id).map(|tb| tb.owner.clone()) {
+            set_active_for(&mut s, &owner, id);
         }
     }
     sync(app);
@@ -726,11 +862,18 @@ pub fn close_tab(app: &AppHandle, id: u32) {
     {
         let mut s = state();
         let Some(pos) = s.tabs.iter().position(|tb| tb.id == id) else { return };
-        s.tabs.remove(pos);
+        let gone = s.tabs.remove(pos);
         s.console.remove(&id);
         s.net.remove(&id);
-        if s.active == id {
-            s.active = s.tabs.get(pos.min(s.tabs.len().saturating_sub(1))).map(|tb| tb.id).unwrap_or(0);
+        if let Some(c) = gone.chrome {
+            let ours = gone.ours;
+            tauri::async_runtime::spawn(async move { crate::chrome::release(c, ours).await });
+        }
+        if active_for(&s, &gone.owner) == id {
+            // The next of the same conversation, else the one before.
+            let same: Vec<(usize, u32)> = s.tabs.iter().enumerate().filter(|(_, tb)| tb.owner == gone.owner).map(|(i, tb)| (i, tb.id)).collect();
+            let next = same.iter().find(|(i, _)| *i >= pos).or(same.last()).map(|(_, id)| *id).unwrap_or(0);
+            set_active_for(&mut s, &gone.owner, next);
         }
     }
     close_web(app, id);
@@ -758,6 +901,18 @@ pub fn layout(app: &AppHandle, x: f64, y: f64, w: f64, h: f64, covered: bool) {
 /// Back, forward, reload, or a new address for a web tab.
 pub fn nav(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     let tab = state().tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Scheda chiusa.").to_string())?;
+    if let Some(c) = tab.chrome {
+        let (method, params) = match action {
+            "back" => ("Runtime.evaluate", json!({ "expression": "history.back()" })),
+            "forward" => ("Runtime.evaluate", json!({ "expression": "history.forward()" })),
+            "reload" => ("Page.reload", json!({})),
+            target => ("Page.navigate", json!({ "url": as_url(target).ok_or_else(|| t("Non è un indirizzo web.").to_string())? })),
+        };
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::chrome::cdp(c, method, params).await;
+        });
+        return Ok(());
+    }
     let label = web_label(id);
     match action {
         "back" | "forward" => {
@@ -877,6 +1032,7 @@ fn sync_once(app: &AppHandle) {
     // The hidden window: all of it, as if in sight.
     let (rect, covered, shown) = if win.label() == BG { (Rect { x: 0.0, y: 0.0, w: BG_SIZE.0, h: BG_SIZE.1 }, false, true) } else { (rect, covered, shown) };
     let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut woke = false;
     for tb in &tabs {
         let label = web_label(tb.id);
         let wanted = shown && tb.id == active && tb.browser && rect.w > 1.0 && rect.h > 1.0;
@@ -884,10 +1040,19 @@ fn sync_once(app: &AppHandle) {
         if !wanted {
             if let Some(w) = existing {
                 let _ = w.hide();
+                HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).entry(tb.id).or_insert_with(std::time::Instant::now);
             }
             continue;
         }
+        HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).remove(&tb.id);
+        // In sight again: WebView2 wakes a paused page by itself when it shows.
+        if ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).remove(&tb.id) {
+            woke = true;
+        }
         let (x, y, w, h, zoom) = frame(rect, &view, win.scale_factor().unwrap_or(1.0));
+        // An integration's page (custom_view.rs) is made for the island's card,
+        // not for a desktop: «Adatta» shrank it to a quarter in the panel (30 Nov 2026).
+        let zoom = if view.zoom == "fit" && view.width == 0 && tb.target.starts_with(crate::custom_view::ORIGIN) { 1.0 } else { zoom };
         let webview = match existing {
             Some(w) => w,
             None => match make_web(app, &win, tb, (x, y, w, h)) {
@@ -905,6 +1070,10 @@ fn sync_once(app: &AppHandle) {
         } else {
             let _ = webview.show();
         }
+    }
+    drop(_one);
+    if woke {
+        emit_tabs(app);
     }
 }
 
@@ -983,6 +1152,8 @@ fn make_web(app: &AppHandle, win: &tauri::Window, tab: &Tab, bounds: (f64, f64, 
         .add_child(b, tauri::LogicalPosition::new(bounds.0, bounds.1), tauri::LogicalSize::new(bounds.2, bounds.3))
         .map_err(|e| e.to_string())?;
     devtools_and_console(&w, id);
+    shortcuts(&w);
+    start_sleeping(app);
     crate::preview_page::install(&w, id);
     let _ = app;
     Ok(w)
@@ -1102,6 +1273,152 @@ pub(crate) fn cdp(core: &ICoreWebView2, method: &str, params: &Value, done: impl
     }
 }
 
+// ── Keys and sleep (ideas of a light WebView2 browser, 30 Nov 2026) ─────────
+
+/// Ctrl+L, Ctrl+T, Ctrl+W and Ctrl+Tab with the keyboard in the page too:
+/// WebView2 kept them for itself and the tab strip's shortcuts worked only
+/// with the keyboard on the strip. Taken before the page sees them and sent
+/// to the Anteprima's page (main.ts `shortcut`), which gets the keyboard for
+/// the address. The others (Ctrl+R, F5, Alt+arrows, F12) WebView2 does already.
+fn shortcuts(w: &Webview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_PHYSICAL_KEY_STATUS};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+    let _ = w.with_webview(|pw| unsafe {
+        let controller = pw.controller();
+        let handler = webview2_com::AcceleratorKeyPressedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut vk = 0u32;
+            if args.KeyEventKind(&mut kind).is_err() || args.VirtualKey(&mut vk).is_err() || kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                return Ok(());
+            }
+            let down = |k: u16| (GetKeyState(k as i32) as u16) & 0x8000 != 0;
+            if !down(VK_CONTROL.0) || down(VK_MENU.0) {
+                return Ok(());
+            }
+            let key = match vk {
+                0x4C => "l",
+                0x54 => "t",
+                0x57 => "w",
+                0x09 if down(VK_SHIFT.0) => "prev",
+                0x09 => "next",
+                _ => return Ok(()),
+            };
+            let _ = args.SetHandled(true);
+            // Held down: once, not once per repeat.
+            let mut st = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            if args.PhysicalKeyStatus(&mut st).is_ok() && st.WasKeyDown.as_bool() {
+                return Ok(());
+            }
+            if let Some(app) = APP.get() {
+                if matches!(key, "l" | "t") {
+                    if let Some(ui) = app.get_webview(UI) {
+                        let _ = ui.set_focus();
+                    }
+                }
+                let _ = app.emit_to(UI, "preview-key", key);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = controller.add_AcceleratorKeyPressed(&handler, &mut token);
+    });
+}
+
+/// When each tab out of sight was hidden.
+static HIDDEN: LazyLock<Mutex<HashMap<u32, std::time::Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Tabs paused by WebView2 (TrySuspend): no timers, no scripts, less memory.
+static ASLEEP: LazyLock<Mutex<std::collections::HashSet<u32>>> = LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+/// A tab out of sight this long is paused.
+const SLEEP_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// Once: every minute, the tabs out of sight for SLEEP_AFTER are paused.
+/// WebView2 refuses a page playing sound or holding a lock: it stays awake.
+fn start_sleeping(app: &AppHandle) {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(60));
+        sleep_hidden(&app);
+    });
+}
+
+fn sleep_hidden(app: &AppHandle) {
+    let due: Vec<u32> = {
+        let hidden = HIDDEN.lock().unwrap_or_else(|e| e.into_inner());
+        let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner());
+        hidden.iter().filter(|(id, at)| at.elapsed() >= SLEEP_AFTER && !asleep.contains(id)).map(|(id, _)| *id).collect()
+    };
+    for id in due {
+        let Some(w) = app.get_webview(&web_label(id)) else {
+            HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+            continue;
+        };
+        let _ = with_core(&w, move |core| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+            use windows_core_wv2::Interface;
+            let Ok(core3) = core.cast::<ICoreWebView2_3>() else { return };
+            let done = webview2_com::TrySuspendCompletedHandler::create(Box::new(move |result, ok| {
+                // Still out of sight: shown meanwhile, it is awake.
+                if result.is_ok() && ok && HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id) {
+                    ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+                    if let Some(app) = APP.get() {
+                        emit_tabs(app);
+                    }
+                }
+                Ok(())
+            }));
+            let _ = core3.TrySuspend(&done);
+        });
+    }
+}
+
+/// A tab out of sight paints nothing, and its screenshot never came (30 Nov
+/// 2026, a tab behind the one in sight; so before the pause too). Shown for the
+/// capture outside the window's area (a child webview is cut by its window,
+/// the user sees nothing), then hidden again (`after_capture`).
+async fn paint_for_capture(app: &AppHandle, id: u32) -> bool {
+    let hidden = HIDDEN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id);
+    let covered = { let s = state(); s.covered && s.active == id };
+    if !hidden && !covered {
+        return false;
+    }
+    let Some(w) = app.get_webview(&web_label(id)) else { return false };
+    let _ = w.set_position(tauri::PhysicalPosition::new(-30000, 0));
+    let _ = w.show();
+    // A frame or two to paint.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    true
+}
+
+fn after_capture(app: &AppHandle, id: u32) {
+    if let Some(w) = app.get_webview(&web_label(id)) {
+        let _ = w.hide();
+    }
+    // Shown meanwhile (the user picked it): sync puts it back in place.
+    sync(app);
+}
+
+/// A paused tab a tool is about to use: awake first.
+fn wake(w: &Webview, id: u32) {
+    if !ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
+        return;
+    }
+    let _ = with_core(w, |core| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+        use windows_core_wv2::Interface;
+        if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+            let _ = core3.Resume();
+        }
+    });
+    if let Some(app) = APP.get() {
+        emit_tabs(app);
+    }
+}
+
 fn with_core(w: &Webview, f: impl FnOnce(ICoreWebView2) + Send + 'static) -> Result<(), String> {
     w.with_webview(move |pw| {
         let core = unsafe { pw.controller().CoreWebView2() };
@@ -1190,19 +1507,22 @@ fn net_event(id: u32, event: &str, json: &str) {
 /// What the chat is told about the preview in front of a message, when it
 /// changed since the last time: the open tabs, the active one, errors.
 pub fn hint() -> Option<String> {
-    static LAST: Mutex<String> = Mutex::new(String::new());
+    static LAST: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+    let owner = owner_now();
     let app = APP.get()?;
     let open = match app.get_window(LABEL) {
         Some(w) => w.is_visible().unwrap_or(false),
         None => is_open(app) && state().shown,
     };
-    let text = if open {
+    let on_screen = owner == state().scope;
+    let mine = state().tabs.iter().filter(|tb| tb.owner == owner).count();
+    let text = if open && on_screen {
         let s = state();
         match s.tabs.iter().find(|tb| tb.id == s.active) {
             Some(active) => {
                 let failed = s.net.get(&active.id).map(|l| l.iter().filter(|r| r.bad()).count()).unwrap_or(0);
                 tf("[Anteprima aperta accanto alla chat: {n} schede; attiva la {id} ({kind}) «{title}» — {target}; {e} errori in console, {f} richieste fallite. La puoi usare con gli strumenti preview_* (preview_snapshot per vedere la pagina).]\n\n", &[
-                    ("n", &s.tabs.len().to_string()),
+                    ("n", &mine.to_string()),
                     ("id", &active.id.to_string()),
                     ("kind", &active.kind),
                     ("title", &active.title),
@@ -1213,17 +1533,21 @@ pub fn hint() -> Option<String> {
             }
             None => String::new(),
         }
-    } else if app.get_window(BG).is_some() && !state().tabs.is_empty() {
-        let n = state().tabs.len().to_string();
+    } else if mine > 0 {
+        let n = mine.to_string();
         tf("[Anteprima chiusa: {n} schede aperte dietro, senza finestra; gli strumenti preview_* ci lavorano lo stesso. Non chiedere di aprirla: la apre l'utente se vuole vedere.]\n\n", &[("n", &n)])
     } else {
         String::new()
     };
-    let mut last = LAST.lock().unwrap();
-    if *last == text {
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.iter().any(|(o, t)| *o == owner && *t == text) {
         return None;
     }
-    *last = text.clone();
+    last.retain(|(o, _)| *o != owner);
+    last.push((owner, text.clone()));
+    if last.len() > 40 {
+        last.remove(0);
+    }
     (!text.is_empty()).then_some(text)
 }
 
@@ -1355,6 +1679,17 @@ pub fn devtools(app: &AppHandle, id: u32) -> Result<(), String> {
 
 /// The tab's page (or the preview's own page for a file shown by it) as PNG.
 async fn screenshot_of(app: &AppHandle, id: u32) -> Result<Vec<u8>, String> {
+    if let Some(c) = chrome_of(id) {
+        // A tab behind the user's never sends a frame for the plain capture
+        // (it waited 30 s): with the visible part as a clip Chrome draws it.
+        let vp = chrome_eval(c, "[scrollX, scrollY, innerWidth, innerHeight]").await?;
+        let n: Vec<f64> = serde_json::from_str(&vp).unwrap_or_default();
+        let at = |i: usize| n.get(i).copied().unwrap_or(0.0);
+        let clip = json!({ "x": at(0), "y": at(1), "width": at(2).max(1.0), "height": at(3).max(1.0), "scale": 1 });
+        let v = crate::chrome::cdp(c, "Page.captureScreenshot", json!({ "format": "png", "clip": clip })).await?;
+        let data = v.get("data").and_then(Value::as_str).ok_or_else(|| t("Schermata non riuscita.").to_string())?;
+        return crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string());
+    }
     let browser = state().tabs.iter().any(|tb| tb.id == id && tb.browser);
     let w = if browser { web_of(app, id).await? } else { app.get_webview(UI).ok_or_else(|| t("L'anteprima non è aperta: un file si fotografa solo con l'Anteprima aperta.").to_string())? };
     let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
@@ -1369,8 +1704,72 @@ async fn screenshot_of(app: &AppHandle, id: u32) -> Result<Vec<u8>, String> {
     crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string())
 }
 
+/// The tabId in the user's Chrome of a tab of ours, if it is one.
+fn chrome_of(id: u32) -> Option<i64> {
+    state().tabs.iter().find(|tb| tb.id == id).and_then(|tb| tb.chrome)
+}
+
+/// A tab of the user's Chrome closed there (chrome.rs): out of the list.
+pub fn chrome_gone(tab: i64) {
+    state().tabs.retain(|tb| tb.chrome != Some(tab));
+}
+
+/// A script on a tab of Chrome: its value as JSON text, as `eval` gives it.
+async fn chrome_eval(tab: i64, script: &str) -> Result<String, String> {
+    let v = crate::chrome::cdp(tab, "Runtime.evaluate", json!({ "expression": script, "returnByValue": true, "timeout": 14000 })).await?;
+    if let Some(e) = v.get("exceptionDetails") {
+        let text = e.pointer("/exception/description").or_else(|| e.get("text")).and_then(Value::as_str).unwrap_or("Errore");
+        return Err(text.lines().next().unwrap_or_default().to_string());
+    }
+    Ok(v.pointer("/result/value").map(Value::to_string).unwrap_or_else(|| "null".into()))
+}
+
+/// Opens an address in the user's own Chrome for the chat (`browser: chrome`):
+/// the conversation's Chrome tab navigates, else a new one behind the user's.
+async fn open_chrome(url: &str) -> Result<u32, String> {
+    let url = as_url(url).ok_or_else(|| t("In Chrome si aprono solo indirizzi web.").to_string())?;
+    let owner = owner_now();
+    let reuse = {
+        let s = state();
+        s.used.get(&owner).and_then(|id| s.tabs.iter().find(|tb| tb.id == *id && tb.chrome.is_some())).map(|tb| (tb.id, tb.chrome.unwrap_or_default()))
+    };
+    if let Some((id, c)) = reuse {
+        crate::chrome::cdp(c, "Page.navigate", json!({ "url": url })).await?;
+        if let Some(tb) = state().tabs.iter_mut().find(|tb| tb.id == id) {
+            tb.target = url.clone();
+        }
+        return Ok(id);
+    }
+    let c = crate::chrome::new_tab(&url).await?;
+    let mut s = state();
+    let id = s.next;
+    s.next += 1;
+    let title = url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_string();
+    s.tabs.push(Tab { id, kind: "web", target: url, title, browser: true, loading: false, errors: 0, owner: owner.clone(), chrome: Some(c), ours: true });
+    s.used.insert(owner, id);
+    Ok(id)
+}
+
+/// The tabs the user gave on Chrome's approval page, as tabs of this conversation.
+fn adopt_given() {
+    let owner = owner_now();
+    let given = crate::chrome::given_tabs();
+    let mut s = state();
+    for (c, url, title) in given {
+        if s.tabs.iter().any(|tb| tb.chrome == Some(c)) || url.starts_with("chrome") {
+            continue;
+        }
+        let id = s.next;
+        s.next += 1;
+        s.tabs.push(Tab { id, kind: "web", target: url, title, browser: true, loading: false, errors: 0, owner: owner.clone(), chrome: Some(c), ours: false });
+    }
+}
+
 /// A script on the tab's page; its value as JSON text.
 async fn eval(app: &AppHandle, id: u32, script: &str) -> Result<String, String> {
+    if let Some(c) = chrome_of(id) {
+        return chrome_eval(c, script).await;
+    }
     let w = web_of(app, id).await?;
     let (tx, rx) = tokio::sync::oneshot::channel::<String>();
     let tx = Mutex::new(Some(tx));
@@ -1406,6 +1805,9 @@ async fn answer_of<T>(id: u32, mut rx: tokio::sync::oneshot::Receiver<T>) -> Res
 
 /// One DevTools protocol call on the tab's page, waited for: its answer.
 async fn cdp_on(app: &AppHandle, id: u32, method: &'static str, params: Value) -> Result<Value, String> {
+    if let Some(c) = chrome_of(id) {
+        return crate::chrome::cdp(c, method, params).await;
+    }
     let w = web_of(app, id).await?;
     let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
     with_core(&w, move |core| {
@@ -1824,8 +2226,10 @@ pub fn servers() -> Vec<Server> {
 // ── The chat's tools ─────────────────────────────────────────────────────────
 
 fn tab_for(arg: &str) -> Result<Tab, String> {
+    let owner = owner_now();
     let s = state();
-    let id: u32 = arg.trim().parse().unwrap_or(s.active);
+    let used = s.used.get(&owner).copied().filter(|id| s.tabs.iter().any(|tb| tb.id == *id));
+    let id: u32 = arg.trim().parse().unwrap_or_else(|_| used.unwrap_or_else(|| active_for(&s, &owner)));
     s.tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Nessuna scheda aperta nell'anteprima: aprine una con preview_open.").to_string())
 }
 
@@ -1847,7 +2251,8 @@ pub(crate) fn host_of(url: &str) -> Option<String> {
 fn tab_line(tb: &Tab, active: u32) -> String {
     let mark = if tb.id == active { "*" } else { " " };
     let errors = if tb.errors > 0 { format!(" · {} {}", tb.errors, t("errori")) } else { String::new() };
-    format!("{mark}{} [{}] {} — {}{errors}", tb.id, tb.kind, tb.title, tb.target)
+    let kind = if tb.chrome.is_some() { "chrome" } else { tb.kind };
+    format!("{mark}{} [{kind}] {} — {}{errors}", tb.id, tb.title, tb.target)
 }
 
 /// A preview tool of the chat. What the pages asked or said since the last
@@ -1900,17 +2305,35 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                     return Ok(t("Fatto.").into());
                 }
                 "" => {
-                    let snap = snapshot(app);
-                    if snap.tabs.is_empty() {
+                    adopt_given();
+                    let owner = owner_now();
+                    let (tabs, used) = {
+                        let s = state();
+                        let used = s.used.get(&owner).copied().unwrap_or_else(|| active_for(&s, &owner));
+                        (s.tabs.iter().filter(|tb| tb.owner == owner).cloned().collect::<Vec<_>>(), used)
+                    };
+                    if tabs.is_empty() {
                         return Ok(t("L'anteprima non ha schede aperte.").into());
                     }
-                    return Ok(snap.tabs.iter().map(|tb| tab_line(tb, snap.active)).collect::<Vec<_>>().join("\n"));
+                    return Ok(tabs.iter().map(|tb| tab_line(tb, used)).collect::<Vec<_>>().join("\n"));
                 }
                 _ => {}
             }
+            // The user's own Chrome, with their sign-ins (chrome.rs), when they turned it on.
+            if s("browser").trim().eq_ignore_ascii_case("chrome") {
+                if !app.try_state::<crate::Shared>().is_some_and(|sh| sh.settings.lock().unwrap_or_else(|e| e.into_inner()).chrome_link) {
+                    return Err(t("Il Chrome dell'utente non è acceso per la chat: si accende in Impostazioni → Chat → Strumenti e lavoro → Chrome del PC. Intanto usa l'Anteprima.").into());
+                }
+                adopt_given();
+                let id = open_chrome(&target).await?;
+                settle(app, id).await;
+                refresh_chrome(id).await;
+                let tb = tab_for(&id.to_string())?;
+                return Ok(tf("Aperto nel Chrome dell'utente, dietro la scheda che sta guardando, scheda {id}: {what}. Gli altri strumenti preview_* ci lavorano con tab {id}; ha gli accessi dell'utente: mai acquisti, e niente che non ti abbia chiesto.", &[("id", &id.to_string()), ("what", &tb.target)]));
+            }
             let background = args.get("background").and_then(Value::as_bool).unwrap_or(false);
             let place = if background || args.get("new_tab").and_then(Value::as_bool).unwrap_or(false) { Place::NewTab } else { Place::Active };
-            let before = state().active;
+            let before = { let o = owner_now(); active_for(&state(), &o) };
             let id = open(app, &target, place, false, false)?;
             // Behind the tab the user is looking at: it loads, the chat reads it.
             if background && before != 0 && before != id {
@@ -1990,7 +2413,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 if asked.is_none() && w > SHOT_WIDTH {
                     scale = (SHOT_WIDTH / w).clamp(0.1, 1.0);
                 }
-                let v = cdp_on(app, tb.id, "Page.captureScreenshot", json!({ "format": "png", "clip": { "x": n(0), "y": n(1), "width": w, "height": h, "scale": scale } })).await?;
+                let shown = paint_for_capture(app, tb.id).await;
+                let v = cdp_on(app, tb.id, "Page.captureScreenshot", json!({ "format": "png", "clip": { "x": n(0), "y": n(1), "width": w, "height": h, "scale": scale } })).await;
+                if shown {
+                    after_capture(app, tb.id);
+                }
+                let v = v?;
                 let data = v.get("data").and_then(Value::as_str).ok_or_else(|| t("Schermata non riuscita.").to_string())?;
                 crate::backup::base64_decode(data).ok_or_else(|| t("Schermata non riuscita.").to_string())?
             } else {
@@ -2521,7 +2949,7 @@ pub(crate) async fn load_behind(app: &AppHandle, key: &str, url: &str, secs: u64
             id
         }
         None => {
-            let before = state().active;
+            let before = { let o = owner_now(); active_for(&state(), &o) };
             let id = open(app, url, Place::NewTab, false, false)?;
             if before != 0 && before != id {
                 select(app, before);
@@ -2550,7 +2978,8 @@ pub(crate) async fn load_behind(app: &AppHandle, key: &str, url: &str, secs: u64
 pub async fn page_kind(app: &AppHandle) -> Value {
     let (tab, open) = {
         let s = state();
-        (s.tabs.iter().find(|tb| tb.id == s.active).cloned(), !s.tabs.is_empty())
+        // The conversation on screen only: another one's pages are not «la pagina» here.
+        (s.tabs.iter().find(|tb| tb.id == s.active).cloned(), s.tabs.iter().any(|tb| tb.owner == s.scope && tb.chrome.is_none()))
     };
     let Some(tb) = tab else { return json!({ "kind": "none", "open": open }) };
     let ext = if tb.kind == "file" { ext_of(Path::new(&tb.target)) } else { String::new() };
@@ -2667,12 +3096,28 @@ async fn response_body(app: &AppHandle, id: u32, request: &str) -> Result<String
 /// with `quiet` only the line (the next call reads what it needs).
 async fn after(app: &AppHandle, id: u32, done: String, args: &Value) -> Result<String, String> {
     settle(app, id).await;
+    refresh_chrome(id).await;
     if args.get("quiet").and_then(Value::as_bool).unwrap_or(false) {
         return Ok(done);
     }
     match page_view(app, id).await {
         Ok(snap) => Ok(format!("{done}\n\n{snap}")),
         Err(_) => Ok(done),
+    }
+}
+
+/// A Chrome tab's address and title as they are now: «Sempre» goes by site.
+async fn refresh_chrome(id: u32) {
+    let Some(c) = chrome_of(id) else { return };
+    if let Some((url, title)) = crate::chrome::tab_info(c).await {
+        if let Some(tb) = state().tabs.iter_mut().find(|tb| tb.id == id) {
+            if !url.is_empty() {
+                tb.target = url;
+            }
+            if !title.is_empty() {
+                tb.title = title;
+            }
+        }
     }
 }
 
@@ -3358,7 +3803,7 @@ const SHOT_MAX_B64: usize = 4_000_000;
 /// The last screenshots (path, PNG in base64), until agent::call takes them.
 static SHOTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
-fn keep_shot(path: &str, b64: String) {
+pub(crate) fn keep_shot(path: &str, b64: String) {
     let mut all = SHOTS.lock().unwrap();
     all.retain(|(p, _)| p != path);
     if b64.len() <= SHOT_MAX_B64 {
@@ -3427,7 +3872,10 @@ const FIND: &str = r#"(q, act, typing, guard) => {
     const want = q.text.trim().toLowerCase();
     const all = docs.flatMap((d) => Array.from(d.querySelectorAll("a, button, input, textarea, select, label, summary, [role=button], [role=link], [role=tab], [role=menuitem], [onclick], [contenteditable=true]")));
     const name = (e) => [e.innerText, e.value, e.getAttribute("aria-label"), e.getAttribute("placeholder"), e.getAttribute("title"), e.getAttribute("name")].filter(Boolean).join(" ").trim().toLowerCase();
-    el = all.find((e) => name(e) === want) || all.find((e) => name(e).includes(want));
+    // Typing: the fields first («Cerca» took the button «Ricerca» before «Cerca in Wikipedia», 1 Dec 2026).
+    const field = (e) => { const c = e.tagName === "LABEL" && e.control ? e.control : e; return c.matches("textarea, select, [contenteditable=true], input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=image])"); };
+    const pick = (list) => list.find((e) => name(e) === want) || list.find((e) => name(e).includes(want));
+    el = (typing && pick(all.filter(field))) || pick(all);
     if (el && el.tagName === "LABEL" && el.control) el = el.control;
   }
   if (!el) return { missing: true, error: "Elemento non trovato nella pagina: se è cambiata (ricaricata, un'altra schermata), guardala di nuovo con preview_snapshot o preview_find." };
@@ -3599,5 +4047,30 @@ mod tests {
         let l = console_line("Log.entryAdded", r#"{"entry":{"level":"error","text":"Failed to load resource","url":"http://localhost/x.js"}}"#).unwrap();
         assert_eq!(l.text, "Failed to load resource (http://localhost/x.js)");
         assert!(console_line("Runtime.consoleAPICalled", "not json").is_none());
+    }
+
+    #[test]
+    fn tabs_follow_the_conversation_on_screen() {
+        let tab = |id: u32, owner: &str| Tab { id, kind: "web", target: format!("https://x/{id}"), title: String::new(), browser: true, loading: false, errors: 0, owner: owner.into(), chrome: None, ours: true };
+        let mut s = State { next: 1, ..Default::default() };
+        // Before the chat says: the tabs become the first conversation's.
+        s.tabs = vec![Tab { owner: String::new(), ..tab(1, "") }];
+        s.active = 1;
+        assert!(switch_scope(&mut s, "a"));
+        assert_eq!((s.tabs[0].owner.as_str(), s.active), ("a", 1));
+        assert!(!switch_scope(&mut s, "a"));
+        // Another conversation's tab, opened by its turn: "a" keeps its own.
+        s.tabs.push(tab(2, "b"));
+        s.tabs.push(tab(3, "b"));
+        set_active_for(&mut s, "b", 2);
+        assert_eq!((s.active, active_for(&s, "b")), (1, 2));
+        // On screen: "b" with its active tab; back to "a" with its own.
+        assert!(switch_scope(&mut s, "b"));
+        assert_eq!((s.active, active_for(&s, "a")), (2, 1));
+        assert!(switch_scope(&mut s, "a"));
+        assert_eq!(s.active, 1);
+        // A conversation without tabs: none active.
+        assert!(switch_scope(&mut s, "c"));
+        assert_eq!(s.active, 0);
     }
 }

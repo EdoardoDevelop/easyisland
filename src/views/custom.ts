@@ -22,7 +22,7 @@ import { Sound } from "../core/sound";
 import { forgetSource, linkPicker, sourceRecords, type LinkKit } from "./custom-link";
 import { fileViewer, viewKind } from "./file-viewer";
 import { dependsOn, optionsPicker } from "./custom-options";
-import { pageFrame, type PageFrame } from "./custom-page";
+import { pageFrame, theme as pageTheme, type PageFrame, type PageServe } from "./custom-page";
 
 export interface CustomHooks {
   askChat(question: string): void;
@@ -544,6 +544,120 @@ function cardTitle(c: Custom): HTMLElement {
     h("span", { text: c.description }));
 }
 
+/**
+ * What a page asks that needs no card: the same for the island's card and for
+ * the page shown in the Anteprima (custom_view.rs). Deleting and actions stay
+ * with the card (`serve` in customCard): they wait for a click there.
+ */
+async function serveCommon(c: Custom, op: string, args: Record<string, unknown>, hooks: Pick<CustomHooks, "askChat" | "showNotice">): Promise<unknown> {
+  const text = (k: string) => String(args[k] ?? "");
+  switch (op) {
+    case "info":
+      return {
+        id: c.id, name: c.name,
+        // Shared with the group: records carry author and editor; `me` is this person.
+        shared: !!c.shared, me: c.shared ? ((await Bridge.easymemoryInfo())?.person?.name ?? "") : "",
+        fields: c.fields.map((f) => ({ id: f.id, label: f.label, kind: f.kind, options: f.options })),
+        actions: c.actions.map((a) => ({ label: a.label, kind: a.kind })),
+        sources: (c.sources ?? []).map((s) => ({ id: s.id, label: s.label })),
+      };
+    case "records":
+      return (await Bridge.customRecords(c.id)) ?? [];
+    case "save": {
+      const values = (args.values && typeof args.values === "object" ? args.values : {}) as Record<string, unknown>;
+      return await Bridge.customRecordSave(c.id, text("id"), values);
+    }
+    case "source":
+      return await Bridge.customFetch(c.id, text("id"));
+    case "http": {
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries((args.headers ?? {}) as Record<string, unknown>)) headers[k] = String(v);
+      const body = args.body == null ? "" : typeof args.body === "string" ? args.body : JSON.stringify(args.body);
+      return await Bridge.customHttp(c.id, text("method") || "GET", text("url"), headers, body);
+    }
+    case "notice":
+      hooks.showNotice({ title: c.name, text: text("text").slice(0, 500), level: "info", url: "" });
+      return true;
+    case "copy":
+      await Bridge.customCopy(text("text"));
+      return true;
+    // Edoardo, 28 Nov 2026: the page gets the answer (like an artifact asking Claude); «chat» opens the chat as before.
+    case "ask":
+      return await Bridge.customPageAsk(c.id, text("text"), args.context ?? null);
+    case "chat":
+      hooks.askChat(text("text"));
+      return true;
+    case "tool":
+      return await Bridge.customPageTool(c.id, text("name"), args.args ?? {});
+    case "query":
+      return await Bridge.customPageQuery(c.id, args.opts ?? {});
+    case "integrations":
+      return (await Bridge.customPageIntegrations()) ?? [];
+    case "pickFile":
+      return await Bridge.customPagePick(Array.isArray(args.accept) ? args.accept.map(String) : []);
+    case "saveFile": {
+      const bytes = Array.isArray(args.bytes) ? (args.bytes as number[]) : null;
+      return await Bridge.customPageSave(text("name"), bytes ? null : text("text"), bytes);
+    }
+    // A page made from an artifact keeps its data (artifacts.rs `keep`).
+    case "kv":
+      await Bridge.artifactKeep(c.id, text("key"), args.value == null ? null : String(args.value));
+      return true;
+    case "open": {
+      const url = text("url");
+      if (!/^https?:\/\//i.test(url)) throw new Error(t("Indirizzo non valido."));
+      void Bridge.openUrl(url);
+      return true;
+    }
+    default:
+      throw new Error(t("Richiesta sconosciuta: {op}", { op }));
+  }
+}
+
+/** The cards made, with what each one answers its page: the Anteprima's deletions and actions go to one in sight. */
+const cardServes: { id: string; root: HTMLElement; serve: PageServe }[] = [];
+
+/** The latest card of `id` in a window (the island's or its own), waited for up to 10 s. */
+async function cardInSight(id: string): Promise<PageServe | null> {
+  for (let i = 0; i < 40; i++) {
+    for (let j = cardServes.length - 1; j >= 0; j--) {
+      if (cardServes[j].root.isConnected && cardServes[j].id === id) return cardServes[j].serve;
+    }
+    // Cards no longer in a window are let go (a new one is made at each repaint).
+    for (let j = cardServes.length - 1; j >= 0; j--) if (!cardServes[j].root.isConnected && cardServes.length > 30) cardServes.splice(j, 1);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
+
+/**
+ * A request of an integration's page shown in the Anteprima (custom_view.rs),
+ * answered as the island's card answers its own page. Deleting a record and
+ * running an action open the card in its own window and go through it: the
+ * confirmation waits for the user's click there, never for a click in the
+ * Anteprima, which the chat can make.
+ */
+export async function relayPage(id: string, op: string, args: Record<string, unknown>,
+  host: Pick<CustomHooks, "askChat" | "showNotice"> & { popOut(key: string): void }): Promise<unknown> {
+  if (op === "__theme") return pageTheme();
+  const found = State.customs.find((x) => x.id === id);
+  if (!found) throw new Error(t("Integrazione non trovata."));
+  const c = withTemplate(found);
+  if (op === "action" || op === "remove") {
+    // Its page in the card: the confirmation is drawn under it.
+    draftOf(c).tab = "page";
+    host.popOut(`custom:${id}`);
+    const serve = await cardInSight(id);
+    if (!serve) throw new Error(t("Apri «{name}» nell'isola e riprova.", { name: c.name }));
+    const r = await serve(op, args);
+    forgetRecords(id);
+    return r;
+  }
+  const r = await serveCommon(c, op, args, host);
+  if (op === "save" || op === "kv") forgetRecords(id);
+  return r;
+}
+
 export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
   // With the template it really uses (its own, or the one of `templateFrom`): document, copy, preview.
   const found = State.customs.find((x) => `custom:${x.id}` === task.id);
@@ -565,6 +679,9 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
   const hasPage = !!c.page?.trim();
   let frame: PageFrame | null = null;
   const pageExtra = h("div", { class: "custom-page-extra" });
+  /** What waits for a click (a deletion, a script), above the page and brought into view:
+   *  under a long page nobody saw it (30 Nov 2026, asked from the Anteprima). */
+  const pageAsk = h("div", { class: "custom-page-extra" });
   /** A record the page asked to delete, waiting for the user's yes here. */
   let removing: { title: string; done: (yes: boolean) => void } | null = null;
 
@@ -585,6 +702,13 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       if (hasForm || hasData) tab(hasForm ? "form" : "data", t("Modulo"));
       paintPage();
       return;
+    }
+    // Out of the card the frame stops listening (custom-page.ts `gone`), and laid
+    // back it loads its page again: kept, it waited for the island forever, dark
+    // and empty (30 Nov 2026, «Modulo» then «Pagina»). A new one on the way back.
+    if (frame) {
+      if (pageFrames.get(c!.id) === frame) pageFrames.delete(c!.id);
+      frame = null;
     }
     if (hasData) tab("data", t("Dati"));
     if (hasForm) {
@@ -690,11 +814,12 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       if (on) void Bridge.focusWindow(true, el);
     });
     pageFrames.set(c!.id, frame);
-    if (body.firstChild !== frame.el) {
+    if (frame.el.parentElement !== body) {
       clear(body);
-      body.append(frame.el, pageExtra);
+      body.append(pageAsk, frame.el, pageExtra);
     }
     clear(pageExtra);
+    clear(pageAsk);
     if (d.note) pageExtra.append(h("div", { class: d.note.ok ? "custom-note ok" : "custom-note err", text: d.note.text }));
     if (removing) {
       const r = removing;
@@ -702,7 +827,7 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       const no = h("button", { class: "btn secondary", text: t("Annulla") });
       yes.addEventListener("click", () => r.done(true));
       no.addEventListener("click", () => r.done(false));
-      pageExtra.append(h("div", { class: "custom-row wide" },
+      pageAsk.append(h("div", { class: "custom-row wide" },
         h("b", { text: c!.shared ? t("La pagina vuole eliminare la scheda «{name}» per tutto il gruppo. Eliminarla?", { name: r.title }) : t("La pagina vuole eliminare la scheda «{name}». Eliminarla?", { name: r.title }) }),
         h("div", { class: "custom-actions" }, yes, no)));
     }
@@ -712,32 +837,21 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
       const no = h("button", { class: "btn secondary", text: t("Annulla") });
       go.addEventListener("click", () => ask.done(true));
       no.addEventListener("click", () => ask.done(false));
-      pageExtra.append(h("div", { class: "custom-row wide" },
+      pageAsk.append(h("div", { class: "custom-row wide" },
         h("b", { text: t("Eseguire lo script «{name}»?", { name: ask.name }) }),
         h("span", { class: "custom-label", text: t("Controlla i comandi prima di eseguirli ({shell}).", { shell: ask.shell === "cmd" ? t("Prompt dei comandi") : "PowerShell" }) }),
         h("pre", { class: "custom-raw", text: ask.script }),
         h("div", { class: "custom-actions" }, go, no)));
     }
+    if (pageAsk.childElementCount) requestAnimationFrame(() => pageAsk.scrollIntoView({ block: "nearest" }));
   }
 
   /** What the page's scripts ask (`easyisland.…`), done as the card's own buttons do it. */
   async function serve(op: string, args: Record<string, unknown>): Promise<unknown> {
     const text = (k: string) => String(args[k] ?? "");
     switch (op) {
-      case "info":
-        return {
-          id: c!.id, name: c!.name,
-          // Shared with the group: records carry author and editor; `me` is this person.
-          shared: !!c!.shared, me: c!.shared ? ((await Bridge.easymemoryInfo())?.person?.name ?? "") : "",
-          fields: c!.fields.map((f) => ({ id: f.id, label: f.label, kind: f.kind, options: f.options })),
-          actions: c!.actions.map((a) => ({ label: a.label, kind: a.kind })),
-          sources: (c!.sources ?? []).map((s) => ({ id: s.id, label: s.label })),
-        };
-      case "records":
-        return (await Bridge.customRecords(c!.id)) ?? [];
       case "save": {
-        const values = (args.values && typeof args.values === "object" ? args.values : {}) as Record<string, unknown>;
-        const r = await Bridge.customRecordSave(c!.id, text("id"), values);
+        const r = await serveCommon(c!, op, args, hooks);
         d.records = null;
         frame?.send("records", null);
         return r;
@@ -760,14 +874,6 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
         frame?.send("records", null);
         return true;
       }
-      case "source":
-        return await Bridge.customFetch(c!.id, text("id"));
-      case "http": {
-        const headers: Record<string, string> = {};
-        for (const [k, v] of Object.entries((args.headers ?? {}) as Record<string, unknown>)) headers[k] = String(v);
-        const body = args.body == null ? "" : typeof args.body === "string" ? args.body : JSON.stringify(args.body);
-        return await Bridge.customHttp(c!.id, text("method") || "GET", text("url"), headers, body);
-      }
       case "action": {
         const a = c!.actions.find((x) => x.label.trim() === text("label").trim());
         if (!a) throw new Error(t("Azione non trovata: {id}", { id: text("label") }));
@@ -779,44 +885,11 @@ export function customCard(task: AgentTask, hooks: CustomHooks): HTMLElement {
         paint();
         return { ok, note: note?.text ?? "", answer: d.answer, record: d.record };
       }
-      case "notice":
-        hooks.showNotice({ title: c!.name, text: text("text").slice(0, 500), level: "info", url: "" });
-        return true;
-      case "copy":
-        await Bridge.customCopy(text("text"));
-        return true;
-      // Edoardo, 28 Nov 2026: the page gets the answer (like an artifact asking Claude); «chat» opens the chat as before.
-      case "ask":
-        return await Bridge.customPageAsk(c!.id, text("text"), args.context ?? null);
-      case "chat":
-        hooks.askChat(text("text"));
-        return true;
-      case "tool":
-        return await Bridge.customPageTool(c!.id, text("name"), args.args ?? {});
-      case "query":
-        return await Bridge.customPageQuery(c!.id, args.opts ?? {});
-      case "integrations":
-        return (await Bridge.customPageIntegrations()) ?? [];
-      case "pickFile":
-        return await Bridge.customPagePick(Array.isArray(args.accept) ? args.accept.map(String) : []);
-      case "saveFile": {
-        const bytes = Array.isArray(args.bytes) ? (args.bytes as number[]) : null;
-        return await Bridge.customPageSave(text("name"), bytes ? null : text("text"), bytes);
-      }
-      // A page made from an artifact keeps its data (artifacts.rs `keep`).
-      case "kv":
-        await Bridge.artifactKeep(c!.id, text("key"), args.value == null ? null : String(args.value));
-        return true;
-      case "open": {
-        const url = text("url");
-        if (!/^https?:\/\//i.test(url)) throw new Error(t("Indirizzo non valido."));
-        void Bridge.openUrl(url);
-        return true;
-      }
       default:
-        throw new Error(t("Richiesta sconosciuta: {op}", { op }));
+        return await serveCommon(c!, op, args, hooks);
     }
   }
+  cardServes.push({ id: c.id, root, serve });
 
   // ── Data from services ──
   function dataView(): HTMLElement {

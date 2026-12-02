@@ -3,6 +3,8 @@
 // repository, docs/api.md). Not linked: «Entra» with an invitation or «Crea il
 // gruppo» with the installation code. Linked: who is in the group, this
 // person's PCs, invitations, «Scollega». Everyone is an administrator.
+// Linked, the state stays on top and the rest is split in tabs (Memoria, File,
+// Integrazioni, Catalogo, Gruppo); the received notes show as a badge.
 
 import { Bridge, onEvent, type EasymemoryInfo, type EasymemoryInvite, type EasymemoryNote } from "../core/bridge";
 import { t } from "../core/i18n";
@@ -10,6 +12,7 @@ import { h, clear } from "../views/dom";
 import { catalogSection } from "./catalogo";
 import { sharedIntegrationsSection } from "./schede-condivise";
 import { filesSection } from "./file-condivisi";
+import { createSubtabs } from "./main";
 
 const errText = (err: unknown) => String(err).replace(/^Error:\s*/, "");
 
@@ -95,7 +98,7 @@ function linkSection(info: EasymemoryInfo | null, redraw: () => void): HTMLEleme
       h("div", {
         class: "hint", text: creating
           ? t("Il codice d'installazione lo stampa easymemory al primo avvio e si legge nel suo pannello. Chi crea il gruppo ne è il primo membro.")
-          : t("Il codice d'invito te lo dà un collaboratore già nel gruppo (Impostazioni → Condivisione → Invita). Vale una volta, per 48 ore."),
+          : t("Il codice d'invito te lo dà un collaboratore già nel gruppo (Impostazioni → Condivisione → Gruppo). Vale una volta, per 48 ore."),
       }),
     );
   };
@@ -266,7 +269,7 @@ function invitesSection(): HTMLElement {
 
 // ── Shared memory ─────────────────────────────────────────────────────────────
 
-function entriesSection(): HTMLElement {
+function entriesSection(onNotes?: (n: number) => void): HTMLElement {
   const feedback = h("div", {});
   const mine = h("div", { style: "display:flex;flex-direction:column;gap:6px" });
   const notes = h("div", { style: "display:flex;flex-direction:column;gap:6px" });
@@ -314,6 +317,7 @@ function entriesSection(): HTMLElement {
           h("span", { class: "hint", text: t("{who} su «{entry}», {when}", { who: n.da?.nome ?? "", entry: entry?.titolo ?? n.voce, when: when(n.creata) }) })),
         ...(entry ? [merge] : []), drop));
     }
+    onNotes?.(received.length);
     if (!notes.childElementCount) notes.append(h("div", { class: "hint", text: t("Nessuna nota dai collaboratori.") }));
     for (const e of got?.others ?? []) {
       const write = h("button", { text: t("Lascia una nota") });
@@ -379,7 +383,23 @@ export function shareSections(): HTMLElement[] {
       host.append(linkSection(info, () => void draw()));
       return;
     }
-    host.append(statusSection(info, () => void draw()), entriesSection(), filesSection(info), sharedIntegrationsSection(), catalogSection(), peopleSection(info, () => void draw()), invitesSection());
+    const redraw = () => void draw();
+    let memoryTab: HTMLElement | null = null;
+    // The notes from the collaborators waiting on this person's entries, on the tab.
+    const badge = (n: number) => {
+      if (!memoryTab) return;
+      memoryTab.querySelector(".subtab-badge")?.remove();
+      if (n > 0) memoryTab.append(h("span", { class: "subtab-badge", text: String(n) }));
+    };
+    const parts = createSubtabs("condivisione", [
+      { id: "memoria", label: t("Memoria"), content: () => [entriesSection(badge)] },
+      { id: "file", label: t("File"), content: () => [filesSection(info)] },
+      { id: "integrazioni", label: t("Integrazioni"), content: () => [sharedIntegrationsSection()] },
+      { id: "catalogo", label: t("Catalogo"), content: () => [catalogSection()] },
+      { id: "gruppo", label: t("Gruppo"), content: () => [peopleSection(info, redraw), invitesSection()] },
+    ], "memoria");
+    memoryTab = parts[0]?.querySelector<HTMLElement>(".subtab") ?? null;
+    host.append(statusSection(info, redraw), ...parts);
   };
   if (!listening) {
     listening = true;

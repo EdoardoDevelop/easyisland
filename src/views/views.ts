@@ -93,7 +93,7 @@ export interface ViewActions extends ActionHandlers, RewriteHandlers, RememberHa
   openTarget(): void;
   openUrl(url: string): void;
   /** "always": allow and save the rule Claude Code proposed (ApprovalInfo.always). */
-  decide(d: "allow" | "deny" | "always"): void;
+  decide(d: "allow" | "deny" | "always" | "job"): void;
   /** AskUserQuestion answered from the island: question → chosen label(s). */
   answerQuestions(answers: Record<string, string>): void;
   /** Leave the pending request to the terminal (Claude Code asks there). */

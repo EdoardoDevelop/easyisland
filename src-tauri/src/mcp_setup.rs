@@ -178,10 +178,103 @@ pub async fn mcp_agy_apply(install: bool) -> Result<String, String> {
     Ok(backup)
 }
 
+// ── Claude Desktop (its chat; the Code tab uses Claude Code's ~/.claude.json) ──
+// Asked by Edoardo on 1 Dec 2026: keep using Claude with EasyIsland added,
+// above all the memory. Claude Desktop has no command to add a server, so
+// EasyIsland merges its entry into claude_desktop_config.json itself: dated
+// copy beside it, the entry shown, written only on «Conferma», every other key
+// kept as it was. A file that is not valid JSON is never touched.
+
+/// claude_desktop_config.json: the installer's version keeps it in its
+/// package (MSIX), the classic one in %APPDATA%\Claude. None: not installed.
+fn desktop_config() -> Option<PathBuf> {
+    let file = "claude_desktop_config.json";
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let packages = PathBuf::from(local).join("Packages");
+        if let Ok(list) = std::fs::read_dir(&packages) {
+            for e in list.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                let dir = e.path().join("LocalCache").join("Roaming").join("Claude");
+                if name.starts_with("Claude_") && dir.is_dir() {
+                    return Some(dir.join(file));
+                }
+            }
+        }
+    }
+    let dir = PathBuf::from(std::env::var_os("APPDATA")?).join("Claude");
+    dir.is_dir().then(|| dir.join(file))
+}
+
+fn read_desktop(path: &std::path::Path) -> Result<Value, String> {
+    match std::fs::read(path) {
+        Ok(b) if b.iter().all(u8::is_ascii_whitespace) => Ok(serde_json::json!({})),
+        Ok(b) => serde_json::from_slice(&b).map_err(|_| crate::i18n::t("Il file di configurazione di Claude Desktop non è JSON valido: non lo tocco.").to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::json!({})),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The configuration with the `easyisland` entry added (or removed), the rest as it was.
+fn with_entry(mut config: Value, install: bool) -> Result<Value, String> {
+    let root = config.as_object_mut().ok_or_else(|| crate::i18n::t("Il file di configurazione di Claude Desktop non è JSON valido: non lo tocco.").to_string())?;
+    let servers = root.entry("mcpServers").or_insert_with(|| serde_json::json!({}));
+    let servers = servers.as_object_mut().ok_or_else(|| crate::i18n::t("Il file di configurazione di Claude Desktop non è JSON valido: non lo tocco.").to_string())?;
+    if install {
+        servers.insert(NAME.into(), serde_json::json!({ "command": hook(), "args": ["mcp"] }));
+    } else {
+        servers.remove(NAME);
+    }
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn mcp_desktop_status() -> McpStatus {
+    let path = desktop_config();
+    let config = path.as_deref().and_then(|p| read_desktop(p).ok()).unwrap_or(Value::Null);
+    let entry = entry_in(&config);
+    let current = entry.and_then(|e| e.get("command")).and_then(Value::as_str).is_some_and(|c| same_program(c, &hook()))
+        && entry.and_then(|e| e.get("args")).and_then(Value::as_array).is_some_and(|a| a.first().and_then(Value::as_str) == Some("mcp"));
+    let wanted = serde_json::json!({ "mcpServers": { NAME: { "command": hook(), "args": ["mcp"] } } });
+    McpStatus { cli: path.is_some(), installed: entry.is_some(), current, entry: serde_json::to_string_pretty(&wanted).unwrap_or_default() }
+}
+
+/// «Conferma»: the entry merged into (or taken out of) claude_desktop_config.json,
+/// after a dated copy. Returns the copy's path ("" when there was no file).
+#[tauri::command]
+pub fn mcp_desktop_apply(install: bool) -> Result<String, String> {
+    let path = desktop_config().ok_or_else(|| crate::i18n::t("Claude Desktop non è installato su questo PC.").to_string())?;
+    let config = with_entry(read_desktop(&path)?, install)?;
+    let backup = if path.exists() {
+        let copy = path.with_file_name(format!("claude_desktop_config.json.bak-{}", crate::hooks::stamp()));
+        std::fs::copy(&path, &copy).map_err(|e| crate::i18n::tf("Copia di sicurezza non riuscita: {e}", &[("e", &e)]))?;
+        copy.to_string_lossy().into_owned()
+    } else {
+        String::new()
+    };
+    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    crate::log::line(format!("server MCP in Claude Desktop: {}", if install { "aggiunto" } else { "tolto" }));
+    Ok(backup)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn desktop_entry_is_merged() {
+        let before = json!({ "globalShortcut": "Ctrl+Space", "mcpServers": { "altro": { "command": "x.exe" } } });
+        let after = with_entry(before.clone(), true).unwrap();
+        assert_eq!(after["globalShortcut"], "Ctrl+Space");
+        assert_eq!(after["mcpServers"]["altro"]["command"], "x.exe");
+        assert_eq!(after["mcpServers"]["easyisland"]["args"][0], "mcp");
+        let removed = with_entry(after, false).unwrap();
+        assert_eq!(removed, before);
+        assert!(with_entry(json!([1]), true).is_err());
+        assert!(with_entry(json!({ "mcpServers": [] }), true).is_err());
+        assert!(with_entry(json!({}), true).unwrap()["mcpServers"]["easyisland"].is_object());
+    }
 
     #[test]
     fn reads_the_entry() {

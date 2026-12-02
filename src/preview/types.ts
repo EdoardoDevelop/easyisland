@@ -28,6 +28,8 @@ export interface PreviewState {
   view: PreviewView;
   /** Stuck to the island: no frame, so the page has its own ✕. */
   docked?: boolean;
+  /** Tabs paused while out of sight (preview.rs `sleep_hidden`). */
+  asleep?: number[];
 }
 
 export interface FileView {

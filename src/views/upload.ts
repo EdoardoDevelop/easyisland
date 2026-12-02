@@ -488,9 +488,11 @@ export function buildFiles(actions: ViewActions): ViewHost {
             // The pin the note speaks of: a fixed file stays after a restart and «Svuota».
             f.kept ? h("span", { class: "files-pin", title: t("Fissato: resta anche dopo il riavvio e «Svuota»"),
               "aria-label": t("Fissato") }, svg(ICONS.pin, 10)) : null,
-            // Received from a collaborator (easymemory_file.rs): who, and the note on hover.
-            f.from ? h("span", { class: "files-from", title: f.note || "", text: `${t("da {who}", { who: f.from })} · ` }) : null,
+            // Received from a collaborator (easymemory_file.rs): who sent it.
+            f.from ? h("span", { class: "files-from", text: `${t("da {who}", { who: f.from })} · ` }) : null,
             `${size(f.size)} · ${ago(f.at)}`),
+          // The note written when sending, in sight: on hover alone nobody found it (30 Nov 2026).
+          f.note ? h("span", { class: "files-note", text: f.note, title: f.note }) : null,
           err),
         h("span", { class: "files-tools" },
           iconBtn("chat", t("Chiedi alla chat su questo file"), () => actions.askAboutFile(f)),

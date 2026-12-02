@@ -46,8 +46,8 @@ $list = @(foreach ($v in $vaults) {
     $folder = if ($kind -eq 'Group') { ($path -split '\\' | Select-Object -SkipLast 1) -join '\' } else { $path }
     $h = if ($c.Host) { [string]$c.Host } elseif ($c.Url) { [string]$c.Url } else { '' }
     $u = [string]$c.Credentials.UserName
-    if (-not $u) { foreach ($x in @($c.RDP.UserName, $c.Terminal.Username, $c.Web.UserName, $c.HostUserName)) { if ($x) { $u = [string]$x; break } } }
-    [pscustomobject]@{ id = [string]$c.ID; name = [string]$c.Name; kind = $kind; folder = $folder; path = $path; host = $h; user = $u; cred = [string]$c.Credentials.CredentialType; vault = $vid; parent = [string]$c.ParentID }
+    if (-not $u) { foreach ($x in @($c.RDP.UserName, $c.Terminal.Username, $c.Web.UserName, $c.HostUserName, $c.Credentials.OTPQRCodeAccountName)) { if ($x) { $u = [string]$x; break } } }
+    [pscustomobject]@{ id = [string]$c.ID; name = [string]$c.Name; kind = $kind; folder = $folder; path = $path; host = $h; user = $u; cred = [string]$c.Credentials.CredentialType; sub = [string]$c.ConnectionMasterSubType; vault = $vid; parent = [string]$c.ParentID }
   }
 })
 ConvertTo-Json -InputObject ([pscustomobject]@{ vaults = @($vaults | ForEach-Object { [pscustomobject]@{ id = [string]$_.Id; name = [string]$_.Name } }); entries = $list }) -Compress -Depth 4"#;
@@ -73,40 +73,58 @@ function Creds($c) {
     url = Pick @($c.Web, $c.WebBrowser, $c) @('URL', 'Url')
   }
 }
-$e = Get-HubEntryResolved -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $env:EASYISLAND_DVC_ENTRY -ResolvePasswords
+$e = Get-HubEntryResolved -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $env:EASYISLAND_DVC_ENTRY -ResolvePasswords -ResolveSensitives
 $c = $e.Connection; $cr = $c.Credentials
 $k = Creds $c
 $linked = ''
 $lid = [string]$c.CredentialConnectionID
 if (-not $k.user -and -not $k.password -and $lid -and $lid -ne '00000000-0000-0000-0000-000000000000' -and $lid -ne [string]$c.ID) {
   try {
-    $l = Get-HubEntryResolved -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $lid -ResolvePasswords -ErrorAction Stop
+    $l = Get-HubEntryResolved -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $lid -ResolvePasswords -ResolveSensitives -ErrorAction Stop
     $k = Creds $l.Connection; $linked = [string]$l.Connection.Name
   } catch {}
 }
 "#;
 
-/// One entry's details: password and rows only as their length.
-const DETAILS: &str = r#"$rows = @()
+/// One entry's details: password and rows only as their length. `fields`: what
+/// an information entry (e-mail account, note, card, licence, Wi-Fi…), an OTP or
+/// a document keeps, each as {key, value, secret, length}; a secret field
+/// (`secret_field`) only as its length. `otp`: a code can be asked (otp()).
+const DETAILS: &str = r#"$fields = @()
+if ([string]$c.ConnectionType -eq 'DataEntry' -and $c.DataEntry) {
+  foreach ($p in $c.DataEntry.PSObject.Properties) {
+    $v = $null; try { $v = $p.Value } catch { continue }
+    if ($v -isnot [string] -or -not $v -or $p.Name -match 'ControlId$|Encrypted|^Safe|Rtf$|^SecureNote$') { continue }
+    $sec = $p.Name -match 'Password|Pin$|Secret|Cvv|Key$|Number$|Code$'
+    $fields += [pscustomobject]@{ key = $p.Name; value = $(if ($sec) { '' } else { $v }); secret = $sec; length = $v.Length }
+  }
+  $note = [string]$c.DataEntry.SecureNoteRtf
+  if (-not $note) { $note = [string]$c.DataEntry.SecureNote }
+  if ($note) { $fields += [pscustomobject]@{ key = 'SecureNote'; value = ''; secret = $true; length = $note.Length } }
+}
+foreach ($n in 'OTPQRCodeAccountName', 'OTPQRCodeApplicationName') { $v = [string]$cr.$n; if ($v) { $fields += [pscustomobject]@{ key = $n; value = $v; secret = $false; length = $v.Length } } }
+if ([string]$c.ConnectionType -eq 'Document' -and $c.Document) { $v = [string]$c.Document.Filename; if ($v) { $fields += [pscustomobject]@{ key = 'Filename'; value = $v; secret = $false; length = $v.Length } } }
+$otp = ([string]$cr.CredentialType -eq 'OTP') -or [bool]([string]$cr.OTPKey)
+$rows = @()
 if ([string]$cr.CredentialType -eq 'PasswordList') {
   $rows = @($cr.PasswordList | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; host = [string]$_.Host; user = [string]$_.User; domain = [string]$_.Domain; length = ([string]$_.Password).Length; description = [string]$_.Description } })
 }
-ConvertTo-Json -InputObject ([pscustomobject]@{ name = [string]$c.Name; kind = [string]$c.ConnectionType; cred = [string]$cr.CredentialType; folder = [string]$c.Group; host = [string]$c.Host; url = $k.url; user = $k.user; domain = $k.domain; length = ([string]$k.password).Length; linked = $linked; description = [string]$c.Description; rows = $rows }) -Compress -Depth 4"#;
+ConvertTo-Json -InputObject ([pscustomobject]@{ name = [string]$c.Name; kind = [string]$c.ConnectionType; cred = [string]$cr.CredentialType; folder = [string]$c.Group; host = [string]$c.Host; url = $k.url; user = $k.user; domain = $k.domain; length = ([string]$k.password).Length; linked = $linked; description = [string]$c.Description; rows = $rows; sub = [string]$c.ConnectionMasterSubType; otp = $otp; fields = @($fields) }) -Compress -Depth 4"#;
 
 /// One password (of the entry, or of row EASYISLAND_DVC_ROW of a list), for the clipboard or the eye.
-const PASSWORD: &str = r#"$p = if ($env:EASYISLAND_DVC_ROW) { $r = @($cr.PasswordList)[[int]$env:EASYISLAND_DVC_ROW]; if ($r) { [string]$r.Password } else { '' } } else { [string]$k.password }
+const PASSWORD: &str = r#"$p = if ($env:EASYISLAND_DVC_FIELD) { $f = $env:EASYISLAND_DVC_FIELD; if ($f -eq 'SecureNote') { $x = [string]$c.DataEntry.SecureNoteRtf; if (-not $x) { $x = [string]$c.DataEntry.SecureNote }; $x } else { [string]$c.DataEntry.$f } } elseif ($env:EASYISLAND_DVC_ROW) { $r = @($cr.PasswordList)[[int]$env:EASYISLAND_DVC_ROW]; if ($r) { [string]$r.Password } else { '' } } else { [string]$k.password }
 ConvertTo-Json -InputObject ([pscustomobject]@{ p = $p }) -Compress"#;
 
 /// A new entry object in folder EASYISLAND_DVC_PARENT (as DevolutionsCloud.psm1 New-DVCEntryObject).
-const NEW_ENTRY: &str = r#"function New-Entry([string]$Name, [string]$Folder, [string]$Parent) {
+const NEW_ENTRY: &str = r#"function New-Entry([string]$Name, [string]$Folder, [string]$Parent, [string]$Type = 'Credential') {
   $conn = New-Object Devolutions.RemoteDesktopManager.Business.Connection
   $conn.ID = [guid]::NewGuid()
-  $conn.ConnectionType = [Devolutions.RemoteDesktopManager.ConnectionType]::Credential
+  $conn.ConnectionType = [Devolutions.RemoteDesktopManager.ConnectionType]$Type
   $conn.Name = $Name
   $conn.Group = $Folder
   $meta = New-Object Devolutions.Hub.PowerShell.Entities.Hub.PSEntryMetadata
   $meta.Name = $Name
-  $meta.ConnectionType = [int][Devolutions.RemoteDesktopManager.ConnectionType]::Credential
+  $meta.ConnectionType = [int][Devolutions.RemoteDesktopManager.ConnectionType]$Type
   $meta.ParentId = [guid]$Parent
   $entry = New-Object Devolutions.Hub.PowerShell.Entities.Hub.PSDecryptedEntry
   $entry.Connection = $conn
@@ -230,6 +248,9 @@ fn hub_problem(e: &str) -> String {
     if low.contains("easyisland_duplicate") {
         return t("Esiste già una voce con questo nome nella cartella: scegli un altro nome.").into();
     }
+    if low.contains("easyisland_changed") {
+        return t("La voce è cambiata in Devolutions: riaprila.").into();
+    }
     if low.contains("easyisland_nosource") {
         return t("Nella cartella non ci sono credenziali da unire.").into();
     }
@@ -259,6 +280,10 @@ pub struct Item {
     /// RDM's type: Group (a folder), Credential, RDPConfigured, SSHShell…
     #[serde(default)]
     pub kind: String,
+    /// RDM's subtype (ConnectionMasterSubType): OTP, AccessCode, SecureNote,
+    /// EmailAccount, ITAsset, Image, Customer… Empty for most connections.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sub: String,
     /// The folder it is in ("Easytech\\CLIENTE").
     #[serde(default)]
     pub folder: String,
@@ -352,7 +377,8 @@ struct Index {
 }
 
 /// 2: entries carry ParentID and are nested (nest).
-const INDEX_VERSION: u32 = 2;
+/// 3: entries carry their subtype (`sub`: OTP, notes, IT assets…, 1 Dec 2026).
+const INDEX_VERSION: u32 = 4;
 /// An old cache was sent to be read again (once per run).
 static REREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -472,7 +498,7 @@ pub fn search(query: &str, limit: usize) -> Vec<Item> {
         .entries
         .iter()
         .filter_map(|e| {
-            let (name, rest) = (e.name.to_lowercase(), format!("{} {} {}", e.folder, e.user, e.host).to_lowercase());
+            let (name, rest) = (e.name.to_lowercase(), format!("{} {} {} {}", e.folder, e.user, e.host, type_words(e)).to_lowercase());
             let mut total = 0;
             for w in &words {
                 total += if name.starts_with(w.as_str()) { 6 } else if name.contains(w.as_str()) { 4 } else if rest.contains(w.as_str()) { 2 } else { return None };
@@ -486,6 +512,22 @@ pub fn search(query: &str, limit: usize) -> Vec<Item> {
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase())));
     found.into_iter().take(limit.clamp(1, 100)).map(|(_, e)| e.clone()).collect()
+}
+
+/// Words that find an entry by its type too («otp rossi», «nota», «ssh»).
+fn type_words(e: &Item) -> String {
+    let it = match (e.kind.as_str(), e.cred.as_str(), e.sub.as_str()) {
+        (_, "OTP", _) | (_, _, "OTP") => "otp 2fa codice",
+        (_, "PasswordList", _) => "lista",
+        (_, "AccessCode", _) => "codice accesso",
+        (_, _, "SecureNote") => "nota note",
+        (_, _, "EmailAccount") => "email posta account",
+        (_, _, "ITAsset") => "risorsa asset",
+        ("Document", _, _) => "documento",
+        ("Credential", _, _) => "credenziale",
+        _ => "",
+    };
+    format!("{} {} {it}", e.kind, e.sub)
 }
 
 /// For the card and the settings: on, how many entries, vaults, when, the error.
@@ -655,31 +697,163 @@ pub async fn details(vault: &str, id: &str) -> Result<Value, String> {
 
 /// The password of an entry (or of row `row` of a list), read right now.
 async fn password_of(vault: &str, id: &str, row: Option<usize>) -> Result<(Item, String), String> {
+    secret_of(vault, id, row, None).await
+}
+
+/// A field name of `fields` (DETAILS): letters and digits only, it goes into the script.
+fn secret_field(f: &str) -> Option<&str> {
+    (!f.is_empty() && f.len() <= 64 && f.chars().all(|c| c.is_ascii_alphanumeric())).then_some(f)
+}
+
+/// The password, or the secret field `field` of an information entry (a note,
+/// an e-mail password, a card number…), read right now.
+async fn secret_of(vault: &str, id: &str, row: Option<usize>, field: Option<&str>) -> Result<(Item, String), String> {
     let item = known(vault, id)?;
     let row_s = row.map(|r| r.to_string()).unwrap_or_default();
-    let out = read(&format!("{CREDS}{PASSWORD}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id), ("EASYISLAND_DVC_ROW", &row_s)]).await?;
+    let field = match field.filter(|f| !f.is_empty()) {
+        Some(f) => secret_field(f).ok_or_else(|| t("Voce non valida").to_string())?,
+        None => "",
+    };
+    let out = read(&format!("{CREDS}{PASSWORD}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id), ("EASYISLAND_DVC_ROW", &row_s), ("EASYISLAND_DVC_FIELD", field)]).await?;
     let secret = serde_json::from_str::<Value>(out.trim())
         .ok()
         .and_then(|v| v.get("p")?.as_str().map(str::to_string))
         .ok_or_else(|| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
     drop(out);
     if secret.is_empty() {
-        return Err(tf("«{name}» non ha una password salvata.", &[("name", &item.name)]));
+        return Err(if field.is_empty() {
+            tf("«{name}» non ha una password salvata.", &[("name", &item.name)])
+        } else {
+            tf("«{name}» non ha questo dato.", &[("name", &item.name)])
+        });
     }
+    let secret = if field == "SecureNote" { rtf_text(&secret) } else { secret };
     Ok((item, secret))
+}
+
+/// A note saved as RTF → its text (control words and groups like the font table dropped).
+fn rtf_text(s: &str) -> String {
+    if !s.trim_start().starts_with("{\\rtf") {
+        return s.to_string();
+    }
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    // Depth of each group, and from which depth on text is skipped (font table, colours…).
+    let (mut depth, mut skip_from): (usize, Option<usize>) = (0, None);
+    let mut i = 0;
+    while let Some(&c) = chars.get(i) {
+        match c {
+            '{' => {
+                depth += 1;
+                if chars.get(i + 1) == Some(&'\\') && chars.get(i + 2) == Some(&'*') && skip_from.is_none() {
+                    skip_from = Some(depth);
+                }
+                i += 1;
+            }
+            '}' => {
+                if skip_from == Some(depth) {
+                    skip_from = None;
+                }
+                depth = depth.saturating_sub(1);
+                i += 1;
+            }
+            '\\' => {
+                let next = chars.get(i + 1).copied().unwrap_or(' ');
+                if next == '\\' || next == '{' || next == '}' {
+                    if skip_from.is_none() {
+                        out.push(next);
+                    }
+                    i += 2;
+                } else if next == '\'' {
+                    let hex: String = chars.iter().skip(i + 2).take(2).collect();
+                    if let (Ok(b), None) = (u8::from_str_radix(&hex, 16), skip_from) {
+                        out.push(if b < 0x80 { b as char } else { char::from_u32(b as u32).unwrap_or('?') });
+                    }
+                    i += 4;
+                } else {
+                    let mut j = i + 1;
+                    let mut word = String::new();
+                    while let Some(&w) = chars.get(j).filter(|w| w.is_ascii_alphabetic()) {
+                        word.push(w);
+                        j += 1;
+                    }
+                    while chars.get(j).is_some_and(|d| d.is_ascii_digit() || *d == '-') {
+                        j += 1;
+                    }
+                    if chars.get(j) == Some(&' ') {
+                        j += 1;
+                    }
+                    if matches!(word.as_str(), "fonttbl" | "colortbl" | "stylesheet" | "info" | "pict") && skip_from.is_none() {
+                        skip_from = Some(depth);
+                    }
+                    if skip_from.is_none() && matches!(word.as_str(), "par" | "line") {
+                        out.push('\n');
+                    }
+                    if skip_from.is_none() && word == "tab" {
+                        out.push('\t');
+                    }
+                    i = j.max(i + 1);
+                }
+            }
+            '\r' | '\n' => i += 1,
+            _ => {
+                if skip_from.is_none() {
+                    out.push(c);
+                }
+                i += 1;
+            }
+        }
+    }
+    out.trim().to_string()
+}
+
+/// An OTP entry's code right now and its seconds left (Get-HubEntryOTP: the
+/// secret stays in the Hub). Shown in the card only, never to a chat engine.
+const OTP: &str = r#"$x = Get-HubEntryOTP -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $env:EASYISLAND_DVC_ENTRY
+ConvertTo-Json -InputObject ([pscustomobject]@{ code = [string]$x['Code']; left = [int]$x['RemainingSeconds'] }) -Compress"#;
+
+async fn otp_of(vault: &str, id: &str) -> Result<(Item, String, u64), String> {
+    let item = known(vault, id)?;
+    let out = read(OTP, &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id)]).await?;
+    let v: Value = serde_json::from_str(out.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
+    let code: String = v.get("code").and_then(Value::as_str).unwrap_or("").chars().filter(|c| !c.is_whitespace()).collect();
+    if code.is_empty() {
+        return Err(tf("«{name}» non ha un codice OTP.", &[("name", &item.name)]));
+    }
+    Ok((item, code, v.get("left").and_then(Value::as_u64).unwrap_or(30).clamp(1, 120)))
+}
+
+/// The code for the card: {code, left}.
+pub async fn otp(vault: &str, id: &str) -> Result<Value, String> {
+    let (item, code, left) = otp_of(vault, id).await?;
+    crate::log::line(format!("dvc: codice OTP di «{}» mostrato nella scheda", item.name));
+    Ok(json!({ "code": code, "left": left }))
+}
+
+/// The code on the clipboard, private, emptied when it expires (at most CLIP_SECONDS).
+pub async fn copy_otp(vault: &str, id: &str) -> Result<u64, String> {
+    let (item, code, left) = otp_of(vault, id).await?;
+    let seq = tauri::async_runtime::spawn_blocking(move || private_clipboard(&code)).await.map_err(|e| e.to_string())??;
+    let wait = left.min(CLIP_SECONDS);
+    crate::log::line(format!("dvc: codice OTP di «{}» negli appunti per {wait} s", item.name));
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(wait));
+        clear_if_unchanged(seq);
+    });
+    Ok(wait)
 }
 
 /// The eye on a password (asked by Edoardo on 4 Nov 2026): shown in the card
 /// until it hides it again (or 30 s), never logged, never on the clipboard.
-pub async fn reveal(vault: &str, id: &str, row: Option<usize>) -> Result<String, String> {
-    let (item, secret) = password_of(vault, id, row).await?;
+pub async fn reveal(vault: &str, id: &str, row: Option<usize>, field: Option<&str>) -> Result<String, String> {
+    let (item, secret) = secret_of(vault, id, row, field).await?;
     crate::log::line(format!("dvc: password di «{}» mostrata nella scheda", item.name));
     Ok(secret)
 }
 
 /// The password of an entry (or of row `row` of a list) on the clipboard, private, emptied after CLIP_SECONDS.
-pub async fn copy_password(vault: &str, id: &str, row: Option<usize>) -> Result<(), String> {
-    let (item, mut secret) = password_of(vault, id, row).await?;
+pub async fn copy_password(vault: &str, id: &str, row: Option<usize>, field: Option<&str>) -> Result<(), String> {
+    let (item, mut secret) = secret_of(vault, id, row, field).await?;
     let result = tauri::async_runtime::spawn_blocking({
         let s = std::mem::take(&mut secret);
         move || {
@@ -938,6 +1112,649 @@ pub async fn new_password_list(vault: &str, folder: &str, name: &str, from: Sour
     Ok(outcome)
 }
 
+// ── Any other type: OTP, access code, note, e-mail, Wi-Fi, IT asset, RDP, SSH, web ──
+
+/// Every other type, built like the entries already in the vault (fields read
+/// with `shape_of_entries`), then read back: the secret compared, an OTP's code
+/// asked once. Sets `ok_main` (address, account…) and `ok_secret`.
+const NEW_ANY: &str = r#"$vault = $env:EASYISLAND_DVC_VAULT; $folder = $env:EASYISLAND_DVC_FOLDER; $name = $env:EASYISLAND_DVC_NAME; $kind = $env:EASYISLAND_DVC_KIND
+$sec = $env:EASYISLAND_DVC_PW; $env:EASYISLAND_DVC_PW = $null
+$f = @{}; foreach ($n in 'HOST','PORT','USER','DOMAIN','EMAIL','SERVER','ACCOUNT','SERVICE','NETWORK','LINKED','OTPSIZE','OTPALG','OTPSTEP') { $f[$n] = [string](Get-Item "env:EASYISLAND_DVC_$n" -ErrorAction SilentlyContinue).Value }
+Assert-Free $vault $folder $name
+$type = switch ($kind) { 'otp' { 'Credential' } 'code' { 'Credential' } 'rdp' { 'RDPConfigured' } 'ssh' { 'SSHShell' } 'web' { 'WebBrowser' } default { 'DataEntry' } }
+$entry = New-Entry $name $folder $env:EASYISLAND_DVC_PARENT $type
+$c = $entry.Connection
+$c.Description = $env:EASYISLAND_DVC_DESC
+function Info([string]$t) { $i = New-Object Devolutions.RemoteDesktopManager.Business.DataEntryConnectionTypeInfo; $i.DataEntryConnectionType = $t; $c.DataEntry.ConnectionTypeInfos = @($i) }
+switch ($kind) {
+  'otp' { $cr = $c.Credentials; $cr.CredentialType = 'OTP'; $cr.OTPKey = $sec; $cr.OTPQRCodeAccountName = $f.ACCOUNT; $cr.OTPQRCodeApplicationName = $f.SERVICE; $cr.OTPCodeSize = $f.OTPSIZE; $cr.OTPHashAlgorithm = $f.OTPALG; $cr.OTPTimeStep = [int]$f.OTPSTEP }
+  'code' { $c.Credentials.CredentialType = 'AccessCode'; $c.Credentials.Password = $sec }
+  'note' { Info 'SecureNote'; $c.DataEntry.SecureNoteType = 'Text'; $c.DataEntry.SecureNoteRtf = $sec }
+  'email' { Info 'EmailAccount'; $c.DataEntry.Email = $f.EMAIL; $c.DataEntry.EmailIMAPHostName = $f.SERVER; $c.DataEntry.EmailIMAPUserName = $f.USER; if ($sec) { $c.DataEntry.EmailIMAPPassword = $sec } }
+  'wifi' { Info 'Wifi'; $c.DataEntry.WifiNetworkName = $f.NETWORK; if ($sec) { $c.DataEntry.WifiWirelessNetworkPassword = $sec } }
+  'asset' { Info 'ITAsset' }
+  'rdp' { $c.Url = $f.HOST; $c.RDP.UserName = $f.USER; $c.RDP.Domain = $f.DOMAIN; if ($sec) { $c.RDP.Password = $sec } }
+  'ssh' { $c.Terminal.Host = $f.HOST; if ($f.PORT) { $c.Terminal.HostPort = [int]$f.PORT }; $c.Terminal.Username = $f.USER; if ($sec) { $c.Terminal.Password = $sec } }
+  'web' { $c.WebBrowserUrl = $f.HOST; $c.Web.UserName = $f.USER; if ($sec) { $c.Web.Password = $sec } }
+}
+if ($f.LINKED -and $kind -in 'rdp','ssh','web') { $c.CredentialConnectionID = $f.LINKED }
+New-HubEntry -VaultId $vault -PSDecryptedEntry $entry | Out-Null
+$id = [string]$c.ID
+$k = (Get-HubEntryResolved -VaultId $vault -EntryId $id -ResolvePasswords -ResolveSensitives).Connection
+$main = switch ($kind) {
+  'otp' { [string]$k.Credentials.OTPQRCodeAccountName -ceq $f.ACCOUNT }
+  'email' { [string]$k.DataEntry.Email -ceq $f.EMAIL -and [string]$k.DataEntry.EmailIMAPUserName -ceq $f.USER }
+  'wifi' { [string]$k.DataEntry.WifiNetworkName -ceq $f.NETWORK }
+  'rdp' { [string]$k.Url -ceq $f.HOST -and [string]$k.RDP.UserName -ceq $f.USER }
+  'ssh' { [string]$k.Terminal.Host -ceq $f.HOST -and [string]$k.Terminal.Username -ceq $f.USER }
+  'web' { [string]$k.WebBrowserUrl -ceq $f.HOST -and [string]$k.Web.UserName -ceq $f.USER }
+  default { $true }
+}
+if ($f.LINKED -and $kind -in 'rdp','ssh','web') { $main = $main -and ([string]$k.CredentialConnectionID -eq $f.LINKED) }
+$got = switch ($kind) {
+  'code' { [string]$k.Credentials.Password }
+  'note' { [string]$k.DataEntry.SecureNoteRtf }
+  'email' { [string]$k.DataEntry.EmailIMAPPassword }
+  'wifi' { [string]$k.DataEntry.WifiWirelessNetworkPassword }
+  'rdp' { [string]$k.RDP.Password }
+  'ssh' { [string]$k.Terminal.Password }
+  'web' { [string]$k.Web.Password }
+  default { '' }
+}
+$okSec = if ($kind -eq 'otp') {
+  try { $o = Get-HubEntryOTP -VaultId $vault -EntryId $id -ErrorAction Stop; ([string]$o['Code']) -match '^\d{6,8}$' } catch { $false }
+} elseif ($sec) { ($got -replace "`r`n", "`n") -ceq ($sec -replace "`r`n", "`n") } else { $true }
+$sec = $null; $got = $null
+ConvertTo-Json -InputObject ([pscustomobject]@{ id = $id; rows = @([pscustomobject]@{ row = $name; userOk = [bool]$main; passwordOk = [bool]$okSec }) }) -Compress -Depth 4"#;
+
+// ── Changing an entry that is already there ───────────────────────────────────
+
+/// What kind of entry the form edits: the `KINDS`, «cred» (user and password),
+/// «other» (only name and description: lists, documents, other connections).
+const KIND_OF: &str = r#"function Kind-Of($c) {
+  switch ([string]$c.ConnectionType) {
+    'Credential' { switch ([string]$c.Credentials.CredentialType) { 'Default' { 'cred' } 'OTP' { 'otp' } 'AccessCode' { 'code' } default { 'other' } } }
+    'DataEntry' { switch ([string]$c.ConnectionMasterSubType) { 'SecureNote' { 'note' } 'EmailAccount' { 'email' } 'Wifi' { 'wifi' } 'ITAsset' { 'asset' } default { 'other' } } }
+    'RDPConfigured' { 'rdp' }
+    'SSHShell' { 'ssh' }
+    'WebBrowser' { 'web' }
+    default { 'other' }
+  }
+}
+"#;
+
+/// The values the form shows, never a secret.
+const EDIT_READ: &str = r#"$e = Get-HubEntry -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $env:EASYISLAND_DVC_ENTRY
+$c = $e.Connection; $cr = $c.Credentials; $d = $c.DataEntry
+$kind = Kind-Of $c
+$f = @{}
+switch ($kind) {
+  'cred' { $f.user = [string]$cr.UserName; $f.domain = [string]$cr.Domain }
+  'otp' { $f.account = [string]$cr.OTPQRCodeAccountName; $f.service = [string]$cr.OTPQRCodeApplicationName }
+  'email' { $f.email = [string]$d.Email; $f.server = [string]$d.EmailIMAPHostName; $f.user = [string]$d.EmailIMAPUserName }
+  'wifi' { $f.network = [string]$d.WifiNetworkName }
+  'rdp' { $f.host = [string]$c.Url; $f.user = [string]$c.RDP.UserName; $f.domain = [string]$c.RDP.Domain }
+  'ssh' { $f.host = [string]$c.Terminal.Host; $f.port = if ($c.Terminal.HostPort) { [string]$c.Terminal.HostPort } else { '' }; $f.user = [string]$c.Terminal.Username }
+  'web' { $f.host = [string]$c.WebBrowserUrl; $f.user = [string]$c.Web.UserName }
+}
+if ($kind -in 'rdp','ssh','web') { $f.linked = [string]$c.CredentialConnectionID }
+ConvertTo-Json -InputObject ([pscustomobject]@{ kind = $kind; name = [string]$c.Name; description = [string]$c.Description; fields = [pscustomobject]$f }) -Compress -Depth 4"#;
+
+/// The entry as it is, changed where asked, written back with Set-HubEntry and read
+/// again. A secret left empty stays as it was: put back from the entry read before
+/// the change (inside the script, never through the app) and compared after it.
+const EDIT: &str = r#"$vault = $env:EASYISLAND_DVC_VAULT; $id = $env:EASYISLAND_DVC_ENTRY; $kind = $env:EASYISLAND_DVC_KIND; $name = $env:EASYISLAND_DVC_NAME
+$sec = $env:EASYISLAND_DVC_PW; $env:EASYISLAND_DVC_PW = $null
+$f = @{}; foreach ($n in 'HOST','PORT','USER','DOMAIN','EMAIL','SERVER','ACCOUNT','SERVICE','NETWORK','LINKED','OTPSIZE','OTPALG','OTPSTEP') { $f[$n] = [string](Get-Item "env:EASYISLAND_DVC_$n" -ErrorAction SilentlyContinue).Value }
+$entry = Get-HubEntry -VaultId $vault -EntryId $id
+$c = $entry.Connection
+if ((Kind-Of $c) -ne $kind) { throw "EASYISLAND_CHANGED" }
+$own = -not ($kind -in 'rdp','ssh','web' -and [string]$c.CredentialConnectionID)
+$was = (Get-HubEntryResolved -VaultId $vault -EntryId $id -ResolvePasswords -ResolveSensitives).Connection
+function Secret-Of($k) {
+  switch ($kind) {
+    'cred' { [string]$k.Credentials.Password }
+    'otp' { [string]$k.Credentials.OTPKey }
+    'code' { [string]$k.Credentials.Password }
+    'note' { [string]$k.DataEntry.SecureNoteRtf }
+    'email' { [string]$k.DataEntry.EmailIMAPPassword }
+    'wifi' { [string]$k.DataEntry.WifiWirelessNetworkPassword }
+    'rdp' { [string]$k.RDP.Password }
+    'ssh' { [string]$k.Terminal.Password }
+    'web' { [string]$k.Web.Password }
+    default { '' }
+  }
+}
+function Secret-Set($v) {
+  switch ($kind) {
+    'cred' { $c.Credentials.Password = $v }
+    'otp' { $c.Credentials.OTPKey = $v }
+    'code' { $c.Credentials.Password = $v }
+    'note' { $c.DataEntry.SecureNoteRtf = $v }
+    'email' { $c.DataEntry.EmailIMAPPassword = $v }
+    'wifi' { $c.DataEntry.WifiWirelessNetworkPassword = $v }
+    'rdp' { $c.RDP.Password = $v }
+    'ssh' { $c.Terminal.Password = $v }
+    'web' { $c.Web.Password = $v }
+  }
+}
+$keep = if ($own) { Secret-Of $was } else { '' }
+$c.Name = $name
+if ($entry.PsMetadata) { $entry.PsMetadata.Name = $name }
+$c.Description = $env:EASYISLAND_DVC_DESC
+$cr = $c.Credentials; $d = $c.DataEntry
+switch ($kind) {
+  'cred' { $cr.UserName = $f.USER; $cr.Domain = $f.DOMAIN }
+  'otp' { $cr.OTPQRCodeAccountName = $f.ACCOUNT; $cr.OTPQRCodeApplicationName = $f.SERVICE; if ($sec) { $cr.OTPCodeSize = $f.OTPSIZE; $cr.OTPHashAlgorithm = $f.OTPALG; $cr.OTPTimeStep = [int]$f.OTPSTEP } }
+  'email' { $d.Email = $f.EMAIL; $d.EmailIMAPHostName = $f.SERVER; $d.EmailIMAPUserName = $f.USER }
+  'wifi' { $d.WifiNetworkName = $f.NETWORK }
+  'rdp' { $c.Url = $f.HOST; if (-not $f.LINKED) { $c.RDP.UserName = $f.USER; $c.RDP.Domain = $f.DOMAIN } }
+  'ssh' { $c.Terminal.Host = $f.HOST; if ($f.PORT) { $c.Terminal.HostPort = [int]$f.PORT }; if (-not $f.LINKED) { $c.Terminal.Username = $f.USER } }
+  'web' { $c.WebBrowserUrl = $f.HOST; if (-not $f.LINKED) { $c.Web.UserName = $f.USER } }
+}
+if ($kind -in 'rdp','ssh','web') { $c.CredentialConnectionID = $f.LINKED }
+if ($sec) { Secret-Set $sec } elseif ($keep) { Secret-Set $keep }
+Set-HubEntry -VaultId $vault -EntryId $id -PSDecryptedEntry $entry | Out-Null
+$k = (Get-HubEntryResolved -VaultId $vault -EntryId $id -ResolvePasswords -ResolveSensitives).Connection
+$main = switch ($kind) {
+  'cred' { [string]$k.Credentials.UserName -ceq $f.USER }
+  'otp' { [string]$k.Credentials.OTPQRCodeAccountName -ceq $f.ACCOUNT }
+  'email' { [string]$k.DataEntry.Email -ceq $f.EMAIL -and [string]$k.DataEntry.EmailIMAPUserName -ceq $f.USER }
+  'wifi' { [string]$k.DataEntry.WifiNetworkName -ceq $f.NETWORK }
+  'rdp' { [string]$k.Url -ceq $f.HOST }
+  'ssh' { [string]$k.Terminal.Host -ceq $f.HOST }
+  'web' { [string]$k.WebBrowserUrl -ceq $f.HOST }
+  default { $true }
+}
+$main = $main -and ([string]$k.Name -ceq $name) -and ([string]$k.Description -ceq [string]$env:EASYISLAND_DVC_DESC)
+if ($kind -in 'rdp','ssh','web') { $main = $main -and ([string]$k.CredentialConnectionID -eq $f.LINKED) }
+$okSec = if ($kind -eq 'otp' -and $sec) {
+  try { $o = Get-HubEntryOTP -VaultId $vault -EntryId $id -ErrorAction Stop; ([string]$o['Code']) -match '^\d{6,8}$' } catch { $false }
+} elseif ($sec) { ((Secret-Of $k) -replace "`r`n", "`n") -ceq ($sec -replace "`r`n", "`n") }
+elseif ($keep) { (Secret-Of $k) -ceq $keep } else { $true }
+$sec = $null; $keep = $null; $was = $null
+ConvertTo-Json -InputObject ([pscustomobject]@{ id = $id; rows = @([pscustomobject]@{ row = $name; userOk = [bool]$main; passwordOk = [bool]$okSec }) }) -Compress -Depth 4"#;
+
+/// The form's starting values for an entry (EDIT_READ): never a secret.
+#[derive(Serialize, Deserialize, Debug, Default)]
+pub struct EditValues {
+    pub kind: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub fields: std::collections::HashMap<String, String>,
+}
+
+pub async fn edit_values(vault: &str, id: &str) -> Result<EditValues, String> {
+    let item = known(vault, id)?;
+    if item.kind == "Group" {
+        return Err(t("Le cartelle si rinominano in RDM.").into());
+    }
+    let out = read(&format!("{KIND_OF}{EDIT_READ}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id)]).await?;
+    let mut v: EditValues = serde_json::from_str(out.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
+    v.fields.retain(|_, x| !x.is_empty());
+    Ok(v)
+}
+
+/// A change to an entry: the same fields as `NewEntry`; `secret` empty = unchanged.
+#[derive(Default)]
+pub struct EditEntry {
+    pub vault: String,
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub fields: std::collections::HashMap<String, String>,
+    pub secret: String,
+    pub description: String,
+}
+
+/// One line of the preview: what a field was and what it becomes; None when the same.
+fn change_line(label: &str, old: &str, new: &str) -> Option<String> {
+    let (old, new) = (old.trim(), new.trim());
+    (old != new).then(|| match (old.is_empty(), new.is_empty()) {
+        (true, _) => format!("{label}: {new}"),
+        (false, true) => tf("{l}: tolto «{o}»", &[("l", &label), ("o", &old)]),
+        _ => format!("{label}: {old} → {new}"),
+    })
+}
+
+/// Preview (what changes, against the vault as it is now), or the change written,
+/// read back and checked. Never deletes, never moves.
+pub async fn edit_entry(mut e: EditEntry, confirm: bool) -> Result<Outcome, String> {
+    let item = known(&e.vault, &e.id)?;
+    let kind = e.kind.trim().to_ascii_lowercase();
+    if !(KINDS.contains(&kind.as_str()) || kind == "cred" || kind == "other") || item.kind == "Group" {
+        return Err(t("Questa voce non si può modificare da qui: aprila in RDM.").into());
+    }
+    let name = clean_name(&e.name)?;
+    let mut f: std::collections::HashMap<String, String> = ["host", "port", "user", "domain", "email", "server", "account", "service", "network", "linked"].iter().map(|k| (k.to_string(), one_line(&e.fields, k))).collect();
+    let mut otp = None;
+    match kind.as_str() {
+        "otp" if !e.secret.trim().is_empty() => otp = Some(otp_seed(&e.secret)?),
+        "wifi" if f["network"].is_empty() => return Err(t("Scrivi il nome della rete Wi-Fi.").into()),
+        "email" if f["email"].is_empty() && f["user"].is_empty() => return Err(t("Scrivi l'indirizzo email o l'utente.").into()),
+        "rdp" | "ssh" if f["host"].is_empty() => return Err(t("Scrivi l'indirizzo del computer (nome o IP).").into()),
+        "web" => {
+            let u = f["host"].clone();
+            if u.is_empty() {
+                return Err(t("Scrivi l'indirizzo del sito.").into());
+            }
+            if !u.contains("://") {
+                f.insert("host".into(), format!("https://{u}"));
+            }
+        }
+        _ => {}
+    }
+    if kind == "ssh" && !f["port"].is_empty() && !f["port"].parse::<u16>().is_ok_and(|p| p > 0) {
+        return Err(t("La porta è un numero da 1 a 65535.").into());
+    }
+    if kind == "note" && e.secret.chars().count() > 20_000 {
+        return Err(t("La nota è troppo lunga (al massimo 20.000 caratteri).").into());
+    }
+    let linked_name = {
+        load_cache();
+        let g = INDEX.lock().map_err(|e| e.to_string())?;
+        let index = g.as_ref().ok_or_else(|| t("Premi Sincronizza prima di scrivere").to_string())?;
+        if !name.eq_ignore_ascii_case(&item.name) && taken(index, &e.vault, &item.folder, &name) {
+            return Err(t("Esiste già una voce con questo nome nella cartella: scegli un altro nome.").into());
+        }
+        let linked = f["linked"].trim_matches(['{', '}']).to_string();
+        if linked.is_empty() || !["rdp", "ssh", "web"].contains(&kind.as_str()) {
+            f.insert("linked".into(), String::new());
+            String::new()
+        } else {
+            let c = index
+                .entries
+                .iter()
+                .find(|x| x.vault == e.vault && x.id.eq_ignore_ascii_case(&linked) && x.kind.starts_with("Credential") && x.cred != "OTP")
+                .ok_or_else(|| t("La credenziale da usare non è in questo vault: scegline un'altra o premi Sincronizza.").to_string())?;
+            f.insert("linked".into(), c.id.clone());
+            c.name.clone()
+        }
+    };
+    let secret = match &otp {
+        Some(s) => s.key.clone(),
+        None if kind == "note" => e.secret.replace("\r\n", "\n").replace('\n', "\r\n"),
+        None if kind == "asset" || kind == "other" => String::new(),
+        None => e.secret.clone(),
+    };
+    if !confirm {
+        let now = edit_values(&e.vault, &e.id).await?;
+        if now.kind != kind {
+            return Err(t("La voce è cambiata in Devolutions: riaprila.").into());
+        }
+        let old = |k: &str| now.fields.get(k).cloned().unwrap_or_default();
+        let mut p = vec![tf("Modifica di «{name}» ({type}) in «{folder}»", &[("name", &item.name), ("type", &kind_words(&kind)), ("folder", &item.folder)])];
+        p.extend(change_line(&t("Nome"), &now.name, &name));
+        match kind.as_str() {
+            "rdp" | "ssh" => p.extend(change_line(&t("Computer"), &old("host"), &f["host"])),
+            "web" => p.extend(change_line(&t("Indirizzo"), &old("host"), &f["host"])),
+            _ => {}
+        }
+        for (k, label) in [("port", t("Porta")), ("account", t("Account")), ("service", t("Servizio")), ("email", t("Email")), ("server", t("Server")), ("network", t("Rete"))] {
+            p.extend(change_line(&label, &old(k), &f[k]));
+        }
+        if f["linked"].is_empty() {
+            p.extend(change_line(&t("Utente"), &old("user"), &f["user"]));
+            p.extend(change_line(&t("Dominio"), &old("domain"), &f["domain"]));
+        }
+        if !old("linked").trim_matches(['{', '}']).eq_ignore_ascii_case(&f["linked"]) {
+            p.push(if linked_name.is_empty() { t("Credenziali: utente e password propri").to_string() } else { tf("Usa la credenziale: {n}", &[("n", &linked_name)]) });
+        }
+        p.extend(change_line(&t("Descrizione"), &now.description, &e.description));
+        if let Some(s) = &otp {
+            p.push(tf("Nuova chiave OTP: codice di {d} cifre ogni {s} secondi ({a})", &[("d", &s.digits), ("s", &s.period), ("a", &s.algorithm)]));
+        } else if !secret.is_empty() {
+            p.push(match kind.as_str() {
+                "note" => tf("Nuovo testo: {n} caratteri", &[("n", &secret.chars().count())]),
+                "code" => tf("Nuovo codice: {n} caratteri", &[("n", &secret.chars().count())]),
+                _ => tf("Nuova password: {n} caratteri", &[("n", &secret.chars().count())]),
+            });
+        }
+        if p.len() == 1 {
+            return Err(t("Non hai cambiato niente.").into());
+        }
+        return Ok(Outcome { preview: p, ..Default::default() });
+    }
+    let (size, alg, step) = match &otp {
+        Some(s) => (if s.digits == 8 { "Eight" } else { "Six" }.to_string(), s.algorithm.clone(), s.period.to_string()),
+        None => ("Six".into(), "SHA1".into(), "30".into()),
+    };
+    let up = |k: &str| f.get(k).cloned().unwrap_or_default();
+    let env: Vec<(String, String)> = vec![
+        ("EASYISLAND_DVC_VAULT".into(), e.vault.clone()),
+        ("EASYISLAND_DVC_ENTRY".into(), e.id.clone()),
+        ("EASYISLAND_DVC_NAME".into(), name.clone()),
+        ("EASYISLAND_DVC_KIND".into(), kind.clone()),
+        ("EASYISLAND_DVC_DESC".into(), e.description.trim().to_string()),
+        ("EASYISLAND_DVC_HOST".into(), up("host")),
+        ("EASYISLAND_DVC_PORT".into(), up("port")),
+        ("EASYISLAND_DVC_USER".into(), up("user")),
+        ("EASYISLAND_DVC_DOMAIN".into(), up("domain")),
+        ("EASYISLAND_DVC_EMAIL".into(), up("email")),
+        ("EASYISLAND_DVC_SERVER".into(), up("server")),
+        ("EASYISLAND_DVC_ACCOUNT".into(), up("account")),
+        ("EASYISLAND_DVC_SERVICE".into(), up("service")),
+        ("EASYISLAND_DVC_NETWORK".into(), up("network")),
+        ("EASYISLAND_DVC_LINKED".into(), up("linked")),
+        ("EASYISLAND_DVC_OTPSIZE".into(), size),
+        ("EASYISLAND_DVC_OTPALG".into(), alg),
+        ("EASYISLAND_DVC_OTPSTEP".into(), step),
+        ("EASYISLAND_DVC_PW".into(), secret),
+    ];
+    e.secret.clear();
+    let pairs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let out = hub(&format!("{KIND_OF}{EDIT}"), &pairs).await;
+    drop(pairs);
+    drop(env);
+    let outcome: Outcome = serde_json::from_str(out?.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
+    crate::log::line(format!("dvc: modificata la voce «{name}» ({kind}) in «{}»", item.folder));
+    refresh().await;
+    Ok(outcome)
+}
+
+/// The types `new_entry` writes, with what each needs.
+pub const KINDS: [&str; 9] = ["otp", "code", "note", "email", "wifi", "asset", "rdp", "ssh", "web"];
+
+/// What a new entry of another type holds; `fields`: host (or web address),
+/// port, user, domain, email, server, account, service, network, linked (a
+/// credential's id). `secret`: the OTP key or otpauth:// link, the code, the
+/// note's text, the password.
+#[derive(Default)]
+pub struct NewEntry {
+    pub vault: String,
+    pub folder: String,
+    pub kind: String,
+    pub name: String,
+    pub fields: std::collections::HashMap<String, String>,
+    pub secret: String,
+    pub description: String,
+}
+
+/// An OTP key as RDM keeps it, from base32 text or an otpauth://totp/ link:
+/// (key, account, service, digits, algorithm, seconds).
+#[derive(Debug, PartialEq)]
+pub(crate) struct OtpSeed {
+    pub key: String,
+    pub account: String,
+    pub service: String,
+    pub digits: u32,
+    pub algorithm: String,
+    pub period: u32,
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b.get(i) {
+            Some(b'%') => {
+                let hex = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+                if let Some(v) = hex {
+                    out.push(v);
+                    i += 3;
+                    continue;
+                }
+                out.push(b'%');
+            }
+            Some(b'+') => out.push(b' '),
+            Some(&c) => out.push(c),
+            None => {}
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Base32 without spaces, dashes or padding, upper case; None if it is not base32.
+fn base32_key(s: &str) -> Option<String> {
+    let k: String = s.chars().filter(|c| !c.is_whitespace() && *c != '-' && *c != '=').map(|c| c.to_ascii_uppercase()).collect();
+    (k.len() >= 8 && k.len() <= 256 && k.chars().all(|c| c.is_ascii_uppercase() || ('2'..='7').contains(&c))).then_some(k)
+}
+
+pub(crate) fn otp_seed(text: &str) -> Result<OtpSeed, String> {
+    let text = text.trim();
+    let bad = || t("La chiave OTP non è valida: incolla la chiave segreta (lettere A–Z e cifre 2–7) o il collegamento otpauth:// del codice QR.").to_string();
+    if !text.to_ascii_lowercase().starts_with("otpauth://") {
+        let key = base32_key(text).ok_or_else(bad)?;
+        return Ok(OtpSeed { key, account: String::new(), service: String::new(), digits: 6, algorithm: "SHA1".into(), period: 30 });
+    }
+    let rest = text.get("otpauth://".len()..).unwrap_or("");
+    let (kind, rest) = rest.split_once('/').ok_or_else(bad)?;
+    if !kind.eq_ignore_ascii_case("totp") {
+        return Err(t("Solo i codici a tempo (TOTP): questo collegamento è di un altro tipo.").into());
+    }
+    let (label, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let label = percent_decode(label);
+    let (mut service, account) = match label.split_once(':') {
+        Some((s, a)) => (s.trim().to_string(), a.trim().to_string()),
+        None => (String::new(), label.trim().to_string()),
+    };
+    let mut seed = OtpSeed { key: String::new(), account, service: String::new(), digits: 6, algorithm: "SHA1".into(), period: 30 };
+    for pair in query.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let v = percent_decode(v);
+        match k.to_ascii_lowercase().as_str() {
+            "secret" => seed.key = base32_key(&v).ok_or_else(bad)?,
+            "issuer" if !v.trim().is_empty() => service = v.trim().to_string(),
+            "digits" => seed.digits = v.trim().parse().unwrap_or(6),
+            "period" => seed.period = v.trim().parse().unwrap_or(30),
+            "algorithm" => seed.algorithm = v.trim().to_ascii_uppercase(),
+            _ => {}
+        }
+    }
+    if seed.key.is_empty() {
+        return Err(bad());
+    }
+    if !matches!(seed.digits, 6 | 8) || !["SHA1", "SHA256", "SHA512"].contains(&seed.algorithm.as_str()) || !(10..=120).contains(&seed.period) {
+        return Err(t("Questo codice OTP usa impostazioni che RDM non accetta (6 o 8 cifre, SHA1/SHA256/SHA512).").into());
+    }
+    seed.service = service;
+    Ok(seed)
+}
+
+/// What «Leggi il QR» found: the otpauth:// link (it holds the secret: only into the
+/// form's hidden field, never in the log) and what it says in clear.
+#[derive(Serialize, Debug)]
+pub struct QrScan {
+    pub link: String,
+    pub account: String,
+    pub service: String,
+    /// "screen" or "clipboard"
+    pub from: &'static str,
+}
+
+/// The OTP link among the texts of the QR codes read from `from`; None when there were none.
+pub(crate) fn otp_from_qr(texts: &[String], from: &'static str) -> Option<Result<QrScan, String>> {
+    if texts.is_empty() {
+        return None;
+    }
+    let starts = |p: &str| texts.iter().find(|x| x.trim().to_ascii_lowercase().starts_with(p));
+    if let Some(link) = starts("otpauth://totp/") {
+        return Some(otp_seed(link).map(|seed| QrScan { link: link.trim().to_string(), account: seed.account, service: seed.service, from }));
+    }
+    Some(Err(if starts("otpauth-migration://").is_some() {
+        t("Questo QR esporta più account insieme e non si può importare: sul sito scegli di configurare un nuovo dispositivo e leggi quel QR.").to_string()
+    } else if starts("otpauth://").is_some() {
+        t("Solo i codici a tempo (TOTP): questo collegamento è di un altro tipo.").to_string()
+    } else {
+        t("Il codice QR trovato non è di un codice OTP.").to_string()
+    }))
+}
+
+/// The type in words, for the preview and the log.
+fn kind_words(kind: &str) -> String {
+    match kind {
+        "otp" => t("OTP"),
+        "code" => t("Codice di accesso"),
+        "note" => t("Nota sicura"),
+        "email" => t("Account email"),
+        "wifi" => t("Wi-Fi"),
+        "asset" => t("Risorsa IT"),
+        "rdp" => t("Connessione RDP"),
+        "ssh" => t("Connessione SSH"),
+        "web" => t("Sito web"),
+        _ => t("Voce"),
+    }
+    .to_string()
+}
+
+/// A value of `fields`, one line, trimmed.
+fn one_line(fields: &std::collections::HashMap<String, String>, key: &str) -> String {
+    fields.get(key).map(|v| v.trim().chars().filter(|c| !c.is_control()).collect()).unwrap_or_default()
+}
+
+/// Any type in `KINDS`: `confirm` false = the preview only.
+pub async fn new_entry(mut e: NewEntry, confirm: bool) -> Result<Outcome, String> {
+    let kind = e.kind.trim().to_ascii_lowercase();
+    if !KINDS.contains(&kind.as_str()) {
+        return Err(tf("Tipo di voce sconosciuto: «{k}».", &[("k", &kind)]));
+    }
+    let name = clean_name(&e.name)?;
+    let mut f: std::collections::HashMap<String, String> = ["host", "port", "user", "domain", "email", "server", "account", "service", "network", "linked"].iter().map(|k| (k.to_string(), one_line(&e.fields, k))).collect();
+    let mut otp = None;
+    match kind.as_str() {
+        "otp" => {
+            let seed = otp_seed(&e.secret)?;
+            if f["account"].is_empty() {
+                f.insert("account".into(), seed.account.clone());
+            }
+            if f["service"].is_empty() {
+                f.insert("service".into(), seed.service.clone());
+            }
+            otp = Some(seed);
+        }
+        "code" | "note" if e.secret.trim().is_empty() => {
+            return Err(if kind == "code" { t("Scrivi il codice.") } else { t("Scrivi il testo della nota.") }.into());
+        }
+        "wifi" if f["network"].is_empty() => return Err(t("Scrivi il nome della rete Wi-Fi.").into()),
+        "email" if f["email"].is_empty() && f["user"].is_empty() => return Err(t("Scrivi l'indirizzo email o l'utente.").into()),
+        "rdp" | "ssh" if f["host"].is_empty() => return Err(t("Scrivi l'indirizzo del computer (nome o IP).").into()),
+        "web" => {
+            let u = f["host"].clone();
+            if u.is_empty() {
+                return Err(t("Scrivi l'indirizzo del sito.").into());
+            }
+            if !u.contains("://") {
+                f.insert("host".into(), format!("https://{u}"));
+            }
+        }
+        _ => {}
+    }
+    if kind == "ssh" && !f["port"].is_empty() && !f["port"].parse::<u16>().is_ok_and(|p| p > 0) {
+        return Err(t("La porta è un numero da 1 a 65535.").into());
+    }
+    if kind == "note" && e.secret.chars().count() > 20_000 {
+        return Err(t("La nota è troppo lunga (al massimo 20.000 caratteri).").into());
+    }
+    let (parent, folder, group, linked_name) = {
+        load_cache();
+        let g = INDEX.lock().map_err(|e| e.to_string())?;
+        let index = g.as_ref().ok_or_else(|| t("Premi Sincronizza prima di scrivere").to_string())?;
+        let fe = folder_entry(index, &e.vault, &e.folder).ok_or_else(|| t("Cartella non trovata: premi Sincronizza").to_string())?;
+        if taken(index, &e.vault, &fe.path, &name) {
+            return Err(t("Esiste già una voce con questo nome nella cartella: scegli un altro nome.").into());
+        }
+        let linked = f["linked"].trim_matches(['{', '}']).to_string();
+        let linked_name = if linked.is_empty() || !["rdp", "ssh", "web"].contains(&kind.as_str()) {
+            String::new()
+        } else {
+            let c = index
+                .entries
+                .iter()
+                .find(|x| x.vault == e.vault && x.id.eq_ignore_ascii_case(&linked) && x.kind.starts_with("Credential") && x.cred != "OTP")
+                .ok_or_else(|| t("La credenziale da usare non è in questo vault: scegline un'altra o premi Sincronizza.").to_string())?;
+            f.insert("linked".into(), c.id.clone());
+            c.name.clone()
+        };
+        if linked_name.is_empty() {
+            f.insert("linked".into(), String::new());
+        }
+        let (group, parent) = write_place(&fe);
+        (parent, fe.path, group, linked_name)
+    };
+    let secret = match &otp {
+        Some(s) => s.key.clone(),
+        // RDM keeps a note's lines as Windows lines.
+        None if kind == "note" => e.secret.replace("\r\n", "\n").replace('\n', "\r\n"),
+        None if kind == "asset" => String::new(),
+        None => e.secret.clone(),
+    };
+    if !confirm {
+        let mut p = vec![tf("Nuova voce «{name}» ({type}) in «{folder}»", &[("name", &name), ("type", &kind_words(&kind)), ("folder", &folder)])];
+        let mut add = |label: &str, v: &str| {
+            if !v.is_empty() {
+                p.push(format!("{label}: {v}"));
+            }
+        };
+        match kind.as_str() {
+            "rdp" | "ssh" => add(&t("Computer"), &f["host"]),
+            "web" => add(&t("Indirizzo"), &f["host"]),
+            _ => {}
+        }
+        add(&t("Porta"), &f["port"]);
+        add(&t("Account"), &f["account"]);
+        add(&t("Servizio"), &f["service"]);
+        add(&t("Email"), &f["email"]);
+        add(&t("Server"), &f["server"]);
+        add(&t("Rete"), &f["network"]);
+        let user = if f["domain"].is_empty() { f["user"].clone() } else { format!("{}\\{}", f["domain"], f["user"]) };
+        add(&t("Utente"), &user);
+        add(&t("Usa la credenziale"), &linked_name);
+        if let Some(s) = &otp {
+            p.push(tf("Codice di {d} cifre ogni {s} secondi ({a})", &[("d", &s.digits), ("s", &s.period), ("a", &s.algorithm)]));
+        } else if kind == "note" {
+            p.push(tf("Testo: {n} caratteri", &[("n", &secret.chars().count())]));
+        } else if kind == "code" {
+            p.push(tf("Codice: {n} caratteri", &[("n", &secret.chars().count())]));
+        } else if kind != "asset" {
+            p.push(if secret.is_empty() { t("Senza password").to_string() } else { tf("Password: {n} caratteri", &[("n", &secret.chars().count())]) });
+        }
+        if !e.description.trim().is_empty() {
+            p.push(tf("Descrizione: {d}", &[("d", &e.description.trim())]));
+        }
+        return Ok(Outcome { preview: p, ..Default::default() });
+    }
+    let (size, alg, step) = match &otp {
+        Some(s) => (if s.digits == 8 { "Eight" } else { "Six" }.to_string(), s.algorithm.clone(), s.period.to_string()),
+        None => ("Six".into(), "SHA1".into(), "30".into()),
+    };
+    let up = |k: &str| f.get(k).cloned().unwrap_or_default();
+    let env: Vec<(String, String)> = vec![
+        ("EASYISLAND_DVC_VAULT".into(), e.vault.clone()),
+        ("EASYISLAND_DVC_FOLDER".into(), group),
+        ("EASYISLAND_DVC_PARENT".into(), parent),
+        ("EASYISLAND_DVC_NAME".into(), name.clone()),
+        ("EASYISLAND_DVC_KIND".into(), kind.clone()),
+        ("EASYISLAND_DVC_DESC".into(), e.description.trim().to_string()),
+        ("EASYISLAND_DVC_HOST".into(), up("host")),
+        ("EASYISLAND_DVC_PORT".into(), up("port")),
+        ("EASYISLAND_DVC_USER".into(), up("user")),
+        ("EASYISLAND_DVC_DOMAIN".into(), up("domain")),
+        ("EASYISLAND_DVC_EMAIL".into(), up("email")),
+        ("EASYISLAND_DVC_SERVER".into(), up("server")),
+        ("EASYISLAND_DVC_ACCOUNT".into(), up("account")),
+        ("EASYISLAND_DVC_SERVICE".into(), up("service")),
+        ("EASYISLAND_DVC_NETWORK".into(), up("network")),
+        ("EASYISLAND_DVC_LINKED".into(), up("linked")),
+        ("EASYISLAND_DVC_OTPSIZE".into(), size),
+        ("EASYISLAND_DVC_OTPALG".into(), alg),
+        ("EASYISLAND_DVC_OTPSTEP".into(), step),
+        ("EASYISLAND_DVC_PW".into(), secret),
+    ];
+    e.secret.clear();
+    let pairs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let out = hub(&format!("{NEW_ENTRY}{NEW_ANY}"), &pairs).await;
+    drop(pairs);
+    drop(env);
+    let outcome: Outcome = serde_json::from_str(out?.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
+    crate::log::line(format!("dvc: creata la voce «{name}» ({kind}) in «{folder}»"));
+    refresh().await;
+    Ok(outcome)
+}
+
 // ── The password window ───────────────────────────────────────────────────────
 // A credential written from the chat: the password is never in the chat. The
 // Windows credentials window asks it (twice, to catch a typo), it goes from
@@ -984,6 +1801,11 @@ async fn ask_password(name: &str, folder: &str, user: &str) -> Result<Option<Str
     let first = tf("Password della nuova credenziale «{name}» in «{folder}». Non passa dalla chat: va solo nel vault.", &[("name", &name), ("folder", &folder)]);
     let again = tf("Scrivi di nuovo la password di «{name}», per conferma.", &[("name", &name)]);
     let shown = if user.trim().is_empty() { name.to_string() } else { user.trim().to_string() };
+    ask_twice(caption, first, again, shown).await
+}
+
+/// A secret typed twice in the Windows window (to catch a typo). None = cancelled.
+async fn ask_twice(caption: String, first: String, again: String, shown: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(mut one) = prompt_once(&caption, &first, &shown)? else { return Ok(None) };
         let Some(mut two) = prompt_once(&caption, &again, &shown)? else {
@@ -1094,7 +1916,7 @@ pub async fn tool_entries(args: &Value) -> Result<String, String> {
             if !name.is_empty() && !like(&e.name, &name) {
                 continue;
             }
-            let ty = if e.cred == "PasswordList" { "PasswordList" } else { e.kind.as_str() };
+            let ty = if e.cred == "PasswordList" { "PasswordList" } else if !e.sub.is_empty() && e.kind != "Group" { e.sub.as_str() } else { e.kind.as_str() };
             if !kind.is_empty() && !ty.eq_ignore_ascii_case(&kind) && !e.kind.eq_ignore_ascii_case(&kind) {
                 continue;
             }
@@ -1192,6 +2014,20 @@ pub async fn tool_show(args: &Value) -> Result<String, String> {
             out.push_str(&format!("\n{} | {} | {} | {} | {} | {}", g("name"), g("host"), g("user"), g("domain"), r.get("length").and_then(Value::as_u64).unwrap_or(0), g("description")));
         }
     }
+    if !s("sub").is_empty() {
+        out.push_str(&format!("\nSottotipo: {}", s("sub")));
+    }
+    for f in d.get("fields").and_then(Value::as_array).into_iter().flatten() {
+        let key = f.get("key").and_then(Value::as_str).unwrap_or("");
+        if f.get("secret").and_then(Value::as_bool).unwrap_or(true) {
+            out.push_str(&format!("\n{key}: (segreto, {} caratteri: lo vede solo l'utente nella scheda)", f.get("length").and_then(Value::as_u64).unwrap_or(0)));
+        } else {
+            out.push_str(&format!("\n{key}: {}", f.get("value").and_then(Value::as_str).unwrap_or("")));
+        }
+    }
+    if d.get("otp").and_then(Value::as_bool).unwrap_or(false) {
+        out.push_str("\nOTP: sì (il codice lo vede solo l'utente nella scheda di RDM)");
+    }
     Ok(out)
 }
 
@@ -1257,13 +2093,91 @@ pub async fn tool_new_credential(args: &Value) -> Result<String, String> {
     Ok(format!("{}{}", checked(&out, &name, &folder), if had { "" } else { "\n(senza password)" }))
 }
 
+/// dvc_new_entry: any type of `KINDS`. The OTP key, the code and the password
+/// in the Windows window, never in the chat; a note's text only from the card.
+pub async fn tool_new_entry(args: &Value, write: bool) -> Result<String, String> {
+    ready()?;
+    let vault = with_index(|i| vault_of(i, arg(args, "vault")))?;
+    let kind = arg(args, "kind").to_ascii_lowercase();
+    let (folder, name) = (arg(args, "folder_path").to_string(), arg(args, "name").to_string());
+    if kind == "note" {
+        return Err("Le note sicure si creano dalla scheda di Devolutions (+ Nuova voce): il testo non passa dalla chat. Dillo all'utente.".into());
+    }
+    for key in ["password", "secret", "otp_key", "code"] {
+        if args.get(key).and_then(Value::as_str).is_some_and(|p| !p.is_empty()) {
+            return Err(format!("«{key}» non si passa dalla chat: toglilo; EasyIsland lo chiede in una finestra di Windows (ask_secret=true)."));
+        }
+    }
+    let mut fields = std::collections::HashMap::new();
+    for (k, a) in [("host", "host"), ("port", "port"), ("user", "user_name"), ("domain", "domain"), ("email", "email"), ("server", "server"), ("account", "account"), ("service", "service"), ("network", "network"), ("linked", "credential_id")] {
+        let v = match args.get(a) {
+            Some(Value::Number(n)) => n.to_string(),
+            _ => arg(args, a).to_string(),
+        };
+        fields.insert(k.to_string(), v);
+    }
+    if kind == "web" && fields["host"].is_empty() {
+        fields.insert("host".into(), arg(args, "url").to_string());
+    }
+    let base = NewEntry { vault, folder: folder.clone(), kind: kind.clone(), name: name.clone(), fields, secret: String::new(), description: arg(args, "description").to_string() };
+    // An OTP needs its key even for the preview: a placeholder checks the rest.
+    let probe = NewEntry { secret: match kind.as_str() { "otp" => "AAAAAAAAAAAAAAAA".into(), "code" => "0".into(), _ => String::new() }, fields: base.fields.clone(), vault: base.vault.clone(), folder: folder.clone(), kind: kind.clone(), name: name.clone(), description: base.description.clone() };
+    let preview = new_entry(probe, false).await?;
+    if !write {
+        let asks = matches!(kind.as_str(), "otp" | "code") || args.get("ask_secret").and_then(Value::as_bool).unwrap_or(false);
+        let mut lines: Vec<String> = preview.preview.into_iter().filter(|l| !l.starts_with(&*t("Codice")) && !l.starts_with(&*t("Senza password"))).collect();
+        if asks {
+            lines.push("Il segreto (chiave OTP, codice o password) lo chiede EasyIsland in una finestra di Windows dopo il consenso.".into());
+        }
+        return Ok(format!("ANTEPRIMA, niente scritto:\n{}", lines.join("\n")));
+    }
+    let mut e = base;
+    let needs = match kind.as_str() {
+        "otp" | "code" => true,
+        "asset" => false,
+        _ => args.get("ask_secret").and_then(Value::as_bool).unwrap_or(false),
+    };
+    if needs {
+        let caption = t("EasyIsland · Devolutions Cloud").to_string();
+        let (first, again) = match kind.as_str() {
+            "otp" => (
+                tf("Chiave segreta dell'OTP «{name}» (o il collegamento otpauth:// del codice QR). Non passa dalla chat: va solo nel vault.", &[("name", &name)]),
+                tf("Incolla di nuovo la chiave di «{name}», per conferma.", &[("name", &name)]),
+            ),
+            "code" => (
+                tf("Codice di accesso di «{name}». Non passa dalla chat: va solo nel vault.", &[("name", &name)]),
+                tf("Scrivi di nuovo il codice di «{name}», per conferma.", &[("name", &name)]),
+            ),
+            _ => (
+                tf("Password di «{name}» in «{folder}». Non passa dalla chat: va solo nel vault.", &[("name", &name), ("folder", &folder)]),
+                tf("Scrivi di nuovo la password di «{name}», per conferma.", &[("name", &name)]),
+            ),
+        };
+        let asked = std::time::Instant::now();
+        match ask_twice(caption, first, again, name.clone()).await? {
+            Some(p) => e.secret = p,
+            None => return Ok("L'utente ha chiuso la finestra: niente scritto.".into()),
+        }
+        if asked.elapsed() > std::time::Duration::from_secs(280) {
+            e.secret.clear();
+            return Ok("Il dato è arrivato troppo tardi (oltre 4 minuti e mezzo): niente scritto, riprova.".into());
+        }
+    }
+    let out = new_entry(e, true).await?;
+    if let Some(app) = crate::brain_watch::app() {
+        crate::rdm::changed(app);
+    }
+    let ok = out.rows.iter().all(|r| r.user_ok && r.password_ok);
+    Ok(format!("Creata «{name}» ({}) in «{folder}» (id {}). Verifica: {}.", kind_words(&kind), out.id, if ok { "tutto ok" } else { "qualcosa non torna, controllare in RDM" }))
+}
+
 #[cfg(test)]
 mod nest_tests {
     use super::*;
 
     fn item(id: &str, name: &str, kind: &str, folder: &str, parent: &str) -> Item {
         let path = if kind == "Group" { format!("{folder}\\{name}") } else { String::new() };
-        Item { id: id.into(), name: name.into(), kind: kind.into(), folder: folder.into(), path, host: String::new(), user: String::new(), cred: String::new(), vault: "v".into(), parent: parent.into(), group: String::new() }
+        Item { id: id.into(), name: name.into(), kind: kind.into(), sub: String::new(), folder: folder.into(), path, host: String::new(), user: String::new(), cred: String::new(), vault: "v".into(), parent: parent.into(), group: String::new() }
     }
 
     #[test]
@@ -1295,6 +2209,102 @@ mod tests {
     use super::*;
 
     /// The real window, on this PC: cargo test --lib dvc::tests::password_window -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    /// Which fields each type of entry fills: names and lengths only, never a value.
+    /// `cargo test --lib dvc::tests::shape_of_entries -- --ignored --nocapture`
+    fn shape_of_entries() {
+        let script = r#"$vid = [string](@(Get-HubVault | Where-Object { $_.Name -ne 'System Vault' })[0].Id)
+$all = @(Get-HubEntry -VaultId $vid)
+$pick = @{}
+foreach ($e in $all) { $c = $e.Connection; $k = "$($c.ConnectionType)/$($c.ConnectionMasterSubType)"; if (-not $pick.ContainsKey($k)) { $pick[$k] = [string]$c.ID } }
+function Shape($o, [string]$pre, [int]$depth) {
+  if ($null -eq $o -or $depth -gt 2) { return }
+  foreach ($p in $o.PSObject.Properties) {
+    $v = $null; try { $v = $p.Value } catch { continue }
+    if ($null -eq $v) { continue }
+    if ($v -is [string]) { if ($v) { "$pre$($p.Name)=str($($v.Length))" } }
+    elseif ($v -is [enum]) { if ($p.Name -match 'Type$' -and [string]$v -ne 'Default' -and [string]$v -ne 'None') { "$pre$($p.Name)=$v" } }
+    elseif ($v -is [ValueType]) { }
+    elseif ($v -is [System.Collections.IEnumerable]) { $n = @($v).Count; if ($n) { "$pre$($p.Name)=list($n)" } }
+    else { Shape $v "$pre$($p.Name)." ($depth + 1) }
+  }
+}
+foreach ($k in ($pick.Keys | Sort-Object)) {
+  "== $k ($(@($all | Where-Object { "$($_.Connection.ConnectionType)/$($_.Connection.ConnectionMasterSubType)" -eq $k }).Count))"
+  try { $r = Get-HubEntryResolved -VaultId $vid -EntryId $pick[$k] -ResolvePasswords -ErrorAction Stop; Shape $r.Connection '' 0 | Where-Object { $_ -notmatch '^(ID|Name|Group|ParentID|CreationDate|UpdateDate|Stamp|SortPriority|ConnectionType)=' } } catch { "errore: $($_.Exception.Message)" }
+}"#;
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        match rt.block_on(hub(script, &[])) {
+            Ok(out) => println!("{out}"),
+            Err(e) => println!("errore: {e}"),
+        }
+    }
+
+    #[test]
+    fn edit_preview_lines() {
+        assert_eq!(change_line("Nome", "A", " A "), None);
+        assert_eq!(change_line("Nome", "A", "B").as_deref(), Some("Nome: A → B"));
+        assert_eq!(change_line("Porta", "", "22").as_deref(), Some("Porta: 22"));
+        assert!(change_line("Utente", "admin", "").unwrap().contains("admin"));
+    }
+
+    #[test]
+    fn otp_links_from_qr_codes() {
+        let link = "otpauth://totp/Ditta:mario%40ditta.it?secret=JBSWY3DPEHPK3PXP&issuer=Ditta".to_string();
+        let found = otp_from_qr(&["https://altro.it".into(), link.clone()], "screen").unwrap().unwrap();
+        assert_eq!((found.link.as_str(), found.account.as_str(), found.service.as_str()), (link.as_str(), "mario@ditta.it", "Ditta"));
+        assert!(otp_from_qr(&[], "screen").is_none());
+        assert!(otp_from_qr(&["otpauth-migration://offline?data=abc".into()], "clipboard").unwrap().is_err());
+        assert!(otp_from_qr(&["otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP".into()], "screen").unwrap().is_err());
+        assert!(otp_from_qr(&["https://altro.it".into()], "screen").unwrap().is_err());
+    }
+
+    #[test]
+    fn otp_keys_and_links() {
+        let s = otp_seed(" jbsw y3dp-ehpk 3pxp ").unwrap();
+        assert_eq!((s.key.as_str(), s.digits, s.period, s.algorithm.as_str()), ("JBSWY3DPEHPK3PXP", 6, 30, "SHA1"));
+        let s = otp_seed("otpauth://totp/Microsoft%3Aadmin%40ditta.it?secret=JBSWY3DPEHPK3PXP&issuer=Microsoft&digits=8&period=60&algorithm=sha256").unwrap();
+        assert_eq!((s.account.as_str(), s.service.as_str(), s.digits, s.period, s.algorithm.as_str()), ("admin@ditta.it", "Microsoft", 8, 60, "SHA256"));
+        let s = otp_seed("otpauth://totp/solo?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!((s.account.as_str(), s.service.as_str()), ("solo", ""));
+        assert!(otp_seed("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=1").is_err());
+        assert!(otp_seed("password1").is_err() && otp_seed("").is_err() && otp_seed("otpauth://totp/x?issuer=y").is_err());
+        assert!(otp_seed("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=7").is_err());
+        assert_eq!(percent_decode("a%20b+c%zz%"), "a b c%zz%");
+    }
+
+    #[test]
+    fn notes_and_fields() {
+        assert_eq!(rtf_text("solo testo"), "solo testo");
+        let rtf = r"{\rtf1\ansi{\fonttbl{\f0 Calibri;}}{\*\generator Riched20;}\f0 Router: admin\par Porta 8443 caff\'e8\par}";
+        assert_eq!(rtf_text(rtf), "Router: admin\nPorta 8443 caff\u{e8}");
+        assert_eq!(secret_field("EmailIMAPPassword"), Some("EmailIMAPPassword"));
+        assert!(secret_field("a;b").is_none() && secret_field("").is_none() && secret_field("$x").is_none());
+    }
+
+    #[test]
+    #[ignore]
+    /// An OTP code from the first OTP entry of the saved list: only its shape.
+    /// `cargo test --lib dvc::tests::otp_code_live -- --ignored --nocapture`
+    fn otp_code_live() {
+        load_cache();
+        let first = INDEX.lock().ok().and_then(|g| g.as_ref().and_then(|i| i.entries.iter().find(|e| e.cred == "OTP").cloned()));
+        let Some(e) = first else { println!("nessuna voce OTP nell'elenco"); return };
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        match rt.block_on(otp_of(&e.vault, &e.id)) {
+            Ok((_, code, left)) => println!("codice di {} cifre (solo cifre: {}), scade tra {left} s", code.len(), code.chars().all(|c| c.is_ascii_digit())),
+            Err(err) => println!("errore: {err}"),
+        }
+        let note = INDEX.lock().ok().and_then(|g| g.as_ref().and_then(|i| i.entries.iter().find(|e| e.sub == "SecureNote").cloned()));
+        if let Some(n) = note {
+            match rt.block_on(secret_of(&n.vault, &n.id, None, Some("SecureNote"))) {
+                Ok((_, text)) => println!("nota: {} caratteri, rtf rimasto: {}", text.chars().count(), text.contains("\rtf")),
+                Err(err) => println!("nota, errore: {err}"),
+            }
+        }
+    }
+
     #[test]
     #[ignore]
     fn password_window() {
