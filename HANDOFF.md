@@ -1,6 +1,6 @@
 # Handoff — EasyIsland
 
-_29 novembre 2026. **1.0.60** in `main` (tag `v1.0.60`): file ai collaboratori via easymemory, clic destro in Esplora file (menu nuovo di Windows 11, pacchetto firmato `CN=EasyIsland`), integrazioni con il logo nella jump list, Launcher che prende di nuovo i clic sulla card del rilascio. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
+_2 dicembre 2026. **1.0.61** in `main` (tag `v1.0.61`): memoria di EasyIsland in Claude Code e Claude Desktop, Devolutions (OTP, nuove voci, QR, modifica), Anteprima per conversazione, programmi di Windows per immagine, Chrome del PC, scheda Ticket rifatta. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
 
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
