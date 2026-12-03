@@ -2,7 +2,7 @@
 > sezione: Fare le cose
 > in breve: Flussi «quando… allora…» con rami, domande e agenti, costruiti trascinando i blocchi nella finestra Flussi o a parole in chat.
 
-![Impostazioni, pagina Automazioni](../media/settings-automations.png)
+![La finestra Flussi](../media/settings-automations.png)
 
 ## Quando
 | Evento | Esempio |

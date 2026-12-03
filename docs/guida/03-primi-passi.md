@@ -17,15 +17,17 @@ Clic destro (o sinistro) sull'icona di EasyIsland nell'area di notifica → **Im
 
 Il pallino diventa verde quando il motore è pronto. Dettagli in [Motori AI](09-motori.md).
 
-## 4. Sistema l'aspetto
-**Impostazioni → Aspetto**: angolo dello schermo, personaggio, stile (Windows 11 o Classico), dimensioni, comportamento a isola chiusa. Oppure trascina semplicemente il personaggio dove vuoi. Vedi [Posizione e aspetto](05-aspetto.md).
+## 4. Isola o Launcher, e l'aspetto
+**Impostazioni → Generale → Come usi EasyIsland**: **Isola** (il personaggio sullo schermo, l'isola si apre da lì) o **Launcher** (di serie per le installazioni nuove: una finestra di Windows, chiusa resta nell'area di notifica). Vedi [L'isola](04-isola.md#isola-o-launcher).
+
+**Impostazioni → Aspetto**: stile (Windows 11, Classico, Monolite, Titanio, Vetro o Carta), tema chiaro o scuro, font, personaggio, posizione, dimensioni, comportamento a isola chiusa; ogni scheda ha una miniatura che mostra l'effetto. Oppure trascina semplicemente il personaggio dove vuoi. Vedi [Posizione e aspetto](05-aspetto.md).
 
 ## 5. Accendi le integrazioni che usi
 **Impostazioni → Integrazioni**: accendi quelle che ti servono (Outlook, Rete, Meteo, Appunti, 3CX, Zammad, Notion…). Compaiono nel menu dell'isola e nella Panoramica. Vedi [Integrazioni](18-integrazioni.md).
 
 ## 6. Prova
-- Passa con il mouse sul personaggio: si apre l'isola.
-- <kbd>Ctrl</kbd>+<kbd>Space</kbd> apre l'isola da qualsiasi app.
+- Passa con il mouse sul personaggio: si apre l'isola (con il Launcher: apri la finestra dalla barra delle applicazioni).
+- <kbd>Ctrl</kbd>+<kbd>Space</kbd> apre la ricerca da qualsiasi app (con il Launcher, la finestra).
 - Copia un testo e premi <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd>: la chat si apre con il testo allegato.
 - Trascina un file sull'isola: il personaggio diventa una scatola e lo inghiotte.
 - Scrivi in chat «ogni giorno alle 9 apri Outlook»: nasce un'automazione, dopo il tuo sì.

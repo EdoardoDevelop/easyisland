@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 3/12 — README, guida e home con l'aspetto di oggi
+- Schermate rifatte tutte (italiano in `screenshots/` e `site/media/`, inglese in `site/media/en/`); la chat larga (`wide`, `islandWidth=900`, `vw` nuovo in `scripts/screenshots.mjs`). Testi: menu con Sezioni e Integrazioni, agenti e azioni rapide nella Panoramica, Isola o Launcher, pagine delle Impostazioni di oggi (Agenti di codice, Flussi, Notizie, Condivisione), `Ctrl+Spazio` = ricerca, sei stili. Sito rigenerato.
 ### 2/12 — Domande della chat che scadevano
 - Portatile, preventivo CTR: la domanda di Claude Code (AskUserQuestion) è sparita dopo 108 s mentre Edoardo scriveva («Nobody answered… in time»). Domande e piano della chat ora aspettano fino al limite del turno (30 min), senza conto alla rovescia; Ferma e fine del turno la tolgono ancora. `docs/chat.md`.
 
@@ -53,8 +55,4 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - «Per tutto il lavoro» sulla card della chat: il resto della domanda passa senza conferme, anche delicate (eccetto password di Devolutions); finisce con la risposta. CLAUDE.md, `docs/chat.md`.
 - Provati dal vivo qui: Anteprima per conversazione (anche con la chat al lavoro in un'altra), `desktop_screenshot` + `desktop_type` per x,y sul Blocco note dietro l'isola, Chrome dalla chat dell'isola. Corretti: «Automatica» faceva passare `desktop_type` (e gli altri strumenti delicati) senza card, e una card aperta perdeva contro il canale di controllo di Claude Code; foto delle schede di Chrome dietro; codice dell'estensione copiato con il nome della variabile; Chrome che restava davanti dopo il collegamento; suggerimenti della pagina di un'altra conversazione.
 - Programmi di Windows per immagine (`winview.rs`): `desktop_screenshot` fotografa una finestra anche coperta con il testo letto e le posizioni; `desktop_click`/`desktop_type` per x,y mandano messaggi alla finestra, senza mouse né tastiera dell'utente. Provato con una finestra fuori schermo (`cargo test winview -- --ignored`). `docs/chat.md`.
-
-### 30/11 — La chat vede le integrazioni nell'Anteprima; Anteprima più leggera
-- Strumento `custom_view`: la pagina di un'integrazione nell'Anteprima con le schede vere (`custom_view.rs`, `relayPage` in custom.ts); eliminazioni e script passano dalla card nell'isola, mai da un clic nell'Anteprima. Dettagli in `docs/integrazioni.md`.
-- Anteprima (idee da un browser WebView2 leggero, valutato e non adottato: nessun controllo per la chat): Ctrl+L/T/W/Tab anche dentro la pagina, schede nascoste da 5 minuti in pausa (`TrySuspend`), svegliate da sole; la foto di una scheda dietro ora arriva (prima mai). Provato qui dal vivo, con la chat. `docs/chat.md`.
 

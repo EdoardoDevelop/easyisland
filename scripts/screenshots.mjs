@@ -47,8 +47,8 @@ const SHOTS = {
   compact: { url: `/?scene=compact&hoverStyle=bar&revealDuration=0&activeIntegrations=${PILLS}` },
   overview: { url: `/?scene=overview&activeIntegrations=${PILLS}` },
   approval: { url: "/?scene=approval" },
-  chat: { url: "/?scene=chat" },
-  "chat-history": { url: "/?scene=chat&history" },
+  chat: { url: "/?scene=chat&wide&islandWidth=900", vw: 1000 },
+  "chat-history": { url: "/?scene=chat&history&wide&islandWidth=900", vw: 1000 },
   agenti: { url: "/?scene=agenti" },
   compiti: { url: "/?scene=compiti" },
   custom: { url: "/?scene=custom" },
@@ -170,7 +170,7 @@ const evaluate = async (expression) =>
   (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
 
 async function shoot(name, s) {
-  const page = s.page ?? { w: 760, h: 600 };
+  const page = s.page ?? { w: s.vw ?? 760, h: s.vh ?? 600 };
   await send("Emulation.setDeviceMetricsOverride", { width: page.w, height: page.h, deviceScaleFactor: 2, mobile: false });
   const url = QUERY ? BASE + s.url + (s.url.includes("?") ? "&" : "?") + QUERY : BASE + s.url;
   await send("Page.navigate", { url });

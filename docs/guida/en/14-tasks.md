@@ -33,7 +33,7 @@ Examples: "check tickets open for more than 3 days and prepare a summary", "ever
 
 It doesn't send emails, delete or approve anything by itself: it prepares drafts and leaves the last click to you.
 
-In the island each task is a session of the **Tasks** agent in the Agents tab, with plan, steps, questions and permissions like Claude Code. One task at a time; the others wait in the queue.
+In the island each task is a session of the **Tasks** agent in the Overview, with plan, steps, questions and permissions like Claude Code. One task at a time; the others wait in the queue.
 
 ### States and commands
 Waiting for its time, Queued, Working, Waiting for an answer, Paused, Done, Failed, Stopped. From Settings (and the island) you can **run now**, **pause**, **resume**, **stop**, **answer**, **delete** and read the task's **log** (a `.md` file).

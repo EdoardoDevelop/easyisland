@@ -14,7 +14,9 @@ Niente viene scritto finché non clicchi. I tuoi hook non vengono mai toccati e 
 ## Come funziona
 L'agente chiama un piccolo programma, `easyisland-hook.exe`, a ogni evento (inizio, strumento, permesso, fine). Il relay ha **300 ms** per raggiungere EasyIsland ed esce in silenzio se l'app è chiusa o lenta: **una sessione non viene mai bloccata né rallentata**. Se nessuno risponde in tempo a un permesso, l'agente lo chiede nel terminale come al solito.
 
-## Nella scheda Agenti
+## La sessione nell'isola
+Le sessioni stanno nella **Panoramica**: in cima quella al lavoro con **Apri**, poi un riquadro per agente; accanto a «Panoramica» nel menu il numero di agenti al lavoro. Un clic apre la sessione.
+
 ![Claude Code e opencode al lavoro](../media/agenti.png)
 
 - **Avanzamento e passi** della sessione, con lo strumento in uso.
@@ -37,7 +39,7 @@ L'agente chiama un piccolo programma, `easyisland-hook.exe`, a ogni evento (iniz
 | **Cursor** e **GitHub Copilot** | Solo in osservazione (sessioni e passi), mai sui permessi |
 | **Compiti** | I compiti di EasyIsland stessa, come sessioni dell'agente «Compiti» (vedi [Compiti](14-compiti.md)) |
 
-**Altri strumenti**: qualsiasi programma può comparire in Agenti mandando eventi a `easyisland-hook <Evento>` con un campo `easyisland_agent` (vedi [Riga di comando e script](28-riga-di-comando.md)).
+**Altri strumenti**: qualsiasi programma può comparire tra gli agenti mandando eventi a `easyisland-hook <Evento>` con un campo `easyisland_agent` (vedi [Riga di comando e script](28-riga-di-comando.md)).
 
 ## Strumenti di EasyIsland in Claude Code
 **Impostazioni → Agenti di codice → Strumenti di EasyIsland in Claude Code** aggiunge il server MCP di EasyIsland a Claude Code per tutti i progetti (dopo una copia datata di `.claude.json`). Così Claude Code, in qualsiasi progetto, può:
