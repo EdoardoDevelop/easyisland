@@ -97,7 +97,6 @@ const DAY_NAMES = () => [t("domenica"), t("lunedì"), t("martedì"), t("mercoled
 const AGENT_NAMES: Record<string, string> = {
   claude: "Claude Code",
   codex: "Codex",
-  gemini: "Gemini CLI",
   cursor: "Cursor",
   copilot: "Copilot CLI",
   opencode: "opencode",

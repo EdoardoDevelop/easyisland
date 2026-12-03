@@ -8,7 +8,7 @@ Clic destro (o sinistro) sull'icona di EasyIsland nell'area di notifica → **Im
 > **Suggerimento:** le Impostazioni si aprono anche da riga di comando: `"%LOCALAPPDATA%\EasyIsland\easyisland.exe" --settings`.
 
 ## 2. Collega il tuo agente di programmazione
-**Impostazioni → Agenti di codice → Claude Code → Installa…** Vedi il diff esatto di cosa cambierà nel suo file di configurazione e il percorso del backup datato: niente viene scritto finché non confermi. Apri una nuova sessione di Claude Code e la vedrai nell'isola. Lo stesso vale per Codex, opencode, Antigravity, Gemini CLI, Cursor e Copilot: vedi [Agenti di codice](07-agenti.md).
+**Impostazioni → Agenti di codice → Claude Code → Installa…** Vedi il diff esatto di cosa cambierà nel suo file di configurazione e il percorso del backup datato: niente viene scritto finché non confermi. Apri una nuova sessione di Claude Code e la vedrai nell'isola. Lo stesso vale per Codex, opencode, Antigravity, Cursor e Copilot: vedi [Agenti di codice](07-agenti.md).
 
 ## 3. Scegli il motore della chat
 **Impostazioni → Chat e motori AI**: scegli il motore predefinito.

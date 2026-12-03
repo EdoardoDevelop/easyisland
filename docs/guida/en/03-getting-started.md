@@ -8,7 +8,7 @@ Right-click (or left-click) the EasyIsland icon in the notification area → **S
 > **Tip:** Settings also open from the command line: `"%LOCALAPPDATA%\EasyIsland\easyisland.exe" --settings`.
 
 ## 2. Connect your coding agent
-**Settings → Coding agents → Claude Code → Install…** You see the exact diff of what will change in its configuration file and the path of the dated backup: nothing is written until you confirm. Open a new Claude Code session and you'll see it in the island. The same goes for Codex, opencode, Antigravity, Gemini CLI, Cursor and Copilot: see [Coding agents](07-agents.md).
+**Settings → Coding agents → Claude Code → Install…** You see the exact diff of what will change in its configuration file and the path of the dated backup: nothing is written until you confirm. Open a new Claude Code session and you'll see it in the island. The same goes for Codex, opencode, Antigravity, Cursor and Copilot: see [Coding agents](07-agents.md).
 
 ## 3. Pick the chat engine
 **Settings → Chat and AI engines**: choose the default engine.

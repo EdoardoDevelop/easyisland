@@ -7,11 +7,6 @@
 //! * **Codex** — the same events and fields as Claude Code, PermissionRequest
 //!   included (and the same answer), so only the tool names differ; its
 //!   `apply_patch` becomes one diff per file (`easyisland_diffs`).
-//! * **Gemini CLI** — BeforeTool / AfterTool / BeforeAgent / AfterAgent become
-//!   PreToolUse / PostToolUse / UserPromptSubmit / Stop, its tools get Claude
-//!   Code's names, and its "ToolPermission" notification becomes a waiting
-//!   request the island can show (it cannot answer it: Gemini has no hook for that).
-//!
 //! * **Cursor** and **Copilot CLI** — observation hooks only (hooks.rs says
 //!   why): their events become Claude Code's, commands and file edits arrive
 //!   *after* they ran, so they carry `easyisland_after_only` and the island
@@ -45,7 +40,6 @@ use serde_json::{json, Map, Value};
 fn known(id: &str) -> Option<(&'static str, &'static str)> {
     match id {
         "codex" => Some(("Codex", "#10A37F")),
-        "gemini" => Some(("Gemini CLI", "#4285F4")),
         "cursor" => Some(("Cursor", "#9CA3AF")),
         "copilot" => Some(("Copilot", "#8957E5")),
         "opencode" => Some(("opencode", "#FAB283")),
@@ -65,9 +59,6 @@ pub fn normalize(agent: Option<&str>, map: &mut Map<String, Value>) {
     if let Some(id) = agent {
         if let Some((name, color)) = known(id) {
             map.insert("easyisland_agent".into(), json!({ "id": id, "name": name, "color": color }));
-        }
-        if id == "gemini" {
-            gemini(map);
         }
         if id == "codex" {
             codex_tools(map);
@@ -110,64 +101,6 @@ fn sanitize(map: &mut Map<String, Value>) {
             "color": if color_ok { color } else { "#8E939C".to_string() },
         }),
     );
-}
-
-/// Gemini CLI → Claude Code's events, tool names and fields.
-fn gemini(map: &mut Map<String, Value>) {
-    let event = map.get("hook_event_name").and_then(Value::as_str).unwrap_or_default().to_string();
-    let renamed = match event.as_str() {
-        "BeforeTool" => "PreToolUse",
-        "AfterTool" => "PostToolUse",
-        "BeforeAgent" => "UserPromptSubmit",
-        "AfterAgent" => "Stop",
-        other => other,
-    }
-    .to_string();
-    map.insert("hook_event_name".into(), Value::String(renamed.clone()));
-
-    if let Some(tool) = map.get("tool_name").and_then(Value::as_str) {
-        let claude = match tool {
-            "run_shell_command" => "Bash",
-            "write_file" => "Write",
-            "replace" => "Edit",
-            "read_file" | "read_many_files" => "Read",
-            "glob" => "Glob",
-            "search_file_content" => "Grep",
-            "list_directory" => "LS",
-            "web_fetch" => "WebFetch",
-            "google_web_search" => "WebSearch",
-            other => other,
-        };
-        map.insert("tool_name".into(), Value::String(claude.to_string()));
-    }
-    // read_file names its file `absolute_path`; the island reads `file_path`.
-    if let Some(input) = map.get_mut("tool_input").and_then(Value::as_object_mut) {
-        if !input.contains_key("file_path") {
-            if let Some(p) = input.get("absolute_path").cloned() {
-                input.insert("file_path".into(), p);
-            }
-        }
-    }
-    // AfterAgent: the reply is the session's last message.
-    if renamed == "Stop" {
-        if let Some(r) = map.get("prompt_response").cloned() {
-            map.insert("last_assistant_message".into(), r);
-        }
-    }
-    // Gemini asks in its terminal; the island can only say so.
-    if event == "Notification"
-        && map.get("notification_type").and_then(Value::as_str) == Some("ToolPermission")
-    {
-        let what = map
-            .get("details")
-            .and_then(|d| d.get("command").or_else(|| d.get("title")).or_else(|| d.get("file_path")))
-            .and_then(Value::as_str)
-            .or_else(|| map.get("message").and_then(Value::as_str))
-            .unwrap_or("un'azione")
-            .to_string();
-        map.insert("message".into(), Value::String(format!("Chiede un permesso nel terminale: {what}")));
-        map.insert("easyisland_waiting".into(), Value::Bool(true));
-    }
 }
 
 /// Antigravity's tools that ask the island first: only its own permission
@@ -777,28 +710,6 @@ mod tests {
         assert_eq!(antigravity_output("PreToolUse", None), r#"{"decision":"allow"}"#);
         assert_eq!(antigravity_output("Stop", None), r#"{"decision":"stop"}"#);
         assert_eq!(antigravity_output("SessionStart", None), "{}");
-    }
-
-    #[test]
-    fn gemini_events_become_claude_codes() {
-        let mut m = map(json!({ "hook_event_name": "BeforeTool", "tool_name": "replace",
-            "tool_input": { "file_path": "a.ts", "old_string": "x", "new_string": "y" } }));
-        normalize(Some("gemini"), &mut m);
-        assert_eq!((m["hook_event_name"].as_str(), m["tool_name"].as_str()), (Some("PreToolUse"), Some("Edit")));
-
-        let mut read = map(json!({ "hook_event_name": "AfterTool", "tool_name": "read_file", "tool_input": { "absolute_path": "C:\\x\\b.md" } }));
-        normalize(Some("gemini"), &mut read);
-        assert_eq!(read["tool_input"]["file_path"], "C:\\x\\b.md");
-
-        let mut done = map(json!({ "hook_event_name": "AfterAgent", "prompt_response": "Fatto." }));
-        normalize(Some("gemini"), &mut done);
-        assert_eq!((done["hook_event_name"].as_str(), done["last_assistant_message"].as_str()), (Some("Stop"), Some("Fatto.")));
-
-        let mut ask = map(json!({ "hook_event_name": "Notification", "notification_type": "ToolPermission",
-            "message": "Tool permission", "details": { "command": "rm -rf build" } }));
-        normalize(Some("gemini"), &mut ask);
-        assert_eq!(ask["easyisland_waiting"], true);
-        assert!(ask["message"].as_str().unwrap().ends_with("rm -rf build"));
     }
 
     #[test]

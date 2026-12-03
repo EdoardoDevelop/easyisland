@@ -1,7 +1,7 @@
 # EasyIsland Guide
 > summary: Everything EasyIsland can do, page by page: from installing it to the personal agent that works on its own.
 
-EasyIsland is an **island always at hand** at the top of your Windows screen, with a small animated character. From there you keep an eye on coding agents (Claude Code, Codex, opencode, Antigravity, Gemini CLI), answer their permission requests with one click, chat with the AI engine you prefer, make calls with 3CX, run your quick actions and follow your services. Since version 1.0.0 it is also a **personal agent**: it carries tasks forward on its own, remembers what matters and organises it in a second brain you can explore.
+EasyIsland is an **island always at hand** at the top of your Windows screen, with a small animated character. From there you keep an eye on coding agents (Claude Code, Codex, opencode, Antigravity), answer their permission requests with one click, chat with the AI engine you prefer, make calls with 3CX, run your quick actions and follow your services. Since version 1.0.0 it is also a **personal agent**: it carries tasks forward on its own, remembers what matters and organises it in a second brain you can explore.
 
 ![The island open on the Overview](../media/overview.png)
 

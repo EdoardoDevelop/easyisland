@@ -541,7 +541,7 @@ export const Bridge = {
   characterClearance: (dx: number, dy: number) => call<void>("character_clearance", { dx, dy }),
 
   // ── Claude Code hooks ─────────────────────────────────────────────────────
-  /** `agent`: "codex" or "gemini" for their hooks; absent = Claude Code. */
+  /** `agent`: "codex", "cursor", "copilot", "antigravity"… for their hooks; absent = Claude Code. */
   hooksStatus: (agent?: string) => call<HookStatus>("hooks_status", { agent: agent ?? null }),
   /** Diff to show before anything is written. `install: false` previews removal. */
   hooksPreview: (install: boolean, agent?: string) =>

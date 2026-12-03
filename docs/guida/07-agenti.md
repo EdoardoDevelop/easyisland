@@ -1,6 +1,6 @@
 # Agenti di codice
 > sezione: Agenti di programmazione
-> in breve: Claude Code, Codex, opencode, Antigravity, Gemini CLI, Cursor e Copilot nell'isola: sessioni, permessi, modifiche, riepiloghi.
+> in breve: Claude Code, Codex, opencode, Antigravity, Cursor e Copilot nell'isola: sessioni, permessi, modifiche, riepiloghi.
 
 ![Una richiesta di permesso di Claude Code](../media/approval.png)
 
@@ -35,7 +35,6 @@ Le sessioni stanno nella **Panoramica**: in cima quella al lavoro con **Apri**, 
 | **opencode 2** | Accendi **Collega opencode**: EasyIsland segue il suo servizio in background senza installare nulla. Permessi con Consenti / Nega / Sempre, anche rispondendo in opencode |
 | **opencode 1.x** | Un plugin scritto da EasyIsland; dopo l'installazione riavvia opencode |
 | **Antigravity** (Google) | Sessioni della CLI `agy`, dell'IDE e dell'app, con passi e diff; i comandi seguono la modalità di Antigravity (in Turbo partono subito); Consenti / Nega solo quando è Antigravity a chiedere |
-| **Gemini CLI** | Sessioni e passi. Gemini non accetta risposte ai permessi da fuori: l'isola ti avvisa e ti riporta al terminale |
 | **Cursor** e **GitHub Copilot** | Solo in osservazione (sessioni e passi), mai sui permessi |
 | **Compiti** | I compiti di EasyIsland stessa, come sessioni dell'agente «Compiti» (vedi [Compiti](14-compiti.md)) |
 

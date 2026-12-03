@@ -21,12 +21,13 @@ disagree, the Italian files are the reference.
   results) is computed in the relay first (`hook/src/diff.rs`, `testrun.rs`).
 
 ## Other agents
-- `easyisland-hook <Event> --agent codex|gemini|cursor|copilot|opencode|antigravity`
+- `easyisland-hook <Event> --agent codex|cursor|copilot|opencode|antigravity`
   (`hook/src/agents.rs`) translates their events into Claude Code's shape.
 - Hooks are installed by `src-tauri/src/hooks.rs`, always with a dated backup, a diff
   and the user's confirmation, into each agent's own file (`~/.claude/settings.json`,
-  `~/.codex/hooks.json`, `~/.gemini/settings.json`, `~/.cursor/hooks.json`,
-  `~/.copilot/hooks/easyisland.json`).
+  `~/.codex/hooks.json`, `~/.cursor/hooks.json`,
+  `~/.copilot/hooks/easyisland.json`, Antigravity's `~/.gemini/config/hooks.json`).
+  Gemini CLI was dropped (Dec 2026, replaced by Antigravity): the relay exits at once for `--agent gemini`.
 - **Cursor and Copilot are observe-only:** never permission hooks, because there an
   unreadable answer or an error blocks the tool.
 - **opencode 2:** `src-tauri/src/opencode_agent.rs` follows opencode's background

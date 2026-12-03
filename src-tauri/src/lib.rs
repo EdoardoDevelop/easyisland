@@ -1673,7 +1673,7 @@ fn set_paused(paused: bool) {
 
 // ── Claude Code hooks ─────────────────────────────────────────────────────────
 
-/// `agent`: "codex" or "gemini" for their hooks; none (or anything else) = Claude Code.
+/// `agent`: "codex", "cursor", "copilot", "antigravity"… for their hooks; none (or anything else) = Claude Code.
 #[tauri::command]
 fn hooks_status(agent: Option<String>) -> HookStatus {
     hooks::status_for(hooks::Target::parse(agent.as_deref()))

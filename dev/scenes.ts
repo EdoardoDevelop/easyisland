@@ -1830,11 +1830,11 @@ export async function runScene(island: Island, scene: string) {
       break;
     }
     case "agents": {
-      // Codex and Gemini CLI as the relay forwards them (hook/src/agents.rs).
+      // Codex as the relay forwards it (hook/src/agents.rs), opencode waiting for a form (opencode_agent.rs).
       await wait(300);
       (window as unknown as { island: Island }).island = island;
       const codex = { id: "codex", name: "Codex", color: "#10A37F" };
-      const gemini = { id: "gemini", name: "Gemini CLI", color: "#4285F4" };
+      const opencode = { id: "opencode", name: "opencode", color: "#FAB283" };
       const cwd = "C:\\Users\\Edoardo\\WORK\\gestionale";
       handleHook(island, { hook_event_name: "SessionStart", cwd, easyisland_agent: codex });
       handleHook(island, { hook_event_name: "UserPromptSubmit", cwd, prompt: "Correggi il calcolo dell'IVA", easyisland_agent: codex });
@@ -1844,9 +1844,9 @@ export async function runScene(island: Island, scene: string) {
           { file: "src/iva.rs", added: 2, removed: 1, too_big: false, hunks: [{ old: 0, new: 0, lines: [" fn iva(x: f64) -> f64 {", "-    x * 0.20", "+    // aliquota ordinaria", "+    x * 0.22", " }"] }] },
           { file: "CHANGELOG.md", added: 1, removed: 0, too_big: false, hunks: [{ old: 0, new: 0, lines: ["+- IVA al 22%"] }] },
         ] });
-      handleHook(island, { hook_event_name: "SessionStart", cwd: "C:\\Users\\Edoardo\\WORK\\sito", easyisland_agent: gemini });
-      handleHook(island, { hook_event_name: "Notification", cwd: "C:\\Users\\Edoardo\\WORK\\sito", easyisland_agent: gemini,
-        easyisland_waiting: true, message: "Chiede un permesso nel terminale: rm -rf build" });
+      handleHook(island, { hook_event_name: "SessionStart", cwd: "C:\\Users\\Edoardo\\WORK\\sito", easyisland_agent: opencode, easyisland_host: "opencode" });
+      handleHook(island, { hook_event_name: "Notification", cwd: "C:\\Users\\Edoardo\\WORK\\sito", easyisland_agent: opencode, easyisland_host: "opencode",
+        easyisland_waiting: true, message: "Aspetta una risposta: Conferma della pubblicazione" });
       island.alert("overview");
       await wait(1500);
       break;
@@ -2658,7 +2658,7 @@ async function fuzz(island: Island) {
     undefined,
     { id: "codex", name: "Codex", color: "#10A37F" },
     { id: "opencode", name: "opencode", color: "#FAB283" },
-    { id: "gemini", name: "Gemini CLI", color: "#4285F4" },
+    { id: "antigravity", name: "Antigravity", color: "#4C8BF5" },
   ];
   const events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification",
     "Stop", "StopFailure", "PermissionRequest", "SubagentStart", "SubagentStop", "PreCompact", "SessionEnd"];

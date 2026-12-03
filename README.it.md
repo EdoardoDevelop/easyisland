@@ -6,7 +6,7 @@
 
 **Una Dynamic Island per Claude Code e gli agenti AI su Windows: il tuo agente personale, in un'isola sempre a portata di mano.**
 
-Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI), porta avanti da solo i compiti che gli affidi, ricorda clienti, persone e progetti in un secondo cervello che puoi esplorare, lavora con i tuoi servizi e i tuoi strumenti, e ti raggiunge anche su Telegram. Con il motore AI che scegli tu, anche gratuito o locale, e senza interrompere quello che stai facendo.
+Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity), porta avanti da solo i compiti che gli affidi, ricorda clienti, persone e progetti in un secondo cervello che puoi esplorare, lavora con i tuoi servizi e i tuoi strumenti, e ti raggiunge anche su Telegram. Con il motore AI che scegli tu, anche gratuito o locale, e senza interrompere quello che stai facendo.
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=black)
@@ -32,7 +32,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
 - **Claude Code nell'isola**: vedi le sessioni lavorare, rispondi ai permessi
   con **Nega / Consenti / Sempre** e alle domande, guarda le **modifiche ai file**
   in tempo reale, torna all'app della sessione con un clic; anche **Codex**,
-  **opencode**, **Antigravity** di Google, **Gemini CLI** e Claude Code nel terminale di **Cursor**; il
+  **opencode**, **Antigravity** di Google e Claude Code nel terminale di **Cursor**; il
   **riepilogo settimanale** degli agenti e i **limiti del piano** Pro/Max
   ([Claude Code](#claude-code)).
 - **Chat** dall'isola con Claude (abbonamento o chiave API), **opencode**, **Antigravity**, **OpenRouter**,
@@ -599,7 +599,7 @@ con l'accesso già fatto in Claude Code (lo stesso dato di `/usage`; l'accesso v
 solo letto), anche se usi solo l'app desktop di Claude; arrivano anche dalla status
 line delle sessioni nel terminale o in VS Code.
 
-**Codex, opencode, Antigravity e Gemini CLI.** Nella stessa pagina (Impostazioni → Agenti di codice) ci sono
+**Codex, opencode e Antigravity.** Nella stessa pagina (Impostazioni → Agenti di codice) ci sono
 i loro hook, installati con le stesse regole: diff, backup datato, conferma.
 Ogni agente ha la sua sessione nella **Panoramica**, con passi, modifiche ai file e ultimo messaggio.
 
@@ -619,9 +619,6 @@ Ogni agente ha la sua sessione nella **Panoramica**, con passi, modifiche ai fil
   Chat e motori AI → Antigravity): installi la CLI con
   `irm https://antigravity.google/cli/install.ps1 | iex`, poi scrivi `agy` e accedi con
   Google; con gli hook installati i comandi della chat chiedono Consenti / Nega.
-- **Gemini CLI** (`%USERPROFILE%\.gemini\settings.json`): Gemini non lascia
-  rispondere ai permessi da fuori, quindi l'isola si apre e ti dice che sta
-  aspettando, con il pulsante per tornare al terminale.
 
 **Altri strumenti.** Qualsiasi programma può comparire tra gli agenti della **Panoramica** mandando gli eventi
 a `easyisland-hook <Evento>` con un campo `easyisland_agent`:
