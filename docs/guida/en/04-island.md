@@ -30,10 +30,14 @@ At rest the character sits in the corner you picked (top centre by default) and 
 | You click another window, or one opens (a picker, a program launched from the island…) | The open island goes **behind** it, like any window, without closing; the character stays in front. It comes forward again when you click it, when a permission or a call arrives, or when it tucks away |
 
 ## The menu on the left
-In the open island, under the character:
-- **Overview**: every integration and agent as tiles, each with its state. A click opens the tab; drag to reorder. Coding [agent](07-agents.md) sessions and [tasks](14-tasks.md) are here too; next to «Overview», how many agents are working. Below are your [quick actions](15-actions.md).
+In the open island, under the character, two groups: **Sections** and **Integrations**. The arrow next to «Sections» narrows the menu to icons only (the name shows on hover) and widens it again.
+
+![The island open on the Overview](../media/overview.png)
+
+- **Overview**: at the top the agent session at work with **Open**, then every integration and agent as tiles, each with its icon and state. A click opens the tab; drag to reorder. Coding [agent](07-agents.md) sessions and [tasks](14-tasks.md) are here too; next to «Overview», how many agents are working. Below are your [quick actions](15-actions.md).
 - **Chat**: the [chat](08-chat.md) with the AI engine.
 - **Files and screen**: file drop, Tray, working folder, Box and ask, Record (see [Files and screen](17-files-and-screen.md)).
+- **News**: news from the web on the topics you choose (see [News](13-news.md)).
 - **Your integrations**, each with its logo or an emoji and a dot when there's news; [custom integrations](24-custom-integrations.md) too.
 
 **Your own buttons and tabs.** Ask the chat in words: «put a button to shut the PC down at the bottom left», «add a button at the top that opens my mail», «make a PC tab with Wi-Fi, Bluetooth, printers and Task Manager». Buttons stand at the foot of the menu or at the top next to the others; a tab is a menu entry with its buttons. They can lock, sleep, restart or shut down the PC (the last three ask first), open Windows pages, programs, sites, your quick actions, a section of the island, an integration's card (“a button that opens Network”), or put text in the chat. A tab can also show blocks: «make a tab with all the installed apps» (a grid with a search field), the open windows, your quick actions, the files of a folder, the PC's values (processor, memory, disk, battery, network, IP address), the recently opened files, the Tray's files, the clipboard history, VS Code's recent projects, the saved records of one of your integrations (“a tab with my clients”), Notion pages, a chart of the last minutes of processor, memory, graphics card or network, or a text. A click opens the app or the file, brings the window forward, runs the action, copies back to the clipboard, opens the record or the page. At the bottom, under the menu and the views, the island can show a **footer** in three parts (left, center, right): in each, buttons and PC values always in sight, in the order you want (“put processor, memory and disk C in the center of the footer”, “put a button to lock the PC on the right of the footer”, “the IP address on the left”); a value can be clicked too (“clicking the bandwidth opens the Network card”). While the chat asks Allow/Deny the island already shows the result; Deny leaves it as it was. The island's own parts move and hide too, in words: «put Chat at the top of the menu», «hide News», «move the sound button before the others». A tab of yours can leave the menu and open only from its button. Overview and Settings always stay. The Overview too: «put the music at the top of the overview», «hide the Vercel tile», «put GitHub first», «add the processor and memory to the overview». A tab or the Overview can also hold an integration's card as it is (mail, tickets, music, usage), the news or the quick actions. Which parts and tiles show is also chosen in Settings → Appearance → Open island → **Overview**. To go back: ask the chat to «undo the last change to the island», or Settings → Appearance → Open island → **Added from the chat** (Remove, Undo the last change).
@@ -70,7 +74,7 @@ The island opens on its own when needed, following the notification rules:
 ## From the keyboard
 | Keys | What it does |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Opens the island (Overview, actions or chat) |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Opens the search in its own window (with a request waiting, that request; with the Launcher, the window) |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | Chat with the copied text or image already attached |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Clipboard history |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Box and ask |

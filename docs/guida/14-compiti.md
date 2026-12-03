@@ -33,7 +33,7 @@ Esempi: «controlla i ticket aperti da più di 3 giorni e prepara un riepilogo»
 
 Non invia email, non elimina e non approva niente da solo: prepara bozze e lascia a te l'ultimo clic.
 
-Nell'isola ogni compito è una sessione dell'agente **Compiti** nella scheda Agenti, con piano, passi, domande e permessi come per Claude Code. Un compito alla volta; gli altri aspettano in coda.
+Nell'isola ogni compito è una sessione dell'agente **Compiti** nella Panoramica, con piano, passi, domande e permessi come per Claude Code. Un compito alla volta; gli altri aspettano in coda.
 
 ### Stati e comandi
 In attesa del suo orario, In coda, Al lavoro, Aspetta una risposta, In pausa, Fatto, Non riuscito, Fermato. Dalle Impostazioni (e dall'isola) puoi **avviare ora**, **mettere in pausa**, **riprendere**, **fermare**, **rispondere**, **eliminare** e leggere il **registro** del compito (un file `.md`).

@@ -44,7 +44,7 @@ La conversazione resta nella cronologia della chat con **Relay ·** davanti, cos
 `easyisland-hook.exe` è il ponte tra gli agenti e l'app. Gli agenti lo chiamano con il nome dell'evento e il JSON dell'evento sull'input standard (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Notification`, `Stop`, `SessionEnd`…). Ha 300 ms per raggiungere l'app ed esce con 0 se non ci riesce.
 
 ### Un tuo strumento in Agenti
-Qualsiasi programma può comparire nella scheda Agenti mandando gli stessi eventi degli hook di Claude Code con un campo in più:
+Qualsiasi programma può comparire tra gli agenti della Panoramica mandando gli stessi eventi degli hook di Claude Code con un campo in più:
 
 ```json
 {

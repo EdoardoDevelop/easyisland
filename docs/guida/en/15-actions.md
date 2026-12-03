@@ -2,10 +2,10 @@
 > section: Getting things done
 > summary: Buttons for links, programs, scripts and AI questions; suggestions for the app in use; the menu on selected text.
 
-![The Actions tab](../media/actions.png)
+![Quick actions](../media/actions.png)
 
 ## Kinds of action
-**Settings → Quick actions** creates the buttons of the ⚡ tab:
+**Settings → Quick actions** creates the buttons you find at the bottom of the **Overview** and in the island's **Quick actions** view:
 
 | Kind | What it does |
 |---|---|
@@ -20,7 +20,7 @@ Each action has an **icon** (over 150 drawn in code, or **Automatic**: a link's 
 Actions also run from `/name` in the chat, from the island's top field, from [automations](16-automations.md), from the chat itself ("run the backup") and from Telegram.
 
 ## Suggestions for the app in use
-At the top of the ⚡ tab you get ready-made actions for the app you're using, applied to the selected text:
+At the top of the Quick actions view you get ready-made actions for the app you're using, applied to the selected text:
 - **Outlook**: Summarise the mail, Write a reply;
 - **Excel**: Explain this data;
 - **Word**: Proofread, Make it more formal;
@@ -42,7 +42,7 @@ When an action rewrites the text (proofread, translate, make formal), the island
 ## Global shortcuts
 | Shortcut | What it does |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Opens the island |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Opens the search (with the Launcher, the window) |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | Chat with what you copied |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Clipboard history |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Box and ask |

@@ -20,7 +20,7 @@
 - `npm run dev` e le scene di `dev/scenes.ts` (elenco completo in `docs/anteprima-browser.md`). Le scene `diff` e `threecx` espongono `window.island` per simulare eventi con `handleHook`.
 - `npm run ui`: solo l'interfaccia.
 - `/dev/greeting-preview.html` (`?character=slime`): saluto all'avvio ripetuto su tela grande.
-- Schermate: `node scripts/screenshots.mjs` con `npm run dev` acceso (`lang=it` di serie; `SHOT_QUERY=lang=en SHOT_DIR=site/media/en` per le inglesi). Copiarle anche in `site/media/`. Tutti i personaggi: `node scripts/screenshots.mjs characters` (da `dev/characters.html`, nuovi compaiono da soli). L'EPERM finale (pulizia temp di Edge) si ignora.
+- Schermate: `node scripts/screenshots.mjs` con `npm run dev` acceso (`PREVIEW_URL` per un'altra porta; nelle scene `vw`/`vh` = misura della pagina, con `wide` l'isola più larga) (`lang=it` di serie; `SHOT_QUERY=lang=en SHOT_DIR=site/media/en` per le inglesi). Copiarle anche in `site/media/`. Tutti i personaggi: `node scripts/screenshots.mjs characters` (da `dev/characters.html`, nuovi compaiono da soli). L'EPERM finale (pulizia temp di Edge) si ignora.
 
 ## Installare su questo PC
 - **Mai** lanciare installer o app dalla shell di Claude (MSIX reindirizza AppData).

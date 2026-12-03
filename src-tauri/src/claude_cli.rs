@@ -1725,6 +1725,10 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     if !channel.is_empty() {
         payload["easyisland_channel"] = Value::String(channel.to_string());
     }
+    // A question or a plan is read and answered, often by writing: not the 108 s of
+    // a permission (2 Dec 2026, the card went away while Edoardo was typing). Up to
+    // the turn's own limit; «Ferma» and the end of the turn still take it away.
+    payload["easyisland_wait_secs"] = Value::from(TIMEOUT_TERMINAL.as_secs());
     let card = crate::pipe::new_request_id();
     ASKING.lock().unwrap().push((chat, id.to_string(), card.clone()));
     let decision = crate::pipe::decide_routed(app, &card, payload).await;

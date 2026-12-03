@@ -14,7 +14,9 @@ Nothing is written until you click. Your own hooks are never touched and uninsta
 ## How it works
 The agent calls a small program, `easyisland-hook.exe`, at every event (start, tool, permission, end). The relay has **300 ms** to reach EasyIsland and exits quietly if the app is closed or slow: **a session is never blocked or slowed down**. If nobody answers a permission in time, the agent asks in the terminal as usual.
 
-## In the Agents tab
+## The session in the island
+Sessions live in the **Overview**: at the top the one at work with **Open**, then a tile per agent; next to «Overview» in the menu, how many agents are working. A click opens the session.
+
 ![Claude Code and opencode at work](../media/agenti.png)
 
 - The session's **progress and steps**, with the tool in use.

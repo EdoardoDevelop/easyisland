@@ -17,15 +17,17 @@ Right-click (or left-click) the EasyIsland icon in the notification area → **S
 
 The dot turns green when the engine is ready. Details in [AI engines](09-engines.md).
 
-## 4. Set up the look
-**Settings → Look**: screen corner, character, style (Windows 11 or Classic), sizes, behaviour when closed. Or simply drag the character where you want it. See [Position and look](05-appearance.md).
+## 4. Island or Launcher, and the look
+**Settings → General → How you use EasyIsland**: **Island** (the character on the screen, the island opens from it) or **Launcher** (the default for new installs: a Windows window that, closed, stays in the notification area). See [The island](04-island.md#island-or-launcher).
+
+**Settings → Look**: style (Windows 11, Classic, Monolith, Titanium, Glass or Paper), light or dark theme, font, character, position, sizes, behaviour when closed; every tab has a thumbnail showing the effect. Or simply drag the character where you want it. See [Position and look](05-appearance.md).
 
 ## 5. Turn on the integrations you use
 **Settings → Integrations**: turn on what you need (Outlook, Network, Weather, Clipboard, 3CX, Zammad, Notion…). They appear in the island's menu and in the Overview. See [Integrations](18-integrations.md).
 
 ## 6. Try it
-- Hover over the character: the island opens.
-- <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens the island from any app.
+- Hover over the character: the island opens (with the Launcher: open the window from the taskbar).
+- <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens the search from any app (with the Launcher, the window).
 - Copy some text and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd>: the chat opens with the text attached.
 - Drag a file onto the island: the character turns into a box and swallows it.
 - Write in the chat "every day at 9 open Outlook": an automation is born, after your yes.

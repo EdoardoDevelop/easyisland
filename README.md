@@ -17,7 +17,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
 
 </div>
 
-<img src="site/media/en/overview.png" width="700" alt="EasyIsland open: the Overview with agents, integrations and the Jarvis Sfera character">
+<img src="site/media/en/overview.png" width="700" alt="EasyIsland open: the menu with sections and integrations, the Overview with the agent at work and a tile per integration">
 
 **Contents:** [What it does](#what-it-does) · [Latest versions](#latest-versions) · [Installation](#installation) · [How to use it](#how-to-use-it) · [Position and look](#position-and-look) · [Quick actions and shortcuts](#quick-actions-and-shortcuts) · [Integrations](#integrations) · [Widgets](#widgets) · [Customer is watching](#customer-is-watching) · [Messages from scripts](#messages-from-scripts) · [Theme and backup](#theme-and-backup) · [Claude Code](#claude-code) · [Chat with Claude](#chat-with-claude) · [Automations](#automations) · [Building it yourself](#building-it-yourself) · [License](#license)
 
@@ -73,7 +73,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
 - **Eleven characters** (Goccia, the default, Slime, Gecko, Flame, Magma, Stone,
   Rock, Leaf, **Jarvis**, **Jarvis Sfera** and **Jarvis Plasma**), or in their place the **EasyIsland
   logo, your own PNG logo or the weather**; free placement, an island as big as the screen opening where
-  you want, Windows 11 or Classic style in **light, dark or automatic** mode, themes, sounds generated in code, interface in **Italian or
+  you want, six styles (Windows 11, Classic, Monolith, Titanium, Glass, Paper) in **light, dark or automatic** mode, or the **Launcher**, a Windows window instead of the island, themes, sounds generated in code, interface in **Italian or
   English**; light on battery, no telemetry.
 
 ## Latest versions
@@ -163,13 +163,13 @@ EasyIsland starts and the character greets you; from then on it is in the Start
 menu and in the notification area. From the EasyIsland icon in the notification
 area → **Settings…**:
 
-1. **Agents → Claude Code → Install…** to see your sessions in the island (see
+1. **Coding agents → Claude Code → Install…** to see your sessions in the island (see
    below). It also works with the Claude desktop app.
 2. **Chat**: choose the engine. "Claude (subscription)" uses your Pro or Max plan
    but **needs the Claude Code command line** installed and signed in (see
    [Chat with Claude](#chat-with-claude)); otherwise choose an API key or another
    engine.
-3. **Position and look**: the corner and the icon you prefer.
+3. **General → How you use EasyIsland**: **Island** (the character on the screen) or **Launcher** (a Windows window); then in **Look** style, character and position.
 
 ### Updating
 
@@ -194,7 +194,7 @@ The installer replaces the previous version; settings and keys are kept.
 
 ### Uninstalling
 
-First, in **Settings… → Agents**, click **Uninstall…** on the Claude Code row: the
+First, in **Settings… → Coding agents**, click **Uninstall…** on the Claude Code row: the
 uninstaller deliberately does not touch Claude Code's `settings.json`. Then
 **Windows Settings → Apps → Installed apps → EasyIsland → Uninstall**.
 
@@ -212,16 +212,18 @@ uninstaller deliberately does not touch Claude Code's `settings.json`. Then
 
 ## How to use it
 
-<img src="screenshots/compact.png" width="288" alt="The compact island as a bar, with integrations as mini characters">
+<img src="site/media/en/compact.png" width="288" alt="The compact island as a bar, with integrations as mini characters">
 <img src="site/media/en/strip-approval.png" width="298" alt="Closed island: a permission request with Deny and Allow next to the character">
 <img src="site/media/en/strip-call.png" width="312" alt="Closed island: an incoming 3CX call with Answer and Decline">
-<img src="site/media/en/overview.png" width="640" alt="The Overview: every integration as a tile with its status">
+<img src="site/media/en/overview.png" width="640" alt="The Overview: the agent at work on top and the integrations as tiles with their status">
 <img src="site/media/en/approval.png" width="640" alt="A Claude Code permission request, with Deny and Allow">
-<img src="site/media/en/agenti.png" width="640" alt="Agents: Claude Code and opencode at work">
-<img src="site/media/en/chat.png" width="640" alt="Chat with Claude from the island">
+<img src="site/media/en/agenti.png" width="640" alt="The Claude Code session opened from the Overview">
+<img src="site/media/en/chat-history.png" width="760" alt="The chat: conversations on the left, tabs on top and Claude's answer">
 <img src="site/media/en/files.png" width="640" alt="Files and screen: drop a file, Box and ask, and the tray">
 
-_Screenshots are generated from the preview with `node scripts/screenshots.mjs` (with `npm run dev` running), using the test data of the scenes in `dev/scenes.ts`. They show the Italian interface._
+_Screenshots are generated from the preview with `node scripts/screenshots.mjs` (with `npm run dev` running), using the test data of the scenes in `dev/scenes.ts` (`SHOT_QUERY=lang=en SHOT_DIR=site/media/en` for the English ones)._
+
+**Island or Launcher** (Settings → General → How you use EasyIsland): with the **Island** the character stays on the screen and the island opens from it; with the **Launcher**, the default for new installs, EasyIsland is a **Windows window** with everything the island has, opened from the taskbar, the Start menu, the notification area or `Ctrl+Space`. Closed, it stays in the notification area and keeps working: permissions and notices still arrive. The table below is for the island; with the Launcher the menu, views and shortcuts are the same.
 
 | You do | What happens |
 |---|---|
@@ -229,9 +231,9 @@ _Screenshots are generated from the preview with `node scripts/screenshots.mjs` 
 | Click the character, or rest the mouse on it if "Open after" allows it | The island opens, aligned to that side |
 | Drag the character with the left button (the resting icon too) | It moves where you drop it, even to another screen, and the position is saved |
 | Drag the bottom corner of the open island | Changes the island's width and height, up to the screen edges. Double-click the corner: default size |
-| The **menu on the left** of the open island | The character on top, then **Overview** (with agents and quick actions), **Chat**, **Files and screen** and your integrations, each with its logo (or an emoji) and a dot when there is news. At the top, the character tells you in a speech bubble what is happening |
-| **Overview** | Every integration and agent as a tile with its status; a click opens one, dragging reorders them |
-| **Agents** | The coding agent's session (Claude Code, Codex…): progress, changes, permissions |
+| The **menu on the left** of the open island | The character on top, then the **Sections** (**Overview**, **Chat**, **Files and screen**, **News**) and below them **Integrations**, each with its logo (or an emoji) and a dot when there is news. The arrow next to «Sections» narrows it to icons only. At the top, the character tells you in a speech bubble what is happening |
+| **Overview** | On top the agent session at work with **Open**, then every integration and agent as a tile with its icon and status; a click opens one, dragging reorders them. Your quick actions at the bottom; next to «Overview», how many agents are working |
+| An agent in the Overview | The coding agent's session (Claude Code, Codex…): progress, changes, permissions |
 | In the chat, drag the character onto another app's window | That window becomes the chat's context: an image of it, with the app's name and title, goes with your question |
 | Drag a file onto the island, even onto the resting icon or the edge | The character becomes a box, swallows it and offers to answer questions about the file |
 | The bar on the left of the chat (<kbd>Ctrl</kbd>+<kbd>B</kbd>) | Your **conversations** by day, with search: several stay open and keep answering while you switch; a click reopens an older one |
@@ -259,8 +261,9 @@ Claude Code passes to the hook, without reading the file, and stays in memory on
 
 ## Position and look
 
-**Settings… → Position and look** decides where the character lives and how much
-it shows:
+**Settings… → Look** decides where the character lives and how much it shows, in tabs
+(Theme, Font, Character, Position, Fixed bar, Closed island, Open island), each with a
+thumbnail showing the effect:
 
 - **Position**: top or bottom, left, centre or right; or **drag the character**
   anywhere. The open island can be moved by its header and slides back when
@@ -293,7 +296,7 @@ The browser opens on a fake desktop; settings go in the address, e.g.
 
 ## Quick actions and shortcuts
 
-**Settings… → Quick actions** creates the buttons of the island's ⚡ tab:
+**Settings… → Quick actions** creates the buttons you find at the bottom of the Overview and in the island's **Quick actions** view:
 
 | Type | What it does |
 |---|---|
@@ -306,12 +309,12 @@ The browser opens on a fake desktop; settings go in the address, e.g.
 Actions can be grouped in **folders**, reordered and given one of over 150 icons
 drawn in code, or the **automatic** one: a link's site favicon or a program's own
 icon, taken once and kept in the action.
-**Suggestions for the app in use** appear at the top of the ⚡ tab (summarise a mail,
+**Suggestions for the app in use** appear at the top of the Quick actions view (summarise a mail,
 explain data in Excel, fix text in Word, translate a web page…).
 
 **Global shortcuts**, valid in every app (customisable):
 
-- `Ctrl+Space` opens the island on the actions (or the chat);
+- `Ctrl+Space` opens the **search** in its own window, above everything (with a request waiting, that request; with the Launcher, the window);
 - `Ctrl+Alt+K` opens the chat with the copied text (or image) attached;
 - `Ctrl+Alt+H` opens the **Clipboard** history;
 - `Ctrl+Alt+Shift+S` **box and ask**;
@@ -394,7 +397,7 @@ arrived and 2 if EasyIsland is not running, so a script never hangs.
 
 ## Claude Code
 
-Open **Settings… → Agents** and click **Install…** on the Claude Code row. You see
+Open **Settings… → Coding agents** and click **Install…** on the Claude Code row. You see
 the exact diff of what will change in `%USERPROFILE%\.claude\settings.json` and the
 path of the dated backup. Nothing is written until you click. Your own hooks are
 never touched, and uninstalling removes only EasyIsland's entries.
@@ -417,7 +420,7 @@ arrive in the island with **Allow / Deny**; Gemini only shows that it is waiting
 Google's **Antigravity** is also a **chat engine**: install its CLI with
 `irm https://antigravity.google/cli/install.ps1 | iex`, run `agy` to sign in with Google,
 and install its hooks for Allow / Deny on the chat's commands.
-Any other tool can appear in **Agents** by sending events to
+Any other tool can appear among the **Overview**'s agents by sending events to
 `easyisland-hook <Event>` with an `easyisland_agent` field.
 
 ## Chat with Claude
@@ -462,7 +465,7 @@ off.
 
 ## Automations
 
-**Settings… → Automations**: when something happens, EasyIsland does something for
+**Settings… → Flows**: when something happens, EasyIsland does something for
 you — at a time, at startup, on unlock, on a Wi-Fi network, when a program starts,
 when a USB drive is plugged in, when a file arrives in a folder, when an
 integration or widget reports a problem, when a download finishes, on a 3CX call, when

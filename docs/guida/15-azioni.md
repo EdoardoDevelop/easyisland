@@ -2,10 +2,10 @@
 > sezione: Fare le cose
 > in breve: Pulsanti per link, programmi, script e domande all'AI; suggerimenti per l'app in uso; il menu sul testo selezionato.
 
-![La scheda Azioni](../media/actions.png)
+![Le azioni rapide](../media/actions.png)
 
 ## Tipi di azione
-**Impostazioni → Azioni rapide** crea i pulsanti della scheda ⚡:
+**Impostazioni → Azioni rapide** crea i pulsanti che trovi in fondo alla **Panoramica** e nella vista **Azioni rapide** dell'isola:
 
 | Tipo | Cosa fa |
 |---|---|
@@ -20,7 +20,7 @@ Ogni azione ha **icona** (oltre 150 disegnate nel codice, oppure **Automatica**:
 Le azioni si eseguono anche da `/nome` in chat, dal campo in alto dell'isola, dalle [automazioni](16-automazioni.md), dalla chat stessa («lancia il backup») e da Telegram.
 
 ## Suggerimenti per l'app in uso
-In cima alla scheda ⚡ compaiono azioni pronte per l'app che stai usando, applicate al testo selezionato:
+In cima alla vista Azioni rapide compaiono azioni pronte per l'app che stai usando, applicate al testo selezionato:
 - **Outlook**: Riassumi la mail, Scrivi una risposta;
 - **Excel**: Spiega questi dati;
 - **Word**: Correggi, Rendi più formale;
@@ -42,7 +42,7 @@ Quando un'azione riscrive il testo (correggi, traduci, rendi formale), l'isola m
 ## Scorciatoie globali
 | Scorciatoia | Cosa fa |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Apre l'isola |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Apre la ricerca (con il Launcher, la finestra) |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | Chat con quello che hai copiato |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Cronologia degli Appunti |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Riquadra e chiedi |

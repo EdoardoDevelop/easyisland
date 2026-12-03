@@ -2,6 +2,15 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 30/11 — La chat vede le integrazioni nell'Anteprima; Anteprima più leggera
+- Strumento `custom_view`: la pagina di un'integrazione nell'Anteprima con le schede vere (`custom_view.rs`, `relayPage` in custom.ts); eliminazioni e script passano dalla card nell'isola, mai da un clic nell'Anteprima. Dettagli in `docs/integrazioni.md`.
+- Anteprima (idee da un browser WebView2 leggero, valutato e non adottato: nessun controllo per la chat): Ctrl+L/T/W/Tab anche dentro la pagina, schede nascoste da 5 minuti in pausa (`TrySuspend`), svegliate da sole; la foto di una scheda dietro ora arriva (prima mai). Provato qui dal vivo, con la chat. `docs/chat.md`.
+### 30/11 — Controllo della memoria che non scendeva e tre ritocchi
+- «Va bene così» per le segnalazioni del controllo (`controllo-va-bene.md`, `memory_check_ok`): prima i falsi allarmi restavano per sempre e il numero non scendeva.
+- Pagine delle integrazioni (app e pannello di easymemory): il frame cresce anche se la pagina scorre in un suo contenitore, non cresce più all'infinito con le pagine alte quanto la finestra, una sola barra di scorrimento; nel pannello la pagina riceve ponte e stile dell'app. Righe «dal vivo» della Panoramica su una riga; pulsanti «Condividi la nota» sotto le risposte tagliati con il testo intero nel suggerimento; il numero «da sistemare» apre il controllo quando non ci sono note sole.
+- Pagina dell'integrazione vuota e scura tornando da «Modulo» a «Pagina» (il frame riusato non ascoltava più l'isola): ora se ne crea uno nuovo; altezza ricontrollata dopo ogni invio e al ridimensionamento, misurata sul contenuto (il frame ora scende: niente fascia vuota in fondo), fino a 40.000 px (Sizing ~6.400 px era tagliato a 4.000 con due barre); nel pannello la pagina scorre. Vassoio: la nota di chi manda il file è sotto il nome, non solo nel suggerimento.
+- Dalla giornata del portatile: `memory_search` segna le righe «(già in archivio)» e `memory_forget` su quelle non è più un errore (il controllo della memoria aveva fallito sei volte su note già archiviate); il log scrive ogni riga in una sola scrittura (due thread mischiavano le righe).
+
 ### 29/11 — Accesso personale al pannello e integrazioni nel browser
 - easymemory: utente, password e OTP per ogni collaboratore (`src/accessi.rs`, «Il mio accesso», avviso finché manca); pubblicato sulla VPS.
 - Integrazioni condivise nel pannello, anche dal telefono, con la scheda dell'app (`npm run integrazioni-web`, `src/web/`, `easymemory/src/web.rs`), accese una per una in Catalogo → «Usa nel browser». Provate in locale con Clienti e DDT veri: cliente collegato, numero dal contatore del gruppo, anteprima con logo, telefono. Dettagli in `docs/integrazioni.md`.

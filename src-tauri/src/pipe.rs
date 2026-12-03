@@ -318,17 +318,23 @@ pub async fn request_decision_as(app: &AppHandle, id: &str, mut payload: Value) 
         pending.0.lock().unwrap().insert(id.clone(), tx);
     }
     payload["request_id"] = json!(id);
+    // Questions and plans of the chat wait longer (claude_cli.rs control_answer).
+    let wait = payload
+        .get("easyisland_wait_secs")
+        .and_then(Value::as_u64)
+        .map(Duration::from_secs)
+        .unwrap_or(DECISION_TIMEOUT);
     log::line(format!("hook PermissionRequest id={id}"));
     crate::recap::note_request(&id, &payload);
     let _ = app.emit_to(WINDOW_LABEL, "hook", payload);
 
-    let decision = wait_for_decision(&id, &mut rx).await;
+    let decision = wait_for_decision(&id, &mut rx, wait).await;
     app.state::<Pending>().0.lock().unwrap().remove(&id);
     decision
 }
 
 /// Two waits: a short one for "the card is up", then the long one for a human.
-async fn wait_for_decision(id: &str, rx: &mut mpsc::Receiver<Reply>) -> Option<String> {
+async fn wait_for_decision(id: &str, rx: &mut mpsc::Receiver<Reply>, wait: Duration) -> Option<String> {
     match tokio::time::timeout(ACK_TIMEOUT, rx.recv()).await {
         Ok(Some(Reply::Ack)) => {}
         // A click that beats the ack is still a click.
@@ -348,7 +354,7 @@ async fn wait_for_decision(id: &str, rx: &mut mpsc::Receiver<Reply>) -> Option<S
     }
 
     // A second «card is up» (a request of the chat that waited in line, hooks.ts) changes nothing.
-    let deadline = tokio::time::Instant::now() + DECISION_TIMEOUT;
+    let deadline = tokio::time::Instant::now() + wait;
     loop {
         match tokio::time::timeout_at(deadline, rx.recv()).await {
             Ok(Some(Reply::Ack)) => continue,

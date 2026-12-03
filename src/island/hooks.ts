@@ -483,8 +483,9 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
   // Claude Code's questions and plans (its control channel, claude_cli.rs on_control): no «Sempre».
   const questions = raw === "AskUserQuestion" ? askQuestions(input) : null;
   const plan = raw === "ExitPlanMode" && typeof input.plan === "string" && input.plan.trim() ? input.plan : null;
-  if (questions) Object.assign(State.pendingApproval, { questions, always: undefined, permit: undefined, command: t("Domanda") });
-  else if (plan) Object.assign(State.pendingApproval, { plan, always: undefined, permit: undefined, command: t("Piano pronto: Consenti per iniziare a lavorarci") });
+  // They wait for the answer, no countdown (claude_cli.rs: up to the turn's limit).
+  if (questions) Object.assign(State.pendingApproval, { questions, always: undefined, permit: undefined, deadline: undefined, command: t("Domanda") });
+  else if (plan) Object.assign(State.pendingApproval, { plan, always: undefined, permit: undefined, deadline: undefined, command: t("Piano pronto: Consenti per iniziare a lavorarci") });
   const session = payload.session_id ?? "";
   if (session) {
     void Bridge.chatSessionOf(session).then((sid) => {

@@ -17,7 +17,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
 
 </div>
 
-<img src="screenshots/overview.png" width="700" alt="EasyIsland aperta: Panoramica con agenti, integrazioni e il personaggio Jarvis Sfera">
+<img src="screenshots/overview.png" width="700" alt="EasyIsland aperta: il menu con le sezioni e le integrazioni, la Panoramica con l'agente al lavoro e un riquadro per integrazione">
 
 **Capitoli:** [Cosa fa](#cosa-fa) · [Ultime versioni](#ultime-versioni) · [Installazione](#installazione) · [Come si usa](#come-si-usa) · [Posizione e aspetto](#posizione-e-aspetto) · [Azioni rapide e scorciatoie](#azioni-rapide-e-scorciatoie) · [Integrazioni](#integrazioni) · [Widget](#widget) · [Davanti al cliente](#davanti-al-cliente) · [Messaggi dagli script](#messaggi-dagli-script) · [Tema e backup](#tema-e-backup) · [Claude Code](#claude-code) · [Chat con Claude](#chat-con-claude) · [Automazioni](#automazioni) · [Compilarlo da te](#compilarlo-da-te) · [Licenza](#licenza)
 
@@ -74,7 +74,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Gemini CLI)
 - **Undici personaggi** (Goccia, la predefinita, Slime, Geco, Fiamma, Magma,
   Pietra, Roccia, Foglia, **Jarvis**, **Jarvis Sfera** e **Jarvis Plasma**), oppure al loro posto il
   **logo di EasyIsland, il tuo logo PNG o il meteo**; posizione libera,
-  isola grande fino ai bordi dello schermo e aperta dove vuoi, stile Windows 11 o Classico in modalità **chiara, scura o automatica**, suoni
+  isola grande fino ai bordi dello schermo e aperta dove vuoi, sei stili (Windows 11, Classico, Monolite, Titanio, Vetro, Carta) in modalità **chiara, scura o automatica**, oppure il **Launcher**, una finestra di Windows al posto dell'isola, suoni
   generati nel codice, interfaccia in **italiano o inglese**; leggera a batteria,
   nessuna telemetria.
 
@@ -172,13 +172,13 @@ EasyIsland si avvia e il personaggio ti saluta; da lì in poi lo trovi nel menu 
 nell'area di notifica. Dall'icona di EasyIsland nell'area di notifica →
 **Impostazioni…**:
 
-1. **Agenti → Claude Code → Installa…** per vedere le sessioni
+1. **Agenti di codice → Claude Code → Installa…** per vedere le sessioni
    nell'isola (vedi sotto). Funziona anche con l'app desktop di Claude.
 2. **Chat**: scegli il motore. "Claude (abbonamento)" usa il tuo
    piano Pro o Max ma **richiede Claude Code da riga di comando** installato e con
    il login (vedi [Chat con Claude](#chat-con-claude)); altrimenti scegli una
    chiave API o un altro motore.
-3. **Posizione e aspetto**: l'angolo e l'icona che preferisci.
+3. **Generale → Come usi EasyIsland**: **Isola** (il personaggio sullo schermo) o **Launcher** (una finestra di Windows); poi in **Aspetto** stile, personaggio e posizione.
 
 ### Aggiornare
 
@@ -216,7 +216,7 @@ disinstallatore volutamente non tocca il `settings.json` di Claude Code. Poi
 | `error: toolchain 'stable-x86_64-pc-windows-msvc' is not installed` | `rustup default stable-msvc` |
 | l'installer viene bloccato da Defender | è il falso positivo descritto sopra: usa "Esegui comunque", oppure lancia direttamente `target\release\easyisland.exe` |
 | Il personaggio non compare | guarda nell'area di notifica (la freccia ^ accanto all'orologio) e il log in `%LOCALAPPDATA%\EasyIsland\easyisland.log` |
-| le Impostazioni | sono divise in pagine (Generale, Aspetto, Notifiche, Claude, Azioni rapide, Automazioni, Integrazioni, Widget, Backup) nel menu a sinistra; la finestra ricorda l'ultima aperta |
+| le Impostazioni | sono divise in pagine (Generale, Aspetto, Notifiche, Chat e motori AI, Agenti di codice, Azioni rapide, Flussi, Integrazioni, Widget, Notizie, Condivisione, Backup) nel menu a sinistra, con la ricerca in cima; la finestra ricorda l'ultima aperta |
 | una chiave o una password "non si salva" | Gestione credenziali di Windows è piena (spesso di centinaia di token in cache di Xbox o di altre app) e rifiuta le voci nuove: le Impostazioni lo dicono sotto il campo. Elimina le voci che non servono da Pannello di controllo → Gestione credenziali → Credenziali generiche e riprova |
 | vuoi aprire le impostazioni senza l'area di notifica | `"%LOCALAPPDATA%\EasyIsland\easyisland.exe" --settings` (anche come collegamento) |
 
@@ -225,14 +225,16 @@ disinstallatore volutamente non tocca il `settings.json` di Claude Code. Poi
 <img src="screenshots/compact.png" width="288" alt="L'isola compatta a barra, con le integrazioni come mini personaggi">
 <img src="screenshots/strip-approval.png" width="298" alt="Isola chiusa: accanto al personaggio la richiesta di permesso con Nega e Consenti">
 <img src="screenshots/strip-call.png" width="312" alt="Isola chiusa: una chiamata 3CX in arrivo con Rispondi e Rifiuta">
-<img src="screenshots/overview.png" width="640" alt="La Panoramica: tutte le integrazioni a riquadri con il loro stato">
+<img src="screenshots/overview.png" width="640" alt="La Panoramica: l'agente al lavoro in cima e le integrazioni a riquadri con il loro stato">
 <img src="screenshots/approval.png" width="640" alt="Una richiesta di permesso di Claude Code, con Nega e Consenti">
-<img src="screenshots/agenti.png" width="640" alt="Agenti: Claude Code e opencode al lavoro">
-<img src="screenshots/chat.png" width="640" alt="Chat con Claude dall'isola">
+<img src="screenshots/agenti.png" width="640" alt="La sessione di Claude Code aperta dalla Panoramica">
+<img src="screenshots/chat-history.png" width="760" alt="La chat: le conversazioni a sinistra, le schede in alto e la risposta di Claude">
 <img src="screenshots/files.png" width="640" alt="File e schermo: rilascia un file, Riquadra e chiedi e il Vassoio">
 <img src="screenshots/drop.png" width="640" alt="Il personaggio trasformato in una scatola, in attesa di un file">
 
 _Schermate generate dall'anteprima con `node scripts/screenshots.mjs` (serve `npm run dev` acceso), con dati di prova delle scene in `dev/scenes.ts`._
+
+**Isola o Launcher** (Impostazioni → Generale → Come usi EasyIsland): con l'**Isola** il personaggio resta sullo schermo e l'isola si apre da lì; con il **Launcher**, di serie per le installazioni nuove, EasyIsland è una **finestra di Windows** con tutto quello che ha l'isola, che apri dalla barra delle applicazioni, dallo Start, dall'area di notifica o con `Ctrl+Spazio`. Chiusa resta nell'area di notifica e continua a lavorare: permessi e avvisi arrivano lo stesso. La tabella qui sotto vale per l'isola; nel Launcher valgono menu, viste e scorciatoie.
 
 | Cosa fai | Cosa succede |
 |---|---|
@@ -240,9 +242,9 @@ _Schermate generate dall'anteprima con `node scripts/screenshots.mjs` (serve `np
 | Clicchi sul personaggio, o lasci il mouse sopra per un attimo se "Apri dopo" lo prevede | Si apre l'isola, allineata a quel lato |
 | Trascini il personaggio tenendo premuto il tasto sinistro (anche l'icona a riposo) | Si sposta dove lo lasci, anche su un altro schermo, e la posizione resta salvata |
 | Trascini l'angolo in basso dell'isola aperta | Cambia larghezza e altezza dell'isola, fino ai bordi dello schermo; il contenuto si adatta. Doppio clic sull'angolo: misure predefinite |
-| Il **menu a sinistra** dell'isola aperta | In cima il personaggio, poi **Panoramica** (con agenti e azioni rapide), **Chat**, **File e schermo** e le tue integrazioni, ognuna con il suo logo (o un'emoji) e un pallino quando ha novità. In alto il personaggio ti dice in un fumetto cosa succede |
-| **Panoramica** | Tutte le integrazioni e gli agenti a riquadri, con il loro stato; un clic ne apre uno, trascinandoli li riordini. Il personaggio mostra lo stato più urgente |
-| **Agenti** (l'icona del terminale) | La sessione dell'agente di programmazione (Claude Code, Codex…): avanzamento, modifiche, permessi. L'icona (terminale, logo di Claude o emoji) si sceglie in Impostazioni → Agenti |
+| Il **menu a sinistra** dell'isola aperta | In cima il personaggio, poi le **Sezioni** (**Panoramica**, **Chat**, **File e schermo**, **Notizie**) e sotto **Integrazioni**, ognuna con il suo logo (o un'emoji) e un pallino quando ha novità. La freccia accanto a «Sezioni» lo stringe a sole icone. In alto il personaggio ti dice in un fumetto cosa succede |
+| **Panoramica** | In cima la sessione dell'agente al lavoro con **Apri**, poi tutte le integrazioni e gli agenti a riquadri, ognuno con la sua icona e il suo stato; un clic ne apre uno, trascinandoli li riordini. In fondo le tue azioni rapide. Accanto a «Panoramica» il numero di agenti al lavoro |
+| Un agente nella Panoramica | La sessione dell'agente di programmazione (Claude Code, Codex…): avanzamento, modifiche, permessi |
 | Trascini l'isola aperta dalla barra in alto | Resta lì finché è aperta; chiudendola torna al posto del personaggio |
 | Trascini una voce delle integrazioni nel menu o un riquadro della Panoramica | Cambia posto (si blocca in Impostazioni → Integrazioni) |
 | Clicchi sul personaggio | Si infastidisce. Tre volte di fila e gli gira la testa |
@@ -281,7 +283,7 @@ modifiche al massimo, un'ora al massimo, cancellate a fine sessione). Oltre
 
 ## Posizione e aspetto
 
-**Impostazioni… → Posizione e aspetto** decide dove vive il personaggio e quanto si fa notare:
+**Impostazioni… → Aspetto** decide dove vive il personaggio e quanto si fa notare, a schede (Tema, Font, Personaggio, Posizione, Barra fissa, Isola chiusa, Isola aperta), ognuna con una miniatura che mostra l'effetto:
 
 <img src="screenshots/settings.png" width="700" alt="La finestra delle impostazioni, pagina Aspetto">
 
@@ -351,9 +353,9 @@ di EasyIsland. Le impostazioni si cambiano nell'indirizzo, per esempio
 
 ## Azioni rapide e scorciatoie
 
-**Impostazioni… → Azioni rapide** crea i pulsanti della scheda ⚡ dell'isola:
+**Impostazioni… → Azioni rapide** crea i pulsanti che trovi in fondo alla Panoramica e nella vista **Azioni rapide** dell'isola:
 
-<img src="screenshots/actions.png" width="640" alt="La scheda Azioni: i suggerimenti per Outlook in alto e le azioni rapide sotto">
+<img src="screenshots/actions.png" width="640" alt="Le azioni rapide: i suggerimenti per Outlook in alto e le tue azioni sotto">
 
 | Tipo | Cosa fa |
 |---|---|
@@ -389,7 +391,7 @@ calendario, posta…); prende il colore dell'azione.
 
 **Scorciatoie globali**, valide in ogni app (modificabili):
 
-- `Ctrl+Space` apre l'isola sulle azioni (o sulla chat se non ce ne sono);
+- `Ctrl+Space` apre la **ricerca** in una finestra sua, sopra tutto (con una richiesta in attesa apre quella; nel Launcher apre la finestra);
 - `Ctrl+Alt+K` apre la chat con il testo (o l'immagine) copiato già allegato: scrivi la domanda;
 - `Ctrl+Alt+H` apre la cronologia degli **Appunti** (se l'integrazione è accesa);
 - `Ctrl+Alt+Shift+S` **riquadra e chiedi**: lo schermo si ferma, riquadri la zona
@@ -599,7 +601,7 @@ line delle sessioni nel terminale o in VS Code.
 
 **Codex, opencode, Antigravity e Gemini CLI.** Nella stessa pagina (Impostazioni → Agenti di codice) ci sono
 i loro hook, installati con le stesse regole: diff, backup datato, conferma.
-Ogni agente ha la sua sessione nella voce **Agenti**, con passi, modifiche ai file e ultimo messaggio.
+Ogni agente ha la sua sessione nella **Panoramica**, con passi, modifiche ai file e ultimo messaggio.
 
 - **Codex** (`%USERPROFILE%\.codex\hooks.json`): anche le richieste di permesso,
   con **Consenti / Nega** nell'isola. Dopo l'installazione apri `/hooks` in Codex e
@@ -621,7 +623,7 @@ Ogni agente ha la sua sessione nella voce **Agenti**, con passi, modifiche ai fi
   rispondere ai permessi da fuori, quindi l'isola si apre e ti dice che sta
   aspettando, con il pulsante per tornare al terminale.
 
-**Altri strumenti.** Qualsiasi programma può comparire in **Agenti** mandando gli eventi
+**Altri strumenti.** Qualsiasi programma può comparire tra gli agenti della **Panoramica** mandando gli eventi
 a `easyisland-hook <Evento>` con un campo `easyisland_agent`:
 `{"id": "mio-bot", "name": "Il mio bot", "color": "#22C55E"}` (gli eventi e i campi
 sono quelli degli hook di Claude Code).
@@ -729,10 +731,10 @@ Aggiornamenti).
 
 ## Automazioni
 
-**Impostazioni… → Automazioni**: quando succede qualcosa, EasyIsland fa
+**Impostazioni… → Flussi**: quando succede qualcosa, EasyIsland fa
 qualcosa per te.
 
-<img src="screenshots/settings-automations.png" width="700" alt="Impostazioni, pagina Automazioni">
+<img src="screenshots/settings-automations.png" width="700" alt="La finestra Flussi con un'automazione">
 
 | Quando | Esempio |
 |---|---|
