@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 2/12 — Domande della chat che scadevano
+- Portatile, preventivo CTR: la domanda di Claude Code (AskUserQuestion) è sparita dopo 108 s mentre Edoardo scriveva («Nobody answered… in time»). Domande e piano della chat ora aspettano fino al limite del turno (30 min), senza conto alla rovescia; Ferma e fine del turno la tolgono ancora. `docs/chat.md`.
+
 ### 1/12 — Scheda Ticket (Zammad): collegamento dalla scheda, più spazio ai messaggi
 - Non configurato o token rifiutato: «Collega il tuo Zammad» nella scheda (indirizzo e token in Gestione credenziali, prova subito, link alla pagina dei token di Zammad); «Riprova» se non risponde. Anteprima `&vuoto`, `&rifiuta`.
 - Testata su una riga senza i conteggi doppi (stanno sulle schede delle viste, escalation in rosso, non assegnati in giallo); largo: viste in elenco.

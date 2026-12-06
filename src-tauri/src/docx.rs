@@ -73,7 +73,7 @@ pub(crate) fn unescape(s: &str) -> String {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Kind {
+pub(crate) enum Kind {
     Open,
     Close,
     Empty,
@@ -81,16 +81,16 @@ enum Kind {
 
 /// A tag of the XML: its name, kind and where it is.
 #[derive(Debug, Clone, Copy)]
-struct Tag<'a> {
-    name: &'a str,
-    kind: Kind,
-    start: usize,
-    end: usize,
-    raw: &'a str,
+pub(crate) struct Tag<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) kind: Kind,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) raw: &'a str,
 }
 
 /// The tags of an XML text, in order (comments, declarations and CDATA skipped).
-fn tags(xml: &str) -> Vec<Tag<'_>> {
+pub(crate) fn tags(xml: &str) -> Vec<Tag<'_>> {
     let mut out = Vec::new();
     let mut at = 0;
     while let Some(i) = xml.get(at..).and_then(|r| r.find('<')) {
@@ -127,7 +127,7 @@ fn tags(xml: &str) -> Vec<Tag<'_>> {
 }
 
 /// The value of an attribute in a raw tag.
-fn attr<'a>(raw: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn attr<'a>(raw: &'a str, name: &str) -> Option<&'a str> {
     let mut rest = raw;
     loop {
         let i = rest.find(name)?;
@@ -407,6 +407,8 @@ pub fn text_of_file(path: &Path) -> Option<Result<String, String>> {
     match ext.as_str() {
         "docx" | "dotx" | "docm" | "dotm" => Some(read().and_then(|b| markdown(&b))),
         "pdf" => Some(read().and_then(|b| crate::pdftext::text(&b))),
+        "xlsx" | "xlsm" | "xltx" | "xltm" => Some(read().and_then(|b| crate::xlsx::markdown(&b))),
+        "xls" => Some(Err("È un .xls del vecchio Excel: si legge solo dopo averlo salvato come .xlsx.".into())),
         "doc" => Some(Err("È un .doc del vecchio Word: si legge solo dopo averlo salvato come .docx.".into())),
         _ => None,
     }

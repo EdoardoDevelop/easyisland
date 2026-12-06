@@ -262,6 +262,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "document_template_add" => crate::documents::tool_template_add(app, args),
         "document_create" => crate::documents::tool_create(app, args).await,
         "document_pdf" => crate::documents::tool_pdf(app, args).await,
+        "sheet_create" => crate::documents::tool_sheet_create(app, args).await,
+        "sheet_edit" => crate::documents::tool_sheet_edit(app, args).await,
         "pdf_merge" => crate::documents::tool_pdf_merge(app, args).await,
         "pdf_split" => crate::documents::tool_pdf_split(app, args).await,
         // The island built from a JSON (island_layout.rs): set and undo ask Consenti / Nega first.

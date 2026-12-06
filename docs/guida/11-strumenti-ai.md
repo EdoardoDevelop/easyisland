@@ -23,6 +23,7 @@ Con **Impostazioni → Chat → Può usare il PC** acceso (predefinito), i motor
 | Compiti e abilità | Creare compiti, elencarli; leggere e salvare abilità | Salvare un'abilità sì |
 | Integrazioni personali | Crearle, modificarle, leggere schede e fonti, aggiungere schede, chiamare le loro azioni | Creare, scrivere e chiamare sì |
 | Documenti Word e PDF | Leggerli; creare documenti Word nuovi, anche dai tuoi modelli e con immagini; farne il PDF con Word; unire e dividere PDF | Creare, fare il PDF, unire e dividere sì |
+| Fogli Excel | Leggerli; crearne di nuovi; aggiornarne una copia (celle e righe in fondo) | Creare e aggiornare sì |
 
 Tutto ciò che apre, esegue o cambia qualcosa chiede **Consenti / Nega** nell'isola, con una descrizione chiara.
 
@@ -61,6 +62,11 @@ Il documento va **sempre nel Vassoio** e nella cartella di lavoro, o nella carte
 Può leggere anche **una cartella intera** di Word e PDF («analizza le offerte nella cartella Offerte PDF»), più rapido ed economico che estrarre il testo con altri programmi.
 
 **Unire e dividere PDF:** «unisci questi tre PDF», «metti prima il preventivo, poi le pagine 1-2 delle condizioni», «estrai le pagine 3-5», «dividi il PDF in un file per pagina» o «in 1-2 e 3-fine». Anche un Word fra i file da unire: diventa PDF con Word. Gli originali non cambiano; i file nuovi vanno nel Vassoio e nella cartella di lavoro. I campi compilabili e i segnalibri non vengono copiati; i PDF protetti non si possono unire (aprili e stampali con «Microsoft Print to PDF», poi unisci quella copia).
+
+## Fogli Excel
+La chat legge i **fogli Excel** (`.xlsx`, `.xlsm`) come i Word: ogni foglio diventa una tabella con le lettere delle colonne e i numeri delle righe, le date restano date e le formule si vedono con il loro risultato. «Quanto vale il magazzino nel file Inventario?», «trova i prodotti sotto scorta», «confronta il listino nuovo con quello vecchio». Un foglio molto lungo lo legge a pezzi da sé.
+
+Può anche **crearne di nuovi** («fammi un Excel con i prodotti trovati sui portali, prezzo e link») e **aggiornarne uno**: «aggiorna i prezzi del listino con questi», «aggiungi in fondo le vendite di oggi», «metti la formula del totale in F2». Scrive sempre **una copia** («Listino aggiornato.xlsx») nel Vassoio e nella cartella di lavoro: l'originale resta com'è. Formati, colori, larghezze, filtri, grafici e macro restano; le righe nuove prendono il formato di quella sopra; i totali con le formule li ricalcola Excel quando apri il file. Ogni foglio nuovo o aggiornato chiede **Consenti / Nega**. I vecchi `.xls` e i file con password no: salvali prima come `.xlsx` senza password.
 
 ## Consumare meno
 EasyIsland fa da sola il lavoro che non serve far fare all'IA, così con l'abbonamento arrivi meno ai limiti:

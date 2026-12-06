@@ -719,8 +719,8 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "document_read",
-            "Legge il testo di un documento Word (.docx, .dotx) o PDF: intestazione, titoli, elenchi, tabelle in Markdown, piè di pagina; nei PDF il testo pagina per pagina (le scansioni senza testo non si leggono, i PDF cifrati nemmeno). path: percorso completo, nome di un file del Vassoio o percorso nella cartella di lavoro. Una cartella: tutti i suoi Word e PDF (anche in due livelli di sottocartelle), con nome, data di modifica e testo (25.000 caratteri al massimo l'uno), a pagine di circa 120.000 caratteri: la risposta dice con quale start continuare. Per tanti documenti è il modo più rapido ed economico; più agenti possono leggere pagine diverse insieme.",
-            json!({ "type": "object", "properties": { "path": { "type": "string" }, "start": { "type": "integer" } }, "required": ["path"] }),
+            "Legge il testo di un documento Word (.docx, .dotx), di un foglio Excel (.xlsx, .xlsm) o di un PDF: intestazione, titoli, elenchi, tabelle in Markdown, piè di pagina; nei PDF il testo pagina per pagina (le scansioni senza testo non si leggono, i PDF cifrati nemmeno). Excel: ogni foglio come tabella con le lettere delle colonne e i numeri delle righe (le celle si chiamano B3, per sheet_edit), date gg/mm/aaaa, formule elencate sotto con il loro ultimo valore; al massimo 1000 righe per foglio: sheet (il nome di un foglio) e range (es. A1:H500) per leggerne una parte. I .xls vecchi e i file con password no. path: percorso completo, nome di un file del Vassoio o percorso nella cartella di lavoro. Una cartella: tutti i suoi Word e PDF (anche in due livelli di sottocartelle), con nome, data di modifica e testo (25.000 caratteri al massimo l'uno), a pagine di circa 120.000 caratteri: la risposta dice con quale start continuare. Per tanti documenti è il modo più rapido ed economico; più agenti possono leggere pagine diverse insieme.",
+            json!({ "type": "object", "properties": { "path": { "type": "string" }, "start": { "type": "integer" }, "sheet": { "type": "string" }, "range": { "type": "string" } }, "required": ["path"] }),
             true,
         ),
         (
@@ -759,6 +759,33 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "folder": { "type": "string" },
                 "pdf": { "type": "boolean" }
             } }),
+            false,
+        ),
+        (
+            "sheet_create",
+            "Crea un foglio Excel nuovo (.xlsx): sheets [{ name, rows: [[valore, …], …] }], una riga per elenco; i numeri restano numeri (dalli come numeri JSON, con il punto per i decimali), \"=SOMMA…\" no: le formule vanno in inglese con la virgola, es. \"=SUM(C2:C10)\", \"=B2*C2\", \"=IF(D2>0,1,0)\"; le date come \"gg/mm/aaaa\" diventano date vere; i codici con zeri davanti (\"00123\") restano testo; null = cella vuota. header (predefinito true): la prima riga in grassetto e ferma. Larghezza delle colonne dal contenuto. filename: il nome senza estensione; folder: dove salvare una copia (predefinita la cartella di lavoro). Il file va sempre nel Vassoio, non sovrascrive mai niente. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "sheets": { "type": "array", "items": { "type": "object", "properties": {
+                    "name": { "type": "string" },
+                    "rows": { "type": "array", "items": { "type": "array" } }
+                }, "required": ["rows"] } },
+                "header": { "type": "boolean" },
+                "filename": { "type": "string" },
+                "folder": { "type": "string" }
+            }, "required": ["sheets"] }),
+            false,
+        ),
+        (
+            "sheet_edit",
+            "Aggiorna un foglio Excel (.xlsx, .xlsm) in una copia nuova; l'originale resta com'è. Leggilo prima con document_read. path: percorso, nome di un file del Vassoio o percorso nella cartella di lavoro; sheet: il foglio (predefinito il primo); cells: { \"B3\": valore, \"Listino!C7\": valore } (valori come in sheet_create: numeri, \"=formula\" in inglese, \"gg/mm/aaaa\", testo, null per svuotare); append: righe da aggiungere sotto l'ultima del foglio [[valore, …], …]. Formati, colori, larghezze, filtri, grafici e macro restano; le celle nuove prendono il formato della cella sopra; Excel ricalcola le formule all'apertura. Non cambia la prima cella di una formula condivisa da altre celle. filename: il nome della copia (predefinito «<nome> aggiornato»); folder come in sheet_create. Va nel Vassoio, non sovrascrive mai niente. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "path": { "type": "string" },
+                "sheet": { "type": "string" },
+                "cells": { "type": "object" },
+                "append": { "type": "array", "items": { "type": "array" } },
+                "filename": { "type": "string" },
+                "folder": { "type": "string" }
+            }, "required": ["path"] }),
             false,
         ),
         (

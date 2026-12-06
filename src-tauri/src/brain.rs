@@ -39,7 +39,7 @@ const MAX_PAGE: usize = 20_000;
 /// A source given to the agent, at most (characters).
 const MAX_SOURCE: usize = 30_000;
 /// Files read as text from da-leggere.
-const READABLE: &[&str] = &["md", "txt", "csv", "json", "html", "htm", "eml", "log", "xml", "yaml", "yml", "ini", "pdf", "docx", "dotx", "docm"];
+const READABLE: &[&str] = &["md", "txt", "csv", "json", "html", "htm", "eml", "log", "xml", "yaml", "yml", "ini", "pdf", "docx", "dotx", "docm", "xlsx", "xlsm"];
 /// Notes or pages untouched for longer are "old" in the check.
 const OLD_DAYS: i64 = 180;
 /// Pages two links away the search adds, at most.

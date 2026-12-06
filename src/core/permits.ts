@@ -34,6 +34,8 @@ const OTHERS: Record<string, string> = {
   set_setting: t("Cambiare un'impostazione"),
   skill_save: t("Salvare un'abilità"),
   document_create: t("Creare un documento Word"),
+  sheet_create: t("Creare un foglio Excel"),
+  sheet_edit: t("Aggiornare un foglio Excel"),
   document_pdf: t("Trasformare un documento in PDF"),
   pdf_merge: t("Unire dei PDF"),
   pdf_split: t("Dividere un PDF"),

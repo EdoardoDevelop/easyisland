@@ -318,6 +318,28 @@ function easyislandTarget(name: string, input: Record<string, unknown>): string 
         ...(s("body") ? [short(s("body"), 300)] : []),
       ].join("\n");
     }
+    case "sheet_create": {
+      const sheets = Array.isArray(input.sheets) ? (input.sheets as Record<string, unknown>[]) : [];
+      const rows = sheets.reduce((n, sh) => n + (Array.isArray(sh?.rows) ? (sh.rows as unknown[]).length : 0), 0);
+      return [
+        t("Creare il foglio Excel «{name}»", { name: s("filename") || t("foglio") }),
+        t("{n} fogli, {rows} righe", { n: sheets.length, rows }),
+        ...sheets.slice(0, 6).map((sh) => `• ${short(String(sh?.name ?? ""), 60)}`),
+        ...(s("folder") ? [t("Copia in {folder}", { folder: s("folder") })] : []),
+      ].join("\n");
+    }
+    case "sheet_edit": {
+      const cells = input.cells && typeof input.cells === "object" ? Object.entries(input.cells as Record<string, unknown>) : [];
+      const append = Array.isArray(input.append) ? input.append.length : 0;
+      return [
+        t("Aggiornare una copia di {path}", { path: s("path") }),
+        ...(s("sheet") ? [t("Foglio «{name}»", { name: s("sheet") })] : []),
+        ...cells.slice(0, 12).map(([k, v]) => `• ${k} = ${short(typeof v === "string" ? v : JSON.stringify(v), 80)}`),
+        ...(cells.length > 12 ? [t("…e altre {n} celle", { n: cells.length - 12 })] : []),
+        ...(append ? [t("{n} righe aggiunte in fondo", { n: append })] : []),
+        t("L'originale resta com'è"),
+      ].join("\n");
+    }
     case "document_pdf":
       return t("Fare il PDF di {path} con Word", { path: s("path") }) + (s("folder") ? `\n${t("Copia in {folder}", { folder: s("folder") })}` : "");
     case "pdf_merge": {

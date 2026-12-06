@@ -23,6 +23,7 @@ With **Settings → Chat → Can use the PC** on (default), engines with tools (
 | Tasks and skills | Create tasks, list them; read and save skills | Saving a skill yes |
 | Custom integrations | Create, edit, read records and sources, add records, call their actions | Creating, writing and calling yes |
 | Word and PDF documents | Read them; create new Word documents, also from your templates and with pictures; make their PDF with Word; merge and split PDFs | Creating, making the PDF, merging and splitting yes |
+| Excel sheets | Read them; create new ones; update a copy (cells and rows at the bottom) | Creating and updating yes |
 
 Anything that opens, runs or changes something asks **Allow / Deny** in the island, with a clear description.
 
@@ -61,6 +62,11 @@ The document **always goes in the Tray** and in the work folder, or the folder y
 It can also read **a whole folder** of Word files and PDFs ("analyse the quotes in the Offerte PDF folder"), faster and cheaper than extracting the text with other programs.
 
 **Merging and splitting PDFs:** "merge these three PDFs", "first the quote, then pages 1-2 of the terms", "extract pages 3-5", "split the PDF into one file per page" or "into 1-2 and 3-end". A Word file among the ones to merge becomes PDF with Word. The originals don't change; the new files go in the Tray and the work folder. Fillable fields and bookmarks are not copied; protected PDFs cannot be merged (open them and print them with "Microsoft Print to PDF", then merge that copy).
+
+## Excel sheets
+The chat reads **Excel workbooks** (`.xlsx`, `.xlsm`) like Word files: each sheet becomes a table with the column letters and the row numbers, dates stay dates and formulas show with their result. "What is the stock worth in the Inventory file?", "find the products below minimum stock", "compare the new price list with the old one". It reads a very long sheet in pieces by itself.
+
+It can also **create new ones** ("make me an Excel file with the products found on the portals, price and link") and **update one**: "update the prices of the list with these", "add today's sales at the bottom", "put the total formula in F2". It always writes **a copy** ("Listino aggiornato.xlsx") in the Tray and the work folder: the original stays as it is. Formats, colours, widths, filters, charts and macros stay; new rows take the format of the row above; Excel recomputes the formula totals when you open the file. Every new or updated sheet asks **Allow / Deny**. Old `.xls` files and files with a password cannot be used: save them as `.xlsx` without a password first.
 
 ## Using less
 EasyIsland does by itself the work there is no need for the AI to do, so with the subscription you reach the limits less often:

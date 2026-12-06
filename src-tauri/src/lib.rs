@@ -129,6 +129,7 @@ mod custom_page_api;
 mod custom_view;
 mod winview;
 mod realinput;
+mod xlsx;
 mod chrome;
 mod easymemory;
 mod easymemory_personale;
