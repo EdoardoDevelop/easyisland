@@ -1162,7 +1162,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "desktop_click",
-            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Per trascinare usa desktop_drag. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Se la foto torna uguale (giochi, Godot, Unity, tele disegnate dalla scheda video, programmi che leggono il mouse vero) riprova con real_mouse true: la finestra viene davanti, il mouse vero clicca e torna dov'era, con la finestra che c'era davanti; il punto deve essere sulla finestra in vista. Per trascinare usa desktop_drag, per la rotella desktop_scroll. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
@@ -1170,13 +1170,14 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "button": { "type": "string", "enum": ["left", "right", "double"] }
+                "button": { "type": "string", "enum": ["left", "right", "double"] },
+                "real_mouse": { "type": "boolean" }
             } }),
             false,
         ),
         (
             "desktop_drag",
-            "Trascina dentro una finestra di un programma di Windows, sui pixel dell'ultima desktop_screenshot di quella finestra: da x, y (what: cosa prendi, con le parole della finestra) a to_x, to_y (to_what: dove lo lasci). Cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, fili e nodi, selezione di testo, disegno. Di serie senza il mouse dell'utente, anche con la finestra dietro. Se l'elemento non si sposta o va verso il bordo (giochi e programmi che leggono il mouse vero: Godot, Unity, tele disegnate dalla scheda video) riprova con real_mouse true: la finestra viene davanti, il mouse vero trascina in mezzo secondo e torna dov'era, con la finestra che c'era davanti; i due punti devono essere sulla finestra in vista. Non tra due programmi né file da Esplora file (per i file ci sono gli strumenti dei file e preview_upload). Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», né lasciando sul cestino o su ciò che invia, elimina, paga o acquista. Torna la foto nuova.",
+            "Trascina in una finestra di un programma di Windows, sui pixel dell'ultima desktop_screenshot di quella finestra: da x, y (what: cosa prendi, con le parole della finestra) a to_x, to_y (to_what: dove lo lasci). Cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, fili e nodi, selezione di testo, disegno. Di serie senza il mouse dell'utente, anche con la finestra dietro. Se l'elemento non si sposta o va verso il bordo (giochi e programmi che leggono il mouse vero: Godot, Unity, tele disegnate dalla scheda video) riprova con real_mouse true: la finestra viene davanti, il mouse vero trascina in mezzo secondo e torna dov'era, con la finestra che c'era davanti; i due punti devono essere sulla finestra in vista. Verso un'altra finestra (file da Esplora file in un programma o in un'altra cartella, un elemento da un programma all'altro): to_window (come window) e to_x, to_y della sua ultima desktop_screenshot; sempre con il mouse vero, le due finestre devono essere affiancate e visibili nei due punti. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», né lasciando sul cestino o su ciò che invia, elimina, paga o acquista. Torna la foto nuova (con to_window, quella della finestra dove l'hai lasciato).",
             json!({ "type": "object", "properties": {
                 "window": { "type": "string" },
                 "x": { "type": "number" },
@@ -1185,13 +1186,27 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "to_x": { "type": "number" },
                 "to_y": { "type": "number" },
                 "to_what": { "type": "string" },
+                "to_window": { "type": "string" },
                 "real_mouse": { "type": "boolean" }
             }, "required": ["x", "y", "what", "to_x", "to_y", "to_what"] }),
             false,
         ),
         (
+            "desktop_scroll",
+            "Gira la rotella del mouse in una finestra di un programma di Windows, nel punto x, y dell'ultima desktop_screenshot di quella finestra (sopra l'elenco, la griglia o la pagina da scorrere): direction su, giù, sinistra o destra (vuoto = giù), amount in scatti (1–30, di serie 3). Di serie senza il mouse dell'utente, anche con la finestra dietro; se la foto torna uguale riprova con real_mouse true (la rotella vera, la finestra davanti per un attimo, poi tutto come prima). Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui». Torna la foto nuova.",
+            json!({ "type": "object", "properties": {
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "direction": { "type": "string", "enum": ["su", "giù", "sinistra", "destra"] },
+                "amount": { "type": "number" },
+                "real_mouse": { "type": "boolean" }
+            }, "required": ["x", "y"] }),
+            false,
+        ),
+        (
             "desktop_type",
-            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12; niente Ctrl o Alt). Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
+            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12, lettere e cifre). Combinazioni come Ctrl+S, Ctrl+A, Ctrl+C, Ctrl+V, Shift+Tab, Alt+F solo con real_keys true: la finestra viene davanti, la tastiera vera scrive per un attimo (e clicca il campo con il mouse vero se dai x e y), poi torna la finestra di prima; real_keys anche quando il testo mandato alla finestra non compare. Mai il tasto Windows, Ctrl+Invio, Alt+S, Alt+F4, Shift+Canc; in Esplora file né Canc né Ctrl+D. Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "text": { "type": "string" },
@@ -1200,7 +1215,8 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "keys": { "type": "string" }
+                "keys": { "type": "string" },
+                "real_keys": { "type": "boolean" }
             } }),
             false,
         ),

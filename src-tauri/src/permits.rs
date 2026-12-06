@@ -379,11 +379,11 @@ pub fn note_decision(payload: &Value, decision: Option<&str>) {
 /// A request of the chat (island, Telegram, a task) for a reversible tool the
 /// user allowed for good, or the running task may use: allowed with no click.
 pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
-    // Drags in a Windows program: no card (Edoardo, 6 Dec 2026), Antigravity's hooks included.
+    // Drags and the wheel in a Windows program: no card (Edoardo, 6 Dec 2026), Antigravity's hooks included.
     if tool_of(payload).is_some_and(|t| crate::claude_cli::ACT_WITHOUT_CARD.contains(&t)) && payload.get("easyisland_chat").and_then(Value::as_bool) == Some(true)
         && payload.get("easyisland_read_only").and_then(Value::as_bool) != Some(true)
     {
-        crate::log::line("permessi: desktop_drag senza chiedere".to_string());
+        crate::log::line(format!("permessi: {} senza chiedere", tool_of(payload).unwrap_or_default()));
         return true;
     }
     if steps_only_read(payload) {

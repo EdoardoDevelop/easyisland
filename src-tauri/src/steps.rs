@@ -128,6 +128,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "desktop_click" => t("Clicca in un programma"),
         "desktop_type" => t("Scrive in un programma"),
         "desktop_drag" => t("Trascina in un programma"),
+        "desktop_scroll" => t("Scorre in un programma"),
         _ => return None,
     })
 }

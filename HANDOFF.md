@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 6/12 — Più potere sui programmi di Windows
+- Mouse e tastiera veri per un attimo (`realinput.rs`): `real_mouse` su clic, trascinamenti, rotella; `real_keys` su `desktop_type`, anche Ctrl/Alt/Shift; aspetta una pausa dell'utente, poi cursore e finestra rimessi. Rotella `desktop_scroll` senza card. Trascinamento tra due finestre (`to_window`, file da Esplora file). Foto uguale dopo un'azione = suggerisce il mouse vero. In «Automatica» clic e scrittura senza card. Mouse/tastiera veri non provati da qui. CLAUDE.md, `docs/chat.md`, guida 11.
 ### 6/12 — Trascinare nei programmi di Windows
 - Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
 ### 3/12 — Gemini CLI tolto dagli agenti
@@ -40,10 +42,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Schermate rifatte tutte (italiano in `screenshots/` e `site/media/`, inglese in `site/media/en/`); la chat larga (`wide`, `islandWidth=900`, `vw` nuovo in `scripts/screenshots.mjs`). Testi: menu con Sezioni e Integrazioni, agenti e azioni rapide nella Panoramica, Isola o Launcher, pagine delle Impostazioni di oggi (Agenti di codice, Flussi, Notizie, Condivisione), `Ctrl+Spazio` = ricerca, sei stili. Sito rigenerato.
 ### 2/12 — Domande della chat che scadevano
 - Portatile, preventivo CTR: la domanda di Claude Code (AskUserQuestion) è sparita dopo 108 s mentre Edoardo scriveva («Nobody answered… in time»). Domande e piano della chat ora aspettano fino al limite del turno (30 min), senza conto alla rovescia; Ferma e fine del turno la tolgono ancora. `docs/chat.md`.
-
-### 1/12 — Scheda Ticket (Zammad): collegamento dalla scheda, più spazio ai messaggi
-- Non configurato o token rifiutato: «Collega il tuo Zammad» nella scheda (indirizzo e token in Gestione credenziali, prova subito, link alla pagina dei token di Zammad); «Riprova» se non risponde. Anteprima `&vuoto`, `&rifiuta`.
-- Testata su una riga senza i conteggi doppi (stanno sulle schede delle viste, escalation in rosso, non assegnati in giallo); largo: viste in elenco.
-- Ticket aperto sull'ultimo messaggio, titolo nella barra quando si scorre, casella di scrittura su una riga finché non serve, campo e etichette con il carattere dell'isola.
-- 2/12: largo senza ticket aperto, l'elenco riempie la scheda (viste a sinistra, righe su una linea); casetta nella barra del ticket per tornarci (anche clic sulla vista attiva); ora dei messaggi («14:32», «ieri 14:32», «3 dic 14:32») accanto a «3h».
-

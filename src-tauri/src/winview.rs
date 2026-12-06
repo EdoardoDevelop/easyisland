@@ -29,14 +29,20 @@
 //   text selection, drawing). Not between two programs nor files from Esplora
 //   file: Windows' own drag-and-drop (OLE) follows the real mouse, which here
 //   never moves. Dropping on a recycle bin is the user's (DROP_BLOCKED).
-// - real_mouse (6 Dec 2026, Edoardo): programs that read the real cursor at
-//   every frame (Godot, Unity, games and canvases drawn by the GPU) ignore the
-//   posted moves and pull the element towards the real mouse. With real_mouse
-//   the drag is made with the real mouse (SendInput): the window comes in
-//   front, the cursor goes from x,y to to_x,to_y in ~0.4 s with the button
-//   held, then the cursor and the window in front go back as they were. Only
-//   for drags, only if both points are on that window in sight (never on
-//   another), never while the user holds the button.
+// - real_mouse / real_keys (6 Dec 2026, Edoardo: «più potente»): programs
+//   that read the real cursor (Godot, Unity, games, canvases drawn by the GPU)
+//   ignore posted mouse messages, Ctrl / Alt / Shift cannot be posted, and
+//   Windows' drag-and-drop between two windows (files from Esplora file, a
+//   program to another: to_window) follows the real mouse. Then the action
+//   goes through the real mouse and keyboard for a moment (realinput.rs: waits
+//   for a pause of the user, window in front, every point on that window in
+//   sight, then cursor and window in front put back). Combinations that send,
+//   delete or close are the user's (realinput::combo_blocked).
+// - desktop_scroll: the wheel at x, y, posted to the control under the point
+//   (or the real wheel), no card, like desktop_drag.
+// - Every picture keeps a fingerprint of its pixels: after an action posted as
+//   messages, the same picture = the program probably ignored them, and the
+//   answer says to retry with real_mouse / real_keys (`finish`).
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -49,6 +55,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ChildWindowFromPointEx, GetAncestor, GetClassNameW, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindow,
     IsWindowVisible, PostMessageW, WindowFromPoint, CWP_SKIPINVISIBLE, CWP_SKIPTRANSPARENT, GA_ROOT, GWL_STYLE, GW_ENABLEDPOPUP,
     WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_MOUSEWHEEL, WM_MOUSEHWHEEL,
 };
 
 use crate::clipimage::Rgba;
@@ -65,10 +72,13 @@ const LABEL_CHARS: usize = 40;
 const MAX_TYPE: usize = 2000;
 /// Mouse moves between the start and the end of a drag.
 const DRAG_STEPS: i32 = 12;
+/// Pictures kept, one per window, for a drag from one window to another.
+const KEEP_VIEWS: usize = 8;
 /// A drop there deletes: the user does it (besides winapps' BLOCKED_WORDS).
 const DROP_BLOCKED: &[&str] = &["cestino", "recycle", "trash", "bin", "spazzatura"];
 
 /// The last picture of a window: where it is on the screen and at what scale.
+#[derive(Clone)]
 struct View {
     hwnd: isize,
     exe: String,
@@ -83,9 +93,19 @@ struct View {
     lines: Vec<(String, [f64; 4])>,
     /// The control the last click went to: typing without x, y goes there.
     target: isize,
+    /// A fingerprint of the picture's pixels: unchanged after an action =
+    /// the program ignored it (`finish`).
+    sum: u64,
 }
 
 static LAST: Mutex<Option<View>> = Mutex::new(None);
+/// The last picture of each of the last windows seen (desktop_drag to_window).
+static VIEWS: Mutex<Vec<View>> = Mutex::new(Vec::new());
+
+/// FNV-1a over the pixels.
+fn fingerprint(img: &Rgba) -> u64 {
+    img.pixels.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
+}
 
 /// The program of the last picture ("gestionale.exe"), for «Sempre» (permits.rs).
 pub fn app_now() -> Option<String> {
@@ -153,7 +173,7 @@ fn take(w: &Win) -> Result<(View, Rgba), String> {
         .filter(|(text, _)| !text.trim().is_empty())
         .map(|(text, r)| (text, [r[0] * scale, r[1] * scale, r[2] * scale, r[3] * scale]))
         .collect();
-    let view = View { hwnd: w.hwnd, exe: w.exe.clone(), left: origin.left, top: origin.top, scale, w: img.width, h: img.height, lines, target: 0 };
+    let view = View { hwnd: w.hwnd, exe: w.exe.clone(), left: origin.left, top: origin.top, scale, w: img.width, h: img.height, lines, target: 0, sum: fingerprint(&img) };
     Ok((view, img))
 }
 
@@ -189,6 +209,12 @@ async fn picture(w: Win) -> Result<String, String> {
     let (mut view, img) = tokio::task::spawn_blocking(move || take(&w)).await.map_err(|e| e.to_string())??;
     view.target = keep;
     let out = describe(&view, &img, &title)?;
+    {
+        let mut views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+        views.retain(|v| v.hwnd != view.hwnd);
+        views.insert(0, view.clone());
+        views.truncate(KEEP_VIEWS);
+    }
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(view);
     Ok(out)
 }
@@ -323,106 +349,6 @@ async fn drag(target: isize, from: POINT, to: POINT) {
     post(h(target), WM_LBUTTONUP, 0, at(to));
 }
 
-/// A point of the screen as SendInput's absolute coordinates on the virtual
-/// desktop (0..65535 across every monitor). `desk`: its left, top, width, height.
-fn absolute(p: POINT, desk: (i32, i32, i32, i32)) -> (i32, i32) {
-    let (left, top, w, h) = desk;
-    let n = |v: i32, start: i32, size: i32| (((v - start) as f64) * 65535.0 / ((size - 1).max(1) as f64)).round().clamp(0.0, 65535.0) as i32;
-    (n(p.x, left, w), n(p.y, top, h))
-}
-
-/// `hwnd` in front without keys: the input of the window in front is shared
-/// for a moment, as Windows allows only that window's program to give the
-/// foreground away.
-fn to_front(hwnd: isize) {
-    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
-    use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
-    unsafe {
-        let fg = GetForegroundWindow();
-        if fg.0 as isize == hwnd {
-            return;
-        }
-        let theirs = GetWindowThreadProcessId(fg, None);
-        let mine = GetCurrentThreadId();
-        let joined = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true).as_bool();
-        let _ = SetForegroundWindow(h(hwnd));
-        let _ = BringWindowToTop(h(hwnd));
-        if joined {
-            let _ = AttachThreadInput(mine, theirs, false);
-        }
-    }
-}
-
-/// The window on top at a screen point is `hwnd` (or one of its own windows).
-fn in_sight_at(hwnd: isize, p: POINT) -> bool {
-    unsafe { GetAncestor(WindowFromPoint(p), GA_ROOT) }.0 as isize == hwnd
-}
-
-/// A drag with the real mouse (real_mouse): see the head of this file.
-async fn real_drag(hwnd: isize, from: POINT, to: POINT) -> Result<(), String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-        MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS, VK_LBUTTON,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetForegroundWindow, GetSystemMetrics, SetCursorPos, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-        SM_YVIRTUALSCREEN,
-    };
-    const STEPS: i32 = 20;
-    if unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000 != 0 {
-        return Err(t("Stai tenendo premuto il tasto del mouse: riprova quando lo lasci.").into());
-    }
-    let mut saved = POINT::default();
-    unsafe {
-        let _ = GetCursorPos(&mut saved);
-    }
-    let before = unsafe { GetForegroundWindow() }.0 as isize;
-    to_front(hwnd);
-    tokio::time::sleep(Duration::from_millis(150)).await;
-    let back = move || {
-        unsafe {
-            let _ = SetCursorPos(saved.x, saved.y);
-        }
-        if before != 0 && before != hwnd && unsafe { IsWindow(Some(h(before))).as_bool() } {
-            to_front(before);
-        }
-    };
-    // A real click goes to whatever is on top there: only to this window.
-    if !in_sight_at(hwnd, from) || !in_sight_at(hwnd, to) {
-        back();
-        return Err(t("Con il mouse vero i due punti devono essere sulla finestra in vista: lì c'è un'altra finestra o è fuori dallo schermo. Spostala sullo schermo, o trascina senza real_mouse.").into());
-    }
-    let desk = unsafe {
-        (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN))
-    };
-    let send = |p: POINT, extra: MOUSE_EVENT_FLAGS| {
-        let (dx, dy) = absolute(p, desk);
-        let input = INPUT {
-            r#type: INPUT_MOUSE,
-            Anonymous: INPUT_0 {
-                mi: MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK | extra, ..Default::default() },
-            },
-        };
-        unsafe {
-            let _ = SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
-        }
-    };
-    send(from, MOUSE_EVENT_FLAGS(0));
-    tokio::time::sleep(Duration::from_millis(40)).await;
-    send(from, MOUSEEVENTF_LEFTDOWN);
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    for i in 1..=STEPS {
-        let p = POINT { x: from.x + (to.x - from.x) * i / STEPS, y: from.y + (to.y - from.y) * i / STEPS };
-        send(p, MOUSE_EVENT_FLAGS(0));
-        tokio::time::sleep(Duration::from_millis(15)).await;
-    }
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    send(to, MOUSEEVENTF_LEFTUP);
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    back();
-    Ok(())
-}
-
 /// A drop point whose name says it deletes (a recycle bin) or sends.
 fn drop_blocked(name: &str) -> bool {
     winapps::blocked_name(name) || name.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| DROP_BLOCKED.contains(&w))
@@ -478,16 +404,64 @@ pub async fn screenshot(args: &Value) -> Result<String, String> {
     picture(winapps::window_of(s)?).await
 }
 
-/// desktop_click and desktop_type with x, y (or typing where the last click went).
+/// The field that has the keyboard hides what is typed (UI Automation, or an
+/// Edit control with ES_PASSWORD).
+async fn focused_is_password() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
+    let edit = {
+        let mut gui = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        unsafe { GetGUIThreadInfo(0, &mut gui) }.is_ok() && !gui.hwndFocus.0.is_null() && is_password_edit(gui.hwndFocus)
+    };
+    if edit {
+        return true;
+    }
+    winapps::with_uia(|uia| unsafe { uia.GetFocusedElement().and_then(|e| e.CurrentIsPassword()).map(|b| b.as_bool()).unwrap_or(false) })
+        .await
+        .unwrap_or(false)
+}
+
+/// The wheel posted to the control under the point: `notches` > 0 = down /
+/// right. WM_MOUSEWHEEL: positive = up, x, y on the screen.
+fn wheel(target: HWND, screen: POINT, notches: i32, horizontal: bool) {
+    let l = LPARAM(((screen.y as u16 as u32) << 16 | (screen.x as u16 as u32)) as isize);
+    let delta: i16 = if horizontal { 120 * notches.signum() as i16 } else { -120 * notches.signum() as i16 };
+    for _ in 0..notches.unsigned_abs() {
+        post(target, if horizontal { WM_MOUSEHWHEEL } else { WM_MOUSEWHEEL }, (delta as u16 as usize) << 16, l);
+    }
+}
+
+/// "su", "giù", "sinistra", "destra" (or English) → (sign, horizontal).
+fn direction(d: &str) -> Option<(i32, bool)> {
+    Some(match d.trim().to_lowercase().as_str() {
+        "" | "down" | "giù" | "giu" => (1, false),
+        "up" | "su" => (-1, false),
+        "right" | "destra" => (1, true),
+        "left" | "sinistra" => (-1, true),
+        _ => return None,
+    })
+}
+
+/// desktop_click, desktop_type, desktop_drag and desktop_scroll with x, y of
+/// the last picture (or typing where the last click went).
 pub async fn act(name: &str, args: &Value) -> Result<String, String> {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let num = |k: &str| args.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())));
+    let flag = |k: &str| args.get(k).and_then(|v| v.as_bool().or_else(|| v.as_str().map(|s| s.trim() == "true"))).unwrap_or(false);
     let typing = name == "desktop_type";
     let dragging = name == "desktop_drag";
-    let (hwnd, exe, target_before) = {
+    let scrolling = name == "desktop_scroll";
+    let real_mouse = flag("real_mouse");
+    let real_keys = flag("real_keys");
+    if real_keys && !typing {
+        return Err(t("real_keys vale per desktop_type; per il mouse vero c'è real_mouse.").into());
+    }
+    if real_mouse && typing {
+        return Err(t("Per scrivere con la tastiera vera usa real_keys.").into());
+    }
+    let (hwnd, exe, target_before, sum_before) = {
         let g = LAST.lock().unwrap_or_else(|e| e.into_inner());
         let v = g.as_ref().ok_or_else(|| t("Prima fotografa la finestra con desktop_screenshot: x e y sono i pixel di quella foto.").to_string())?;
-        (v.hwnd, v.exe.clone(), v.target)
+        (v.hwnd, v.exe.clone(), v.target, v.sum)
     };
     let wanted = s("window");
     if !wanted.is_empty() && winapps::window_of(&wanted).map(|w| w.hwnd).ok() != Some(hwnd) {
@@ -508,27 +482,37 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
     if !typing && point.is_none() {
         return Err(t("Manca ref, oppure x e y di desktop_screenshot.").into());
     }
-    if point.is_some() && what.is_empty() {
+    if point.is_some() && what.is_empty() && !scrolling {
         return Err(t("Manca what: cosa clicchi, con le parole della finestra (es. «pulsante Cerca»), per la conferma dell'utente.").into());
     }
-    if winapps::blocked_name(&what) {
+    if winapps::blocked_name(&what) && !scrolling {
         return Err(tf("«{w}» lo clicca l'utente: EasyIsland nei programmi non invia, non elimina, non paga e non acquista.", &[("w", &what)]));
     }
     let text = args.get("text").and_then(Value::as_str).unwrap_or_default().to_string();
-    let keys: Vec<String> = s("keys").split([' ', ',', '+']).filter(|k| !k.is_empty()).map(str::to_string).collect();
+    let keys: Vec<String> = s("keys").split(|c: char| c.is_whitespace() || c == ',').filter(|k| !k.is_empty()).map(str::to_string).collect();
     if typing && text.is_empty() && keys.is_empty() {
         return Err(t("Manca text (da scrivere) o keys (tasti, es. «Tab» o «Enter»).").into());
     }
     if text.chars().count() > MAX_TYPE {
         return Err(tf("Al massimo {n} caratteri per volta.", &[("n", &MAX_TYPE.to_string())]));
     }
-    let mut vks = Vec::new();
+    let mut combos = Vec::new();
     for k in &keys {
-        vks.push(vk_of(k).ok_or_else(|| tf("Tasto «{k}» non previsto: Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PagSu, PagGiù, F1–F12 (niente Ctrl o Alt).", &[("k", k)]))?);
+        let c = crate::realinput::parse_combo(k, vk_of)?;
+        if crate::realinput::combo_blocked(&c, &exe) {
+            return Err(tf("«{k}» lo preme l'utente: in questo programma invia, elimina o chiude.", &[("k", k)]));
+        }
+        if (c.ctrl || c.alt || c.shift) && !real_keys {
+            return Err(tf("«{k}» ha Ctrl, Alt o Shift: un tasto mandato alla finestra non li tiene premuti. Usa real_keys: true (la tastiera vera, per un attimo).", &[("k", k)]));
+        }
+        combos.push(c);
     }
 
     // Where it goes: the control under the point, else the one clicked last.
     let mut done = String::new();
+    // Sent as the window's own messages: `finish` checks the program took them.
+    let mut posted = false;
+    let mut real_at = None;
     let target = if let Some((x, y)) = point {
         let screen = {
             let g = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -538,7 +522,7 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
         let (name, password) = control_at(hwnd, child, screen).await;
         let label = { LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|v| label_at(v, x, y)) };
         for word in [Some(name.clone()), label.clone()].into_iter().flatten() {
-            if !typing && winapps::blocked_name(&word) {
+            if !typing && !scrolling && winapps::blocked_name(&word) {
                 return Err(tf("«{w}» lo clicca l'utente: EasyIsland nei programmi non invia, non elimina, non paga e non acquista.", &[("w", &word)]));
             }
         }
@@ -546,88 +530,142 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
             return Err(t("Le password le scrive l'utente.").into());
         }
         let button = s("button");
-        let real_mouse = args.get("real_mouse").and_then(Value::as_bool).unwrap_or(false);
-        if real_mouse && !dragging {
-            return Err(t("real_mouse vale solo per trascinare (desktop_drag).").into());
-        }
         let seen = if !name.trim().is_empty() { name } else { label.unwrap_or_default() };
+        if scrolling {
+            let (sign, horizontal) = direction(&s("direction")).ok_or_else(|| t("direction: su, giù, sinistra o destra.").to_string())?;
+            let notches = sign * num("amount").unwrap_or(3.0).round().clamp(1.0, 30.0) as i32;
+            if real_mouse {
+                crate::realinput::wheel(hwnd, screen, notches, horizontal).await?;
+            } else {
+                wheel(h(child), screen, notches, horizontal);
+            }
+            let towards = match (sign, horizontal) {
+                (1, false) => t("il basso"),
+                (_, false) => t("l'alto"),
+                (1, true) => t("destra"),
+                _ => t("sinistra"),
+            };
+            let done = tf("Rotella: {n} scatti verso {d} in {x},{y}.", &[("n", &notches.abs().to_string()), ("d", &towards), ("x", &x.to_string()), ("y", &y.to_string())]);
+            return finish(hwnd, done, (!real_mouse).then_some(sum_before)).await;
+        }
         if dragging {
             let (tx, ty) = match (num("to_x"), num("to_y")) {
                 (Some(tx), Some(ty)) => (tx, ty),
-                _ => return Err(t("Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto.").into()),
+                _ => return Err(t("Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto (o in quella di to_window).").into()),
             };
             let to_what = s("to_what");
             if to_what.is_empty() {
                 return Err(t("Manca to_what: dove lo lasci, con le parole della finestra (es. «colonna Fatto»), per la conferma dell'utente.").into());
             }
-            let to = {
-                let g = LAST.lock().unwrap_or_else(|e| e.into_inner());
-                on_screen(g.as_ref().ok_or("")?, tx, ty)?
+            // To another window: its own last picture, its own «never».
+            let to_window = s("to_window");
+            let (to_hwnd, to_view) = if to_window.is_empty() {
+                (hwnd, LAST.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("")?)
+            } else {
+                let w = winapps::window_of(&to_window)?;
+                winapps::can_act(&w)?;
+                let v = VIEWS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|v| v.hwnd == w.hwnd).cloned();
+                let v = v.ok_or_else(|| t("Prima fotografa anche la finestra dove lasciarlo (desktop_screenshot): to_x e to_y sono i pixel di quella foto.").to_string())?;
+                (w.hwnd, v)
             };
-            let to_child = unsafe { deepest(h(hwnd), to) }.0 as isize;
-            let (to_name, _) = control_at(hwnd, to_child, to).await;
-            let to_label = { LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|v| label_at(v, tx, ty)) };
+            let other = to_hwnd != hwnd;
+            let to = on_screen(&to_view, tx, ty)?;
+            let to_child = unsafe { deepest(h(to_hwnd), to) }.0 as isize;
+            let (to_name, _) = control_at(to_hwnd, to_child, to).await;
+            let to_label = label_at(&to_view, tx, ty);
             for word in [Some(to_what.clone()), Some(to_name.clone()), to_label.clone()].into_iter().flatten() {
                 if drop_blocked(&word) {
                     return Err(tf("Lasciare su «{w}» lo fa l'utente: EasyIsland nei programmi non elimina, non invia, non paga e non acquista.", &[("w", &word)]));
                 }
             }
-            if real_mouse {
-                real_drag(hwnd, screen, to).await?;
+            // Between two windows Windows' drag-and-drop follows the real mouse.
+            let real = real_mouse || other;
+            if real {
+                crate::realinput::drag((hwnd, screen), (to_hwnd, to)).await?;
             } else {
                 drag(child, screen, to).await;
             }
             let there = [to_name, to_label.unwrap_or_default()].into_iter().find(|n| !n.trim().is_empty()).unwrap_or(to_what);
             let from = if seen.trim().is_empty() { what.clone() } else { seen.trim().to_string() };
             let mut done = tf("Trascinato «{a}» da {x},{y} a «{b}» in {tx},{ty}.", &[("a", &from), ("x", &x.to_string()), ("y", &y.to_string()), ("b", &there.trim()), ("tx", &tx.to_string()), ("ty", &ty.to_string())]);
-            if real_mouse {
+            if other {
+                done.push_str(&format!(" {}", tf("Nella finestra «{t}»: qui sotto la sua foto.", &[("t", &winapps::title_of(h(to_hwnd)))])));
+            }
+            if real {
                 done.push_str(&format!(" {}", t("Con il mouse vero, rimesso dov'era.")));
             }
             if let Some(v) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
                 v.target = child;
             }
-            return finish(hwnd, done).await;
+            return finish(to_hwnd, done, (!real).then_some(to_view.sum)).await;
         }
-        click(h(child), screen, if typing { "" } else { button.as_str() });
+        if typing && real_keys {
+            // The real click comes with the keys (realinput::keys).
+            real_at = Some(screen);
+        } else if real_mouse {
+            crate::realinput::click(hwnd, screen, &button).await?;
+        } else {
+            click(h(child), screen, if typing { "" } else { button.as_str() });
+            posted = true;
+        }
         done = if seen.trim().is_empty() {
             tf("Cliccato in {x},{y} ({w}).", &[("x", &x.to_string()), ("y", &y.to_string()), ("w", &what)])
         } else {
             tf("Cliccato su «{s}» in {x},{y}.", &[("s", &seen.trim()), ("x", &x.to_string()), ("y", &y.to_string())])
         };
+        if real_mouse {
+            done.push_str(&format!(" {}", t("Con il mouse vero, rimesso dov'era.")));
+        }
         if let Some(v) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             v.target = child;
         }
         child
+    } else if real_keys {
+        // The keyboard goes where the window has it.
+        0
     } else if target_before != 0 && unsafe { IsWindow(Some(h(target_before))).as_bool() } {
         target_before
     } else {
         return Err(t("Dove scrivere? Dai x e y del campo (da desktop_screenshot).").into());
     };
     if typing {
-        if is_password_edit(h(target)) {
-            return Err(t("Le password le scrive l'utente.").into());
-        }
-        if point.is_some() {
-            // The program puts the cursor in the field on the click.
-            tokio::time::sleep(Duration::from_millis(150)).await;
+        if real_keys {
+            crate::realinput::keys(hwnd, real_at, &text, &combos, focused_is_password()).await?;
+        } else {
+            if is_password_edit(h(target)) {
+                return Err(t("Le password le scrive l'utente.").into());
+            }
+            if point.is_some() {
+                // The program puts the cursor in the field on the click.
+                tokio::time::sleep(Duration::from_millis(150)).await;
+            }
+            if !text.is_empty() {
+                type_text(h(target), &text);
+            }
+            for c in &combos {
+                key(h(target), c.vk);
+            }
+            posted = true;
         }
         if !text.is_empty() {
-            type_text(h(target), &text);
             done.push_str(&format!("{}{}", if done.is_empty() { "" } else { " " }, tf("Scritti {n} caratteri.", &[("n", &text.chars().count().to_string())])));
-        }
-        for vk in vks {
-            key(h(target), vk);
         }
         if !keys.is_empty() {
             done.push_str(&format!("{}{}", if done.is_empty() { "" } else { " " }, tf("Tasti: {k}.", &[("k", &keys.join(" "))])));
         }
+        if real_keys {
+            done.push_str(&format!(" {}", t("Con la tastiera vera; la finestra di prima è tornata davanti.")));
+        }
     }
 
-    finish(hwnd, done).await
+    finish(hwnd, done, posted.then_some(sum_before)).await
 }
 
-/// A moment for the program, then how the window looks now and the window it opened, if any.
-async fn finish(hwnd: isize, done: String) -> Result<String, String> {
+/// A moment for the program, then how the window looks now and the window it
+/// opened, if any. `before`: the fingerprint of the picture before an action
+/// sent as messages; the same picture after it = the program probably ignored
+/// them: the chat is told to try the real mouse or keyboard.
+async fn finish(hwnd: isize, done: String, before: Option<u64>) -> Result<String, String> {
     tokio::time::sleep(Duration::from_millis(700)).await;
     let note = {
         let top = h(hwnd);
@@ -645,23 +683,18 @@ async fn finish(hwnd: isize, done: String) -> Result<String, String> {
         Ok(w) => picture(w).await.unwrap_or_else(|e| e),
         Err(_) => t("La finestra si è chiusa.").to_string(),
     };
-    Ok(format!("{done}\n\n{after}{note}"))
+    let same = before.is_some() && note.is_empty() && LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|v| v.hwnd == hwnd && Some(v.sum) == before).unwrap_or(false);
+    let hint = if same {
+        format!("\n\n{}", t("La finestra è uguale a prima: forse il programma non prende i clic e i tasti mandati alla finestra. Riprova con real_mouse: true (clic, rotella, trascinamenti) o real_keys: true (testo e tasti): il mouse e la tastiera veri per un attimo, poi tornano come prima."))
+    } else {
+        String::new()
+    };
+    Ok(format!("{done}\n\n{after}{note}{hint}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn absolute_points_span_the_virtual_desktop() {
-        // Two monitors, the second on the left: the desktop starts at -1920.
-        let desk = (-1920, 0, 3840, 1080);
-        assert_eq!(absolute(POINT { x: -1920, y: 0 }, desk), (0, 0));
-        assert_eq!(absolute(POINT { x: 1919, y: 1079 }, desk), (65535, 65535));
-        let (mx, _) = absolute(POINT { x: 0, y: 540 }, desk);
-        assert!((32760..=32780).contains(&mx), "{mx}");
-        assert_eq!(absolute(POINT { x: 5000, y: -10 }, desk), (65535, 0), "clamped");
-    }
 
     #[test]
     fn drops_on_a_bin_are_the_users() {
@@ -684,7 +717,7 @@ mod tests {
 
     #[test]
     fn points_of_the_picture_go_to_the_screen() {
-        let v = View { hwnd: 1, exe: "x.exe".into(), left: 100, top: 50, scale: 0.5, w: 640, h: 400, lines: vec![("Cerca".into(), [10.0, 10.0, 40.0, 12.0]), ("Un testo lungo che non è il nome di nessun pulsante".into(), [0.0, 100.0, 300.0, 12.0])], target: 0 };
+        let v = View { hwnd: 1, exe: "x.exe".into(), left: 100, top: 50, scale: 0.5, w: 640, h: 400, lines: vec![("Cerca".into(), [10.0, 10.0, 40.0, 12.0]), ("Un testo lungo che non è il nome di nessun pulsante".into(), [0.0, 100.0, 300.0, 12.0])], target: 0, sum: 0 };
         let p = on_screen(&v, 20.0, 30.0).unwrap();
         assert_eq!((p.x, p.y), (140, 110));
         assert!(on_screen(&v, 640.0, 10.0).is_err());
@@ -718,20 +751,24 @@ mod tests {
         unsafe {
             SetProcessDpiAwarenessContext(-4);
         }
-        let (tx, rx) = std::sync::mpsc::channel::<(isize, isize, isize)>();
+        let (tx, rx) = std::sync::mpsc::channel::<(isize, isize, isize, isize)>();
         std::thread::spawn(move || unsafe {
             let top = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("EI prova winview"), WS_OVERLAPPEDWINDOW, -3000, 100, 420, 200, None, None, None, None).unwrap();
             let edit = CreateWindowExW(WS_EX_CLIENTEDGE, w!("EDIT"), w!("Cliente"), WS_CHILD | WS_VISIBLE | WINDOW_STYLE(0x80), 10, 10, 300, 28, Some(top), None, None, None).unwrap();
             let check = CreateWindowExW(WINDOW_EX_STYLE(0), w!("BUTTON"), w!("Spunta prova"), WS_CHILD | WS_VISIBLE | WINDOW_STYLE(3), 10, 60, 200, 28, Some(top), None, None, None).unwrap();
+            let lines: String = (1..=40).map(|i| format!("riga {i}\r\n")).collect();
+            let lines: Vec<u16> = lines.encode_utf16().chain([0]).collect();
+            // ES_MULTILINE | WS_VSCROLL
+            let memo = CreateWindowExW(WS_EX_CLIENTEDGE, w!("EDIT"), windows::core::PCWSTR(lines.as_ptr()), WS_CHILD | WS_VISIBLE | WINDOW_STYLE(0x4 | 0x0020_0000), 10, 95, 300, 50, Some(top), None, None, None).unwrap();
             let _ = ShowWindow(top, SW_SHOWNOACTIVATE);
-            tx.send((top.0 as isize, edit.0 as isize, check.0 as isize)).unwrap();
+            tx.send((top.0 as isize, edit.0 as isize, check.0 as isize, memo.0 as isize)).unwrap();
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         });
-        let (top, edit, check) = rx.recv().unwrap();
+        let (top, edit, check, memo) = rx.recv().unwrap();
         std::thread::sleep(Duration::from_millis(500));
         let (view, img) = take(&Win { hwnd: top, exe: "prova.exe".into(), title: "EI prova winview".into() }).unwrap();
         println!("foto {}×{} in {},{}; righe: {:?}", img.width, img.height, view.left, view.top, view.lines);
@@ -776,6 +813,19 @@ mod tests {
         let (start, end) = (sel & 0xFFFF, sel >> 16);
         println!("selezione: {start}..{end}");
         assert_eq!((start, end), (0, 13), "the drag selected «Cliente Rossi»");
+        // The wheel, posted to the long field under the point: it scrolls.
+        const EM_GETFIRSTVISIBLELINE: u32 = 0x00CE;
+        let mut r = RECT::default();
+        unsafe {
+            let _ = GetWindowRect(h(memo), &mut r);
+        }
+        let at = POINT { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        assert_eq!(unsafe { deepest(h(top), at) }.0 as isize, memo, "the point is on the long field");
+        wheel(h(memo), at, 3, false);
+        std::thread::sleep(Duration::from_millis(300));
+        let first = unsafe { SendMessageW(h(memo), EM_GETFIRSTVISIBLELINE, None, None) }.0;
+        println!("prima riga visibile dopo la rotella: {first}");
+        assert!(first > 0, "scrolled down by the posted wheel");
         unsafe {
             let _ = PostMessageW(Some(h(top)), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
