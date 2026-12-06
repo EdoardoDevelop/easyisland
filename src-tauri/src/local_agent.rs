@@ -847,7 +847,7 @@ fn needs_ask(
                 } else {
                     Decision::Refuse(t("In Piano non eseguo questa azione: scrivo solo il piano.").to_string())
                 }
-            } else if ro || crate::claude_cli::ACT_WITHOUT_CARD.contains(&other) {
+            } else if ro || crate::claude_cli::ACT_WITHOUT_CARD.contains(&other) || (auto && crate::claude_cli::ACT_IN_AUTO.contains(&other)) {
                 Decision::Run
             } else {
                 Decision::Ask

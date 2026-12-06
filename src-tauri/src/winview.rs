@@ -11,8 +11,8 @@
 // - desktop_screenshot: read-only, no card, like desktop_snapshot. Never the
 //   windows of winapps::NO_TOUCH; a window reduced to an icon has no picture.
 // - desktop_click / desktop_type with x, y (pixels of the last picture of that
-//   window) instead of a ref: Consenti / Nega every time, also in
-//   «Automatica» (permits::delicate_tool), «Sempre» = that program for the
+//   window) instead of a ref: as by ref (Consenti / Nega in «Manuale», none
+//   in «Automatica»: claude_cli::ACT_IN_AUTO), «Sempre» = that program for the
 //   conversation. Same «never» as winapps.rs: terminals, system tools, remote
 //   sessions, the Run box (NO_ACT, can_act); password fields; a point whose
 //   control (UI Automation), whose line read on the picture or whose `what`

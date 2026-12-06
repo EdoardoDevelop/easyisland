@@ -106,6 +106,13 @@ pub(crate) fn agent_read_only() -> Vec<&'static str> {
 /// «sola lettura» or «Piano», never from an integration's page.
 pub(crate) const ACT_WITHOUT_CARD: &[&str] = &["desktop_drag"];
 
+/// Tools that ask in «Manuale» (with «Sempre» for that program) and go
+/// without a card in «Automatica» (Edoardo, 6 Dec 2026: the card «limits»
+/// EasyIsland). Their bans are in the code (winapps.rs, winview.rs: terminals,
+/// system tools, remote sessions, Run, passwords, what sends, deletes, pays or
+/// buys), whatever the mode.
+pub(crate) const ACT_IN_AUTO: &[&str] = &["desktop_click", "desktop_type"];
+
 /// What the chat's engines run without asking: the read-only tools and ACT_WITHOUT_CARD.
 pub(crate) fn no_card() -> Vec<&'static str> {
     let mut v = agent_read_only();
@@ -612,6 +619,10 @@ fn terminal_args(
     let mut allowed: Vec<String> = connectors.enabled.iter().filter(|c| !c.confirm).map(|c| tool_prefix(&c.name)).collect();
     if connectors.agent {
         allowed.extend(no_card().iter().map(|t| format!("mcp__easyisland__{t}")));
+        // «Automatica»: by rule, not by Claude Code's own check (which may refuse them).
+        if auto {
+            allowed.extend(ACT_IN_AUTO.iter().map(|t| format!("mcp__easyisland__{t}")));
+        }
         a.extend(["--mcp-config".into(), dir.join("chat-mcp.json").to_string_lossy().into_owned()]);
     }
     if !allowed.is_empty() {
@@ -2576,10 +2587,10 @@ mod tests {
     fn delicate_tools_always_ask() {
         let v: serde_json::Value = serde_json::from_str(&super::permission_hook(".*")).unwrap();
         let ask: Vec<&str> = v.pointer("/permissions/ask").and_then(|a| a.as_array()).unwrap().iter().filter_map(|x| x.as_str()).collect();
-        for t in ["desktop_click", "desktop_type", "remote_run", "preview_login", "preview_upload", "notion_delete_row", "quick_action_delete"] {
+        for t in ["remote_run", "preview_login", "preview_upload", "notion_delete_row", "quick_action_delete"] {
             assert!(ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
         }
-        for t in ["preview_snapshot", "desktop_screenshot", "memory_search", "preview_click", "desktop_drag"] {
+        for t in ["preview_snapshot", "desktop_screenshot", "memory_search", "preview_click", "desktop_drag", "desktop_click", "desktop_type"] {
             assert!(!ask.contains(&format!("mcp__easyisland__{t}").as_str()), "{t}");
         }
     }
