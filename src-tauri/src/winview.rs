@@ -19,6 +19,14 @@
 //   says send, delete, pay or buy (BLOCKED_WORDS).
 // - After an action a new picture of the window comes back, and a window the
 //   program opened (a dialog) is named.
+// - Drags (6 Dec 2026, Edoardo: «non supporta il trascinamento»): button
+//   "drag" with to_x, to_y in the same picture: button down, moves with the
+//   button held, button up, all posted to the control under the start (the one
+//   that would hold the mouse capture). Works for what the program drags by
+//   itself (sliders, splitters, rows of a list or grid, cards on a board,
+//   text selection, drawing). Not between two programs nor files from Esplora
+//   file: Windows' own drag-and-drop (OLE) follows the real mouse, which here
+//   never moves. Dropping on a recycle bin is the user's (DROP_BLOCKED).
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -45,6 +53,10 @@ const MAX_LINES: usize = 200;
 const LABEL_CHARS: usize = 40;
 /// Characters typed in one call, at most.
 const MAX_TYPE: usize = 2000;
+/// Mouse moves between the start and the end of a drag.
+const DRAG_STEPS: i32 = 12;
+/// A drop there deletes: the user does it (besides winapps' BLOCKED_WORDS).
+const DROP_BLOCKED: &[&str] = &["cestino", "recycle", "trash", "bin", "spazzatura"];
 
 /// The last picture of a window: where it is on the screen and at what scale.
 struct View {
@@ -283,6 +295,29 @@ fn click(target: HWND, screen: POINT, button: &str) {
     }
 }
 
+/// A drag inside one window: down at `from`, moves with the left button held,
+/// up at `to`, all to `target` (the control under `from`), with a little time
+/// between the moves for programs that wait for the mouse to travel.
+async fn drag(target: isize, from: POINT, to: POINT) {
+    const MK_LBUTTON: usize = 1;
+    let at = |p: POINT| mouse_lparam(h(target), p);
+    post(h(target), WM_MOUSEMOVE, 0, at(from));
+    post(h(target), WM_LBUTTONDOWN, MK_LBUTTON, at(from));
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    for i in 1..=DRAG_STEPS {
+        let p = POINT { x: from.x + (to.x - from.x) * i / DRAG_STEPS, y: from.y + (to.y - from.y) * i / DRAG_STEPS };
+        post(h(target), WM_MOUSEMOVE, MK_LBUTTON, at(p));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    post(h(target), WM_LBUTTONUP, 0, at(to));
+}
+
+/// A drop point whose name says it deletes (a recycle bin) or sends.
+fn drop_blocked(name: &str) -> bool {
+    winapps::blocked_name(name) || name.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| DROP_BLOCKED.contains(&w))
+}
+
 /// A key's name → its virtual-key code. No modifiers: a posted message
 /// cannot hold Ctrl or Alt down.
 fn vk_of(name: &str) -> Option<u16> {
@@ -400,8 +435,38 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
             return Err(t("Le password le scrive l'utente.").into());
         }
         let button = s("button");
-        click(h(child), screen, if typing { "" } else { button.as_str() });
         let seen = if !name.trim().is_empty() { name } else { label.unwrap_or_default() };
+        if !typing && button == "drag" {
+            let (tx, ty) = match (num("to_x"), num("to_y")) {
+                (Some(tx), Some(ty)) => (tx, ty),
+                _ => return Err(t("Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto.").into()),
+            };
+            let to_what = s("to_what");
+            if to_what.is_empty() {
+                return Err(t("Manca to_what: dove lo lasci, con le parole della finestra (es. «colonna Fatto»), per la conferma dell'utente.").into());
+            }
+            let to = {
+                let g = LAST.lock().unwrap_or_else(|e| e.into_inner());
+                on_screen(g.as_ref().ok_or("")?, tx, ty)?
+            };
+            let to_child = unsafe { deepest(h(hwnd), to) }.0 as isize;
+            let (to_name, _) = control_at(hwnd, to_child, to).await;
+            let to_label = { LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|v| label_at(v, tx, ty)) };
+            for word in [Some(to_what.clone()), Some(to_name.clone()), to_label.clone()].into_iter().flatten() {
+                if drop_blocked(&word) {
+                    return Err(tf("Lasciare su «{w}» lo fa l'utente: EasyIsland nei programmi non elimina, non invia, non paga e non acquista.", &[("w", &word)]));
+                }
+            }
+            drag(child, screen, to).await;
+            let there = [to_name, to_label.unwrap_or_default()].into_iter().find(|n| !n.trim().is_empty()).unwrap_or(to_what);
+            let from = if seen.trim().is_empty() { what.clone() } else { seen.trim().to_string() };
+            let done = tf("Trascinato «{a}» da {x},{y} a «{b}» in {tx},{ty}.", &[("a", &from), ("x", &x.to_string()), ("y", &y.to_string()), ("b", &there.trim()), ("tx", &tx.to_string()), ("ty", &ty.to_string())]);
+            if let Some(v) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                v.target = child;
+            }
+            return finish(hwnd, done).await;
+        }
+        click(h(child), screen, if typing { "" } else { button.as_str() });
         done = if seen.trim().is_empty() {
             tf("Cliccato in {x},{y} ({w}).", &[("x", &x.to_string()), ("y", &y.to_string()), ("w", &what)])
         } else {
@@ -436,7 +501,11 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
         }
     }
 
-    // A moment for the program, then how the window looks now.
+    finish(hwnd, done).await
+}
+
+/// A moment for the program, then how the window looks now and the window it opened, if any.
+async fn finish(hwnd: isize, done: String) -> Result<String, String> {
     tokio::time::sleep(Duration::from_millis(700)).await;
     let note = {
         let top = h(hwnd);
@@ -460,6 +529,15 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drops_on_a_bin_are_the_users() {
+        assert!(drop_blocked("Cestino"));
+        assert!(drop_blocked("Recycle Bin"));
+        assert!(drop_blocked("Elimina"));
+        assert!(!drop_blocked("colonna Fatto"));
+        assert!(!drop_blocked("Binario 3"), "a whole word only");
+    }
 
     #[test]
     fn keys_by_name_without_modifiers() {
@@ -550,6 +628,21 @@ mod tests {
         let text = String::from_utf16_lossy(&buf[..n as usize]);
         println!("campo: {text:?}");
         assert_eq!(text, "Cliente Rossi");
+        // A drag: from before the text to past its end selects it all (posted
+        // button down, moves with the button held, button up).
+        let (x, y) = find("Cliente").expect("«Cliente» read on the picture");
+        let from = on_screen(&view, x - 20.0, y).unwrap();
+        let to = on_screen(&view, x + 160.0, y).unwrap();
+        let child = unsafe { deepest(h(top), from) };
+        assert_eq!(child.0 as isize, edit, "the drag starts on the field");
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(drag(child.0 as isize, from, to));
+        std::thread::sleep(Duration::from_millis(300));
+        const EM_GETSEL: u32 = 0x00B0;
+        let sel = unsafe { SendMessageW(h(edit), EM_GETSEL, None, None) }.0 as u32;
+        let (start, end) = (sel & 0xFFFF, sel >> 16);
+        println!("selezione: {start}..{end}");
+        assert_eq!((start, end), (0, 13), "the drag selected «Cliente Rossi»");
         unsafe {
             let _ = PostMessageW(Some(h(top)), WM_CLOSE, WPARAM(0), LPARAM(0));
         }

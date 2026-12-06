@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 6/12 — Trascinare nei programmi di Windows
+- `desktop_click` per x,y con `button: drag`, `to_x`, `to_y`, `to_what`: giù, movimenti con il tasto premuto, su, mandati come messaggi alla finestra (`winview.rs` `drag`); mouse dell'utente fermo. Dentro lo stesso programma; tra programmi e file di Esplora file no (il drag-and-drop di Windows segue il mouse vero). Mai sul cestino (`DROP_BLOCKED`). Provato con `cargo test winview -- --ignored`. `docs/chat.md`, guida 11.
 ### 3/12 — Gemini CLI tolto dagli agenti
 - Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.
 ### 3/12 — README, guida e home con l'aspetto di oggi
@@ -44,10 +46,4 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Testata su una riga senza i conteggi doppi (stanno sulle schede delle viste, escalation in rosso, non assegnati in giallo); largo: viste in elenco.
 - Ticket aperto sull'ultimo messaggio, titolo nella barra quando si scorre, casella di scrittura su una riga finché non serve, campo e etichette con il carattere dell'isola.
 - 2/12: largo senza ticket aperto, l'elenco riempie la scheda (viste a sinistra, righe su una linea); casetta nella barra del ticket per tornarci (anche clic sulla vista attiva); ora dei messaggi («14:32», «ieri 14:32», «3 dic 14:32») accanto a «3h».
-
-### 1/12 — Devolutions: tutti i tipi di voce, codici OTP, «+ Nuova voce», Impostazioni di RDM che si aggiornano
-- Ogni tipo del cloud con nome e icona (OTP, codici di accesso, note sicure, account email, risorse IT, documenti, iDRAC, VMware…), sottotipo letto in `sub` (`INDEX_VERSION` 3), filtri per tipo sopra le voci e parole del tipo nella ricerca.
-- OTP: codice del momento da `Get-HubEntryOTP` nel pannello, rinnovato alla scadenza, Copia/Alt+P negli appunti privati; mai alla chat. Note, password email e altri segreti delle voci informative come le password (👁, Copia). `docs/integrazioni.md`.
-- Impostazioni → RDM: i pallini rossi si ricontrollano da soli e dopo «Prova»; PowerShell dello Store trovato anche se installato dopo l'avvio.
-- «+ Nuova voce» (scheda) e `dvc_new_entry` (chat): OTP da chiave o otpauth://, codice di accesso, nota sicura (solo scheda), account email, Wi-Fi, risorsa IT, RDP/SSH/web con credenziale propria o collegata; riletti e verificati, l'OTP con un codice di prova. Script provato in locale con il modulo vero e il cloud finto; scrittura nel vault non ancora vista. Poi la scheda rifatta: nomi non più coperti dai pulsanti, filtri visibili, tipi a gruppi, modulo largo con Genera, Invio e nome dall'indirizzo. OTP: «Leggi il QR» dagli schermi (EasyIsland tolto dalla foto) o dagli appunti, lettore proprio in `qr.rs`. «Modifica» delle voci esistenti, password comprese (vuota = invariata, rimessa e controllata dallo script); scrittura nel vault non ancora vista. Claude fuori dall'isola: memoria fra gli strumenti MCP (cercata solo quando serve), impara dalle risposte di Claude Code (Stop), voce di EasyIsland anche per la chat di Claude Desktop (`claude_desktop_config.json`).
 

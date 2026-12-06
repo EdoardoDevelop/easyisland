@@ -1162,7 +1162,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "desktop_click",
-            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Per trascinare dentro la stessa finestra button drag con x, y da dove parti e to_x, to_y dove lasci (stessa foto) e to_what (dove lo lasci, con le parole della finestra): cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, selezione di testo, disegno. Non tra due programmi né file da Esplora file (lì il trascinamento di Windows segue il mouse vero): per i file usa gli strumenti dei file o preview_upload. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano, né lasciando sul cestino: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
@@ -1170,7 +1170,10 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "button": { "type": "string", "enum": ["left", "right", "double"] }
+                "button": { "type": "string", "enum": ["left", "right", "double", "drag"] },
+                "to_x": { "type": "number" },
+                "to_y": { "type": "number" },
+                "to_what": { "type": "string" }
             } }),
             false,
         ),

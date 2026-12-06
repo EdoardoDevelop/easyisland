@@ -1,4 +1,8 @@
 {
+  "Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto.": "To drag, to_x and to_y are needed: where to drop it, in the same picture.",
+  "Manca to_what: dove lo lasci, con le parole della finestra (es. «colonna Fatto»), per la conferma dell'utente.": "to_what is missing: where you drop it, in the window's words (e.g. «Done column»), for the user's confirmation.",
+  "Lasciare su «{w}» lo fa l'utente: EasyIsland nei programmi non elimina, non invia, non paga e non acquista.": "Dropping on «{w}» is for the user: in programs EasyIsland does not delete, send, pay or buy.",
+  "Trascinato «{a}» da {x},{y} a «{b}» in {tx},{ty}.": "Dragged «{a}» from {x},{y} to «{b}» at {tx},{ty}.",
   "Le tue attività da un database (oggi e scadute, spuntate con un clic), le note veloci in una pagina o in un database, le pagine che tieni a portata e la ricerca. Le pagine si aprono nell'app Notion se è installata. Crea un'integrazione interna su notion.so/profile/integrations (leggere, aggiornare e inserire contenuti), copia il token e condividi con lei le pagine e i database che vuoi usare (… → Connessioni).": "Your tasks from a database (today's and overdue ones, ticked off with a click), quick notes into a page or a database, the pages you keep at hand, and search. Pages open in the Notion app when it is installed. Create an internal integration at notion.so/profile/integrations (read, update and insert content), copy its token and share with it the pages and databases you want to use (… → Connections).",
   "Scegli": "Choose",
   "Ombra": "Shadow",
