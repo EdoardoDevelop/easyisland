@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 3/12 — README, guida e home con l'aspetto di oggi
+- Schermate rifatte tutte (italiano in `screenshots/` e `site/media/`, inglese in `site/media/en/`); la chat larga (`wide`, `islandWidth=900`, `vw` nuovo in `scripts/screenshots.mjs`). Testi: menu con Sezioni e Integrazioni, agenti e azioni rapide nella Panoramica, Isola o Launcher, pagine delle Impostazioni di oggi (Agenti di codice, Flussi, Notizie, Condivisione), `Ctrl+Spazio` = ricerca, sei stili. Sito rigenerato.
+
 ### 2/12 — Domande della chat che scadevano
 - Portatile, preventivo CTR: la domanda di Claude Code (AskUserQuestion) è sparita dopo 108 s mentre Edoardo scriveva («Nobody answered… in time»). Domande e piano della chat ora aspettano fino al limite del turno (30 min), senza conto alla rovescia; Ferma e fine del turno la tolgono ancora. `docs/chat.md`.
 

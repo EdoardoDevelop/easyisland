@@ -659,6 +659,19 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "parallel_work",
+            "Fa più pezzi indipendenti dello stesso lavoro nello stesso momento, ognuno in una conversazione sua con un motore di questo PC, e restituisce i risultati insieme (entro 5 minuti): per esempio cercare un prodotto su più siti o portali, leggere più cartelle o più documenti lunghi, controllare più clienti, confrontare più offerte. Molto più veloce che farli uno dopo l'altro. goal: la richiesta dell'utente con il contesto comune; pieces: da 2 a 6 pezzi [{ task: cosa fare, dove guardare, cosa non fare, con tutto ciò che serve (l'aiutante non vede questa conversazione); output: il risultato atteso, es. «tabella codice, prezzo, disponibilità, link»; engine: facoltativo, un motore pronto, vuoto = quello della chat }]. Gli aiutanti leggono, cercano e riferiscono, non modificano niente: le modifiche, i documenti e le risposte le fai tu dopo, mettendo insieme i risultati. Non usarlo per una cosa sola o per pezzi che dipendono uno dall'altro.",
+            json!({ "type": "object", "properties": {
+                "goal": { "type": "string" },
+                "pieces": { "type": "array", "items": { "type": "object", "properties": {
+                    "task": { "type": "string" },
+                    "output": { "type": "string" },
+                    "engine": { "type": "string" }
+                }, "required": ["task"] } }
+            }, "required": ["goal", "pieces"] }),
+            true,
+        ),
+        (
             "skill_list",
             "Le abilità dell'utente: procedure scritte da lui (nome, id, quando usarle).",
             none.clone(),

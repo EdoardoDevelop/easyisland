@@ -253,7 +253,7 @@ Chiesto da Edoardo il 1/12 («e invece utilizzare» l'estensione di Microsoft al
 
 ## Portali dei fornitori (`portals.rs`, 12/11)
 Ricette insegnate dall'utente, mai nel codice né nel repo: `%APPDATA%\…\portali.json` (`config_dir`), non cifrato (nessun segreto). Campi: `search_url` con `{q}`, `json`, `items`, `fields`, `selectors`, `login`, `dvc_entry` (solo il nome della voce), `vat_included`, `notes`, esito dell'ultima ricerca.
-- `portal_save` (chiede) salva solo se `test_query` trova prodotti; `portal_search` apre ogni portale in una scheda sua dietro quella dell'utente (`preview::load_behind`, riusata), estrae con `preview::extract` e dice se serve l'accesso (`asks_login`) o se va riaddestrato; `portal_list`.
+- `portal_save` (chiede) salva solo se `test_query` trova prodotti; `portal_search` apre ogni portale, tutti insieme (6/12), in una scheda sua dietro quella dell'utente (`preview::load_behind`, riusata), estrae con `preview::extract` e dice se serve l'accesso (`asks_login`) o se va riaddestrato; `portal_list`.
 - Impostazioni → Chat → Portali: elenco, Elimina (due clic), Esporta/Importa via appunti (`portals_export`/`portals_import`).
 - Preventivi: `document_create` accetta `costo` + `ricarico` e `ivato` (IVA scorporata): calcola EasyIsland (`docx::lines_of`).
 - **Iframe dello stesso sito** (17/11, `FRAMES` davanti a ogni script della pagina): `__eiDocs` dà la pagina e i suoi frame leggibili (`contentDocument`, al massimo 12, anche annidati).
@@ -421,6 +421,9 @@ Pulsante «Multi motore» nella testata (fino al 12/11 «Multi agent»: rinomina
 
 ## Consulta dei motori (`consult_engines`)
 Stessa domanda a più motori di questo PC (quelli chiesti, sennò tutti i pronti; max 4), ognuno in `Channel::Helper`; il chiamante confronta e sintetizza. In parallelo con `join_all` (`consult.rs`; non `tokio::spawn`: un futuro ricorsivo non si manda a un altro thread).
+
+## Lavori in parallelo (`parallel_work`, `team.rs`, 6/12)
+Edoardo, 6/12: «più lavori insieme». Qualsiasi turno, anche senza Multi motore, divide un lavoro in 2–6 pezzi indipendenti (`goal` + `pieces [{task, output, engine}]`) che girano insieme (`consult::join_all`), ognuno in una `Chat` sua `read_only` (`Channel::Helper`, cartella di lavoro, fuori cronologia) con `job_prompt` come gli aiutanti del Multi motore; motore di serie `chat_engine` (o il primo pronto). Strumento di lettura (niente card): gli aiutanti leggono e cercano (Claude Code `dontAsk` + letture + strumenti EasyIsland che leggono), scrive chi chiama dopo (`decisioni.md`). 280 s per pezzo (la chiamata MCP ha 330 s): chi non finisce rende ciò che aveva scritto. `PARALLEL` impedisce di dividere ancora un pezzo (e due lavori in parallelo insieme); «Ferma» della chat dell'isola (`chat_stop` → `team::stop_parallel`) li ferma tutti. Risultato: `## Pezzo N — incarico (motore)` per ogni pezzo e la richiesta di mettere insieme. `portal_search` ora cerca nei portali insieme (`join_all` su `search_one`, una scheda per portale). Non provato dal vivo da qui.
 
 ## Agente: Claude che usa il PC
 - `easyisland-hook mcp` (`hook/src/mcp.rs`): MCP stdio; ogni chiamata va all'app sulla pipe (`EasyIslandTool` in `pipe.rs`) ed è eseguita da `agent.rs`. Risposta = una riga JSON; l'app chiude la pipe solo dopo il relay (max 10 s), perché `disconnect` scarta il non letto.

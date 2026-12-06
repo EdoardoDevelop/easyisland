@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 6/12 — Più lavori insieme
+- `parallel_work` (`team.rs`): la chat divide un lavoro in 2–6 pezzi indipendenti che girano insieme, ognuno con un aiutante in sola lettura, e mette insieme i risultati; «Ferma» li ferma. `portal_search` ora interroga i portali insieme. Non provato dal vivo da qui. `docs/chat.md`, `decisioni.md`, guida 08.
 ### 6/12 — Fogli Excel nella chat
 - `xlsx.rs` senza dipendenze: `document_read` legge `.xlsx/.xlsm` (tabella con colonne e righe, date, formule; `sheet`, `range`), anche per motori, memoria e cartelle; `sheet_create` e `sheet_edit` (celle per indirizzo, righe in fondo) scrivono sempre un file nuovo nel Vassoio, formati e macro tenuti, formule ricalcolate da Excel all'apertura. Provato in Excel con un listino vero. `docs/chat.md`, guida 11.
 ### 6/12 — Più potere sui programmi di Windows
@@ -40,5 +42,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
 ### 3/12 — Gemini CLI tolto dagli agenti
 - Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.
-### 3/12 — README, guida e home con l'aspetto di oggi
-- Schermate rifatte tutte (italiano in `screenshots/` e `site/media/`, inglese in `site/media/en/`); la chat larga (`wide`, `islandWidth=900`, `vw` nuovo in `scripts/screenshots.mjs`). Testi: menu con Sezioni e Integrazioni, agenti e azioni rapide nella Panoramica, Isola o Launcher, pagine delle Impostazioni di oggi (Agenti di codice, Flussi, Notizie, Condivisione), `Ctrl+Spazio` = ricerca, sei stili. Sito rigenerato.

@@ -256,6 +256,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "team_delegate" => Box::pin(crate::team::tool_delegate(app, args)).await,
         // consult_engines runs other engines' turns, hence boxed.
         "consult_engines" => Box::pin(crate::consult::tool_engines(app, args)).await,
+        // Also other engines' turns.
+        "parallel_work" => Box::pin(crate::team::tool_parallel(app, args)).await,
         // Integrazioni personali (custom.rs): create and update ask Consenti / Nega (the preview).
         "document_read" => crate::documents::tool_read(app, args),
         "document_templates" => Ok(crate::docx::template_list()),

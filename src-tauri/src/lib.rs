@@ -2068,7 +2068,7 @@ pub(crate) async fn until_stopped_in<T>(chat: &Chat, channel: Channel, turn: imp
     if matches!(channel, Channel::Island | Channel::Revision) { until_notified(&chat.stop, turn).await } else { until_stopped_at(channel, turn).await }
 }
 
-async fn until_notified<T>(notify: &tokio::sync::Notify, turn: impl std::future::Future<Output = Result<T, String>>) -> Result<T, String> {
+pub(crate) async fn until_notified<T>(notify: &tokio::sync::Notify, turn: impl std::future::Future<Output = Result<T, String>>) -> Result<T, String> {
     let mut turn = std::pin::pin!(turn);
     let mut stop = std::pin::pin!(notify.notified());
     std::future::poll_fn(|cx| {
@@ -2098,6 +2098,7 @@ fn chat_stop(chats: State<'_, Chats>, sid: String) {
     if let Some(c) = chats.find(&sid) {
         c.stop.notify_waiters();
         preview::stop_waits();
+        team::stop_parallel();
         // Also what it left in the background (claude_cli::follow).
         claude_cli::stop_background(std::sync::Arc::as_ptr(&c) as usize);
     }

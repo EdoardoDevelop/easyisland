@@ -82,6 +82,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "document_template_add" => t("Aggiunge un modello di documento"),
         "document_create" => t("Crea un documento Word"),
         "sheet_create" => t("Crea un foglio Excel"),
+        "parallel_work" => t("Lavora su più pezzi insieme"),
         "sheet_edit" => t("Aggiorna un foglio Excel"),
         "document_pdf" => t("Trasforma un documento in PDF"),
         "pdf_merge" => t("Unisce dei PDF"),
