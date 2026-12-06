@@ -1,4 +1,9 @@
 {
+  "Stai tenendo premuto il tasto del mouse: riprova quando lo lasci.": "You are holding the mouse button down: try again when you let go.",
+  "Con il mouse vero i due punti devono essere sulla finestra in vista: lì c'è un'altra finestra o è fuori dallo schermo. Spostala sullo schermo, o trascina senza real_mouse.": "With the real mouse both points must be on the window in sight: there is another window there, or it is off the screen. Move it onto the screen, or drag without real_mouse.",
+  "Con il mouse vero, rimesso dov'era.": "With the real mouse, put back where it was.",
+  "real_mouse vale solo per trascinare (desktop_drag).": "real_mouse is only for dragging (desktop_drag).",
+  "Trascina in un programma": "Drags in a program",
   "Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto.": "To drag, to_x and to_y are needed: where to drop it, in the same picture.",
   "Manca to_what: dove lo lasci, con le parole della finestra (es. «colonna Fatto»), per la conferma dell'utente.": "to_what is missing: where you drop it, in the window's words (e.g. «Done column»), for the user's confirmation.",
   "Lasciare su «{w}» lo fa l'utente: EasyIsland nei programmi non elimina, non invia, non paga e non acquista.": "Dropping on «{w}» is for the user: in programs EasyIsland does not delete, send, pay or buy.",

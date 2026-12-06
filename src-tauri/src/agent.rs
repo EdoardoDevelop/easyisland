@@ -518,6 +518,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         }
         "portal_list" | "portal_save" | "portal_search" => crate::portals::tool(app, tool, args).await,
         "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_screenshot" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
+        "desktop_drag" => crate::winview::act(tool, args).await,
         "show_notice" => {
             let level = match arg(args, "level") {
                 "ok" | "warn" | "error" => arg(args, "level"),

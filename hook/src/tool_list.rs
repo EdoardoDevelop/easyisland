@@ -1162,7 +1162,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "desktop_click",
-            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Per trascinare dentro la stessa finestra button drag con x, y da dove parti e to_x, to_y dove lasci (stessa foto) e to_what (dove lo lasci, con le parole della finestra): cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, selezione di testo, disegno. Non tra due programmi né file da Esplora file (lì il trascinamento di Windows segue il mouse vero): per i file usa gli strumenti dei file o preview_upload. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano, né lasciando sul cestino: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Per trascinare usa desktop_drag. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
@@ -1170,11 +1170,23 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "button": { "type": "string", "enum": ["left", "right", "double", "drag"] },
+                "button": { "type": "string", "enum": ["left", "right", "double"] }
+            } }),
+            false,
+        ),
+        (
+            "desktop_drag",
+            "Trascina dentro una finestra di un programma di Windows, sui pixel dell'ultima desktop_screenshot di quella finestra: da x, y (what: cosa prendi, con le parole della finestra) a to_x, to_y (to_what: dove lo lasci). Cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, fili e nodi, selezione di testo, disegno. Di serie senza il mouse dell'utente, anche con la finestra dietro. Se l'elemento non si sposta o va verso il bordo (giochi e programmi che leggono il mouse vero: Godot, Unity, tele disegnate dalla scheda video) riprova con real_mouse true: la finestra viene davanti, il mouse vero trascina in mezzo secondo e torna dov'era, con la finestra che c'era davanti; i due punti devono essere sulla finestra in vista. Non tra due programmi né file da Esplora file (per i file ci sono gli strumenti dei file e preview_upload). Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», né lasciando sul cestino o su ciò che invia, elimina, paga o acquista. Torna la foto nuova.",
+            json!({ "type": "object", "properties": {
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
                 "to_x": { "type": "number" },
                 "to_y": { "type": "number" },
-                "to_what": { "type": "string" }
-            } }),
+                "to_what": { "type": "string" },
+                "real_mouse": { "type": "boolean" }
+            }, "required": ["x", "y", "what", "to_x", "to_y", "to_what"] }),
             false,
         ),
         (

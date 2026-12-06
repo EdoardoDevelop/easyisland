@@ -33,7 +33,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 6/12 — Trascinare nei programmi di Windows
-- `desktop_click` per x,y con `button: drag`, `to_x`, `to_y`, `to_what`: giù, movimenti con il tasto premuto, su, mandati come messaggi alla finestra (`winview.rs` `drag`); mouse dell'utente fermo. Dentro lo stesso programma; tra programmi e file di Esplora file no (il drag-and-drop di Windows segue il mouse vero). Mai sul cestino (`DROP_BLOCKED`). Provato con `cargo test winview -- --ignored`. `docs/chat.md`, guida 11.
+- Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
 ### 3/12 — Gemini CLI tolto dagli agenti
 - Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.
 ### 3/12 — README, guida e home con l'aspetto di oggi

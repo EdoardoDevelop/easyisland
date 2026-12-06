@@ -19,14 +19,24 @@
 //   says send, delete, pay or buy (BLOCKED_WORDS).
 // - After an action a new picture of the window comes back, and a window the
 //   program opened (a dialog) is named.
-// - Drags (6 Dec 2026, Edoardo: «non supporta il trascinamento»): button
-//   "drag" with to_x, to_y in the same picture: button down, moves with the
+// - Drags (6 Dec 2026, Edoardo: «non supporta il trascinamento»):
+//   desktop_drag, x, y to to_x, to_y in the same picture, without a card
+//   (Edoardo: Consenti / Nega «limits» what EasyIsland can do; claude_cli
+//   `no_card`): button down, moves with the
 //   button held, button up, all posted to the control under the start (the one
 //   that would hold the mouse capture). Works for what the program drags by
 //   itself (sliders, splitters, rows of a list or grid, cards on a board,
 //   text selection, drawing). Not between two programs nor files from Esplora
 //   file: Windows' own drag-and-drop (OLE) follows the real mouse, which here
 //   never moves. Dropping on a recycle bin is the user's (DROP_BLOCKED).
+// - real_mouse (6 Dec 2026, Edoardo): programs that read the real cursor at
+//   every frame (Godot, Unity, games and canvases drawn by the GPU) ignore the
+//   posted moves and pull the element towards the real mouse. With real_mouse
+//   the drag is made with the real mouse (SendInput): the window comes in
+//   front, the cursor goes from x,y to to_x,to_y in ~0.4 s with the button
+//   held, then the cursor and the window in front go back as they were. Only
+//   for drags, only if both points are on that window in sight (never on
+//   another), never while the user holds the button.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -313,6 +323,106 @@ async fn drag(target: isize, from: POINT, to: POINT) {
     post(h(target), WM_LBUTTONUP, 0, at(to));
 }
 
+/// A point of the screen as SendInput's absolute coordinates on the virtual
+/// desktop (0..65535 across every monitor). `desk`: its left, top, width, height.
+fn absolute(p: POINT, desk: (i32, i32, i32, i32)) -> (i32, i32) {
+    let (left, top, w, h) = desk;
+    let n = |v: i32, start: i32, size: i32| (((v - start) as f64) * 65535.0 / ((size - 1).max(1) as f64)).round().clamp(0.0, 65535.0) as i32;
+    (n(p.x, left, w), n(p.y, top, h))
+}
+
+/// `hwnd` in front without keys: the input of the window in front is shared
+/// for a moment, as Windows allows only that window's program to give the
+/// foreground away.
+fn to_front(hwnd: isize) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0 as isize == hwnd {
+            return;
+        }
+        let theirs = GetWindowThreadProcessId(fg, None);
+        let mine = GetCurrentThreadId();
+        let joined = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true).as_bool();
+        let _ = SetForegroundWindow(h(hwnd));
+        let _ = BringWindowToTop(h(hwnd));
+        if joined {
+            let _ = AttachThreadInput(mine, theirs, false);
+        }
+    }
+}
+
+/// The window on top at a screen point is `hwnd` (or one of its own windows).
+fn in_sight_at(hwnd: isize, p: POINT) -> bool {
+    unsafe { GetAncestor(WindowFromPoint(p), GA_ROOT) }.0 as isize == hwnd
+}
+
+/// A drag with the real mouse (real_mouse): see the head of this file.
+async fn real_drag(hwnd: isize, from: POINT, to: POINT) -> Result<(), String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS, VK_LBUTTON,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, GetForegroundWindow, GetSystemMetrics, SetCursorPos, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN,
+    };
+    const STEPS: i32 = 20;
+    if unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000 != 0 {
+        return Err(t("Stai tenendo premuto il tasto del mouse: riprova quando lo lasci.").into());
+    }
+    let mut saved = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut saved);
+    }
+    let before = unsafe { GetForegroundWindow() }.0 as isize;
+    to_front(hwnd);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let back = move || {
+        unsafe {
+            let _ = SetCursorPos(saved.x, saved.y);
+        }
+        if before != 0 && before != hwnd && unsafe { IsWindow(Some(h(before))).as_bool() } {
+            to_front(before);
+        }
+    };
+    // A real click goes to whatever is on top there: only to this window.
+    if !in_sight_at(hwnd, from) || !in_sight_at(hwnd, to) {
+        back();
+        return Err(t("Con il mouse vero i due punti devono essere sulla finestra in vista: lì c'è un'altra finestra o è fuori dallo schermo. Spostala sullo schermo, o trascina senza real_mouse.").into());
+    }
+    let desk = unsafe {
+        (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN))
+    };
+    let send = |p: POINT, extra: MOUSE_EVENT_FLAGS| {
+        let (dx, dy) = absolute(p, desk);
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK | extra, ..Default::default() },
+            },
+        };
+        unsafe {
+            let _ = SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+        }
+    };
+    send(from, MOUSE_EVENT_FLAGS(0));
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    send(from, MOUSEEVENTF_LEFTDOWN);
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    for i in 1..=STEPS {
+        let p = POINT { x: from.x + (to.x - from.x) * i / STEPS, y: from.y + (to.y - from.y) * i / STEPS };
+        send(p, MOUSE_EVENT_FLAGS(0));
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    send(to, MOUSEEVENTF_LEFTUP);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    back();
+    Ok(())
+}
+
 /// A drop point whose name says it deletes (a recycle bin) or sends.
 fn drop_blocked(name: &str) -> bool {
     winapps::blocked_name(name) || name.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| DROP_BLOCKED.contains(&w))
@@ -373,6 +483,7 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let num = |k: &str| args.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())));
     let typing = name == "desktop_type";
+    let dragging = name == "desktop_drag";
     let (hwnd, exe, target_before) = {
         let g = LAST.lock().unwrap_or_else(|e| e.into_inner());
         let v = g.as_ref().ok_or_else(|| t("Prima fotografa la finestra con desktop_screenshot: x e y sono i pixel di quella foto.").to_string())?;
@@ -435,8 +546,12 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
             return Err(t("Le password le scrive l'utente.").into());
         }
         let button = s("button");
+        let real_mouse = args.get("real_mouse").and_then(Value::as_bool).unwrap_or(false);
+        if real_mouse && !dragging {
+            return Err(t("real_mouse vale solo per trascinare (desktop_drag).").into());
+        }
         let seen = if !name.trim().is_empty() { name } else { label.unwrap_or_default() };
-        if !typing && button == "drag" {
+        if dragging {
             let (tx, ty) = match (num("to_x"), num("to_y")) {
                 (Some(tx), Some(ty)) => (tx, ty),
                 _ => return Err(t("Per trascinare servono to_x e to_y: dove lasciarlo, nella stessa foto.").into()),
@@ -457,10 +572,17 @@ pub async fn act(name: &str, args: &Value) -> Result<String, String> {
                     return Err(tf("Lasciare su «{w}» lo fa l'utente: EasyIsland nei programmi non elimina, non invia, non paga e non acquista.", &[("w", &word)]));
                 }
             }
-            drag(child, screen, to).await;
+            if real_mouse {
+                real_drag(hwnd, screen, to).await?;
+            } else {
+                drag(child, screen, to).await;
+            }
             let there = [to_name, to_label.unwrap_or_default()].into_iter().find(|n| !n.trim().is_empty()).unwrap_or(to_what);
             let from = if seen.trim().is_empty() { what.clone() } else { seen.trim().to_string() };
-            let done = tf("Trascinato «{a}» da {x},{y} a «{b}» in {tx},{ty}.", &[("a", &from), ("x", &x.to_string()), ("y", &y.to_string()), ("b", &there.trim()), ("tx", &tx.to_string()), ("ty", &ty.to_string())]);
+            let mut done = tf("Trascinato «{a}» da {x},{y} a «{b}» in {tx},{ty}.", &[("a", &from), ("x", &x.to_string()), ("y", &y.to_string()), ("b", &there.trim()), ("tx", &tx.to_string()), ("ty", &ty.to_string())]);
+            if real_mouse {
+                done.push_str(&format!(" {}", t("Con il mouse vero, rimesso dov'era.")));
+            }
             if let Some(v) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
                 v.target = child;
             }
@@ -529,6 +651,17 @@ async fn finish(hwnd: isize, done: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn absolute_points_span_the_virtual_desktop() {
+        // Two monitors, the second on the left: the desktop starts at -1920.
+        let desk = (-1920, 0, 3840, 1080);
+        assert_eq!(absolute(POINT { x: -1920, y: 0 }, desk), (0, 0));
+        assert_eq!(absolute(POINT { x: 1919, y: 1079 }, desk), (65535, 65535));
+        let (mx, _) = absolute(POINT { x: 0, y: 540 }, desk);
+        assert!((32760..=32780).contains(&mx), "{mx}");
+        assert_eq!(absolute(POINT { x: 5000, y: -10 }, desk), (65535, 0), "clamped");
+    }
 
     #[test]
     fn drops_on_a_bin_are_the_users() {
