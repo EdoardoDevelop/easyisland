@@ -201,14 +201,14 @@ export function rdmFolderTail(group: string, levels = 2): string {
 
 // ── Shared Panoramica-style UI primitives ────────────────────────────────────
 
-/** Shaded gradient icon tile (matching dashboard.css .dash-stage-icon). */
+/** Type icon: the colored glyph alone, no tile. */
 export function rdmToneBox(kind: string, cred = "", size: "sm" | "lg" = "sm", sub = ""): HTMLElement {
   const meta = kindInfo(kind, cred, sub);
   return h("span", {
     class: size === "lg" ? "rdm-tone-box lg" : "rdm-tone-box",
     style: `--tone:${meta.color}`,
     "aria-hidden": "true",
-  }, svg(meta.icon, size === "lg" ? 20 : 15, { stroke: 1.8 }));
+  }, svg(meta.icon, size === "lg" ? 22 : 16, { stroke: 1.8 }));
 }
 
 /** Small uppercase monospace tag (matching dashboard.css .dash-tag). */
@@ -838,8 +838,15 @@ function ensureShell() {
 
   const workspace = h("div", { class: "rdm-workspace" });
   const msg = h("div", { class: "rdm-toast", style: "display:none" });
+  // The grips sit outside the workspace: both renderers (local and DVC) clear it.
+  const cols = h("div", { class: "rdm-cols" }, workspace,
+    columnGrip("rail", workspace), columnGrip("detail", workspace));
+  for (const side of ["rail", "detail"] as const) {
+    const w = savedColWidth(side);
+    if (w) cols.style.setProperty(`--rdm-${side}-w`, `${w}px`);
+  }
 
-  card.append(topSlot, errSlot, searchZone, workspace, msg);
+  card.append(topSlot, errSlot, searchZone, cols, msg);
   rdm.el = card;
   rdm.topSlot = topSlot;
   rdm.errSlot = errSlot;
@@ -973,6 +980,80 @@ function renderTopHeader(data: Record<string, unknown>, cloud: { on?: boolean; c
     h("div", { class: "rdm-head-icons" }, syncBtn, settingsBtn));
 
   topSlot.replaceChildren(top);
+}
+
+// ── Column widths: the rail's right edge and the details' left edge, dragged
+// like the chat's conversation list (chat.ts sideGrip), only in width. ─────────
+
+const COL_KEY = { rail: "easyisland.rdmRailWidth", detail: "easyisland.rdmDetailWidth" } as const;
+const COL_LIMIT = { rail: [140, 360], detail: [220, 560] } as const;
+/** Room always left to the list in the middle. */
+const CENTER_MIN_W = 260;
+
+function savedColWidth(side: "rail" | "detail"): number {
+  try {
+    const v = Number(localStorage.getItem(COL_KEY[side]));
+    const [lo, hi] = COL_LIMIT[side];
+    return Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function columnGrip(side: "rail" | "detail", ws: HTMLElement): HTMLElement {
+  const grip = h("div", {
+    class: `rdm-col-grip ${side}`,
+    title: side === "rail"
+      ? t("Trascina per allargare o stringere le cartelle; doppio clic per la larghezza di sempre")
+      : t("Trascina per allargare o stringere i dettagli; doppio clic per la larghezza di sempre"),
+  });
+  const pane = () => ws.querySelector<HTMLElement>(side === "rail" ? ".rdm-tree-rail" : ".rdm-detail-pane");
+  const other = () => ws.querySelector<HTMLElement>(side === "rail" ? ".rdm-detail-pane" : ".rdm-tree-rail");
+  let from: { x: number; w: number; max: number } | null = null;
+  let width = 0;
+  grip.addEventListener("pointerdown", (e) => {
+    const el = pane();
+    if (e.button !== 0 || !el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const [lo, hi] = COL_LIMIT[side];
+    const otherW = other()?.getBoundingClientRect().width ?? 0;
+    const room = ws.getBoundingClientRect().width - otherW - CENTER_MIN_W;
+    width = Math.round(el.getBoundingClientRect().width);
+    from = { x: e.clientX, w: width, max: Math.max(lo, Math.min(hi, room)) };
+    grip.setPointerCapture(e.pointerId);
+    grip.classList.add("dragging");
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    const delta = side === "rail" ? e.clientX - from.x : from.x - e.clientX;
+    const w = Math.round(Math.min(from.max, Math.max(COL_LIMIT[side][0], from.w + delta)));
+    if (w === width) return;
+    width = w;
+    grip.parentElement?.style.setProperty(`--rdm-${side}-w`, `${w}px`);
+  });
+  const end = (e: PointerEvent) => {
+    if (!from) return;
+    from = null;
+    if (grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
+    grip.classList.remove("dragging");
+    try {
+      localStorage.setItem(COL_KEY[side], String(width));
+    } catch {
+      /* storage off: the usual width next time */
+    }
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  grip.addEventListener("dblclick", () => {
+    grip.parentElement?.style.removeProperty(`--rdm-${side}-w`);
+    try {
+      localStorage.removeItem(COL_KEY[side]);
+    } catch {
+      /* nothing saved */
+    }
+  });
+  return grip;
 }
 
 export function rdmCard(openSettings: () => void): HTMLElement {

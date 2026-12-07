@@ -164,6 +164,7 @@ Da provare dove c'è RDM (`docs/prove-dal-vivo.md`). RDM si collega; EasyIsland 
 - **Ricerca** (`score`): ogni parola in nome, cartella o host; senza risultati basta una parola ≥ 3 lettere (`loose_score`).
 - Impostazioni: stato di RDM, PowerShell 7, modulo, elenco, comandi da copiare (mai eseguiti); origine (`rdmDataSource`, caricata a richiesta). Finché un pallino è rosso lo stato si ricontrolla da solo ogni ~5 s (installando PowerShell o il modulo si vede subito), e dopo «Prova». `pwsh()` cerca anche `Program Files\PowerShell` e l'alias dello Store in `WindowsApps`: un PowerShell installato dopo l'avvio non è nel PATH di EasyIsland.
 - Prove `rdm::tests`, `cargo test --lib rdm::tests::live -- --ignored --nocapture`; scena `rdm&activeIntegrations=integration_rdm` (`&nolist`, `&q=`, `&cloud`, `&tied`).
+- **Aspetto:** icone dei tipi solo colorate, senza riquadro (`.rdm-tone-box`, anche in Devolutions Cloud). Largo: bordi di cartelle e dettagli trascinabili solo in larghezza (`columnGrip`, salvati in `localStorage`, doppio clic = di sempre), fuori da `.rdm-workspace` perché entrambe le viste lo svuotano.
 - **Chat:** `rdm_search` (sola lettura: connessioni di RDM e del cloud, cartelle e credenziali del cloud, mai password) e `rdm_open` (apre per id; Consenti/Nega ogni volta).
 
 ### Devolutions Cloud (`dvc.rs`, `src/views/dvc.ts`, 4/11)

@@ -8339,7 +8339,33 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   padding: 0 1px;
 }
 
-/* 3-Zone Workspace: hairline dividers when >= 760px, 1 column + pop-in drawer when narrow */
+/* 3-Zone Workspace: hairline dividers when >= 760px, 1 column + pop-in drawer when narrow.
+   .rdm-cols holds it and the two column grips (rdm.ts columnGrip); the widths
+   dragged there are --rdm-rail-w / --rdm-detail-w, the usual ones the -d below. */
+.rdm-cols {
+  --rdm-rail-d: 180px;
+  --rdm-detail-d: 270px;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.rdm-col-grip {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 3;
+  cursor: col-resize;
+  border-radius: 4px;
+  transition: background-color 0.15s;
+}
+.rdm-col-grip.rail { left: calc(var(--rdm-rail-w, var(--rdm-rail-d)) - 4px); }
+.rdm-col-grip.detail { right: calc(var(--rdm-detail-w, var(--rdm-detail-d)) - 4px); }
+.rdm-col-grip:hover,
+.rdm-col-grip.dragging { background: rgba(124, 156, 255, 0.35); }
 .rdm-workspace {
   flex: 1 1 auto;
   min-height: 0;
@@ -8370,8 +8396,10 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .rdm-workspace.has-detail .rdm-detail-pane { display: flex; }
 
 @container (min-width: 760px) {
+  .rdm-col-grip { display: block; }
+  .rdm-cols:has(.rdm-workspace.has-form) .rdm-col-grip.detail { display: none; }
   .rdm-workspace {
-    grid-template-columns: 180px minmax(0, 1fr) 270px;
+    grid-template-columns: var(--rdm-rail-w, var(--rdm-rail-d)) minmax(0, 1fr) var(--rdm-detail-w, var(--rdm-detail-d));
     gap: 0;
     background: transparent;
   }
@@ -8395,13 +8423,12 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   .rdm-flat-row.on:not(:hover):not(:focus-within) .rdm-row-acts { opacity: 0; pointer-events: none; }
 }
 @container (min-width: 760px) {
-  .rdm-workspace.has-form { grid-template-columns: 180px minmax(0, 1fr); }
+  .rdm-workspace.has-form { grid-template-columns: var(--rdm-rail-w, var(--rdm-rail-d)) minmax(0, 1fr); }
   .rdm-workspace.has-form .rdm-detail-pane { display: none; }
   .rdm-workspace.has-form .dvc-form { max-width: 640px; }
 }
 @container (min-width: 1100px) {
-  .rdm-workspace { grid-template-columns: 210px minmax(0, 1fr) 320px; }
-  .rdm-workspace.has-form { grid-template-columns: 210px minmax(0, 1fr); }
+  .rdm-cols { --rdm-rail-d: 210px; --rdm-detail-d: 320px; }
 }
 #island.popwin .rdm-flat-list { min-height: 120px; }
 
@@ -8570,7 +8597,7 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 8px;
+  padding: 9px 8px;
   border-bottom: 1px solid var(--rdm-hair);
   cursor: pointer;
   outline: none;
@@ -8588,22 +8615,18 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   box-shadow: inset 2px 0 0 #E8542A;
 }
 
-/* Shaded gradient icon tiles (from dashboard.css .dash-stage-icon) */
+/* Type icons: only the colored glyph, like the rest of the app (no tile, Edoardo 7/12/2026). */
 .rdm-tone-box {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 20px;
+  height: 20px;
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 82%, #fff 18%), color-mix(in srgb, var(--tone) 70%, #000 30%));
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 10px color-mix(in srgb, var(--tone) 26%, transparent);
+  color: color-mix(in srgb, var(--tone) 82%, #fff 18%);
 }
 .rdm-tone-box.lg {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+  width: 28px;
+  height: 28px;
 }
 
 /* Small uppercase mono tag (from dashboard.css .dash-tag) */
