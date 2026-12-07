@@ -1251,7 +1251,7 @@ function flatFolderRow(vault: string, f: { name: string; path: string; count: nu
       h("span", { class: "rdm-row-name" }, ...(q ? renderHighlight(f.name, q) : [f.name])),
       ...tied.map((n) => h("button", {
         class: "rdm-tag rdm-tag-btn",
-        style: "--tag:#E8542A",
+        style: "--tag:#146ef5",
         title: t("Apri scheda cliente di «{name}»", { name: n }),
         text: n,
         onclick: (ev: Event) => { ev.stopPropagation(); openClientCard(n, { source: "rdm" }); },

@@ -30,7 +30,7 @@ import {
 } from "./dvc";
 
 export const RDM = "integration_rdm";
-const COLOR = "#E8542A";
+const COLOR = "#146ef5";
 
 export type KindTone = "rdp" | "ssh" | "web" | "vnc" | "vpn" | "ftp" | "cred" | "list" | "otp" | "info" | "folder" | "other";
 
