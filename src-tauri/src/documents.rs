@@ -65,7 +65,7 @@ fn documents_in(dir: &std::path::Path) -> Vec<PathBuf> {
                 if depth < 2 {
                     todo.push((p, depth + 1));
                 }
-            } else if matches!(p.extension().and_then(|x| x.to_str()).map(str::to_lowercase).as_deref(), Some("pdf" | "docx" | "dotx" | "docm" | "dotm")) {
+            } else if matches!(p.extension().and_then(|x| x.to_str()).map(str::to_lowercase).as_deref(), Some("pdf" | "docx" | "dotx" | "docm" | "dotm" | "xlsx" | "xlsm")) {
                 out.push(p);
             }
             if out.len() >= 2000 {
@@ -169,7 +169,11 @@ pub fn tool_read(app: &AppHandle, args: &Value) -> Result<String, String> {
         return Ok(read_folder(&dir, start));
     }
     let path = locate(app, arg(args, "path"))?;
-    let text = crate::docx::text_of_file(&path).ok_or("Leggo solo documenti Word (.docx, .dotx) e PDF; gli altri file di testo si leggono con Read.")??;
+    if is_sheet(&path) && (!arg(args, "sheet").is_empty() || !arg(args, "range").is_empty()) {
+        let bytes = std::fs::read(&path).map_err(|e| format!("File non leggibile: {e}"))?;
+        return Ok(format!("{}\n\n{}", path.display(), crate::xlsx::read_text(&bytes, arg(args, "sheet"), arg(args, "range"))?));
+    }
+    let text = crate::docx::text_of_file(&path).ok_or("Leggo solo documenti Word (.docx, .dotx), fogli Excel (.xlsx, .xlsm) e PDF; gli altri file di testo si leggono con Read.")??;
     Ok(format!("{}\n\n{text}", path.display()))
 }
 
@@ -262,6 +266,60 @@ pub async fn tool_create(app: &AppHandle, args: &Value) -> Result<String, String
         }
     }
     Ok(out.join(" "))
+}
+
+fn is_sheet(path: &std::path::Path) -> bool {
+    matches!(path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("xlsx" | "xlsm" | "xltx" | "xltm"))
+}
+
+/// sheet_create: a new Excel workbook from rows of values (xlsx.rs).
+pub async fn tool_sheet_create(app: &AppHandle, args: &Value) -> Result<String, String> {
+    let sheets = args.get("sheets").and_then(Value::as_array).cloned().unwrap_or_default();
+    let header = args.get("header").and_then(Value::as_bool).unwrap_or(true);
+    let bytes = tauri::async_runtime::spawn_blocking(move || crate::xlsx::create(&sheets, header)).await.map_err(|e| e.to_string())??;
+    let name = [arg(args, "filename"), "foglio"].into_iter().find(|s| !s.is_empty()).unwrap_or("foglio");
+    let base = match crate::custom::safe_name(name, "xlsx") {
+        b if b.is_empty() => "foglio".to_string(),
+        b => b,
+    };
+    let folder = folder_of(app, args);
+    let file = crate::custom::deliver(&base, "xlsx", &bytes, &folder)?;
+    Ok(format!("{} Le formule le calcola Excel all'apertura.", delivered(app, &file, &folder)))
+}
+
+/// sheet_edit: cells set and rows appended in a copy of a workbook (xlsx.rs);
+/// the original stays as it is.
+pub async fn tool_sheet_edit(app: &AppHandle, args: &Value) -> Result<String, String> {
+    let path = locate(app, arg(args, "path"))?;
+    if !is_sheet(&path) {
+        return Err("sheet_edit cambia solo fogli Excel .xlsx o .xlsm.".into());
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).unwrap_or_else(|| "xlsx".into());
+    let ext = if ext.starts_with("xltm") || ext == "xlsm" { "xlsm".to_string() } else { "xlsx".to_string() };
+    let bytes = std::fs::read(&path).map_err(|e| format!("File non leggibile: {e} (se è aperto in Excel va bene lo stesso, se è bloccato chiudilo)."))?;
+    let set = args.get("cells").and_then(Value::as_object).cloned().unwrap_or_default();
+    let append = args.get("append").and_then(Value::as_array).cloned().unwrap_or_default();
+    let sheet = arg(args, "sheet").to_string();
+    let e = tauri::async_runtime::spawn_blocking(move || crate::xlsx::edit(&bytes, &sheet, &set, &append)).await.map_err(|e| e.to_string())??;
+    let stem = stem_of(&path);
+    let name = [arg(args, "filename").to_string(), format!("{stem} aggiornato")].into_iter().find(|s| !s.is_empty()).unwrap_or_default();
+    let base = match crate::custom::safe_name(&name, &ext) {
+        b if b.is_empty() => "foglio".to_string(),
+        b => b,
+    };
+    let folder = folder_of(app, args);
+    let file = crate::custom::deliver(&base, &ext, &e.bytes, &folder)?;
+    let rows = match e.rows.as_slice() {
+        [] => String::new(),
+        [one] => format!(", riga {one} aggiunta in «{}»", e.sheet),
+        [first, .., last] => format!(", righe {first}–{last} aggiunte in «{}»", e.sheet),
+    };
+    Ok(format!(
+        "{} celle scritte{rows}. {} L'originale ({}) è com'era. Le formule si ricalcolano quando si apre in Excel.",
+        e.cells,
+        delivered(app, &file, &folder),
+        path.display()
+    ))
 }
 
 pub async fn tool_pdf(app: &AppHandle, args: &Value) -> Result<String, String> {

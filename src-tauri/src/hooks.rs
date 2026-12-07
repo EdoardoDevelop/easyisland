@@ -1,4 +1,4 @@
-// Hook installation for Claude Code, and the same for Codex and Gemini CLI
+// Hook installation for Claude Code, and the same for Codex
 // (HANDOFF 6.6, point 5): one `Target` per tool, each with its own file, events
 // and timeout unit; the relay learns which tool calls it from `--agent`.
 //
@@ -76,8 +76,7 @@ pub struct HookPreview {
 }
 
 /// Which tool's hooks: Claude Code (`~/.claude/settings.json`), Codex
-/// (`~/.codex/hooks.json`), Gemini CLI (`~/.gemini/settings.json`), Cursor
-/// (`~/.cursor/hooks.json`) or Copilot CLI (a file of its own,
+/// (`~/.codex/hooks.json`), Cursor (`~/.cursor/hooks.json`) or Copilot CLI (a file of its own,
 /// `~/.copilot/hooks/easyisland.json`).
 ///
 /// opencode has no command hooks: it gets a plugin of EasyIsland's own,
@@ -94,7 +93,6 @@ pub struct HookPreview {
 pub enum Target {
     Claude,
     Codex,
-    Gemini,
     Cursor,
     Copilot,
     OpenCode,
@@ -105,7 +103,6 @@ impl Target {
     pub fn parse(s: Option<&str>) -> Target {
         match s {
             Some("codex") => Target::Codex,
-            Some("gemini") => Target::Gemini,
             Some("cursor") => Target::Cursor,
             Some("copilot") => Target::Copilot,
             Some("opencode") => Target::OpenCode,
@@ -118,7 +115,6 @@ impl Target {
         match self {
             Target::Claude => home().join(".claude").join("settings.json"),
             Target::Codex => home().join(".codex").join("hooks.json"),
-            Target::Gemini => home().join(".gemini").join("settings.json"),
             Target::Cursor => home().join(".cursor").join("hooks.json"),
             Target::Copilot => home().join(".copilot").join("hooks").join("easyisland.json"),
             // opencode reads ~/.config on Windows too.
@@ -128,7 +124,7 @@ impl Target {
     }
 
     /// Events and their timeout, in the tool's own unit: seconds for Claude Code
-    /// and Codex (whose SessionEnd may take 3 s at most), milliseconds for Gemini.
+    /// and Codex (whose SessionEnd may take 3 s at most).
     fn events(self) -> &'static [(&'static str, u64)] {
         match self {
             Target::Claude => HOOK_EVENTS,
@@ -142,15 +138,6 @@ impl Target {
                 ("Stop", 10),
                 ("SubagentStart", 10),
                 ("SubagentStop", 10),
-            ],
-            Target::Gemini => &[
-                ("SessionStart", 10_000),
-                ("SessionEnd", 10_000),
-                ("BeforeAgent", 10_000),
-                ("AfterAgent", 10_000),
-                ("BeforeTool", 10_000),
-                ("AfterTool", 10_000),
-                ("Notification", 10_000),
             ],
             // Seconds. No preToolUse / beforeShellExecution / beforeReadFile /
             // subagentStart: those are permission hooks (see the enum).
@@ -196,7 +183,7 @@ impl Target {
     }
 
     /// The relay's command line, for every shell: Claude Code runs hooks
-    /// through Git Bash, or PowerShell when Git Bash is missing; Codex and Gemini
+    /// through Git Bash, or PowerShell when Git Bash is missing; Codex
     /// may use cmd or PowerShell. In PowerShell a quoted path followed by a word
     /// is a syntax error, so the path is never quoted (`shell_safe_exe`).
     fn command(self, event: &str) -> String {
@@ -204,7 +191,6 @@ impl Target {
         match self {
             Target::Claude => format!("{exe} {event}"),
             Target::Codex => format!("{exe} {event} --agent codex"),
-            Target::Gemini => format!("{exe} {event} --agent gemini"),
             Target::Cursor => format!("{exe} {event} --agent cursor"),
             Target::Copilot => format!("{exe} {event} --agent copilot"),
             Target::OpenCode => format!("{exe} {event} --agent opencode"),
@@ -228,13 +214,7 @@ impl Target {
             }
             _ => {}
         }
-        let handler = json!({ "type": "command", "command": self.command(event), "timeout": timeout });
-        // Gemini matches tool events by a regex: "*" is every tool.
-        if self == Target::Gemini && (event == "BeforeTool" || event == "AfterTool") {
-            json!({ "matcher": "*", "hooks": [handler] })
-        } else {
-            json!({ "hooks": [handler] })
-        }
+        json!({ "hooks": [{ "type": "command", "command": self.command(event), "timeout": timeout }] })
     }
 }
 
@@ -597,7 +577,7 @@ pub fn status_for(target: Target) -> HookStatus {
             .and_then(Value::as_array)
             .is_some_and(|list| list.iter().any(|e| entry_has(e, MARKER)))
     }) || (target == Target::Claude && !statusline_is_ours(&current));
-    let changed = matches!(target, Target::Claude | Target::Codex | Target::Gemini) && commands_changed(&current, target);
+    let changed = matches!(target, Target::Claude | Target::Codex) && commands_changed(&current, target);
     HookStatus {
         installed,
         outdated: installed && (missing || changed),
@@ -1067,11 +1047,7 @@ mod tests {
     }
 
     #[test]
-    fn codex_and_gemini_get_their_own_events_and_flag() {
-        let existing = json!({ "theme": "x", "hooks": { "BeforeTool": [
-            { "matcher": "write_file", "hooks": [{ "type": "command", "command": "mine.sh" }] }
-        ] } });
-
+    fn codex_gets_its_own_events_and_flag() {
         let codex = merged_for(&json!({}), Target::Codex);
         let events: Vec<&String> = codex["hooks"].as_object().unwrap().keys().collect();
         assert!(events.iter().any(|e| *e == "PermissionRequest"));
@@ -1080,16 +1056,6 @@ mod tests {
         assert!(cmd.contains("easyisland-hook") && cmd.ends_with("PreToolUse --agent codex"), "{cmd}");
         assert_eq!(codex["hooks"]["SessionEnd"][0]["hooks"][0]["timeout"], 3, "Codex caps SessionEnd at 3 s");
 
-        let gemini = merged_for(&existing, Target::Gemini);
-        assert_eq!(gemini["theme"], "x");
-        let before = gemini["hooks"]["BeforeTool"].as_array().unwrap();
-        assert_eq!(before.len(), 2, "the user's own Gemini hook stays");
-        assert_eq!(before[1]["matcher"], "*");
-        assert_eq!(before[1]["hooks"][0]["timeout"], 10_000, "Gemini counts in milliseconds");
-        assert!(gemini["hooks"]["AfterAgent"][0].get("matcher").is_none());
-        assert_eq!(without_ours(&gemini), existing);
-
-        assert_eq!(Target::parse(Some("gemini")), Target::Gemini);
         assert_eq!(Target::parse(Some("qualcosa")), Target::Claude);
         assert!(Target::Codex.file().ends_with(Path::new(".codex").join("hooks.json")));
     }

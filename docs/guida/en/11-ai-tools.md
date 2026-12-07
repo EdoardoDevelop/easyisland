@@ -23,6 +23,7 @@ With **Settings → Chat → Can use the PC** on (default), engines with tools (
 | Tasks and skills | Create tasks, list them; read and save skills | Saving a skill yes |
 | Custom integrations | Create, edit, read records and sources, add records, call their actions | Creating, writing and calling yes |
 | Word and PDF documents | Read them; create new Word documents, also from your templates and with pictures; make their PDF with Word; merge and split PDFs | Creating, making the PDF, merging and splitting yes |
+| Excel sheets | Read them; create new ones; update a copy (cells and rows at the bottom) | Creating and updating yes |
 
 Anything that opens, runs or changes something asks **Allow / Deny** in the island, with a clear description.
 
@@ -39,9 +40,12 @@ You can ask in plain words: "open Outlook and the suppliers' portal", "how is th
 
 ## Windows programs
 The chat can also use the **PC's programs** that have no integration (a management program, a control panel, Outlook, File Explorer): it reads the window as screen readers do, with buttons, fields, checkboxes and lists, without taking pictures and **without moving your mouse** or keyboard. So it can press a button, tick a box, choose an item or fill a field while you work.
-- Reading asks nothing; every click or typing asks **Allow / Deny**, also in Automatic; with **Always** it stops asking **in that program** until the end of the conversation.
+- Reading asks nothing; in **Automatic** clicks and typing go without asking; in **Manual** they ask **Allow / Deny**, and with **Always** it stops asking **in that program** until the end of the conversation. The bans below always apply.
 - It never touches sign-in and password windows, never types passwords, never clicks buttons that send, delete, pay or buy, and never acts in terminals, Windows settings, remote sessions or «Run»: those are yours.
 - **Programs that cannot be read** (old management programs, Java programs, windows the program draws itself): the chat **takes a picture of that window only**, even when it is behind the others, reads the text on it and clicks or types in the right spot by sending the commands straight to the window. Your mouse stays where it is and the window is not brought in front, so you keep working meanwhile. A minimized window cannot be pictured: restore it, even behind the others. The same confirmations and limits apply.
+- **Dragging**: on the window's picture the chat can also drag inside that program (a slider, a row of a list, a card from one column to another, wires and nodes, a text selection), **without asking you** and, by default, without your mouse. In games and programs that follow the real mouse (Godot, Unity) it uses the real mouse for half a second: it brings the window in front, drags, and puts the mouse and the previous window back. It also drags **from one program to another**, for example files from File Explorer into a program or another folder: there it always uses the real mouse, and the two windows must be side by side and visible. It never drops anything on the recycle bin.
+- **Scrolling**: it turns the wheel over a list or a page, also without asking you.
+- **Real mouse and keyboard**: when a program ignores the commands sent to its window (the picture comes back the same), the chat retries with the real mouse or keyboard, which are also needed for combinations like **Ctrl+S** or **Shift+Tab**. It first waits until your hands are off for half a second, brings the window in front, acts, and puts the mouse and the previous window back. It never presses the Windows key, nor combinations that send, close or delete (Ctrl+Enter, Alt+S, Alt+F4, Shift+Delete, Delete in File Explorer).
 
 ## Word and PDF documents
 The chat reads **Word documents** (`.docx`) and **PDFs**: drag them into the chat or the Tray, or say where they are ("read the contract in Documents\Rossi.pdf"). In Word files it also reads the header, tables and footer; in PDFs the text page by page. **Scans** (photos of paper) and password-protected PDFs cannot be read. The same text reaches every engine, even those that cannot open documents themselves, and the memory when you put a PDF or a Word file in "to read".
@@ -58,6 +62,11 @@ The document **always goes in the Tray** and in the work folder, or the folder y
 It can also read **a whole folder** of Word files and PDFs ("analyse the quotes in the Offerte PDF folder"), faster and cheaper than extracting the text with other programs.
 
 **Merging and splitting PDFs:** "merge these three PDFs", "first the quote, then pages 1-2 of the terms", "extract pages 3-5", "split the PDF into one file per page" or "into 1-2 and 3-end". A Word file among the ones to merge becomes PDF with Word. The originals don't change; the new files go in the Tray and the work folder. Fillable fields and bookmarks are not copied; protected PDFs cannot be merged (open them and print them with "Microsoft Print to PDF", then merge that copy).
+
+## Excel sheets
+The chat reads **Excel workbooks** (`.xlsx`, `.xlsm`) like Word files: each sheet becomes a table with the column letters and the row numbers, dates stay dates and formulas show with their result. "What is the stock worth in the Inventory file?", "find the products below minimum stock", "compare the new price list with the old one". It reads a very long sheet in pieces by itself.
+
+It can also **create new ones** ("make me an Excel file with the products found on the portals, price and link") and **update one**: "update the prices of the list with these", "add today's sales at the bottom", "put the total formula in F2". It always writes **a copy** ("Listino aggiornato.xlsx") in the Tray and the work folder: the original stays as it is. Formats, colours, widths, filters, charts and macros stay; new rows take the format of the row above; Excel recomputes the formula totals when you open the file. Every new or updated sheet asks **Allow / Deny**. Old `.xls` files and files with a password cannot be used: save them as `.xlsx` without a password first.
 
 ## Using less
 EasyIsland does by itself the work there is no need for the AI to do, so with the subscription you reach the limits less often:

@@ -46,7 +46,7 @@ async fn run_tool(tools: &Tools<'_>, block: &Value) -> Value {
     let known = name != "show_card" && tool_list::tools().iter().any(|t| t.0 == name);
     let (text, ok) = if !known {
         (format!("Strumento sconosciuto: {name}"), false)
-    } else if crate::claude_cli::agent_read_only().contains(&name) || allowed(tools, name, &input).await {
+    } else if crate::claude_cli::no_card().contains(&name) || allowed(tools, name, &input).await {
         let v = crate::agent::call(tools.app, name, &input).await;
         (v.get("text").and_then(Value::as_str).unwrap_or_default().to_string(), v.get("ok").and_then(Value::as_bool) == Some(true))
     } else {

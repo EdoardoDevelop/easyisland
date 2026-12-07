@@ -5,7 +5,6 @@ import { t } from "../core/i18n";
 //     whole list every time; or TaskCreate { subject, activeForm } and
 //     TaskUpdate { taskId, status, subject }, one task at a time;
 //   - Codex: update_plan { plan: [{ step, status }] };
-//   - Gemini CLI: write_todos { todos: [{ description, status }] }.
 
 export type PlanStatus = "pending" | "in_progress" | "completed";
 

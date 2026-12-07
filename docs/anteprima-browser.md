@@ -227,7 +227,7 @@ Queste chiavi contengono oggetti, o elenchi di oggetti, oppure non hanno un valo
 | `rewrite` | la card di «Sostituisci» | `loading`, `changed`, `plain`, `lost` |
 | `drop` | il rilascio di un file | — |
 | `diff` | le modifiche di Claude Code, dal gestore vero degli hook | — |
-| `agents` | Codex e Gemini CLI come li manda il relay | — |
+| `agents` | Codex come lo manda il relay, opencode in attesa di una risposta | — |
 | `agenti` | la scheda Agenti | `claude`: l'altro pulsante |
 | `custom` | un'integrazione personale | `dati`; `collegato` (Cliente cercato in «Clienti» e servizio delle righe in «Listino», con `fill` e `remember`; i salvataggi in `window.savedRecords`); `media` («Messaggi vocali»: campo file con un'immagine e «Genera la voce» che risponde con un audio, salvato con `filename`); `opzioni` («TTSpeak»: Motore e Voce da una fonte finta con `optionsFrom`, 97 voci in «Molte voci», prezzo e nota compilati); `pagina` («Magazzino» con la sua pagina HTML fatta con il kit `ei-…`: numeri chiave, modulo, tabella con stati e livelli, grafico Chart.js coi colori dell'isola; «Aggiungi» salva e avvisa sotto i 5 pezzi; ponte e kit in `srcdoc`, senza Rust: dopo averli cambiati riavviare `npm run dev`) |
 | `documento` | la chat chiede di creare un documento Word (card Consenti/Nega di `document_create`) | — |

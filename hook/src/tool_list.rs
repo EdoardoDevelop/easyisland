@@ -659,6 +659,19 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "parallel_work",
+            "Fa più pezzi indipendenti dello stesso lavoro nello stesso momento, ognuno in una conversazione sua con un motore di questo PC, e restituisce i risultati insieme (entro 5 minuti): per esempio cercare un prodotto su più siti o portali, leggere più cartelle o più documenti lunghi, controllare più clienti, confrontare più offerte. Molto più veloce che farli uno dopo l'altro. goal: la richiesta dell'utente con il contesto comune; pieces: da 2 a 6 pezzi [{ task: cosa fare, dove guardare, cosa non fare, con tutto ciò che serve (l'aiutante non vede questa conversazione); output: il risultato atteso, es. «tabella codice, prezzo, disponibilità, link»; engine: facoltativo, un motore pronto, vuoto = quello della chat }]. Gli aiutanti leggono, cercano e riferiscono, non modificano niente: le modifiche, i documenti e le risposte le fai tu dopo, mettendo insieme i risultati. Non usarlo per una cosa sola o per pezzi che dipendono uno dall'altro.",
+            json!({ "type": "object", "properties": {
+                "goal": { "type": "string" },
+                "pieces": { "type": "array", "items": { "type": "object", "properties": {
+                    "task": { "type": "string" },
+                    "output": { "type": "string" },
+                    "engine": { "type": "string" }
+                }, "required": ["task"] } }
+            }, "required": ["goal", "pieces"] }),
+            true,
+        ),
+        (
             "skill_list",
             "Le abilità dell'utente: procedure scritte da lui (nome, id, quando usarle).",
             none.clone(),
@@ -719,8 +732,8 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "document_read",
-            "Legge il testo di un documento Word (.docx, .dotx) o PDF: intestazione, titoli, elenchi, tabelle in Markdown, piè di pagina; nei PDF il testo pagina per pagina (le scansioni senza testo non si leggono, i PDF cifrati nemmeno). path: percorso completo, nome di un file del Vassoio o percorso nella cartella di lavoro. Una cartella: tutti i suoi Word e PDF (anche in due livelli di sottocartelle), con nome, data di modifica e testo (25.000 caratteri al massimo l'uno), a pagine di circa 120.000 caratteri: la risposta dice con quale start continuare. Per tanti documenti è il modo più rapido ed economico; più agenti possono leggere pagine diverse insieme.",
-            json!({ "type": "object", "properties": { "path": { "type": "string" }, "start": { "type": "integer" } }, "required": ["path"] }),
+            "Legge il testo di un documento Word (.docx, .dotx), di un foglio Excel (.xlsx, .xlsm) o di un PDF: intestazione, titoli, elenchi, tabelle in Markdown, piè di pagina; nei PDF il testo pagina per pagina (le scansioni senza testo non si leggono, i PDF cifrati nemmeno). Excel: ogni foglio come tabella con le lettere delle colonne e i numeri delle righe (le celle si chiamano B3, per sheet_edit), date gg/mm/aaaa, formule elencate sotto con il loro ultimo valore; al massimo 1000 righe per foglio: sheet (il nome di un foglio) e range (es. A1:H500) per leggerne una parte. I .xls vecchi e i file con password no. path: percorso completo, nome di un file del Vassoio o percorso nella cartella di lavoro. Una cartella: tutti i suoi Word e PDF (anche in due livelli di sottocartelle), con nome, data di modifica e testo (25.000 caratteri al massimo l'uno), a pagine di circa 120.000 caratteri: la risposta dice con quale start continuare. Per tanti documenti è il modo più rapido ed economico; più agenti possono leggere pagine diverse insieme.",
+            json!({ "type": "object", "properties": { "path": { "type": "string" }, "start": { "type": "integer" }, "sheet": { "type": "string" }, "range": { "type": "string" } }, "required": ["path"] }),
             true,
         ),
         (
@@ -759,6 +772,33 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "folder": { "type": "string" },
                 "pdf": { "type": "boolean" }
             } }),
+            false,
+        ),
+        (
+            "sheet_create",
+            "Crea un foglio Excel nuovo (.xlsx): sheets [{ name, rows: [[valore, …], …] }], una riga per elenco; i numeri restano numeri (dalli come numeri JSON, con il punto per i decimali), \"=SOMMA…\" no: le formule vanno in inglese con la virgola, es. \"=SUM(C2:C10)\", \"=B2*C2\", \"=IF(D2>0,1,0)\"; le date come \"gg/mm/aaaa\" diventano date vere; i codici con zeri davanti (\"00123\") restano testo; null = cella vuota. header (predefinito true): la prima riga in grassetto e ferma. Larghezza delle colonne dal contenuto. filename: il nome senza estensione; folder: dove salvare una copia (predefinita la cartella di lavoro). Il file va sempre nel Vassoio, non sovrascrive mai niente. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "sheets": { "type": "array", "items": { "type": "object", "properties": {
+                    "name": { "type": "string" },
+                    "rows": { "type": "array", "items": { "type": "array" } }
+                }, "required": ["rows"] } },
+                "header": { "type": "boolean" },
+                "filename": { "type": "string" },
+                "folder": { "type": "string" }
+            }, "required": ["sheets"] }),
+            false,
+        ),
+        (
+            "sheet_edit",
+            "Aggiorna un foglio Excel (.xlsx, .xlsm) in una copia nuova; l'originale resta com'è. Leggilo prima con document_read. path: percorso, nome di un file del Vassoio o percorso nella cartella di lavoro; sheet: il foglio (predefinito il primo); cells: { \"B3\": valore, \"Listino!C7\": valore } (valori come in sheet_create: numeri, \"=formula\" in inglese, \"gg/mm/aaaa\", testo, null per svuotare); append: righe da aggiungere sotto l'ultima del foglio [[valore, …], …]. Formati, colori, larghezze, filtri, grafici e macro restano; le celle nuove prendono il formato della cella sopra; Excel ricalcola le formule all'apertura. Non cambia la prima cella di una formula condivisa da altre celle. filename: il nome della copia (predefinito «<nome> aggiornato»); folder come in sheet_create. Va nel Vassoio, non sovrascrive mai niente. L'utente conferma.",
+            json!({ "type": "object", "properties": {
+                "path": { "type": "string" },
+                "sheet": { "type": "string" },
+                "cells": { "type": "object" },
+                "append": { "type": "array", "items": { "type": "array" } },
+                "filename": { "type": "string" },
+                "folder": { "type": "string" }
+            }, "required": ["path"] }),
             false,
         ),
         (
@@ -1162,7 +1202,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "desktop_click",
-            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
+            "Usa un controllo di un programma di Windows senza muovere il mouse dell'utente. Per ref (da desktop_snapshot o desktop_find): preme un pulsante o una voce di menu, spunta una casella, sceglie una voce di un elenco, apre o chiude un ramo o una tendina (action: invoke, toggle, select, expand, collapse; vuoto = quello che fa il controllo). Oppure per x e y, i pixel dell'ultima desktop_screenshot di quella finestra, con what (cosa clicchi, con le parole della finestra) e button (left, right, double): il clic va alla finestra anche se è dietro, il mouse dell'utente resta dov'è; torna la foto nuova. Se la foto torna uguale (giochi, Godot, Unity, tele disegnate dalla scheda video, programmi che leggono il mouse vero) riprova con real_mouse true: la finestra viene davanti, il mouse vero clicca e torna dov'era, con la finestra che c'era davanti; il punto deve essere sulla finestra in vista. Per trascinare usa desktop_drag, per la rotella desktop_scroll. Torna anche se si è aperta un'altra finestra. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», su pulsanti che inviano, eliminano, pagano o acquistano: quelli li fa l'utente. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "action": { "type": "string", "enum": ["invoke", "toggle", "select", "expand", "collapse"] },
@@ -1170,13 +1210,43 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "button": { "type": "string", "enum": ["left", "right", "double"] }
+                "button": { "type": "string", "enum": ["left", "right", "double"] },
+                "real_mouse": { "type": "boolean" }
             } }),
             false,
         ),
         (
+            "desktop_drag",
+            "Trascina in una finestra di un programma di Windows, sui pixel dell'ultima desktop_screenshot di quella finestra: da x, y (what: cosa prendi, con le parole della finestra) a to_x, to_y (to_what: dove lo lasci). Cursori, divisori, righe di un elenco o di una griglia, schede di una bacheca, fili e nodi, selezione di testo, disegno. Di serie senza il mouse dell'utente, anche con la finestra dietro. Se l'elemento non si sposta o va verso il bordo (giochi e programmi che leggono il mouse vero: Godot, Unity, tele disegnate dalla scheda video) riprova con real_mouse true: la finestra viene davanti, il mouse vero trascina in mezzo secondo e torna dov'era, con la finestra che c'era davanti; i due punti devono essere sulla finestra in vista. Verso un'altra finestra (file da Esplora file in un programma o in un'altra cartella, un elemento da un programma all'altro): to_window (come window) e to_x, to_y della sua ultima desktop_screenshot; sempre con il mouse vero, le due finestre devono essere affiancate e visibili nei due punti. Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui», né lasciando sul cestino o su ciò che invia, elimina, paga o acquista. Torna la foto nuova (con to_window, quella della finestra dove l'hai lasciato).",
+            json!({ "type": "object", "properties": {
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "what": { "type": "string" },
+                "to_x": { "type": "number" },
+                "to_y": { "type": "number" },
+                "to_what": { "type": "string" },
+                "to_window": { "type": "string" },
+                "real_mouse": { "type": "boolean" }
+            }, "required": ["x", "y", "what", "to_x", "to_y", "to_what"] }),
+            false,
+        ),
+        (
+            "desktop_scroll",
+            "Gira la rotella del mouse in una finestra di un programma di Windows, nel punto x, y dell'ultima desktop_screenshot di quella finestra (sopra l'elenco, la griglia o la pagina da scorrere): direction su, giù, sinistra o destra (vuoto = giù), amount in scatti (1–30, di serie 3). Di serie senza il mouse dell'utente, anche con la finestra dietro; se la foto torna uguale riprova con real_mouse true (la rotella vera, la finestra davanti per un attimo, poi tutto come prima). Mai nei terminali, nelle impostazioni di sistema, nelle sessioni remote, in «Esegui». Torna la foto nuova.",
+            json!({ "type": "object", "properties": {
+                "window": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "direction": { "type": "string", "enum": ["su", "giù", "sinistra", "destra"] },
+                "amount": { "type": "number" },
+                "real_mouse": { "type": "boolean" }
+            }, "required": ["x", "y"] }),
+            false,
+        ),
+        (
             "desktop_type",
-            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12; niente Ctrl o Alt). Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
+            "Scrive in un campo di un programma di Windows senza la tastiera dell'utente. Per ref (da desktop_snapshot o desktop_find): text sostituisce il testo, o lo aggiunge in fondo con append. Oppure per x e y dell'ultima desktop_screenshot (clic sul campo, poi il testo; senza x e y dove è andato l'ultimo clic), con what, text e keys: tasti dopo il testo separati da spazi (Enter, Tab, Esc, Backspace, Canc, Spazio, frecce, Home, Fine, PageUp, PageDown, F1–F12, lettere e cifre). Combinazioni come Ctrl+S, Ctrl+A, Ctrl+C, Ctrl+V, Shift+Tab, Alt+F solo con real_keys true: la finestra viene davanti, la tastiera vera scrive per un attimo (e clicca il campo con il mouse vero se dai x e y), poi torna la finestra di prima; real_keys anche quando il testo mandato alla finestra non compare. Mai il tasto Windows, Ctrl+Invio, Alt+S, Alt+F4, Shift+Canc; in Esplora file né Canc né Ctrl+D. Mai password, mai nei terminali, nelle sessioni remote né in «Esegui». Torna cosa è cambiato. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "ref": { "type": "string" },
                 "text": { "type": "string" },
@@ -1185,7 +1255,8 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
                 "x": { "type": "number" },
                 "y": { "type": "number" },
                 "what": { "type": "string" },
-                "keys": { "type": "string" }
+                "keys": { "type": "string" },
+                "real_keys": { "type": "boolean" }
             } }),
             false,
         ),

@@ -485,7 +485,7 @@ pub fn viewer_bytes(path: &str) -> Result<Vec<u8>, String> {
 pub fn viewer_text(path: &str) -> Result<String, String> {
     let p = Path::new(path);
     let ext = ext_of(p);
-    let text = if matches!(ext.as_str(), "docx" | "dotx" | "docm" | "dotm") {
+    let text = if matches!(ext.as_str(), "docx" | "dotx" | "docm" | "dotm" | "xlsx" | "xlsm") {
         crate::docx::text_of_file(p).unwrap_or_else(|| Err(t("Questo tipo di file non si mostra qui.").into()))?
     } else if VIEW_TEXT.contains(&ext.as_str()) {
         let bytes = std::fs::read(p).map_err(|e| tf("File non leggibile: {e}", &[("e", &e)]))?;

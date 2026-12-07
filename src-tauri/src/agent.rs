@@ -256,12 +256,16 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "team_delegate" => Box::pin(crate::team::tool_delegate(app, args)).await,
         // consult_engines runs other engines' turns, hence boxed.
         "consult_engines" => Box::pin(crate::consult::tool_engines(app, args)).await,
+        // Also other engines' turns.
+        "parallel_work" => Box::pin(crate::team::tool_parallel(app, args)).await,
         // Integrazioni personali (custom.rs): create and update ask Consenti / Nega (the preview).
         "document_read" => crate::documents::tool_read(app, args),
         "document_templates" => Ok(crate::docx::template_list()),
         "document_template_add" => crate::documents::tool_template_add(app, args),
         "document_create" => crate::documents::tool_create(app, args).await,
         "document_pdf" => crate::documents::tool_pdf(app, args).await,
+        "sheet_create" => crate::documents::tool_sheet_create(app, args).await,
+        "sheet_edit" => crate::documents::tool_sheet_edit(app, args).await,
         "pdf_merge" => crate::documents::tool_pdf_merge(app, args).await,
         "pdf_split" => crate::documents::tool_pdf_split(app, args).await,
         // The island built from a JSON (island_layout.rs): set and undo ask Consenti / Nega first.
@@ -518,6 +522,7 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         }
         "portal_list" | "portal_save" | "portal_search" => crate::portals::tool(app, tool, args).await,
         "desktop_windows" | "desktop_snapshot" | "desktop_find" | "desktop_screenshot" | "desktop_click" | "desktop_type" => crate::winapps::tool(tool, args).await,
+        "desktop_drag" | "desktop_scroll" => crate::winview::act(tool, args).await,
         "show_notice" => {
             let level = match arg(args, "level") {
                 "ok" | "warn" | "error" => arg(args, "level"),

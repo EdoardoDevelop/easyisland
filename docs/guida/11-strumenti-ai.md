@@ -23,6 +23,7 @@ Con **Impostazioni → Chat → Può usare il PC** acceso (predefinito), i motor
 | Compiti e abilità | Creare compiti, elencarli; leggere e salvare abilità | Salvare un'abilità sì |
 | Integrazioni personali | Crearle, modificarle, leggere schede e fonti, aggiungere schede, chiamare le loro azioni | Creare, scrivere e chiamare sì |
 | Documenti Word e PDF | Leggerli; creare documenti Word nuovi, anche dai tuoi modelli e con immagini; farne il PDF con Word; unire e dividere PDF | Creare, fare il PDF, unire e dividere sì |
+| Fogli Excel | Leggerli; crearne di nuovi; aggiornarne una copia (celle e righe in fondo) | Creare e aggiornare sì |
 
 Tutto ciò che apre, esegue o cambia qualcosa chiede **Consenti / Nega** nell'isola, con una descrizione chiara.
 
@@ -39,9 +40,12 @@ Puoi chiedere a parole: «apri Outlook e il portale fornitori», «com'è messo 
 
 ## I programmi di Windows
 La chat può usare anche i **programmi del PC** che non hanno un'integrazione (un gestionale, un pannello, Outlook, Esplora file): legge la finestra come i programmi per non vedenti, con pulsanti, campi, caselle ed elenchi, senza fotografarla e **senza muovere il tuo mouse** né la tastiera. Così può premere un pulsante, spuntare una casella, scegliere una voce o compilare un campo mentre tu lavori.
-- Leggere non chiede niente; ogni clic o scrittura chiede **Consenti / Nega**, anche in Automatica; con **Sempre** non lo chiede più **in quel programma** fino alla fine della conversazione.
+- Leggere non chiede niente; in **Automatica** clic e scrittura passano senza chiedere; in **Manuale** chiedono **Consenti / Nega**, e con **Sempre** non lo chiede più **in quel programma** fino alla fine della conversazione. I divieti qui sotto valgono sempre.
 - Non tocca mai le finestre di accesso e delle password, non scrive password, non clicca pulsanti che inviano, eliminano, pagano o acquistano, e non agisce nei terminali, nelle impostazioni di Windows, nelle sessioni remote e in «Esegui»: quelli li fai tu.
 - **Programmi che non si lasciano leggere** (gestionali vecchi, programmi in Java, finestre disegnate dal programma): la chat **fotografa quella sola finestra**, anche se è dietro le altre, legge il testo che c'è sopra e clicca o scrive nel punto giusto mandando i comandi direttamente alla finestra. Il tuo mouse resta dov'è e la finestra non viene portata davanti, quindi intanto continui a lavorare. Una finestra ridotta a icona non si fotografa: riaprila, anche dietro le altre. Valgono le stesse conferme e gli stessi divieti.
+- **Trascinare**: sulla foto della finestra la chat può anche trascinare dentro quel programma (un cursore, una riga di un elenco, una scheda da una colonna all'altra, fili e nodi, una selezione di testo), **senza chiederti niente** e di serie senza il tuo mouse. Nei giochi e nei programmi che seguono il mouse vero (Godot, Unity) usa il mouse vero per mezzo secondo: porta la finestra davanti, trascina e rimette il mouse e la finestra di prima. Trascina anche **da un programma all'altro**, per esempio file da Esplora file in un programma o in un'altra cartella: lì usa sempre il mouse vero, e le due finestre devono essere affiancate e visibili. Non lascia mai niente sul cestino.
+- **Scorrere**: gira la rotella sopra un elenco o una pagina, anche lui senza chiederti niente.
+- **Mouse e tastiera veri**: se un programma non reagisce ai comandi mandati alla finestra (la foto torna uguale), la chat riprova con il mouse o la tastiera veri, che servono anche per le combinazioni come **Ctrl+S** o **Shift+Tab**. Prima aspetta che tu stacchi le mani per mezzo secondo, porta la finestra davanti, fa l'azione e rimette il mouse e la finestra di prima. Non preme mai il tasto Windows, né combinazioni che inviano, chiudono o eliminano (Ctrl+Invio, Alt+S, Alt+F4, Shift+Canc, Canc in Esplora file).
 
 ## Documenti Word e PDF
 La chat legge i **documenti Word** (`.docx`) e i **PDF**: trascinali nella chat o nel Vassoio, oppure dì dove sono («leggi il contratto in Documenti\Rossi.pdf»). Dei Word legge anche intestazione, tabelle e piè di pagina; dei PDF il testo pagina per pagina. Le **scansioni** (fotografie di fogli) e i PDF protetti da password non si leggono. Lo stesso testo arriva a tutti i motori, anche quelli che da soli non aprono i documenti, e alla memoria quando metti un PDF o un Word in «da leggere».
@@ -58,6 +62,11 @@ Il documento va **sempre nel Vassoio** e nella cartella di lavoro, o nella carte
 Può leggere anche **una cartella intera** di Word e PDF («analizza le offerte nella cartella Offerte PDF»), più rapido ed economico che estrarre il testo con altri programmi.
 
 **Unire e dividere PDF:** «unisci questi tre PDF», «metti prima il preventivo, poi le pagine 1-2 delle condizioni», «estrai le pagine 3-5», «dividi il PDF in un file per pagina» o «in 1-2 e 3-fine». Anche un Word fra i file da unire: diventa PDF con Word. Gli originali non cambiano; i file nuovi vanno nel Vassoio e nella cartella di lavoro. I campi compilabili e i segnalibri non vengono copiati; i PDF protetti non si possono unire (aprili e stampali con «Microsoft Print to PDF», poi unisci quella copia).
+
+## Fogli Excel
+La chat legge i **fogli Excel** (`.xlsx`, `.xlsm`) come i Word: ogni foglio diventa una tabella con le lettere delle colonne e i numeri delle righe, le date restano date e le formule si vedono con il loro risultato. «Quanto vale il magazzino nel file Inventario?», «trova i prodotti sotto scorta», «confronta il listino nuovo con quello vecchio». Un foglio molto lungo lo legge a pezzi da sé.
+
+Può anche **crearne di nuovi** («fammi un Excel con i prodotti trovati sui portali, prezzo e link») e **aggiornarne uno**: «aggiorna i prezzi del listino con questi», «aggiungi in fondo le vendite di oggi», «metti la formula del totale in F2». Scrive sempre **una copia** («Listino aggiornato.xlsx») nel Vassoio e nella cartella di lavoro: l'originale resta com'è. Formati, colori, larghezze, filtri, grafici e macro restano; le righe nuove prendono il formato di quella sopra; i totali con le formule li ricalcola Excel quando apri il file. Ogni foglio nuovo o aggiornato chiede **Consenti / Nega**. I vecchi `.xls` e i file con password no: salvali prima come `.xlsx` senza password.
 
 ## Consumare meno
 EasyIsland fa da sola il lavoro che non serve far fare all'IA, così con l'abbonamento arrivi meno ai limiti:

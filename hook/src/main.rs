@@ -137,6 +137,11 @@ fn main() {
     // Antigravity validates what a hook prints: it always gets an answer (agents.rs).
     let args: Vec<String> = std::env::args().collect();
     let agy = agents::from_args(&args).as_deref() == Some("antigravity");
+    // Gemini CLI is not supported any more (3 Dec 2026, replaced by
+    // Antigravity): hooks left in ~/.gemini/settings.json end here, silently.
+    if agents::from_args(&args).as_deref() == Some("gemini") {
+        std::process::exit(0);
+    }
     let quiet_exit = |event: &str| -> ! {
         if agy {
             println!("{}", agents::antigravity_output(event, None));
@@ -604,7 +609,7 @@ fn read_event() -> Option<Event> {
             }
         }
     }
-    // Codex, Gemini CLI or a tool of its own: Claude Code's shape and its own pill.
+    // Codex, Cursor, Copilot, Antigravity or a tool of its own: Claude Code's shape and its own pill.
     let args: Vec<String> = std::env::args().collect();
     agents::normalize(agents::from_args(&args).as_deref(), map);
     if let Some(e) = map.get("hook_event_name").and_then(|v| v.as_str()) {

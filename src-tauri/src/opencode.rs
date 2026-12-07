@@ -432,7 +432,7 @@ fn rules_for(o: &Options) -> Value {
         r.push(json!({ "action": "external_directory", "resource": dir, "effect": "allow" }));
     }
     if o.agent {
-        for tool in crate::claude_cli::agent_read_only() {
+        for tool in crate::claude_cli::no_card() {
             r.push(json!({ "action": format!("easyisland_{tool}"), "resource": "*", "effect": "allow" }));
         }
     }

@@ -8,6 +8,7 @@
 
 import { h, svg, clear, brandOrDot } from "./dom";
 import { ICONS } from "./icons";
+import { columnGrip, applySavedWidth } from "./colgrip";
 import { State, type RdmRef } from "../core/state";
 import { Bridge, type DvcItem, type RdmEntry } from "../core/bridge";
 import { openClientCard } from "./clientcard";
@@ -30,7 +31,7 @@ import {
 } from "./dvc";
 
 export const RDM = "integration_rdm";
-const COLOR = "#E8542A";
+const COLOR = "#146ef5";
 
 export type KindTone = "rdp" | "ssh" | "web" | "vnc" | "vpn" | "ftp" | "cred" | "list" | "otp" | "info" | "folder" | "other";
 
@@ -201,14 +202,14 @@ export function rdmFolderTail(group: string, levels = 2): string {
 
 // ── Shared Panoramica-style UI primitives ────────────────────────────────────
 
-/** Shaded gradient icon tile (matching dashboard.css .dash-stage-icon). */
+/** Type icon: the colored glyph alone, no tile. */
 export function rdmToneBox(kind: string, cred = "", size: "sm" | "lg" = "sm", sub = ""): HTMLElement {
   const meta = kindInfo(kind, cred, sub);
   return h("span", {
     class: size === "lg" ? "rdm-tone-box lg" : "rdm-tone-box",
     style: `--tone:${meta.color}`,
     "aria-hidden": "true",
-  }, svg(meta.icon, size === "lg" ? 20 : 15, { stroke: 1.8 }));
+  }, svg(meta.icon, size === "lg" ? 22 : 16, { stroke: 1.8 }));
 }
 
 /** Small uppercase monospace tag (matching dashboard.css .dash-tag). */
@@ -838,8 +839,11 @@ function ensureShell() {
 
   const workspace = h("div", { class: "rdm-workspace" });
   const msg = h("div", { class: "rdm-toast", style: "display:none" });
+  // The grips sit outside the workspace: both renderers (local and DVC) clear it.
+  const cols = h("div", { class: "rdm-cols" }, workspace, rdmGrip("rail", workspace), rdmGrip("detail", workspace));
+  for (const side of ["rail", "detail"] as const) applySavedWidth(cols, COL_KEY[side], `--rdm-${side}-w`, COL_LIMIT[side][0], COL_LIMIT[side][1]);
 
-  card.append(topSlot, errSlot, searchZone, workspace, msg);
+  card.append(topSlot, errSlot, searchZone, cols, msg);
   rdm.el = card;
   rdm.topSlot = topSlot;
   rdm.errSlot = errSlot;
@@ -973,6 +977,31 @@ function renderTopHeader(data: Record<string, unknown>, cloud: { on?: boolean; c
     h("div", { class: "rdm-head-icons" }, syncBtn, settingsBtn));
 
   topSlot.replaceChildren(top);
+}
+
+// ── Column widths: the rail's right edge and the details' left edge (colgrip.ts). ──
+
+const COL_KEY = { rail: "easyisland.rdmRailWidth", detail: "easyisland.rdmDetailWidth" } as const;
+const COL_LIMIT = { rail: [140, 360], detail: [220, 560] } as const;
+/** Room always left to the list in the middle. */
+const CENTER_MIN_W = 260;
+
+function rdmGrip(side: "rail" | "detail", ws: HTMLElement): HTMLElement {
+  const sel = side === "rail" ? ".rdm-tree-rail" : ".rdm-detail-pane";
+  const otherSel = side === "rail" ? ".rdm-detail-pane" : ".rdm-tree-rail";
+  return columnGrip({
+    key: COL_KEY[side],
+    cssVar: `--rdm-${side}-w`,
+    min: COL_LIMIT[side][0],
+    max: COL_LIMIT[side][1],
+    side: side === "rail" ? "start" : "end",
+    column: () => ws.querySelector<HTMLElement>(sel),
+    room: () => ws.getBoundingClientRect().width - (ws.querySelector<HTMLElement>(otherSel)?.getBoundingClientRect().width ?? 0) - CENTER_MIN_W,
+    className: `rdm-col-grip ${side}`,
+    title: side === "rail"
+      ? t("Trascina per allargare o stringere le cartelle; doppio clic per la larghezza di sempre")
+      : t("Trascina per allargare o stringere i dettagli; doppio clic per la larghezza di sempre"),
+  });
 }
 
 export function rdmCard(openSettings: () => void): HTMLElement {

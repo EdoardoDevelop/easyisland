@@ -1,4 +1,4 @@
-// Claude Code hook events → island state; also Codex, Gemini CLI and any tool
+// Claude Code hook events → island state; also Codex, Cursor, Copilot, Antigravity and any tool
 // that sends `easyisland_agent` (the relay adds it: hook/src/agents.rs), each
 // with a pill of its own (`agent:<id>`).
 // Port of HookServer.processEvent / processPermissionRequest from the macOS app.
@@ -56,11 +56,11 @@ interface HookPayload {
   easyisland_last_message?: string;
   /** Added by the relay (hook/src/testrun.rs) to a test run: what its output said. */
   easyisland_tests?: TestVerdict;
-  /** Another agent (Codex, Gemini CLI, any tool): its pill. */
+  /** Another agent (Codex, Antigravity, any tool): its pill. */
   easyisland_agent?: { id?: string; name?: string; color?: string };
   /** The app to bring back on "Apri" when the agent says so (opencode_agent.rs: "opencode"). */
   easyisland_host?: string;
-  /** Gemini asks for a permission in its terminal (the island cannot answer it). */
+  /** The agent waits for an answer elsewhere (opencode forms, tasks): the island can only say so. */
   easyisland_waiting?: boolean;
   /** Cursor, Copilot CLI: a tool reported only after it ran, with no PreToolUse before it. */
   easyisland_after_only?: boolean;
@@ -316,6 +316,28 @@ function easyislandTarget(name: string, input: Record<string, unknown>): string 
         ...(input.pdf ? [t("Anche in PDF, con Word")] : []),
         ...(s("folder") ? [t("Copia in {folder}", { folder: s("folder") })] : []),
         ...(s("body") ? [short(s("body"), 300)] : []),
+      ].join("\n");
+    }
+    case "sheet_create": {
+      const sheets = Array.isArray(input.sheets) ? (input.sheets as Record<string, unknown>[]) : [];
+      const rows = sheets.reduce((n, sh) => n + (Array.isArray(sh?.rows) ? (sh.rows as unknown[]).length : 0), 0);
+      return [
+        t("Creare il foglio Excel «{name}»", { name: s("filename") || t("foglio") }),
+        t("{n} fogli, {rows} righe", { n: sheets.length, rows }),
+        ...sheets.slice(0, 6).map((sh) => `• ${short(String(sh?.name ?? ""), 60)}`),
+        ...(s("folder") ? [t("Copia in {folder}", { folder: s("folder") })] : []),
+      ].join("\n");
+    }
+    case "sheet_edit": {
+      const cells = input.cells && typeof input.cells === "object" ? Object.entries(input.cells as Record<string, unknown>) : [];
+      const append = Array.isArray(input.append) ? input.append.length : 0;
+      return [
+        t("Aggiornare una copia di {path}", { path: s("path") }),
+        ...(s("sheet") ? [t("Foglio «{name}»", { name: s("sheet") })] : []),
+        ...cells.slice(0, 12).map(([k, v]) => `• ${k} = ${short(typeof v === "string" ? v : JSON.stringify(v), 80)}`),
+        ...(cells.length > 12 ? [t("…e altre {n} celle", { n: cells.length - 12 })] : []),
+        ...(append ? [t("{n} righe aggiunte in fondo", { n: append })] : []),
+        t("L'originale resta com'è"),
       ].join("\n");
     }
     case "document_pdf":
@@ -1097,13 +1119,10 @@ function handle(island: Island, payload: HookPayload) {
     case "Notification": {
       const message = payload.message ?? "";
       if (payload.easyisland_waiting) {
-        // Gemini asks in its terminal: say so, loudly enough to be seen.
-        // The relay writes it in Italian (hook/src/agents.rs).
-        const asked = message.replace(/^Chiede un permesso nel terminale: /, t("Chiede un permesso nel terminale: "))
-          .replace(/un'azione$/, t("un'azione"));
+        // The agent waits for an answer elsewhere: say so, loudly enough to be seen.
         upsert(tid, projectName, cwd, host);
         State.updateTask(tid, "question");
-        State.appendStep(tid, asked.slice(0, 80));
+        State.appendStep(tid, message.slice(0, 80));
         Sound.play("question");
         // Like a permission card: it blocks the agent, so it shows (a badge only
         // over a full-screen app or in front of a client).

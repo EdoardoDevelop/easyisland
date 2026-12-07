@@ -13,8 +13,9 @@
 - Piano dell'agente (TodoWrite, TaskCreate/TaskUpdate, `update_plan`, `write_todos`): `src/island/plan.ts`. Avvisi di rischio: `src/island/risk.ts`.
 
 ## Altri agenti
-- `easyisland-hook <Evento> --agent codex|gemini|cursor|copilot|opencode|antigravity` (`hook/src/agents.rs`) traduce nella forma di Claude Code con `easyisland_agent`.
-- Installazione: `hooks.rs` → `Target`, con backup, diff, conferma. File: Claude Code `%USERPROFILE%\.claude\settings.json`; Codex `~/.codex/hooks.json`; Gemini `~/.gemini/settings.json`; Cursor `~/.cursor/hooks.json`; Copilot CLI `~/.copilot/hooks/easyisland.json`; Antigravity `~/.gemini/config/hooks.json` (gruppo `easyisland`).
+- `easyisland-hook <Evento> --agent codex|cursor|copilot|opencode|antigravity` (`hook/src/agents.rs`) traduce nella forma di Claude Code con `easyisland_agent`.
+- Installazione: `hooks.rs` → `Target`, con backup, diff, conferma. File: Claude Code `%USERPROFILE%\.claude\settings.json`; Codex `~/.codex/hooks.json`; Cursor `~/.cursor/hooks.json`; Copilot CLI `~/.copilot/hooks/easyisland.json`; Antigravity `~/.gemini/config/hooks.json` (gruppo `easyisland`).
+- **Gemini CLI tolto** (3/12/2026, sostituito da Antigravity): il relay esce subito con 0 per `--agent gemini`, così gli hook rimasti in `~/.gemini/settings.json` non fanno niente.
 - **Cursor e Copilot solo in osservazione:** mai hook di permesso (un errore bloccherebbe lo strumento); eventi dopo l'esecuzione con `easyisland_after_only`.
 
 ## opencode

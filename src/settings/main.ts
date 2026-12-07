@@ -87,11 +87,6 @@ const HOOK_TOOLS = {
     what: t("Sessioni e diff; permessi con Consenti / Nega. Dopo l'installazione approva gli hook in Codex con /hooks."),
     done: t("In Codex apri /hooks e approva gli hook di EasyIsland, poi apri una nuova sessione."),
   },
-  gemini: {
-    name: "Gemini CLI", file: "settings.json",
-    what: t("Sessioni, diff e ultimo messaggio. I permessi restano nel suo terminale: l'isola ti avvisa."),
-    done: t("Apri una nuova sessione di Gemini CLI per attivare gli hook."),
-  },
   cursor: {
     name: "Cursor", file: "hooks.json",
     what: t("Solo da guardare: comandi con l'esito dei test, diff, connettori e fine del lavoro."),
@@ -115,7 +110,7 @@ const HOOK_TOOLS = {
 } as const;
 type HookTool = keyof typeof HOOK_TOOLS;
 
-const AGENT_ORDER: HookTool[] = ["claude", "codex", "opencode", "antigravity", "gemini", "cursor", "copilot"];
+const AGENT_ORDER: HookTool[] = ["claude", "codex", "opencode", "antigravity", "cursor", "copilot"];
 
 /**
  * Every coding agent on one card: a row each with its state and one button,

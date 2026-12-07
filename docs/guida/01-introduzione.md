@@ -1,7 +1,7 @@
 # Guida di EasyIsland
 > in breve: Tutto quello che EasyIsland sa fare, pagina per pagina: dall'installazione all'agente personale che lavora da solo.
 
-EasyIsland è un'**isola sempre a portata di mano** in cima allo schermo di Windows, con un piccolo personaggio animato. Da lì tieni d'occhio gli agenti di programmazione (Claude Code, Codex, opencode, Antigravity, Gemini CLI), approvi i loro permessi con un clic, chatti con il motore AI che preferisci, telefoni con 3CX, lanci le tue azioni rapide e segui i tuoi servizi. Dalla versione 1.0.0 è anche un **agente personale**: porta avanti dei compiti da solo, ricorda quello che conta e lo organizza in un secondo cervello che puoi esplorare.
+EasyIsland è un'**isola sempre a portata di mano** in cima allo schermo di Windows, con un piccolo personaggio animato. Da lì tieni d'occhio gli agenti di programmazione (Claude Code, Codex, opencode, Antigravity), approvi i loro permessi con un clic, chatti con il motore AI che preferisci, telefoni con 3CX, lanci le tue azioni rapide e segui i tuoi servizi. Dalla versione 1.0.0 è anche un **agente personale**: porta avanti dei compiti da solo, ricorda quello che conta e lo organizza in un secondo cervello che puoi esplorare.
 
 ![L'isola aperta sulla Panoramica](../media/overview.png)
 

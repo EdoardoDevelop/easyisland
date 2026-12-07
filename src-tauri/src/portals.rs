@@ -289,8 +289,10 @@ pub async fn tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 return Err(if wanted.is_empty() { t("Nessun portale insegnato: vedi portal_list.").into() } else { t("Nessun portale con quel nome: vedi portal_list.").into() });
             }
             let mut out = Vec::new();
-            for p in &all {
-                let (text, ok) = search_one(app, p, &query, limit).await;
+            // Every portal at the same time, each in its own tab (6 Dec 2026: five
+            // portals one after the other took the sum of their times).
+            let found = crate::consult::join_all(all.iter().map(|p| search_one(app, p, &query, limit)).collect()).await;
+            for (p, (text, ok)) in all.iter().zip(found) {
                 note_result(&p.id, ok, if ok { "" } else { text.lines().nth(1).unwrap_or_default() });
                 out.push(text);
             }

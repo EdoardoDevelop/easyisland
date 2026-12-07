@@ -81,6 +81,9 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "document_templates" => t("Guarda i modelli di documento"),
         "document_template_add" => t("Aggiunge un modello di documento"),
         "document_create" => t("Crea un documento Word"),
+        "sheet_create" => t("Crea un foglio Excel"),
+        "parallel_work" => t("Lavora su più pezzi insieme"),
+        "sheet_edit" => t("Aggiorna un foglio Excel"),
         "document_pdf" => t("Trasforma un documento in PDF"),
         "pdf_merge" => t("Unisce dei PDF"),
         "pdf_split" => t("Divide un PDF"),
@@ -127,6 +130,8 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "desktop_screenshot" => t("Fotografa una finestra"),
         "desktop_click" => t("Clicca in un programma"),
         "desktop_type" => t("Scrive in un programma"),
+        "desktop_drag" => t("Trascina in un programma"),
+        "desktop_scroll" => t("Scorre in un programma"),
         _ => return None,
     })
 }

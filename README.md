@@ -6,7 +6,7 @@
 
 **A Dynamic Island for Claude Code and AI agents on Windows: your personal agent, in an island always within reach.**
 
-It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries out on its own the tasks you hand it, remembers customers, people and projects in a second brain you can explore, works with your services and tools, and reaches you on Telegram too. With the AI engine you choose, free or local included, and without interrupting what you are doing.
+It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carries out on its own the tasks you hand it, remembers customers, people and projects in a second brain you can explore, works with your services and tools, and reaches you on Telegram too. With the AI engine you choose, free or local included, and without interrupting what you are doing.
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=black)
@@ -31,7 +31,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
   your Allow / Deny ([Chat with Claude](#chat-with-claude)).
 - **Claude Code in the island**: watch sessions work, answer permissions with
   **Deny / Allow / Always** and questions, see **file changes** live, jump back to
-  the session's app with one click; also **Codex**, **opencode**, Google's **Antigravity**, **Gemini CLI**
+  the session's app with one click; also **Codex**, **opencode**, Google's **Antigravity**
   and Claude Code in **Cursor**'s terminal; a **weekly recap** of the agents and
   the Pro/Max **plan limits** ([Claude Code](#claude-code)).
 - **Chat** from the island with Claude (subscription or API key), **opencode**, **Antigravity**, **OpenRouter**,
@@ -78,10 +78,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Gemini CLI), carries
 
 ## Latest versions
 
+- **1.0.62** — **Excel sheets** read, created and updated as a copy; **several jobs at once** and portals searched in parallel; Windows programs with dragging, the wheel and the **real mouse and keyboard** when needed; tidier **RDM and Tickets**, with columns to widen.
 - **1.0.61** — **EasyIsland's memory in Claude Code and Claude Desktop too**; **Devolutions** with OTP, new entries, QR and editing; **Preview per conversation**; Windows programs by image; a redone **Ticket card**.
 - **1.0.60** — **files to collaborators** through your group's service, received pinned in the Tray; **right-click in File Explorer** (Windows 11's new menu) to ask the chat or send; **integrations in the taskbar menu** with their logos.
 - **1.0.59** — **memory with your group** (the same on all your PCs, shared with collaborators, a group catalogue and shared integration records); **Claude's artifacts as integrations**; integration pages as apps; the **"Carta"** style.
-- **1.0.58** — **Launcher mode** (the island as a Windows window, starts closed); **integrations in the Start menu** with a page that looks after itself; **charts** in the chat and every Mermaid diagram; **Outlook mail drafts**; a single set of settings instead of profiles; tips that vanish at once.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---
@@ -414,9 +414,9 @@ commands, permissions: counts only, never commands or content) and **plan limits
 also has a section for each other engine (opencode, OpenRouter credit, Antigravity…);
 a click on the numbers at the top of the island moves to the next engine.
 
-**Codex, opencode, Antigravity and Gemini CLI** are installed from the same page with the same
+**Codex, opencode and Antigravity** are installed from the same page with the same
 rules (diff, dated backup, confirmation). Codex, opencode and Antigravity permission requests
-arrive in the island with **Allow / Deny**; Gemini only shows that it is waiting.
+arrive in the island with **Allow / Deny**.
 Google's **Antigravity** is also a **chat engine**: install its CLI with
 `irm https://antigravity.google/cli/install.ps1 | iex`, run `agy` to sign in with Google,
 and install its hooks for Allow / Deny on the chat's commands.

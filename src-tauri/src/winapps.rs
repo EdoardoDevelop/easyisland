@@ -8,9 +8,9 @@
 // - Reading (desktop_windows, desktop_snapshot, desktop_find) passes without
 //   a card, like reading a page of the Anteprima; nothing of the windows of
 //   NO_TOUCH (sign-in, UAC, password managers) is ever read.
-// - Acting (desktop_click, desktop_type) asks Consenti / Nega every time,
-//   also in «Automatica» (permits::delicate_tool); «Sempre» = that program
-//   for the conversation. Never: password fields, controls that send,
+// - Acting (desktop_click, desktop_type) asks Consenti / Nega in «Manuale»,
+//   «Sempre» = that program for the conversation; in «Automatica» it goes
+//   without a card (claude_cli::ACT_IN_AUTO, Edoardo 6 Dec 2026). Never: password fields, controls that send,
 //   delete, pay or buy (BLOCKED_WORDS), terminals and the system's tools
 //   (NO_ACT): a command typed there would be a command run.
 // - UI Automation runs on a thread of its own (COM, multithreaded); a program

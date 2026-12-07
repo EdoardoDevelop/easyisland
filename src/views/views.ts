@@ -1269,7 +1269,7 @@ function buildQuestion(actions: ViewActions): ViewHost {
     sync() {
       clear(who);
       const task = State.focusTask;
-      // Gemini CLI asks its permissions in its own terminal: say who, and take you there.
+      // The agent waits for an answer in its own window: say who, and take you there.
       who.append(agentWho(task, task?.agentName ? t("{name} aspetta una risposta", { name: task.agentName }) : t("Claude Code ha una domanda")));
       title.textContent = task?.steps.at(-1) ?? t("Claude ha bisogno di una risposta.");
       (open.firstChild as HTMLElement).textContent = sessionOpenLabel(task?.sessionHost);

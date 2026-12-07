@@ -106,7 +106,7 @@ pub async fn tool_engines(app: &AppHandle, args: &Value) -> Result<String, Strin
 }
 
 /// Every future to the end, polled together; the outputs in the same order.
-async fn join_all<F: std::future::Future>(futures: Vec<F>) -> Vec<F::Output> {
+pub(crate) async fn join_all<F: std::future::Future>(futures: Vec<F>) -> Vec<F::Output> {
     let mut slots: Vec<Option<std::pin::Pin<Box<F>>>> = futures.into_iter().map(|f| Some(Box::pin(f))).collect();
     let mut outs: Vec<Option<F::Output>> = slots.iter().map(|_| None).collect();
     std::future::poll_fn(|cx| {

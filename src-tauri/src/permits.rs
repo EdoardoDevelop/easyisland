@@ -110,7 +110,7 @@ pub fn delicate_tool(tool: &str) -> bool {
     // A remote PC (a command there, a connection opened to it), the password vault written,
     // or a quick action changed: a script in it is code that runs here.
     // A password from the vault typed into a web page asks every time too.
-    if tool.ends_with("remote_run") || tool.ends_with("rdm_open") || tool.contains("dvc_new_") || tool.contains("quick_action_") || tool.ends_with("preview_login") || tool.ends_with("preview_upload") || tool.ends_with("desktop_click") || tool.ends_with("desktop_type") {
+    if tool.ends_with("remote_run") || tool.ends_with("rdm_open") || tool.contains("dvc_new_") || tool.contains("quick_action_") || tool.ends_with("preview_login") || tool.ends_with("preview_upload") {
         return true;
     }
     const WORDS: &[&str] = &["delete", "remove", "trash", "archive", "destroy", "drop", "purge", "erase", "clear", "wipe",
@@ -379,6 +379,13 @@ pub fn note_decision(payload: &Value, decision: Option<&str>) {
 /// A request of the chat (island, Telegram, a task) for a reversible tool the
 /// user allowed for good, or the running task may use: allowed with no click.
 pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
+    // Drags and the wheel in a Windows program: no card (Edoardo, 6 Dec 2026), Antigravity's hooks included.
+    if tool_of(payload).is_some_and(|t| crate::claude_cli::ACT_WITHOUT_CARD.contains(&t)) && payload.get("easyisland_chat").and_then(Value::as_bool) == Some(true)
+        && payload.get("easyisland_read_only").and_then(Value::as_bool) != Some(true)
+    {
+        crate::log::line(format!("permessi: {} senza chiedere", tool_of(payload).unwrap_or_default()));
+        return true;
+    }
     if steps_only_read(payload) {
         crate::log::line("permessi: preview_steps consentito senza chiedere (solo lettura)".to_string());
         return true;
@@ -676,10 +683,11 @@ mod tests {
 
     #[test]
     fn delicate_for_both_automatiche() {
-        for t in ["mcp__easyisland__notion_delete_row", "easyisland_remote_run", "mcp__easyisland__remote_run", "mcp__gmail__send_email", "drive_share_file", "mcp__notion__notion-delete-pages", "mcp__easyisland__preview_login", "mcp__easyisland__preview_upload", "mcp__easyisland__desktop_click", "mcp__easyisland__desktop_type"] {
+        for t in ["mcp__easyisland__notion_delete_row", "easyisland_remote_run", "mcp__easyisland__remote_run", "mcp__gmail__send_email", "drive_share_file", "mcp__notion__notion-delete-pages", "mcp__easyisland__preview_login", "mcp__easyisland__preview_upload"] {
             assert!(delicate_tool(t), "{t}");
         }
-        for t in ["mcp__easyisland__todo_add", "mcp__notion__notion-create-pages", "easyisland_list_status", "mcp__easyisland__notion_update_row"] {
+        // Clicks and typing in a program: through in «Automatica» (Edoardo, 6 Dec 2026); the bans stay in winapps/winview.
+        for t in ["mcp__easyisland__desktop_click", "mcp__easyisland__desktop_type", "mcp__easyisland__todo_add", "mcp__notion__notion-create-pages", "easyisland_list_status", "mcp__easyisland__notion_update_row"] {
             assert!(!delicate_tool(t), "{t}");
         }
     }

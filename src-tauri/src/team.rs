@@ -461,6 +461,100 @@ pub(crate) async fn run(app: &AppHandle, chat: Arc<Chat>, sid: &str, query: Stri
     Ok(ChatReply { text })
 }
 
+// ── Pieces in parallel (parallel_work) ───────────────────────────────────────
+// Edoardo, 6 Dec 2026 («più lavori insieme»): any chat turn, «Multi motore»
+// on or not, splits a job into independent pieces (5 portals, 4 folders, 3
+// customers) that run at the same time, each in a conversation of its own,
+// read-only as the team's helpers (parallel writers undo each other's work:
+// docs/decisioni.md); the caller merges the results and does the writing.
+
+/// Pieces running now: a helper never splits its own piece again.
+static PARALLEL: AtomicUsize = AtomicUsize::new(0);
+/// «Ferma» of the island's chat stops the pieces too (they have no chat of their own there).
+static PARALLEL_STOP: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
+/// Within the MCP call's 330 s (hook mcp.rs CALL_BUDGET), with time to answer.
+const PARALLEL_TIME: Duration = Duration::from_secs(280);
+
+pub(crate) fn stop_parallel() {
+    if PARALLEL.load(Ordering::SeqCst) > 0 {
+        PARALLEL_STOP.notify_waiters();
+    }
+}
+
+struct Running(usize);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        PARALLEL.fetch_sub(self.0, Ordering::SeqCst);
+    }
+}
+
+/// One piece in a read-only conversation of its own: (finished, text).
+async fn piece(app: &AppHandle, engine: &str, prompt: String, folder: Option<String>) -> (bool, String) {
+    let chat = Chat::default();
+    chat.set_folder(folder);
+    chat.set_read_only(true);
+    let so_far = Mutex::new(String::new());
+    let on_text = |text: &str| *so_far.lock().unwrap() = text.to_string();
+    let work = Box::pin(crate::chat_turn(app, &chat, prompt, None, Some(engine.to_string()), None, false, crate::Channel::Helper, &on_text));
+    let reply = tokio::time::timeout(PARALLEL_TIME, crate::until_notified(&PARALLEL_STOP, work)).await;
+    crate::opencode::forget(chat.cli_session());
+    crate::claude_cli::drop_live(&chat);
+    let part = || clean(&so_far.lock().unwrap());
+    match reply {
+        Ok(Ok(r)) => (true, cut(&clean(&r.text), MAX_RESULT)),
+        Ok(Err(e)) if e == crate::stopped_text() => (false, t("Fermato dall'utente.").to_string()),
+        Ok(Err(e)) => (false, tf("Errore: {e}", &[("e", &e)])),
+        Err(_) => (false, format!("{}\n\n{}", t("Non ha finito in tempo. Ecco cosa aveva scritto:"), cut(&part(), MAX_RESULT))),
+    }
+}
+
+/// parallel_work: 2–6 independent pieces at the same time; their results together.
+pub async fn tool_parallel(app: &AppHandle, args: &Value) -> Result<String, String> {
+    let goal = args.get("goal").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let pieces: Vec<Value> = args.get("pieces").and_then(Value::as_array).cloned().unwrap_or_default();
+    let text_of = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    if pieces.len() < 2 {
+        return Err(t("Servono almeno 2 pezzi indipendenti: uno solo fallo tu.").into());
+    }
+    if pieces.len() > MAX_JOBS {
+        return Err(tf("Al massimo {n} pezzi insieme: raggruppa i più piccoli.", &[("n", &MAX_JOBS)]));
+    }
+    if pieces.iter().any(|p| text_of(p, "task").is_empty()) {
+        return Err(t("Ogni pezzo vuole task: cosa fare, con il contesto che serve (l'aiutante non vede questa conversazione).").into());
+    }
+    if PARALLEL.load(Ordering::SeqCst) > 0 {
+        return Err(t("C'è già un lavoro in parallelo in corso: un pezzo non si divide ancora. Fai tu questo lavoro.").into());
+    }
+    let default = app.state::<crate::Shared>().settings.lock().unwrap().chat_engine.clone();
+    let ready: Vec<(String, String)> = crate::telegram::engines(app).into_iter().filter(|(_, _, ok)| *ok).map(|(id, name, _)| (id.to_string(), name)).collect();
+    let fallback = ready.iter().find(|(id, _)| *id == default).or(ready.first()).map(|(id, _)| id.clone()).ok_or_else(|| t("Nessun motore pronto per lavorare in parallelo.").to_string())?;
+    let mut jobs = Vec::new();
+    for p in &pieces {
+        let asked = text_of(p, "engine");
+        let engine = if asked.is_empty() { fallback.clone() } else { asked };
+        let Some((_, name)) = ready.iter().find(|(id, _)| *id == engine) else {
+            let list = ready.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(", ");
+            return Err(tf("engine «{e}» non è pronto: usa uno di questi ({list}) o lascialo vuoto.", &[("e", &engine), ("list", &list)]));
+        };
+        jobs.push((engine.clone(), name.clone(), text_of(p, "task"), text_of(p, "output")));
+    }
+    PARALLEL.fetch_add(jobs.len(), Ordering::SeqCst);
+    let _running = Running(jobs.len());
+    crate::log::line(format!("chat: lavoro in parallelo, {} pezzi ({})", jobs.len(), jobs.iter().map(|j| j.0.as_str()).collect::<Vec<_>>().join(", ")));
+    let folder = crate::workdir::root(app).map(|p| p.to_string_lossy().into_owned());
+    let started = std::time::Instant::now();
+    let results = crate::consult::join_all(jobs.iter().map(|(engine, _, task, output)| piece(app, engine, job_prompt(task, output, &goal, "", false), folder.clone())).collect()).await;
+    let done = results.iter().filter(|r| r.0).count();
+    crate::log::line(format!("chat: lavoro in parallelo finito, {done}/{} in {} s", jobs.len(), started.elapsed().as_secs()));
+    let mut out = vec![tf("{d} pezzi su {n} finiti in {s} s, insieme.", &[("d", &done), ("n", &jobs.len()), ("s", &started.elapsed().as_secs())])];
+    for (i, ((_, name, task, _), (_, text))) in jobs.iter().zip(results).enumerate() {
+        out.push(format!("## {} {} — {} ({name})\n{text}", t("Pezzo"), i + 1, cut(task, 100)));
+    }
+    out.push(t("Metti insieme i risultati per l'utente come lavoro tuo: verifica ciò che conta, segnala i pezzi non finiti, e fai tu le eventuali modifiche.").to_string());
+    Ok(out.join("\n\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
