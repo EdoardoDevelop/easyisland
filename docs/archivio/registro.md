@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 3/12 — Gemini CLI tolto dagli agenti
+- Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.
+
 ### 3/12 — README, guida e home con l'aspetto di oggi
 - Schermate rifatte tutte (italiano in `screenshots/` e `site/media/`, inglese in `site/media/en/`); la chat larga (`wide`, `islandWidth=900`, `vw` nuovo in `scripts/screenshots.mjs`). Testi: menu con Sezioni e Integrazioni, agenti e azioni rapide nella Panoramica, Isola o Launcher, pagine delle Impostazioni di oggi (Agenti di codice, Flussi, Notizie, Condivisione), `Ctrl+Spazio` = ricerca, sei stili. Sito rigenerato.
 

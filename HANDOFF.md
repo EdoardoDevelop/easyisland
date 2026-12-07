@@ -1,6 +1,6 @@
 # Handoff — EasyIsland
 
-_2 dicembre 2026. **1.0.61** in `main` (tag `v1.0.61`): memoria di EasyIsland in Claude Code e Claude Desktop, Devolutions (OTP, nuove voci, QR, modifica), Anteprima per conversazione, programmi di Windows per immagine, Chrome del PC, scheda Ticket rifatta. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
+_7 dicembre 2026. **1.0.62** in `main` (tag `v1.0.62`): fogli Excel, più lavori insieme, programmi di Windows con trascinamento, rotella e mouse e tastiera veri, RDM e Ticket ordinati con colonne da allargare. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
 
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 7/12 — RDM e Ticket più ordinati
+- Icone dei tipi senza riquadro, righe più spaziate, accento nel blu del logo di RDM (`#146ef5`). Ticket come RDM: viste nel binario, righe con il titolo intero. Bordi delle colonne trascinabili solo in larghezza con `colgrip.ts` (comune), larghezze in `localStorage`. `docs/integrazioni.md`.
 ### 6/12 — Più lavori insieme
 - `parallel_work` (`team.rs`): la chat divide un lavoro in 2–6 pezzi indipendenti che girano insieme, ognuno con un aiutante in sola lettura, e mette insieme i risultati; «Ferma» li ferma. `portal_search` ora interroga i portali insieme. Non provato dal vivo da qui. `docs/chat.md`, `decisioni.md`, guida 08.
 ### 6/12 — Fogli Excel nella chat
@@ -40,5 +42,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Mouse e tastiera veri per un attimo (`realinput.rs`): `real_mouse` su clic, trascinamenti, rotella; `real_keys` su `desktop_type`, anche Ctrl/Alt/Shift; aspetta una pausa dell'utente, poi cursore e finestra rimessi. Rotella `desktop_scroll` senza card. Trascinamento tra due finestre (`to_window`, file da Esplora file). Foto uguale dopo un'azione = suggerisce il mouse vero. In «Automatica» clic e scrittura senza card. Mouse/tastiera veri non provati da qui. CLAUDE.md, `docs/chat.md`, guida 11.
 ### 6/12 — Trascinare nei programmi di Windows
 - Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
-### 3/12 — Gemini CLI tolto dagli agenti
-- Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.

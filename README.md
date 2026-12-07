@@ -78,10 +78,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.62** — **Excel sheets** read, created and updated as a copy; **several jobs at once** and portals searched in parallel; Windows programs with dragging, the wheel and the **real mouse and keyboard** when needed; tidier **RDM and Tickets**, with columns to widen.
 - **1.0.61** — **EasyIsland's memory in Claude Code and Claude Desktop too**; **Devolutions** with OTP, new entries, QR and editing; **Preview per conversation**; Windows programs by image; a redone **Ticket card**.
 - **1.0.60** — **files to collaborators** through your group's service, received pinned in the Tray; **right-click in File Explorer** (Windows 11's new menu) to ask the chat or send; **integrations in the taskbar menu** with their logos.
 - **1.0.59** — **memory with your group** (the same on all your PCs, shared with collaborators, a group catalogue and shared integration records); **Claude's artifacts as integrations**; integration pages as apps; the **"Carta"** style.
-- **1.0.58** — **Launcher mode** (the island as a Windows window, starts closed); **integrations in the Start menu** with a page that looks after itself; **charts** in the chat and every Mermaid diagram; **Outlook mail drafts**; a single set of settings instead of profiles; tips that vanish at once.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---
