@@ -7750,32 +7750,6 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   .zm-dash-top.has-open { display: none; }
 }
 
-@container (min-width: 760px) {
-  .zm-workspace { grid-template-columns: minmax(250px, 290px) minmax(0, 1fr); }
-  .zm-queue {
-    display: flex !important;
-    padding-right: 12px;
-    padding-top: 8px;
-    border-right: 1px solid var(--zm-line);
-  }
-  .zm-detail-pane { display: flex !important; padding: 8px 2px 2px 14px; }
-  /* Home: no ticket open, the list fills the card; the views stay a rail on the left. */
-  .zm-workspace.is-home { grid-template-columns: minmax(0, 1fr); }
-  .zm-workspace.is-home .zm-detail-pane { display: none !important; }
-  .zm-workspace.is-home .zm-queue { flex-direction: row; gap: 14px; border-right: 0; padding-right: 0; }
-  .zm-workspace.is-home .zm-tabs { flex: 0 0 200px; align-self: flex-start; }
-  .zm-workspace.is-home .zm-row {
-    display: grid;
-    grid-template-columns: minmax(230px, 250px) minmax(0, 1fr) minmax(140px, 220px);
-    align-items: center;
-    column-gap: 14px;
-  }
-  /* Next to the ticket: the views as a short list, count on the right. */
-  .zm-tabs { flex-direction: column; flex-wrap: nowrap; gap: 1px; }
-  .zm-tab { max-width: none; width: 100%; justify-content: space-between; height: 27px; padding: 0 6px 0 9px; border-color: transparent; border-radius: 7px; }
-  .zm-tab:hover { border-color: transparent; background: var(--zm-hover); }
-  .zm-tab.danger:not(.on) { border-color: transparent; }
-}
 
 .zm-queue { gap: 7px; padding-top: 8px; }
 .zm-queue-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
@@ -7809,12 +7783,12 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .zm-search-zone .zm-filter { height: 34px; font-size: calc(12px + var(--fs-up, 0px)); }
 .zm-search-zone .zm-filter:focus { border-color: rgba(245, 158, 11, 0.72); }
 
-.zm-list { flex: 1 1 auto; min-height: 140px; overflow-y: auto; display: flex; flex-direction: column; padding-right: 4px; }
+.zm-list { flex: 1 1 auto; min-height: 140px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; padding-right: 4px; }
 .zm-row {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   padding: 9px 10px 9px 12px;
   border-bottom: 1px solid var(--zm-hair);
   border-left: 3px solid transparent;
@@ -7831,6 +7805,10 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .zm-row.is-open { border-left-color: #F59E0B; }
 
 .zm-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zm-line.top .zm-title { flex: 1 1 auto; }
+.zm-line.sub { overflow: hidden; }
+.zm-line.sub > * { flex: 0 0 auto; }
+.zm-line.sub > .zm-who { flex: 0 1 auto; }
 .zm-line .int-ago { margin-left: auto; white-space: nowrap; }
 .zm-line.sub { font: 400 calc(11px + var(--fs-up, 0px)) var(--font); color: #8e939c; }
 .zm-num { font: 500 calc(10.5px + var(--fs-up, 0px)) var(--mono); color: #8e939c; white-space: nowrap; }
@@ -7846,6 +7824,58 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
 .zm-state.pending { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
 .zm-state.closed { background: rgba(34, 197, 94, 0.16); color: #86efac; }
 .zm-loading { font: 400 calc(10.5px + var(--fs-up, 0px)) var(--font); color: #8e939c; }
+.zm-rail-kicker { display: none; }
+.zm-col-grip { display: none; }
+
+/* Wide: like RDM. Home = views rail | list; ticket open = list | ticket.
+   After the base rules on purpose: same specificity, so these win.
+   Widths dragged on the edges (colgrip.ts): --zm-rail-w, --zm-queue-w. */
+@container (min-width: 760px) {
+  .zm-workspace { position: relative; grid-template-columns: var(--zm-queue-w, 280px) minmax(0, 1fr); }
+  .zm-queue {
+    display: flex !important;
+    padding: 8px 10px 0 0;
+    border-right: 1px solid var(--zm-line);
+  }
+  .zm-detail-pane { display: flex !important; padding: 8px 2px 2px 14px; }
+  .zm-col-grip { display: block; }
+  .zm-col-grip.rail { left: calc(var(--zm-rail-w, 200px) - 4px); }
+  .zm-col-grip.queue { left: calc(var(--zm-queue-w, 280px) - 4px); }
+
+  .zm-workspace.is-home { grid-template-columns: minmax(0, 1fr); }
+  .zm-workspace.is-home .zm-detail-pane { display: none !important; }
+  .zm-workspace.is-home .zm-queue { flex-direction: row; gap: 0; padding: 0; border-right: 0; }
+  .zm-workspace.is-home .zm-rail {
+    flex: 0 0 var(--zm-rail-w, 200px);
+    box-sizing: border-box;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 10px 8px;
+    border-right: 1px solid var(--zm-line);
+  }
+  .zm-workspace.is-home .zm-rail-kicker { display: block; }
+  .zm-workspace.is-home .zm-queue-main { padding: 8px 0 0 12px; }
+
+  /* The views as RDM's rail: flat, count on the right, the chosen one marked on the left. */
+  .zm-tabs { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+  .zm-tab {
+    max-width: none;
+    width: 100%;
+    height: auto;
+    justify-content: space-between;
+    gap: 7px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 6px;
+    font-size: calc(12px + var(--fs-up, 0px));
+  }
+  .zm-tab b { min-width: 0; padding: 0; background: none !important; font-size: 10.5px; font-weight: 500; color: #7c828d; }
+  .zm-tab:hover { background: var(--zm-hover); color: var(--ink); }
+  .zm-tab.on { background: rgba(245, 158, 11, 0.14); box-shadow: inset 2px 0 0 #F59E0B; color: var(--ink); font-weight: 600; }
+  .zm-tab.on b { color: var(--ink); }
+  .zm-tab.warn b { color: #fcd34d; }
+  .zm-tab.danger b { color: #fda4af; }
+}
 
 /* Ticket detail pane */
 .zm-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid var(--zm-hair); }
@@ -8351,8 +8381,8 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   display: flex;
   flex-direction: column;
 }
-.rdm-col-grip {
-  display: none;
+/* Column edges dragged in width (colgrip.ts): RDM and Zammad. */
+.col-grip {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -8362,10 +8392,11 @@ html[data-font-text-weight] :is(.md, .md p, .md li, .md td, .chat-input, .chat-q
   border-radius: 4px;
   transition: background-color 0.15s;
 }
+.col-grip:hover,
+.col-grip.dragging { background: rgba(124, 156, 255, 0.35); }
+.rdm-col-grip { display: none; }
 .rdm-col-grip.rail { left: calc(var(--rdm-rail-w, var(--rdm-rail-d)) - 4px); }
 .rdm-col-grip.detail { right: calc(var(--rdm-detail-w, var(--rdm-detail-d)) - 4px); }
-.rdm-col-grip:hover,
-.rdm-col-grip.dragging { background: rgba(124, 156, 255, 0.35); }
 .rdm-workspace {
   flex: 1 1 auto;
   min-height: 0;

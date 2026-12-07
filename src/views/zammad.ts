@@ -10,6 +10,7 @@
 // The view lives outside the card lifecycle (views.ts keys it on `zammadKey()`):
 // it is redrawn here so typing and scroll positions stay intact.
 
+import { columnGrip, applySavedWidth } from "./colgrip";
 import { h, brandOrDot, clear, clipMark, drainBar, svg } from "./dom";
 import { ICONS } from "./icons";
 import { State } from "../core/state";
@@ -641,6 +642,9 @@ function draw(toBottom = false) {
   const ws = h("div", { class: zm.openId ? "zm-workspace has-detail" : "zm-workspace is-home" },
     queuePane(),
     detailPane());
+  // Wide: the views' edge (home) and the list's edge (ticket open) are dragged in width.
+  ws.append(zmGrip(ws, zm.openId ? "queue" : "rail"));
+  for (const side of ["rail", "queue"] as const) applySavedWidth(ws, ZM_COL[side].key, `--zm-${side}-w`, ZM_COL[side].min, ZM_COL[side].max);
   el.append(ws);
 
   if (zm.lightbox) el.append(lightboxOverlay(zm.lightbox));
@@ -663,6 +667,29 @@ function draw(toBottom = false) {
     zm.filterInput.focus();
     zm.filterInput.setSelectionRange(selStart ?? 0, selEnd ?? 0);
   }
+}
+
+const ZM_COL = {
+  rail: { key: "easyisland.zammadRailWidth", min: 140, max: 320 },
+  queue: { key: "easyisland.zammadListWidth", min: 220, max: 520 },
+} as const;
+
+function zmGrip(ws: HTMLElement, side: "rail" | "queue"): HTMLElement {
+  const sel = side === "rail" ? ".zm-rail" : ".zm-queue";
+  return columnGrip({
+    key: ZM_COL[side].key,
+    cssVar: `--zm-${side}-w`,
+    min: ZM_COL[side].min,
+    max: ZM_COL[side].max,
+    side: "start",
+    column: () => ws.querySelector<HTMLElement>(sel),
+    // The list (home) or the ticket keeps at least 320 px.
+    room: () => ws.getBoundingClientRect().width - 320,
+    className: `zm-col-grip ${side}`,
+    title: side === "rail"
+      ? t("Trascina per allargare o stringere le viste; doppio clic per la larghezza di sempre")
+      : t("Trascina per allargare o stringere l'elenco; doppio clic per la larghezza di sempre"),
+  });
 }
 
 /** Scrolled past the ticket's title: the bar shows it. */
@@ -828,7 +855,7 @@ function queuePane(): HTMLElement {
     const tone = (o: ZammadList["overviews"][number]) => !o.count ? ""
       : /escalat/i.test(o.link) ? " danger"
       : /unassigned/i.test(o.link) ? " warn" : "";
-    pane.append(h("div", { class: "zm-tabs", role: "tablist" }, ...list.overviews.map((o) =>
+    pane.append(h("div", { class: "zm-rail" }, h("div", { class: "rdm-rail-kicker zm-rail-kicker", text: t("Viste") }), h("div", { class: "zm-tabs", role: "tablist" }, ...list.overviews.map((o) =>
       h("button", {
         class: `zm-tab${o.link === zm.view ? " on" : ""}${tone(o)}`,
         role: "tab",
@@ -841,7 +868,7 @@ function queuePane(): HTMLElement {
           if (zm.openId) { zm.openId = 0; zm.open = null; zm.draftProps = null; zm.lightbox = null; }
           void loadList(o.link);
         },
-      }, h("span", { text: o.name }), h("b", { text: String(o.count) })))));
+      }, h("span", { text: o.name }), h("b", { text: String(o.count) }))))));
   }
 
   const filterInput = h("input", {
@@ -936,12 +963,14 @@ function ticketRow(x: ZammadList["tickets"][number], me: number): HTMLElement {
     onclick: () => void openTicket(x.id, `#${x.number} ${x.title}`),
     onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Enter") void openTicket(x.id, `#${x.number} ${x.title}`); },
   },
-  h("div", { class: "zm-line" },
+  // Like RDM's rows: the title first, then state, number and people on one line.
+  h("div", { class: "zm-line top" },
+    h("b", { class: "zm-title" }, ...(q ? renderHighlight(x.title, q) : [x.title])),
+    h("span", { class: "int-ago", text: x.updated ? timeAgo(x.updated) : "", title: fullDate(x.updated) })),
+  h("div", { class: "zm-line sub" },
     stateBadge(x.kind, x.state),
     h("span", { class: "zm-num" }, ...(q ? renderHighlight(`#${x.number}`, q) : [`#${x.number}`])),
-    h("span", { class: "int-ago", text: x.updated ? timeAgo(x.updated) : "", title: fullDate(x.updated) })),
-  h("b", { class: "zm-title" }, ...(q ? renderHighlight(x.title, q) : [x.title])),
-  h("div", { class: "zm-line sub" },
+    h("span", { class: "zm-dot", text: "·" }),
     h("span", { class: "zm-who" }, ...(q ? renderHighlight(x.who || "—", q) : [x.who || "—"])),
     h("span", { class: "zm-dot", text: "·" }),
     owner,
