@@ -830,6 +830,8 @@ export interface Settings {
   memoryClaudeCode?: boolean;
   /** «Parla» (talk.rs): its shortcut, and the reply read aloud too. */
   hotkeyTalk?: string;
+  /** Shortcuts on also while a full-screen app (a game) is in front (hotkeys.rs). */
+  hotkeysInFullscreen?: boolean;
   talkReply?: boolean;
   tasksMaxTurns: number;
   tasksMaxMinutes: number;
@@ -1505,6 +1507,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rememberNow: true,
   memoryClaudeCode: true,
   hotkeyTalk: "Win+Alt+V",
+  hotkeysInFullscreen: false,
   talkReply: true,
   tasksMaxTurns: 12,
   tasksMaxMinutes: 30,

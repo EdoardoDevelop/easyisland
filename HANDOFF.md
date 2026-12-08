@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 8/12 — Scorciatoie zitte nei giochi
+- Con un'app a schermo intero davanti (gioco, video, presentazione) `hotkeys.rs` libera tutte le scorciatoie: Ctrl+Spazio apriva la ricerca durante il gioco. Controllo al cambio di finestra e ogni 2 s; «Anche a schermo intero» in Impostazioni → Azioni rapide → Scorciatoie da tastiera le tiene. `docs/architettura.md`, guida 15.
 ### 8/12 — README, guida e sito per il Launcher
 - Il Launcher è di serie: README, guida (it/en) e homepage parlano di un'app in una finestra che aspetta nell'area di notifica; l'isola è una modalità (README «Modalità Isola e aspetto», guida 04 «La finestra e l'isola», 05 «Aspetto e modalità Isola»). Schermate in cornice da finestra (`screenshots.mjs` `win`), `og.png` nuova, descrizioni di installer e meta. `docs/sviluppo.md`.
 ### 7/12 — RDM e Ticket più ordinati
@@ -40,5 +42,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - `parallel_work` (`team.rs`): la chat divide un lavoro in 2–6 pezzi indipendenti che girano insieme, ognuno con un aiutante in sola lettura, e mette insieme i risultati; «Ferma» li ferma. `portal_search` ora interroga i portali insieme. Non provato dal vivo da qui. `docs/chat.md`, `decisioni.md`, guida 08.
 ### 6/12 — Fogli Excel nella chat
 - `xlsx.rs` senza dipendenze: `document_read` legge `.xlsx/.xlsm` (tabella con colonne e righe, date, formule; `sheet`, `range`), anche per motori, memoria e cartelle; `sheet_create` e `sheet_edit` (celle per indirizzo, righe in fondo) scrivono sempre un file nuovo nel Vassoio, formati e macro tenuti, formule ricalcolate da Excel all'apertura. Provato in Excel con un listino vero. `docs/chat.md`, guida 11.
-### 6/12 — Più potere sui programmi di Windows
-- Mouse e tastiera veri per un attimo (`realinput.rs`): `real_mouse` su clic, trascinamenti, rotella; `real_keys` su `desktop_type`, anche Ctrl/Alt/Shift; aspetta una pausa dell'utente, poi cursore e finestra rimessi. Rotella `desktop_scroll` senza card. Trascinamento tra due finestre (`to_window`, file da Esplora file). Foto uguale dopo un'azione = suggerisce il mouse vero. In «Automatica» clic e scrittura senza card. Mouse/tastiera veri non provati da qui. CLAUDE.md, `docs/chat.md`, guida 11.

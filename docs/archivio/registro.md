@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 6/12 — Più potere sui programmi di Windows
+- Mouse e tastiera veri per un attimo (`realinput.rs`): `real_mouse` su clic, trascinamenti, rotella; `real_keys` su `desktop_type`, anche Ctrl/Alt/Shift; aspetta una pausa dell'utente, poi cursore e finestra rimessi. Rotella `desktop_scroll` senza card. Trascinamento tra due finestre (`to_window`, file da Esplora file). Foto uguale dopo un'azione = suggerisce il mouse vero. In «Automatica» clic e scrittura senza card. Mouse/tastiera veri non provati da qui. CLAUDE.md, `docs/chat.md`, guida 11.
+
 ### 6/12 — Trascinare nei programmi di Windows
 - Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
 

@@ -7461,5 +7461,7 @@
   "Salvati in Gestione credenziali di Windows, mai su disco.": "Saved in Windows Credential Manager, never on disk.",
   "Collego…": "Connecting…",
   "Scrivi una nota interna o rispondi al cliente…": "Write an internal note or reply to the customer…",
-  "Tutti i ticket": "All tickets"
+  "Tutti i ticket": "All tickets",
+  "Anche a schermo intero": "In full screen too",
+  "spento: con un gioco, un video o una presentazione a schermo intero in primo piano le scorciatoie tacciono e i tasti arrivano al programma": "off: while a game, a video or a presentation runs full screen in front, the shortcuts keep quiet and the keys reach that program"
 }

@@ -4,6 +4,12 @@
 // Shortcuts: open the island, ask about the clipboard, the clipboard history, capture a
 // zone of the screen, the waiting request, the session's app, the next pill, sounds
 // on/off, the menu on the selected text, and one per quick action that has one. They are re-registered whenever the settings change.
+//
+// While a full-screen app (a game, a video, a presentation) is in front they are all
+// let go, unless «Anche a schermo intero» is on: a registered Ctrl+Space never reaches
+// the game and opened the search mid-play (8 Dec 2026). Checked when the window in
+// front changes (context.rs) and every two seconds, for a game that goes full screen
+// after it came forward: one look at the front window, no cost otherwise.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -16,10 +22,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOD_SHIFT, MOD_WIN,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetMessageW, PeekMessageW, PostThreadMessageW, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY,
+    GetMessageW, PeekMessageW, PostThreadMessageW, SetTimer, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY,
+    WM_TIMER,
 };
 
 const WM_RELOAD: u32 = WM_APP + 1;
+const WM_CHECK: u32 = WM_APP + 2;
+/// A full-screen app is in front and the shortcuts are let go.
+static FULL_SCREEN: AtomicBool = AtomicBool::new(false);
 
 static THREAD: AtomicU32 = AtomicU32::new(0);
 /// While a shortcut field in the settings is listening, every shortcut is let
@@ -108,7 +118,7 @@ pub fn spawn(app: AppHandle) {
                 let _ = UnregisterHotKey(None, i as i32 + 1);
             }
             registered.clear();
-            if SUSPENDED.load(Ordering::Relaxed) {
+            if SUSPENDED.load(Ordering::Relaxed) || FULL_SCREEN.load(Ordering::Relaxed) {
                 return;
             }
             let mut failed = Vec::new();
@@ -131,11 +141,27 @@ pub fn spawn(app: AppHandle) {
             }
             *FAILED.lock().unwrap() = failed;
         };
+        FULL_SCREEN.store(quiet_now(&app), Ordering::Relaxed);
         register(&mut registered);
+        // Thread timer (no window): WM_TIMER lands in this queue.
+        SetTimer(None, 0, 2000, None);
 
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             match msg.message {
+                WM_TIMER | WM_CHECK => {
+                    let quiet = quiet_now(&app);
+                    if FULL_SCREEN.swap(quiet, Ordering::Relaxed) != quiet {
+                        crate::log::line(format!("hotkeys {} (full screen)", if quiet { "off" } else { "on" }));
+                        register(&mut registered);
+                    }
+                }
                 WM_HOTKEY => {
+                    // Caught between two checks: this press is lost, the next ones reach the game.
+                    if quiet_now(&app) {
+                        FULL_SCREEN.store(true, Ordering::Relaxed);
+                        register(&mut registered);
+                        continue;
+                    }
                     let idx = msg.wParam.0 as usize;
                     if let Some(name) = registered.get(idx.wrapping_sub(1)).filter(|n| !n.is_empty()) {
                         if matches!(name.as_str(), "open" | "ask" | "pending" | "nextPill") {
@@ -149,6 +175,32 @@ pub fn spawn(app: AppHandle) {
             }
         }
     });
+}
+
+/// Whether the shortcuts should keep quiet now: a full-screen app in front
+/// (borderless or exclusive) and «Anche a schermo intero» off.
+fn quiet_now(app: &AppHandle) -> bool {
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
+    let on_anyway = app
+        .try_state::<crate::Shared>()
+        .map(|s| s.settings.lock().unwrap().hotkeys_in_fullscreen)
+        .unwrap_or(false);
+    if on_anyway {
+        return false;
+    }
+    crate::taskwin::fullscreen_front().is_some()
+        || matches!(unsafe { SHQueryUserNotificationState() },
+            Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
+}
+
+/// The window in front changed (context.rs): look again at once.
+pub fn foreground_changed() {
+    let tid = THREAD.load(Ordering::Relaxed);
+    if tid != 0 {
+        unsafe {
+            let _ = PostThreadMessageW(tid, WM_CHECK, WPARAM(0), LPARAM(0));
+        }
+    }
 }
 
 /// Re-read the shortcuts after a settings change.

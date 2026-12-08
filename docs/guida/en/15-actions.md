@@ -55,5 +55,7 @@ When an action rewrites the text (proofread, translate, make formal), EasyIsland
 
 To change one: click the field and press the combination (<kbd>Esc</kbd> cancels, <kbd>Del</kbd> removes it). If another app already uses it, Settings tell you.
 
+**In games the shortcuts keep quiet.** While a full-screen program is in front (a game, a video, a presentation), EasyIsland lets them go: the keys, for example <kbd>Ctrl</kbd>+<kbd>Space</kbd>, reach that program. They come back as soon as you leave full screen. To keep them there too, turn on **In full screen too** in Settings → Quick actions → Keyboard shortcuts.
+
 ## The bar of the app in use
 For each program you can choose actions to show **next to the closed character** when that program is in the foreground: for example in Outlook "Reply with AI" and a Keys action to archive. Set it up in Settings → Quick actions.

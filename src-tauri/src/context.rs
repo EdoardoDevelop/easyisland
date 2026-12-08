@@ -45,6 +45,7 @@ unsafe extern "system" fn on_foreground(
         return;
     }
     crate::island::on_foreground_change(hwnd);
+    crate::hotkeys::foreground_changed();
     let Some(path) = exe_path(hwnd) else { return };
     let exe = path.rsplit('\\').next().unwrap_or(&path).to_lowercase();
     // The fixed bar's title shows EasyIsland too, when it is in front.

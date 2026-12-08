@@ -55,5 +55,7 @@ Quando un'azione riscrive il testo (correggi, traduci, rendi formale), EasyIslan
 
 Per cambiarne una: clic sul campo e premi la combinazione (<kbd>Esc</kbd> annulla, <kbd>Canc</kbd> la toglie). Se è già usata da un'altra app, le Impostazioni lo segnalano.
 
+**Nei giochi le scorciatoie tacciono.** Con un programma a schermo intero in primo piano (un gioco, un video, una presentazione) EasyIsland le lascia libere: i tasti, per esempio <kbd>Ctrl</kbd>+<kbd>Space</kbd>, arrivano al programma. Tornano appena esci dallo schermo intero. Se le vuoi anche lì, accendi **Anche a schermo intero** in Impostazioni → Azioni rapide → Scorciatoie da tastiera.
+
 ## La barra dell'app in uso
 Per ogni programma puoi scegliere le azioni da mostrare **accanto al personaggio chiuso** quando quel programma è in primo piano: per esempio in Outlook «Rispondi con l'AI» e un'azione Tasti per archiviare. Si configura in Impostazioni → Azioni rapide.
