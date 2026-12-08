@@ -1,8 +1,8 @@
-# Position and look
+# Look and island mode
 > section: Make it yours
-> summary: Style, light or dark mode, characters, where the island lives and how it behaves closed and open, sounds and language.
+> summary: Style, light or dark mode, characters, sounds and language for the window and the island; in island mode also where the island lives and how it behaves closed and open.
 
-Everything is in **Settings → Look**.
+Everything is in **Settings → Look**. Theme, font, character, sounds and language apply both to the window (the Launcher, the default) and to the island. The **Position**, **Fixed bar**, **Closed island** and **Open island** tabs are about the island on the screen: with the Launcher they show only what also applies to the window and are called **Taskbar**, **Permissions and calls** and **Window**; the other rows are hidden.
 
 ![Settings, Look page](../media/settings.png)
 
@@ -36,14 +36,14 @@ Four dot-matrix and retro fonts ship with the app (SIL Open Font License): **Dot
 - **Speech bubble**: at the top the character says what is going on.
 - **Character in the menu**: large, medium or small at the top of the open island's menu.
 
-## Position
+## Position (island mode)
 - **Screen**: the main one, the one under the cursor or the one you dragged it to (if unplugged, it goes back to the main one).
 - **Screen corner**: top or bottom, left, centre or right. The island grows from there and its content stays aligned to that side. You can also **drag the character** anywhere; picking a corner again brings it back to the edge.
 - **Over the taskbar**: the character may also sit over the taskbar.
 - **Snap to edges**: near an edge the background sticks to it with square corners; off, the island stays off every edge, top centre included.
 - **Full screen**: during videos, games and presentations the character disappears; permissions still show.
 
-## Fixed bar
+## Fixed bar (island mode)
 With **Fixed bar** at the top or the bottom, Windows keeps a band free at the edge of the screen, as for the taskbar, and windows stop there.
 
 The **Apps (open and pinned)** element, in the catalog's Windows group, does what the Windows taskbar does: one icon per app, with a mark under the open ones (blue for the one in front). Click: opens the app, brings it forward or minimizes it; with several windows, their previews show and you pick one. Resting the mouse on an open app shows the previews; middle click opens a new window; <kbd>Ctrl</kbd>+click or the wheel on the icon go through the app's windows; a file dragged onto an icon brings its window forward, and let go there it opens with that program; right click lists the windows, recent files, "Run as administrator", "Pin to the bar" or "Remove from the bar". The pinned apps are the Windows taskbar's; drag them along the bar or use **Apps in the bar** to order them; a program dragged onto the bar is added there. As on the Windows taskbar, <kbd>Shift</kbd>+click opens another window and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click opens it as administrator. A minimized window goes down into its icon on the bar and comes back up from there (option **Minimize windows into their icon**, on by default); with **Magnify under the mouse** the icon under the mouse and its neighbours grow, as on a Mac.
@@ -81,7 +81,7 @@ At the bottom of the tab, **Windows taskbar** → **Hidden** removes the Windows
 - **Screen** (Position tab) picks the bar's monitor. In full screen (videos, games) the bar hides and comes back after, also with the Windows taskbar hidden. In Customize the bar → Appearance, **In full screen, stays visible over** lists the programs it stays over (for example `vlc, obs64, *game*`: file names, `*` and `?` as wildcards).
 - With the bar on, a note in the Position and Closed island tabs says which settings do not apply while it stays on.
 
-## Closed island
+## Closed island (island mode)
 | Option | What it does |
 |---|---|
 | **Compact view** | The big animated character, or a compact bar with the integrations as tiny characters, with adjustable size |
@@ -91,7 +91,7 @@ At the bottom of the tab, **Windows taskbar** → **Hidden** removes the Windows
 | **Bar of the app in use** | Your quick actions for the program you are using, next to the character |
 | **Permissions and calls** | Open the island by themselves, or wait next to the character |
 
-## Open island
+## Open island (Window with the Launcher)
 | Option | What it does |
 |---|---|
 | **The island opens** | Where the character is, or always at the top centre, the centre of the screen or the bottom centre. It applies with the fixed bar too: «top centre» opens it in the middle, right below the bar |

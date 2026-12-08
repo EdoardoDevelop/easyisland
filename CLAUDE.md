@@ -1,6 +1,6 @@
 # EasyIsland (Windows) — guida per gli agenti AI
 
-App Windows 10/11: un personaggio animato in un'isola in alto mostra le sessioni di Claude Code e altri agenti, la chat con vari motori e le integrazioni; permette di approvare, rispondere, rilasciare file. TypeScript senza framework (Canvas 2D) in `src/`, Rust/Tauri 2 in `src-tauri/`, relay degli hook in `hook/`.
+App Windows 10/11: una finestra di Windows (Launcher, di serie) o un'isola in alto con un personaggio animato mostra le sessioni di Claude Code e altri agenti, la chat con vari motori e le integrazioni; permette di approvare, rispondere, rilasciare file. TypeScript senza framework (Canvas 2D) in `src/`, Rust/Tauri 2 in `src-tauri/`, relay degli hook in `hook/`.
 
 **Lingua: italiano** per interfaccia, errori per l'utente, documentazione, commit. Identificatori e commenti nel codice in inglese.
 

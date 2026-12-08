@@ -5,19 +5,19 @@
 ![Quick actions](../media/actions.png)
 
 ## Kinds of action
-**Settings → Quick actions** creates the buttons you find at the bottom of the **Overview** and in the island's **Quick actions** view:
+**Settings → Quick actions** creates the buttons you find at the bottom of the **Overview** and in EasyIsland's **Quick actions** view:
 
 | Kind | What it does |
 |---|---|
 | **Ask the chat** | Sends a saved prompt, applied to copied text, selected text or the dropped file, or the summary of **your day today or tomorrow** from the integrations (with something to add, if you like). With `{{fields}}` in the text it becomes a **template** to fill in |
-| **Script** | PowerShell or Command Prompt commands, hidden, with the output in the island (with *Stop*, 5-minute timeout). Runs **only after a click**; with "Ask for confirmation" it shows the commands first |
+| **Script** | PowerShell or Command Prompt commands, hidden, with the output in EasyIsland (with *Stop*, 5-minute timeout). Runs **only after a click**; with "Ask for confirmation" it shows the commands first |
 | **Program / folder** | Starts a program with its arguments (e.g. `mstsc /v:server01`) or opens a folder |
 | **Link** | Opens an address in the browser |
 | **Keys** | Presses a key combination in the app in use (for the bar of the app in use) |
 
 Each action has an **icon** (over 150 drawn in code, or **Automatic**: a link's site favicon, a program's own icon; a new link or program takes it by itself until you pick another), a **colour**, a **folder**, a **shortcut** and can be reordered with ↑ ↓. With more than 8 actions a **Search an action** field appears.
 
-Actions also run from `/name` in the chat, from the island's top field, from [automations](16-automations.md), from the chat itself ("run the backup") and from Telegram.
+Actions also run from `/name` in the chat, from EasyIsland's top field, from [automations](16-automations.md), from the chat itself ("run the backup") and from Telegram.
 
 ## Suggestions for the app in use
 At the top of the Quick actions view you get ready-made actions for the app you're using, applied to the selected text:
@@ -35,7 +35,7 @@ EasyIsland copies the selection, opens the chat with the text attached and then 
 Select some text in **any program** and press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>: a menu appears at the mouse with **your quick actions** that work on text, with folders as submenus. With Notion on there are also **Note in Notion** and **Task in Notion**.
 
 ### Replace
-When an action rewrites the text (proofread, translate, make formal), the island shows **before and after** with **Replace**, **Regenerate**, **Copy** and **Cancel**. Replace pastes over the selection **only if** the window and the text are still the same, and keeps the **formatting** (bold, lists, Word and Outlook styles).
+When an action rewrites the text (proofread, translate, make formal), EasyIsland shows **before and after** with **Replace**, **Regenerate**, **Copy** and **Cancel**. Replace pastes over the selection **only if** the window and the text are still the same, and keeps the **formatting** (bold, lists, Word and Outlook styles).
 
 ![Replace with before and after](../media/rewrite.png)
 

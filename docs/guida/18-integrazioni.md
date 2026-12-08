@@ -2,7 +2,7 @@
 > sezione: Collegare i servizi
 > in breve: Tutte le integrazioni, cosa mostrano e cosa serve per collegarle.
 
-**Impostazioni → Integrazioni** le accende, una per tipo. Compaiono nel menu dell'isola e nei riquadri della **Panoramica**. Chiavi, token e indirizzi stanno in Gestione credenziali di Windows.
+**Impostazioni → Integrazioni** le accende, una per tipo. Compaiono nel menu e nei riquadri della **Panoramica**. Chiavi, token e indirizzi stanno in Gestione credenziali di Windows.
 
 ![Impostazioni, pagina Integrazioni](../media/settings-integrations.png)
 
@@ -11,10 +11,10 @@
 - Ogni riga: interruttore, colore, nome e stato (Spenta, Attiva, o **Manca: chiave** quando serve una credenziale). Un clic apre spiegazione, campi, opzioni, icona e colore.
 - Nel menu ogni integrazione mostra il suo **logo** o un'**emoji**, e un **colore** che il personaggio indossa quando la sua scheda è aperta.
 - Si **riordinano trascinandole** nel menu o nella Panoramica; **Blocca lo spostamento** e **Ripristina l'ordine** in fondo.
-- **Dal menu Start di Windows**: nella cartella **EasyIsland** dello Start ci sono la chat e ogni integrazione accesa, con la sua icona. Un clic la apre in una **finestra sua**, separata dall'isola, anche se EasyIsland non era aperto; le integrazioni che accendi o spegni compaiono e spariscono da sole. Si toglie in **Impostazioni → Integrazioni → Menu Start di Windows**.
+- **Dal menu Start di Windows**: nella cartella **EasyIsland** dello Start ci sono la chat e ogni integrazione accesa, con la sua icona. Un clic la apre in una **finestra sua**, separata da EasyIsland, anche se EasyIsland non era aperto; le integrazioni che accendi o spegni compaiono e spariscono da sole. Si toglie in **Impostazioni → Integrazioni → Menu Start di Windows**.
 - **Gruppi nel menu**, come le cartelle di un telefono: trascina un'integrazione **sopra** un'altra (la riga si illumina) e nasce un gruppo con tutte e due; scrivi subito il nome e premi <kbd>Invio</kbd>. Trascina altre integrazioni sul gruppo per aggiungerle, fuori per toglierle (o clic destro → **Togli dal gruppo**). Un clic apre o chiude il gruppo; con il pallino quando dentro c'è una novità. Clic destro sul gruppo: **Rinomina**, **Colore…** (il colore della cartella) e **Sciogli il gruppo**. Anche in Impostazioni → Integrazioni → **Gruppi del menu**. I gruppi valgono per il profilo. Nella Panoramica i riquadri restano tutti visibili, e quelli di un gruppo hanno una striscia in basso del colore della cartella.
-- **In una finestra:** trascina l'integrazione fuori dall'isola, o premi la freccia in alto a destra della sua scheda, o clic destro → **Apri in una finestra**. La scheda va in una finestra di Windows a parte, aggiornata come nell'isola; la voce del menu porta avanti la finestra, e il pulsante nella finestra la rimette nell'isola.
-- Quando un controllo passa da OK a problema, la voce prende un pallino, il personaggio suona e l'isola si fa vedere (secondo le notifiche). I controlli diventano tre volte più radi a batteria e si fermano in pausa.
+- **In una finestra:** trascina l'integrazione fuori da EasyIsland, o premi la freccia in alto a destra della sua scheda, o clic destro → **Apri in una finestra**. La scheda va in una finestra di Windows a parte, aggiornata come in EasyIsland; la voce del menu porta avanti la finestra, e il pulsante nella finestra la rimette in EasyIsland.
+- Quando un controllo passa da OK a problema, la voce prende un pallino, il personaggio suona e EasyIsland si fa vedere (secondo le notifiche). I controlli diventano tre volte più radi a batteria e si fermano in pausa.
 
 ## Lavoro e clienti
 | Integrazione | Cosa fa | Serve |
@@ -23,7 +23,7 @@
 | **Zammad** | Le tue viste di Zammad come schede (assegnati a te, non assegnati, in escalation…) con i ticket, un filtro e il pulsante RDM sul cliente; clic su un ticket per leggere tutta la conversazione (ogni messaggio con l'ora; la **casetta** riporta all'elenco), cambiare **stato**, **proprietario** (o «Assegna a me») e **priorità**, aggiungere una **nota interna** o **rispondere al cliente** per email (con un secondo clic di conferma); **💡 Consiglio IA** apre la chat con il ticket, il cliente e i ticket simili e ne tiene la risposta come consiglio del ticket, sopra i messaggi: si **aggiorna da solo** quando arrivano messaggi nuovi (o con **Aggiorna**), le versioni precedenti restano nello **Storico**, **Parlane in chat** riapre la chat con il consiglio; avviso per un ticket nuovo da assegnare; quando un ticket viene assegnato a te, **Prepara** apre la chat con cosa sa la memoria del cliente, i ticket simili e come si sono risolti, e una bozza di risposta (mai inviata) | Indirizzo e token (permesso `ticket.agent`), anche dalla scheda: **Collega il tuo Zammad** li salva e prova subito il collegamento |
 | **[Outlook](21-microsoft.md)** | Mail non lette, appuntamenti di oggi e domani, avviso prima di una riunione | Outlook classico aperto, o l'account Microsoft |
 | **[Teams](21-microsoft.md#teams)** | Comandi della riunione, Partecipa dal link copiato, stato | Teams |
-| **[Notion](20-notion.md)** | Attività con viste, note, pagine, mini Notion nell'isola, avvisi | Token di un'integrazione interna |
+| **[Notion](20-notion.md)** | Attività con viste, note, pagine, mini Notion in EasyIsland, avvisi | Token di un'integrazione interna |
 | **[Telegram](22-telegram.md)** | La chat nel tuo bot, compiti, permessi, file | Un bot creato con @BotFather |
 | **[Accesso remoto](23-assistenza-remota.md)** | Collegamento temporaneo WinRM o SSH al PC di un cliente | Indirizzo, utente, password (solo in memoria) |
 | **[Remote Desktop Manager](23-assistenza-remota.md#remote-desktop-manager)** | Cerca e apre le connessioni di RDM; con Devolutions Cloud le cartelle dei vault con tutti i tipi di voce (anche OTP e note sicure), «Copia password» negli appunti, nuove voci di ogni tipo (credenziali, liste, OTP, note, connessioni…), il cliente collegato alla sua cartella | RDM installato; per il cloud un'Application identity |
@@ -37,7 +37,7 @@
 | **Stripe** | Pagamenti | Chiave in sola lettura |
 | **Resend** | Email inviate | Chiave API |
 | **n8n** | Esecuzioni dei flussi, errori | Indirizzo e chiave API |
-| **Consumo** | Per ogni motore, separato: Claude Code (limiti del piano e token), opencode (token e costo), OpenRouter (credito, limite della chiave, spesa), Antigravity e gli altri (token delle risposte date in EasyIsland). In alto nell'isola un clic passa al motore successivo | Claude Code con l'accesso fatto; per OpenRouter la sua chiave |
+| **Consumo** | Per ogni motore, separato: Claude Code (limiti del piano e token), opencode (token e costo), OpenRouter (credito, limite della chiave, spesa), Antigravity e gli altri (token delle risposte date in EasyIsland). In alto in EasyIsland un clic passa al motore successivo | Claude Code con l'accesso fatto; per OpenRouter la sua chiave |
 
 ## Questo PC
 | Integrazione | Cosa mostra |

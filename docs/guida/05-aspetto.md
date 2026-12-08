@@ -1,8 +1,8 @@
-# Posizione e aspetto
+# Aspetto e modalità Isola
 > sezione: Personalizzare
-> in breve: Stile, modalità chiara o scura, personaggi, dove vive l'isola e come si comporta chiusa e aperta, suoni e lingua.
+> in breve: Stile, modalità chiara o scura, personaggi, suoni e lingua per la finestra e per l'isola; con la modalità Isola anche dove vive l'isola e come si comporta chiusa e aperta.
 
-Tutto in **Impostazioni → Aspetto**.
+Tutto in **Impostazioni → Aspetto**. Tema, font, personaggio, suoni e lingua valgono sia per la finestra (il Launcher, di serie) sia per l'isola. Le schede **Posizione**, **Barra fissa**, **Isola chiusa** e **Isola aperta** riguardano l'isola sullo schermo: con il Launcher mostrano solo le voci che valgono anche per la finestra e si chiamano **Barra delle applicazioni**, **Permessi e chiamate** e **Finestra**; le altre righe si nascondono.
 
 ![Impostazioni, pagina Aspetto](../media/settings.png)
 
@@ -36,14 +36,14 @@ Nell'app ci sono quattro font a puntini e retrò (licenza SIL Open Font License)
 - **Fumetto**: in alto il personaggio dice cosa succede.
 - **Personaggio nel menu**: grande, medio o piccolo in cima al menu dell'isola aperta.
 
-## Posizione
+## Posizione (modalità Isola)
 - **Schermo**: principale, quello sotto il cursore o quello su cui l'hai trascinato (se viene scollegato torna sul principale).
 - **Angolo dello schermo**: in alto o in basso, a sinistra, al centro o a destra. L'isola cresce da lì e il contenuto resta allineato a quel lato. Puoi anche **trascinare il personaggio** dove vuoi; scegliere di nuovo un angolo lo riporta al bordo.
 - **Sopra la barra**: il personaggio può stare anche sopra la barra delle applicazioni.
 - **Aggancia ai bordi**: vicino a un bordo lo sfondo si attacca con gli angoli squadrati; spento, l'isola resta staccata da tutti i bordi, anche in alto al centro.
 - **Schermo intero**: durante video, giochi e presentazioni il personaggio sparisce; i permessi compaiono comunque.
 
-## Barra fissa
+## Barra fissa (modalità Isola)
 Con **Barra fissa** in alto o in basso, Windows tiene libera una fascia sul bordo dello schermo, come per la barra delle applicazioni, e le finestre si fermano lì.
 
 L'elemento **App (aperte e fissate)**, nel gruppo Windows del catalogo, fa quello che fa la barra di Windows: un'icona per app, con un segno sotto quelle aperte (azzurro per quella davanti). Clic: apre l'app, la porta davanti o la riduce; se ha più finestre, mostra le loro anteprime e scegli. Fermando il mouse su un'app aperta compaiono le anteprime; clic centrale apre una nuova finestra; <kbd>Ctrl</kbd>+clic o la rotella sull'icona passano da una finestra all'altra dell'app; un file trascinato su un'icona porta davanti la sua finestra, e lasciato lì si apre con quel programma; col destro ci sono le finestre, i file recenti, «Esegui come amministratore», «Fissa alla barra» o «Togli dalla barra». Le app fissate sono le stesse della barra di Windows; si ordinano trascinandole nella barra o in **App nella barra**; un programma trascinato sulla barra si aggiunge lì. Come sulla barra di Windows, <kbd>Maiusc</kbd>+clic apre un'altra finestra e <kbd>Ctrl</kbd>+<kbd>Maiusc</kbd>+clic la apre come amministratore. Una finestra ridotta a icona scende nella sua icona della barra e risale da lì (opzione **Riduci le finestre nella loro icona**, accesa di serie); con **Ingrandisci al passaggio del mouse** l'icona sotto il mouse e le vicine crescono, come su un Mac.
@@ -81,7 +81,7 @@ In fondo alla scheda, **Barra delle applicazioni di Windows** → **Nascosta** t
 - **Schermo** (scheda Posizione) sceglie il monitor della barra. A schermo intero (video, giochi) la barra si nasconde e torna dopo, anche con la barra di Windows nascosta. In Personalizza la barra → Aspetto, **A schermo intero resta visibile sopra** elenca i programmi su cui resta (per esempio `vlc, obs64, *game*`: nomi dei file, `*` e `?` come jolly).
 - Con la barra accesa, nelle schede Posizione e Isola chiusa una nota dice quali voci non valgono finché la barra resta accesa.
 
-## Isola chiusa
+## Isola chiusa (modalità Isola)
 | Opzione | Cosa fa |
 |---|---|
 | **Vista compatta** | Il personaggio grande e animato, oppure una barra compatta con le integrazioni come mini personaggi, di dimensione regolabile |
@@ -91,7 +91,7 @@ In fondo alla scheda, **Barra delle applicazioni di Windows** → **Nascosta** t
 | **Barra dell'app in uso** | Le tue azioni rapide del programma che stai usando, accanto al personaggio |
 | **Permessi e chiamate** | Aprono l'isola da soli, oppure aspettano accanto al personaggio |
 
-## Isola aperta
+## Isola aperta (Finestra con il Launcher)
 | Opzione | Cosa fa |
 |---|---|
 | **L'isola si apre** | Dove sta il personaggio, oppure sempre in alto al centro, al centro dello schermo o in basso al centro. Vale anche con la barra fissa: «in alto al centro» la apre al centro, subito sotto la barra |

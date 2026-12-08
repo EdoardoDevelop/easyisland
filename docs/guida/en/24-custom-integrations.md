@@ -1,6 +1,6 @@
 # Custom integrations
 > section: Connecting services
-> summary: Ask the chat for the feature you need — a form, a dashboard, a link to an API — and it becomes an entry in the island. No code to write.
+> summary: Ask the chat for the feature you need — a form, a dashboard, a link to an API — and it becomes an entry in EasyIsland. No code to write.
 
 ## Creating one
 Write in the chat what you need, for example:
@@ -9,7 +9,7 @@ Write in the chat what you need, for example:
 - "make me a dashboard that reads my servers' status from the Uptime Kuma API every 10 minutes and alerts me if one is down";
 - "a button that sends the form to my n8n webhook".
 
-The chat proposes useful fields, formulas and actions, asks what isn't clear and shows you **the preview of the description** with **Allow / Deny**. Confirming, the integration appears in the island's menu with its icon. To change it just ask ("add a discount field", "make the total bold"): same preview, same confirmation.
+The chat proposes useful fields, formulas and actions, asks what isn't clear and shows you **the preview of the description** with **Allow / Deny**. Confirming, the integration appears in the menu with its icon. To change it just ask ("add a discount field", "make the total bold"): same preview, same confirmation.
 
 When the chat **changes** an integration, the card says **what changes**: fields removed (and in how many saved records they were filled), type changes, a counter that restarts, new fields, a much shorter template, actions removed or with a changed script. Saved records stay, and the previous version is copied to `integrazioni\versioni`. For a small change the chat sends only the piece that changes (a field, the name, the template), not the whole description; it can also change the **id** (e.g. from `clienti-ddt` to `clienti`), and links, menu and Overview find it again.
 
@@ -61,18 +61,18 @@ The template can also be **real HTML** with your own design: it just has to star
 | **Export CSV** | All records, for Excel |
 | **Call a service** | GET/POST/PUT/PATCH/DELETE to one of your services' API, with the fields in the body; the response can fill fields and show in a message. If the service answers with a **file** (a voice in mp3, a picture, a PDF) you hear or see it in the record and save it; with a folder and a name chosen it saves by itself, never over another file |
 | **Task** | Starts a [task](14-tasks.md) with the fields in the goal |
-| **Notice** | A notice in the island |
+| **Notice** | A notice in EasyIsland |
 | **Sequence** | Several actions in a row (e.g. save, then call the service, then make the document) |
 
 ### Data sources: dashboards
-A **source** reads a service every N minutes (or when you open the tab) and shows **values** and **lists**. An **alert** is a formula on each item: when true, the island alerts you, once per item, and the first line goes to the Overview. An integration can also be **just a dashboard**, with no form.
+A **source** reads a service every N minutes (or when you open the tab) and shows **values** and **lists**. An **alert** is a formula on each item: when true, EasyIsland alerts you, once per item, and the first line goes to the Overview. An integration can also be **just a dashboard**, with no form.
 
 ![A dashboard](../media/custom-dati.png)
 
 ### A page of its own
 When fields and buttons are not enough (a dashboard with charts, a table you can sort, a calendar, an editor), ask the chat for **a page**: HTML with its own look and scripts, shown in place of the form. The form stays under **Form**.
 
-The look takes care of itself: every page gets the island's colours, fonts and light or dark theme, with cards, key numbers, status labels and charts already in EasyIsland's style. The chat follows the same rules whenever it creates or changes a page, so you don't need to ask.
+The look takes care of itself: every page gets EasyIsland's colours, fonts and light or dark theme, with cards, key numbers, status labels and charts already in EasyIsland's style. The chat follows the same rules whenever it creates or changes a page, so you don't need to ask.
 
 The page is a real app and can do almost anything:
 - **ask the AI** and show the answer inside itself;
@@ -82,17 +82,17 @@ The page is a real app and can do almost anything:
 - load **libraries from the internet**, read data from the web, use the **camera and microphone**.
 
 Your confirmations stay:
-- whatever changes, sends or deletes something goes through the **Allow / Deny** card in the island, as in the chat;
+- whatever changes, sends or deletes something goes through the **Allow / Deny** card in EasyIsland, as in the chat;
 - deleting a record waits for your yes;
 - a script still waits for your **Run**;
 - the page never sees the keys, and they go only to the services written in the description.
 
-When the chat creates or changes a page it opens it in the **Preview**, next to the chat, with your real records: it looks at it, looks for errors and tries it as you would before telling you it is ready. It does so when it uses an integration too, to show you the result. Records saved there are really saved, but deleting a record or starting a script always waits for your click in the island, where the integration opens in a window of its own. If the page or the records change elsewhere, the Preview refreshes by itself.
+When the chat creates or changes a page it opens it in the **Preview**, next to the chat, with your real records: it looks at it, looks for errors and tries it as you would before telling you it is ready. It does so when it uses an integration too, to show you the result. Records saved there are really saved, but deleting a record or starting a script always waits for your click in EasyIsland, where the integration opens in a window of its own. If the page or the records change elsewhere, the Preview refreshes by itself.
 
 Every time the description changes, the previous one stays among the **Versions…** (Settings → Integrations → Made by you), where you restore it with a click.
 
 ### From a Claude artifact
-The pages and small apps Claude makes for you (**artifacts**) become integrations: **Settings → Integrations → Made by you → Import an artifact…**. **EasyIsland doesn't see the ones in your claude.ai account until you download them**: it can't read your account, only the files on the PC. On claude.ai open the artifact, **⋯ → Download**, and back in EasyIsland it shows up by itself; or copy its code and use "Paste the code". EasyIsland lists the ones it finds in Downloads, Desktop, Documents, the working folder and the pages written by Claude Code. HTML pages and React apps convert, not documents, presentations and spreadsheets. For each you see what it loads, what is adapted and what won't work, the **Preview**, then name, icon and **Create the integration**: it's in the island's menu and in Start.
+The pages and small apps Claude makes for you (**artifacts**) become integrations: **Settings → Integrations → Made by you → Import an artifact…**. **EasyIsland doesn't see the ones in your claude.ai account until you download them**: it can't read your account, only the files on the PC. On claude.ai open the artifact, **⋯ → Download**, and back in EasyIsland it shows up by itself; or copy its code and use "Paste the code". EasyIsland lists the ones it finds in Downloads, Desktop, Documents, the working folder and the pages written by Claude Code. HTML pages and React apps convert, not documents, presentations and spreadsheets. For each you see what it loads, what is adapted and what won't work, the **Preview**, then name, icon and **Create the integration**: it's in the menu and in Start.
 
 - An **HTML page** stays as it is; a **React component** (JSX) is compiled when it opens, with React and the libraries from the internet and the interface components remade by EasyIsland with the same look.
 - The **data it saves** (as on claude.ai) goes into the integration's records: it stays, goes into the backup and, if you share it, reaches the group.
@@ -113,7 +113,7 @@ With this PC linked to easymemory, in **Settings → Sharing → Integrations** 
 - If the group already has an integration with the same name and records, it tells you before turning on: yours will join them.
 - **Shared integrations** says for each one when it last updated, what is waiting to leave and what is to sort out. It also tells you if the collaborators don't have it yet (**Publish…** puts it in the catalogue) and if it picks records from another integration that is not shared.
 - **Recently deleted** (in the card and in Settings) brings back a record deleted by anyone. **Earlier versions**, inside a record, puts an earlier version in the form, to save if it suits you.
-- When a collaborator publishes something in the catalogue, or a new version of what you installed, the island tells you.
+- When a collaborator publishes something in the catalogue, or a new version of what you installed, EasyIsland tells you.
 
 ## From the browser and the phone
 Integrations with shared records can also be used from the **easymemory panel**, from any browser and the phone, looking as in the app: **New record**, **Saved records**, linked fields (for example the DDT's customer), preview and PDF (with the browser's «Save as PDF»). Progressive numbers stay unique for the whole group.

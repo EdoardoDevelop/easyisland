@@ -1,9 +1,9 @@
 # Command line and scripts
 > section: Reference
-> summary: Messages on the island from any script, the hook relay and the other tools that connect.
+> summary: Messages in EasyIsland from any script, the hook relay and the other tools that connect.
 
 ## Messages from scripts
-Any script, scheduled task, n8n flow or program can show a message on the island:
+Any script, scheduled task, n8n flow or program can show a message in EasyIsland:
 
 ```powershell
 & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" notify "Backup" "Done in 4 minutes" --stato ok
@@ -25,7 +25,7 @@ A script, a scheduled task or a remote session (WinRM, always as your own user) 
 & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" ask "sum up today's news" --engine gemini
 ```
 
-The question goes the same way as those typed in the island: direct answers, memory, recipes, engine. Under the answer a line says how it came (with no engine or with which engine, steps and tokens, notes found by meaning) and the conversation's id.
+The question goes the same way as those typed in EasyIsland: direct answers, memory, recipes, engine. Under the answer a line says how it came (with no engine or with which engine, steps and tokens, notes found by meaning) and the conversation's id.
 
 | Option | Meaning |
 |---|---|
@@ -33,7 +33,7 @@ The question goes the same way as those typed in the island: direct answers, mem
 | `--conversation relay-…` | goes on with the same conversation |
 | `--json` | the whole answer, for scripts |
 
-The conversation stays in the chat's history with **Relay ·** in front, so you see what was asked. If the engine wants to run or change something, the Allow/Deny card shows on the island and waits for your click: nothing is approved from the command. It works only on the PC and as your user, no network port.
+The conversation stays in the chat's history with **Relay ·** in front, so you see what was asked. If the engine wants to run or change something, the Allow/Deny card shows in EasyIsland and waits for your click: nothing is approved from the command. It works only on the PC and as your user, no network port.
 
 ## Opening Settings
 ```powershell

@@ -1,6 +1,6 @@
 # Agenti di codice
 > sezione: Agenti di programmazione
-> in breve: Claude Code, Codex, opencode, Antigravity, Cursor e Copilot nell'isola: sessioni, permessi, modifiche, riepiloghi.
+> in breve: Claude Code, Codex, opencode, Antigravity, Cursor e Copilot in EasyIsland: sessioni, permessi, modifiche, riepiloghi.
 
 ![Una richiesta di permesso di Claude Code](../media/approval.png)
 
@@ -14,7 +14,7 @@ Niente viene scritto finché non clicchi. I tuoi hook non vengono mai toccati e 
 ## Come funziona
 L'agente chiama un piccolo programma, `easyisland-hook.exe`, a ogni evento (inizio, strumento, permesso, fine). Il relay ha **300 ms** per raggiungere EasyIsland ed esce in silenzio se l'app è chiusa o lenta: **una sessione non viene mai bloccata né rallentata**. Se nessuno risponde in tempo a un permesso, l'agente lo chiede nel terminale come al solito.
 
-## La sessione nell'isola
+## La sessione in EasyIsland
 Le sessioni stanno nella **Panoramica**: in cima quella al lavoro con **Apri**, poi un riquadro per agente; accanto a «Panoramica» nel menu il numero di agenti al lavoro. Un clic apre la sessione.
 
 ![Claude Code e opencode al lavoro](../media/agenti.png)
@@ -28,7 +28,7 @@ Le sessioni stanno nella **Panoramica**: in cima quella al lavoro con **Apri**, 
 - **Apri**: riporta in primo piano il terminale, VS Code, Cursor o l'app di Claude della sessione (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>).
 
 ## Gli agenti
-| Agente | Cosa arriva all'isola |
+| Agente | Cosa arriva a EasyIsland |
 |---|---|
 | **Claude Code** | Tutto: sessioni, passi, modifiche, permessi con «Sempre», domande, piani, fine. Anche dall'app desktop di Claude e dal terminale di Cursor |
 | **Codex** | Sessioni e permessi con Consenti / Nega. Dopo l'installazione apri `/hooks` in Codex e approva gli hook di EasyIsland |
@@ -42,17 +42,17 @@ Le sessioni stanno nella **Panoramica**: in cima quella al lavoro con **Apri**, 
 
 ## Strumenti di EasyIsland in Claude Code
 **Impostazioni → Agenti di codice → Strumenti di EasyIsland in Claude Code** aggiunge il server MCP di EasyIsland a Claude Code per tutti i progetti (dopo una copia datata di `.claude.json`). Così Claude Code, in qualsiasi progetto, può:
-- mostrare una **card con pulsanti** nell'isola e aspettare la tua scelta (`show_card`);
+- mostrare una **card con pulsanti** in EasyIsland e aspettare la tua scelta (`show_card`);
 - mettere un file nel **Vassoio** (`add_to_tray`);
 - usare tutti gli strumenti di EasyIsland descritti in [Modalità terminale e strumenti](11-strumenti-ai.md);
-- usare la **memoria** di EasyIsland: la cerca (`memory_search`, `memory_page`) solo quando la richiesta ne ha bisogno, per esempio un cliente, un apparato o una procedura, e scrive una nota se gli chiedi di ricordare qualcosa. Il PC remoto di «Accesso remoto» resta solo nella chat dell'isola.
+- usare la **memoria** di EasyIsland: la cerca (`memory_search`, `memory_page`) solo quando la richiesta ne ha bisogno, per esempio un cliente, un apparato o una procedura, e scrive una nota se gli chiedi di ricordare qualcosa. Il PC remoto di «Accesso remoto» resta solo nella chat.
 
 Vale anche nella scheda **Code** di Claude Desktop, che usa la configurazione di Claude Code. Per la **chat normale di Claude Desktop** c'è **Strumenti di EasyIsland in Claude Desktop**: EasyIsland aggiunge la sua voce a `claude_desktop_config.json` dopo una copia datata e lascia com'è il resto; vale dopo aver riavviato Claude Desktop.
 
-Con **Memoria anche da Claude Code → Impara dalle risposte** (acceso di serie), dopo ogni risposta di Claude Code fuori dall'isola EasyIsland passa domanda e risposta al modello leggero della «Memoria dopo la risposta», che annota al massimo 3 righe o niente, come nella chat.
+Con **Memoria anche da Claude Code → Impara dalle risposte** (acceso di serie), dopo ogni risposta di Claude Code fuori da EasyIsland, l'app passa domanda e risposta al modello leggero della «Memoria dopo la risposta», che annota al massimo 3 righe o niente, come nella chat.
 
 ## Riepiloghi
-- **Riepilogo del giorno**: al mattino (il tempo degli agenti di ieri) e a fine giornata (dall'ora che scegli, 18 di serie), con i repository che hanno file modificati o commit da inviare e le **pull request** in attesa di revisione (con `gh` o un token GitHub). In **Riassunto dell'IA** scegli un motore (quello della memoria, della chat o un altro): all'ora del riepilogo scrive la giornata di oggi (al mattino) o di domani (alla sera) da Notion, To Do, Outlook, ticket e meteo, e la vedi in cima alla card; se non c'è ancora, **Chiedi il riassunto all'IA**. Con **Anche su Telegram** il bot collegato riceve il riassunto e il tempo degli agenti all'ora giusta, anche con l'isola chiusa. Ogni riassunto è un turno del motore.
+- **Riepilogo del giorno**: al mattino (il tempo degli agenti di ieri) e a fine giornata (dall'ora che scegli, 18 di serie), con i repository che hanno file modificati o commit da inviare e le **pull request** in attesa di revisione (con `gh` o un token GitHub). In **Riassunto dell'IA** scegli un motore (quello della memoria, della chat o un altro): all'ora del riepilogo scrive la giornata di oggi (al mattino) o di domani (alla sera) da Notion, To Do, Outlook, ticket e meteo, e la vedi in cima alla card; se non c'è ancora, **Chiedi il riassunto all'IA**. Con **Anche su Telegram** il bot collegato riceve il riassunto e il tempo degli agenti all'ora giusta, anche con EasyIsland chiusa. Ogni riassunto è un turno del motore.
 - **Riepilogo settimanale**: il lunedì dalle 8, ore al lavoro, sessioni, file e righe cambiati, comandi, permessi. Anche dal menu dell'area di notifica.
 
 Tengono solo numeri e il nome della cartella del progetto, mai comandi o contenuti.
@@ -60,6 +60,6 @@ Tengono solo numeri e il nome della cartella del progetto, mai comandi o contenu
 ![Il riepilogo settimanale](../media/recap.png)
 
 ## Limiti del piano Claude
-Con un piano Pro o Max, la card **Consumo** mostra le percentuali delle **5 ore**, della **settimana** e della **settimana Opus**, con un avviso dall'80 %, e le riporta in alto nell'isola. Le chiede ad Anthropic ogni 5 minuti con l'accesso già fatto in Claude Code (lo stesso dato di `/usage`, solo letto) e le prende anche dalla status line delle sessioni. La card mostra anche i token consumati, letti dalle trascrizioni di Claude Code (solo i numeri, mai il testo). Gli altri motori hanno la loro sezione nella stessa card: vedi Integrazioni.
+Con un piano Pro o Max, la card **Consumo** mostra le percentuali delle **5 ore**, della **settimana** e della **settimana Opus**, con un avviso dall'80 %, e le riporta in alto. Le chiede ad Anthropic ogni 5 minuti con l'accesso già fatto in Claude Code (lo stesso dato di `/usage`, solo letto) e le prende anche dalla status line delle sessioni. La card mostra anche i token consumati, letti dalle trascrizioni di Claude Code (solo i numeri, mai il testo). Gli altri motori hanno la loro sezione nella stessa card: vedi Integrazioni.
 
 Se l'accesso di Claude Code scade, EasyIsland lo rinnova da solo aprendo Claude Code invisibile per un istante.

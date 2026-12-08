@@ -25,9 +25,9 @@ With **Settings → Chat → Can use the PC** on (default), engines with tools (
 | Word and PDF documents | Read them; create new Word documents, also from your templates and with pictures; make their PDF with Word; merge and split PDFs | Creating, making the PDF, merging and splitting yes |
 | Excel sheets | Read them; create new ones; update a copy (cells and rows at the bottom) | Creating and updating yes |
 
-Anything that opens, runs or changes something asks **Allow / Deny** in the island, with a clear description.
+Anything that opens, runs or changes something asks **Allow / Deny** in EasyIsland, with a clear description.
 
-**Permission levels.** Reading is always free. Actions that can be undone (adding or changing Notion rows and To Do tasks, putting files in the Tray, moving them to the work folder) also have **Always** on the card: from then on the chat does them without asking, until you take them away in **Settings → Chat → Tool permissions**. «Always» is in Telegram's buttons too. **What I did** lists every action that changed something, from the chat, Telegram or a task, with **Undo** for those that can be undone: it is in Settings → Chat and in the island (type «what I did» in the field at the top). When an action goes through without asking, the island tells you, with **Undo** one click away. Sending, deleting, opening, running and changing settings ask every time.
+**Permission levels.** Reading is always free. Actions that can be undone (adding or changing Notion rows and To Do tasks, putting files in the Tray, moving them to the work folder) also have **Always** on the card: from then on the chat does them without asking, until you take them away in **Settings → Chat → Tool permissions**. «Always» is in Telegram's buttons too. **What I did** lists every action that changed something, from the chat, Telegram or a task, with **Undo** for those that can be undone: it is in Settings → Chat and in EasyIsland (type «what I did» in the field at the top). When an action goes through without asking, EasyIsland tells you, with **Undo** one click away. Sending, deleting, opening, running and changing settings ask every time.
 
 **For the whole job.** When you want the chat to carry a long job on by itself (filling a management program, repeating the same steps on many rows), press **For the whole job** on the first confirmation: the next requests of that question go through without asking, the delicate ones too, until the chat has finished and answered you. With the next question the confirmations come back. The tools' own limits stay: no purchases, no buttons that send or delete in programs, no passwords typed by the chat, and signing in to sites with Devolutions passwords always asks.
 
@@ -105,7 +105,7 @@ Short orders skip the engine: «apri Teams» (when it is one of your quick actio
 
 ## Terminal mode
 **Settings → Chat → Terminal mode**, together with the **working folder**: the chat works like Claude Code or opencode in a terminal.
-- **Claude Code** uses your tools, MCP servers, plugins, `CLAUDE.md`, skills, permission rules and hooks, in the chosen folder. Every permission question reaches the island.
+- **Claude Code** uses your tools, MCP servers, plugins, `CLAUDE.md`, skills, permission rules and hooks, in the chosen folder. Every permission question reaches EasyIsland.
 - **opencode** works in the chosen folder; "Always" applies to the commands and changes it proposes a rule for.
 - **The other engines** (Anthropic API, OpenAI, OpenRouter, Gemini, Ollama, LM Studio) go through opencode with the same provider and model.
 
@@ -113,7 +113,7 @@ Every command appears **in full** on the card before it runs.
 
 **Claude's effort.** In the engine menu (the "Claude (subscription) ▾" button under the field) choose how much Claude reasons: from **Low** (fast and cheap) to **Max**. It applies at once, even mid-conversation, and stays for the next chats; **Claude Code's default** uses its own.
 
-**Background work.** For long jobs Claude can have several agents work at once, or leave commands running. Under the conversation **In the background** lists each job: **✕** asks to stop one, **Stop all** stops them all. Meanwhile you can keep writing. When they end, Claude writes the result as in a normal reply (you see the steps while it works) and the island tells you, even when closed.
+**Background work.** For long jobs Claude can have several agents work at once, or leave commands running. Under the conversation **In the background** lists each job: **✕** asks to stop one, **Stop all** stops them all. Meanwhile you can keep writing. When they end, Claude writes the result as in a normal reply (you see the steps while it works) and EasyIsland tells you, even when closed.
 
 ### ⚡ Automatic
 The ⚡ button under the chat field (terminal mode only) applies **to the current conversation** and is **on by default**: every new conversation starts in Automatic. A click turns it off and it becomes **Manual** (every action asks Allow / Deny). When on, the chat has an amber border.

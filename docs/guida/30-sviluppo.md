@@ -38,8 +38,8 @@ Nell'anteprima del browser le impostazioni si cambiano dall'indirizzo, es. `?anc
 ```
 src/            interfaccia (TypeScript senza framework, Canvas 2D)
   character/    i personaggi
-  island/       macchina a stati dell'isola, hook, integrazioni
-  views/        le viste dell'isola
+  island/       macchina a stati, hook, integrazioni
+  views/        le viste
   settings/     la finestra delle Impostazioni
   memory/       la finestra Memoria (grafo, mappe, timeline)
 src-tauri/      backend Rust (Tauri 2): finestre, named pipe, motori AI, integrazioni, compiti, memoria

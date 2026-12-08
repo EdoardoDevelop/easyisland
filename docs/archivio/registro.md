@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 6/12 — Trascinare nei programmi di Windows
+- Strumento `desktop_drag` senza card (Edoardo: niente Consenti/Nega per il trascinamento; mai in sola lettura, Piano, pagine delle integrazioni): giù, movimenti con il tasto premuto, su, mandati alla finestra anche se è dietro (`winview.rs` `drag`), mouse dell'utente fermo. Con `real_mouse` il mouse vero per ~0,4 s (Godot, Unity, giochi: leggono il cursore vero), poi cursore e finestra rimessi; non provato con il mouse vero da qui. Solo dentro una finestra; tra programmi e file di Esplora file no. Mai sul cestino (`DROP_BLOCKED`). CLAUDE.md, `docs/chat.md`, guida 11.
+
 ### 3/12 — Gemini CLI tolto dagli agenti
 - Sostituito da Antigravity: niente più hook in Impostazioni → Agenti di codice (`hooks.rs` senza `Target::Gemini`), niente traduzione degli eventi nel relay. Hook rimasti in `~/.gemini/settings.json`: il relay esce subito con 0 per `--agent gemini`. Gemini resta come motore della chat con chiave API. README, guida, home, `docs/agenti.md`.
 

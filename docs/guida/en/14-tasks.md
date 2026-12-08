@@ -27,16 +27,16 @@ Examples: "check tickets open for more than 3 days and prepare a summary", "ever
 ### How it works
 1. It writes the **plan** (a few concrete steps) and marks each step done.
 2. It uses [EasyIsland's tools](11-ai-tools.md) and the engine's, with the usual **Allow / Deny** for anything that changes something.
-3. If it needs a decision or a piece of information, it asks you a **question**: a card in the island with options and a free answer, and also on **Telegram** if linked. The first answer wins.
+3. If it needs a decision or a piece of information, it asks you a **question**: a card in EasyIsland with options and a free answer, and also on **Telegram** if linked. The first answer wins.
 4. It closes with the **result**, short and useful. If it was a check with nothing to say, it closes **quietly**.
 5. If the procedure could be useful again, it proposes saving it as a **skill**.
 
 It doesn't send emails, delete or approve anything by itself: it prepares drafts and leaves the last click to you.
 
-In the island each task is a session of the **Tasks** agent in the Overview, with plan, steps, questions and permissions like Claude Code. One task at a time; the others wait in the queue.
+In EasyIsland each task is a session of the **Tasks** agent in the Overview, with plan, steps, questions and permissions like Claude Code. One task at a time; the others wait in the queue.
 
 ### States and commands
-Waiting for its time, Queued, Working, Waiting for an answer, Paused, Done, Failed, Stopped. From Settings (and the island) you can **run now**, **pause**, **resume**, **stop**, **answer**, **delete** and read the task's **log** (a `.md` file).
+Waiting for its time, Queued, Working, Waiting for an answer, Paused, Done, Failed, Stopped. From Settings (and EasyIsland) you can **run now**, **pause**, **resume**, **stop**, **answer**, **delete** and read the task's **log** (a `.md` file).
 
 **Limits** (Settings → Flows): maximum turns and minutes per run (12 turns and 30 minutes by default), then the task pauses and tells you.
 

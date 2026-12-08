@@ -2,10 +2,10 @@
 > sezione: Intelligenza artificiale
 > in breve: Notizie da Google News sugli argomenti che segui, scelti anche dalla tua memoria, con «Di più» e «Non mi interessa».
 
-EasyIsland cerca le notizie sugli argomenti che scegli tu e te le mostra nell'isola. Finché non segui nessun argomento non contatta nessuno.
+EasyIsland cerca le notizie sugli argomenti che scegli tu e te le mostra. Finché non segui nessun argomento non contatta nessuno.
 
 ## La scheda Notizie
-Nel menu dell'isola c'è la voce **Notizie**, con il numero di quelle nuove. Se non ti serve: **Impostazioni → Notizie → Scheda «Notizie» nell'isola**, spenta, toglie la voce e il riquadro nella Panoramica.
+Nel menu c'è la voce **Notizie**, con il numero di quelle nuove. Se non ti serve: **Impostazioni → Notizie → Scheda «Notizie» nell'isola**, spenta, toglie la voce e il riquadro nella Panoramica.
 
 ## Gli argomenti
 EasyIsland li **sceglie da solo** dalla tua memoria: una volta al giorno il motore della memoria (o, se non l'hai scelto, quello della chat) guarda le pagine e le note e segue solo gli argomenti da notizie, cioè prodotti, programmi, aziende, settori, luoghi, con le parole di ricerca giuste. Mai persone, te stesso, clienti o progetti interni. **Scegli adesso** lo fa subito; **Aggiungi da soli**, spento, lo ferma.
@@ -33,6 +33,6 @@ I tre pulsanti in alto nella scheda Notizie, accanto allo stato, scelgono l'aspe
 Passando sopra una notizia:
 - **Di più:** più notizie su quell'argomento a ogni controllo, e subito altre sulla stessa storia.
 - **Salva:** la notizia va nella memoria, tra le cose da leggere.
-- **✕ Non mi interessa:** la notizia sparisce e l'argomento ne riceve meno. Dopo qualche «non mi interessa» l'isola chiede se smettere di seguirlo: **Smetti di seguirlo** lo sposta tra gli esclusi, **Tienilo** ricomincia da capo.
+- **✕ Non mi interessa:** la notizia sparisce e l'argomento ne riceve meno. Dopo qualche «non mi interessa» EasyIsland chiede se smettere di seguirlo: **Smetti di seguirlo** lo sposta tra gli esclusi, **Tienilo** ricomincia da capo.
 
 Notizie e preferenze stanno solo sul PC, in `%LOCALAPPDATA%\EasyIsland\notizie.json`.

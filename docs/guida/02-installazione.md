@@ -21,7 +21,7 @@ Al termine EasyIsland si avvia e il personaggio ti saluta. Da quel momento lo tr
 | Chiavi, token, password | Gestione credenziali di Windows (mai su disco) |
 
 ## Aggiornare
-All'avvio e poi una volta al giorno EasyIsland guarda se su GitHub c'è una versione nuova. Se c'è, l'isola mostra **Aggiornamento disponibile** con **Installa** e **Più tardi**:
+All'avvio e poi una volta al giorno EasyIsland guarda se su GitHub c'è una versione nuova. Se c'è, EasyIsland mostra **Aggiornamento disponibile** con **Installa** e **Più tardi**:
 - niente si installa senza il tuo clic;
 - l'aggiornamento è **firmato** e la firma viene verificata prima di eseguirlo;
 - installando, EasyIsland si chiude e si riapre da sola; impostazioni e chiavi restano.

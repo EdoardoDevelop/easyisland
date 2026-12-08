@@ -1,6 +1,6 @@
 [package]
 name = "easyisland"
-description = "EasyIsland for Windows — Slime lives at the top of your screen"
+description = "EasyIsland for Windows — the app for Claude Code and AI agents"
 authors = ["Edoardo Monti <edoardo.develop@gmail.com>", "Louis Raille"]
 version.workspace = true
 edition.workspace = true

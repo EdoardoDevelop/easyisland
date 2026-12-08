@@ -11,15 +11,15 @@ L'**Anteprima** è una finestra con le schede, come un piccolo browser, che sta 
 - **Un file citato dalla chat** (per esempio `src/app.ts` o `C:\Progetti\sito\README.md`): è sottolineato a puntini, un clic lo apre. I percorsi relativi partono dalla cartella della chat (Impostazioni → Chat → Cartella di lavoro).
 - **Dai file della chat**: quando la chat crea o modifica un file, il percorso nella risposta diventa un collegamento; un clic lo mostra nell'Anteprima con le modifiche evidenziate (tasto destro: Apri, Scarica, Apri percorso, Copia percorso). Se vuoi che l'Anteprima si apra **da sola**, accendi Impostazioni → Chat → «Apri da sola i file della chat»; se poi la chiudi, non si riapre finché non apri tu qualcosa.
 - **Il pulsante con la finestra** nella testata della chat (con la Modalità terminale accesa).
-- **Un server di sviluppo appena partito**: la card nell'isola ha il pulsante **Anteprima**. Anche **+** nell'Anteprima elenca i server in ascolto su questo PC.
+- **Un server di sviluppo appena partito**: la card in EasyIsland ha il pulsante **Anteprima**. Anche **+** nell'Anteprima elenca i server in ascolto su questo PC.
 - **Trascinando un file** sulla finestra, o scrivendo un indirizzo o un percorso nella barra.
 
 In **Impostazioni → Chat → Anteprima** scegli come averla:
-- **Nell'isola, a destra**: un pannello dentro l'isola aperta, a destra della chat. Trascina il bordo fra chat e Anteprima per dare più spazio all'una o all'altra, senza che l'isola cambi misura (doppio clic: larghezza di partenza); si nasconde quando l'isola si chiude e torna quando la riapri. C'è solo con la chat: passando a un'altra scheda dell'isola sparisce. Si chiude con la **✕** in alto a destra o con il pulsante dell'Anteprima nella chat, che la apre e la chiude.
+- **Nell'isola, a destra** (vale anche nella finestra del Launcher): un pannello a destra della chat. Trascina il bordo fra chat e Anteprima per dare più spazio all'una o all'altra, senza che la finestra cambi misura (doppio clic: larghezza di partenza); si nasconde quando EasyIsland si chiude e torna quando la riapri. C'è solo con la chat: passando a un'altra scheda sparisce. Si chiude con la **✕** in alto a destra o con il pulsante dell'Anteprima nella chat, che la apre e la chiude.
 - **Finestra separata**: una finestra normale, da spostare dove vuoi, anche su un altro schermo.
 - **Spenta**: link e file tornano ad aprirsi nel browser e nei loro programmi.
 
-Per passare dall'isola alla finestra e viceversa non serve aprire le Impostazioni: c'è il pulsante in alto a destra nell'Anteprima, accanto a **+**: **⧉** la mette in una finestra, **◨** la rimette nell'isola accanto alla chat. Le schede restano aperte e la scelta vale anche le volte dopo.
+Per passare dall'Anteprima accanto alla chat a una finestra sua e viceversa non serve aprire le Impostazioni: c'è il pulsante in alto a destra nell'Anteprima, accanto a **+**: **⧉** la mette in una finestra, **◨** la rimette in EasyIsland accanto alla chat. Le schede restano aperte e la scelta vale anche le volte dopo.
 
 ## I file
 | Tipo | Cosa vedi |
@@ -48,13 +48,13 @@ Con gli strumenti di EasyIsland accesi, la chat può aprire una pagina o un file
 
 La chat vede la pagina come la leggono i programmi per non vedenti: titoli, testi, pulsanti e campi, ognuno con un suo riferimento. Così clicca proprio l'elemento giusto, anche quando due pulsanti hanno lo stesso testo, sa aspettare che una pagina finisca di caricare e vede le richieste di rete fallite. Quando l'Anteprima è aperta, la chat sa da sola cosa c'è dentro: non serve dirglielo.
 
-Può anche **cliccare**, **scrivere**, premere tasti (Invio, Esc, frecce), scorrere, passare col mouse sui menu, scegliere nelle tendine e trascinare, come faresti tu. Ogni volta chiede **Consenti / Nega** nell'isola; con **Sempre** non lo chiede più **su quel sito**, fino alla fine della conversazione. Non scrive mai password né dati di pagamento e **non clicca mai** «Aggiungi al carrello», «Acquista», «Ordina» o «Paga», nemmeno con Sempre: quelli li fai tu.
+Può anche **cliccare**, **scrivere**, premere tasti (Invio, Esc, frecce), scorrere, passare col mouse sui menu, scegliere nelle tendine e trascinare, come faresti tu. Ogni volta chiede **Consenti / Nega** in EasyIsland; con **Sempre** non lo chiede più **su quel sito**, fino alla fine della conversazione. Non scrive mai password né dati di pagamento e **non clicca mai** «Aggiungi al carrello», «Acquista», «Ordina» o «Paga», nemmeno con Sempre: quelli li fai tu.
 
 La chat **non apre l'Anteprima da sola**: se è chiusa, le pagine che le servono si caricano dietro, senza finestra, e la chat ci lavora lo stesso. Se vuoi guardare, apri l'Anteprima e trovi le sue schede (ricaricate). Le pagine dietro che la chat non usa da 10 minuti si chiudono da sole.
 
 Clicca come una persona: se il pulsante è coperto da qualcosa (un avviso dei cookie, una finestra), nascosto o disattivato, il clic non parte e la chat sa cosa lo copre. Legge anche le parti della pagina che vengono da un altro sito (una mappa, un modulo di pagamento, un pannello dentro la pagina).
 
-Se un sito chiede una conferma («Eliminare?», «Lasciare la pagina?»), la domanda arriva a te come card nell'isola con **OK** e **Annulla**: decidi tu, mai la chat; senza risposta in due minuti vale Annulla. Gli avvisi semplici del sito si chiudono con OK e la chat li legge.
+Se un sito chiede una conferma («Eliminare?», «Lasciare la pagina?»), la domanda arriva a te come card in EasyIsland con **OK** e **Annulla**: decidi tu, mai la chat; senza risposta in due minuti vale Annulla. Gli avvisi semplici del sito si chiudono con OK e la chat li legge.
 
 Può mettere **file** in un campo «Scegli file» della pagina (dal Vassoio o file che le indichi): chiede conferma ogni volta, anche con Sempre, e non tocca mai i file di chiavi e password. Inviarli resta un clic sul pulsante della pagina.
 

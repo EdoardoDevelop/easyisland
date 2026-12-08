@@ -1,6 +1,6 @@
 # Notion
 > sezione: Collegare i servizi
-> in breve: Attività, note e pagine di Notion nell'isola, un mini Notion modificabile e la chat che legge e scrive i tuoi database.
+> in breve: Attività, note e pagine di Notion in EasyIsland, un mini Notion modificabile e la chat che legge e scrive i tuoi database.
 
 ## Collegarsi
 1. Su notion.so → **Impostazioni → Connessioni → Sviluppa le tue integrazioni** crea un'**integrazione interna** con i permessi di leggere, aggiornare e inserire contenuti.
@@ -21,9 +21,9 @@ La card mostra le attività non fatte, prima quelle scadute e di oggi. Il cerchi
 - **+ Nota**: in una pagina aggiunge un paragrafo con data e ora; in un database una riga.
 - Dal testo selezionato in qualsiasi app (<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>): **Nota in Notion** e **Attività in Notion**.
 - **Pagine** fissate come riquadri.
-- **Ricerca** nella card e nel campo in alto dell'isola; **Chiedi alla chat** allega titolo e testo.
+- **Ricerca** nella card e nel campo in alto; **Chiedi alla chat** allega titolo e testo.
 
-## Mini Notion nell'isola
+## Mini Notion in EasyIsland
 Un riquadro, un risultato di ricerca o «tutte» le attività si aprono **dentro l'isola**:
 - le **pagine** sono disegnate come in Notion (titoli, elenchi, caselle, toggle, callout, citazioni, codice, tabelle, colonne, sottopagine) e si **modificano sul posto**: grassetto, corsivo, sottolineato, barrato, codice; <kbd>Invio</kbd> crea il blocco sotto, `/` e **+** scelgono il tipo;
 - i **database** hanno **Tabella**, **Bacheca** (trascini le schede tra le colonne), **Elenco** e **Galleria**; si cambiano stati, selezioni, date, caselle e testi;

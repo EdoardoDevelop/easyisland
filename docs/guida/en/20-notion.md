@@ -1,6 +1,6 @@
 # Notion
 > section: Connecting services
-> summary: Notion tasks, notes and pages in the island, an editable mini Notion and the chat reading and writing your databases.
+> summary: Notion tasks, notes and pages in EasyIsland, an editable mini Notion and the chat reading and writing your databases.
 
 ## Connecting
 1. On notion.so → **Settings → Connections → Develop your own integrations** create an **internal integration** allowed to read, update and insert content.
@@ -21,9 +21,9 @@ The card shows tasks not done, overdue and today's first. The circle marks them 
 - **+ Note**: on a page it adds a paragraph with date and time; in a database a row.
 - From selected text in any app (<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>): **Note in Notion** and **Task in Notion**.
 - **Pages** pinned as tiles.
-- **Search** in the card and in the island's top field; **Ask the chat** attaches title and text.
+- **Search** in the card and in EasyIsland's top field; **Ask the chat** attaches title and text.
 
-## Mini Notion in the island
+## Mini Notion in EasyIsland
 A tile, a search result or "all" tasks open **inside the island**:
 - **pages** are drawn like in Notion (headings, lists, checkboxes, toggles, callouts, quotes, code, tables, columns, sub-pages) and **edited in place**: bold, italic, underline, strikethrough, code; <kbd>Enter</kbd> creates the block below, `/` and **+** pick the kind;
 - **databases** have **Table**, **Board** (drag cards between columns), **List** and **Gallery**; statuses, selects, dates, checkboxes and texts can be changed;

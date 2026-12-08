@@ -35,7 +35,7 @@
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | The copied text or image |
 | 📎 next to the microphone, or `@file` and `@cartella` | One or more files, or whole folders, chosen from the PC |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> in the field | Images, and every file and folder copied in File Explorer |
-| Dragging files or folders onto the island | Attached to the question, without restarting the conversation |
+| Dragging files or folders onto EasyIsland | Attached to the question, without restarting the conversation |
 | `@appunti` | The copied text or image |
 | `@finestra` | A picture of an open window |
 | `@vassoio` | A file from the Tray |
@@ -122,15 +122,15 @@ In **Settings → Chat and AI engines → Instructions and memory** you create a
 ## Dictation
 🎤 in the field: click to start and to finish. With a transcription service chosen in Settings → Telegram → Voice messages, it records and transcribes with it; without one, it opens Windows dictation (<kbd>Win</kbd>+<kbd>H</kbd>), local and free.
 
-## Talking to the island
-From any program press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> and speak: the island shows it is listening and, when you pause, transcribes and sends the question to the chat. You can also finish with **End** or by pressing the shortcut again; **Cancel** (or <kbd>Esc</kbd>) throws it away. The reply shows in the chat and, with **Reply aloud** on, is also heard from the speakers; <kbd>Esc</kbd> or the shortcut stop it.
+## Talking to EasyIsland
+From any program press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> and speak: EasyIsland shows it is listening and, when you pause, transcribes and sends the question to the chat. You can also finish with **End** or by pressing the shortcut again; **Cancel** (or <kbd>Esc</kbd>) throws it away. The reply shows in the chat and, with **Reply aloud** on, is also heard from the speakers; <kbd>Esc</kbd> or the shortcut stop it.
 
 The microphone turns on **only** when you press the shortcut, never by itself. It needs the voice message service (Settings → Telegram → Voice messages); the voice that replies is there with OpenAI and Google AI. The shortcut and the spoken reply are in Settings → Quick actions.
 
 ## History
 Conversations with a **Project** are grouped by project in the sidebar: a click on the name closes or opens the group, **+** starts a new chat there. The others stay sorted by date.
 
-On the left of the chat is the **conversations bar**: **New**, **Search** (opens and closes the search field) and your previous conversations (up to 100, only on this PC) grouped by day. The button at the top left of the chat (or <kbd>Ctrl</kbd>+<kbd>B</kbd>) opens and closes it; while it is open the island grows to make room. Drag its right edge to make it wider or narrower (it stays so); a double click on the edge brings it back as it was.
+On the left of the chat is the **conversations bar**: **New**, **Search** (opens and closes the search field) and your previous conversations (up to 100, only on this PC) grouped by day. The button at the top left of the chat (or <kbd>Ctrl</kbd>+<kbd>B</kbd>) opens and closes it; while it is open EasyIsland grows to make room. Drag its right edge to make it wider or narrower (it stays so); a double click on the edge brings it back as it was.
 
 You can keep **several conversations open at once**: switching to another one does not close the one before, and if it was answering it goes on. In the bar a spinning ring shows who is answering, a dot an answer that came while you were elsewhere, **!** a conversation asking for permission (and a line above the field takes you there). **New chat** leaves the current one open. Beyond 8 open conversations, the least used idle one closes by itself: it stays in the history.
 
@@ -141,7 +141,7 @@ A question goes into the history as soon as you send it: if the answer stops (Ea
 ![The conversation history](../media/chat-history.png)
 
 ## In a window
-Drag the **Chat** entry of the menu out of the island and let go where you like, or press the arrow button at the top of the chat, or right-click **Chat** → **Open in a window**: the chat becomes a normal Windows window, opened maximized, with taskbar and Alt+Tab, to resize and place where you like. It is the same chat: conversations, engines, permissions and Stop stay the island's, and the **Chat** entry in the menu brings the window forward. Closing the window, or the same button (now «Put the chat back in the island»), puts the chat back in the island; the window remembers its size and place. **Panels.** When you open the **conversations**, the **Preview** or the **Terminal** beside the chat, in the island and in the chat's window they become **panels** with their tab on top: drag a tab beside, above or below another panel to split the window, or onto another's row of tabs to stack them; drag the edges between panels to resize them. The tab's ✕ closes the conversations, the Preview or the terminal; the chat always stays. The island and the window each remember how you arranged them, for each set of open panels. Double-click a tab: the panel takes all the room, again to go back. Right-click a tab: **Maximize the panel**, **Undo the move** and **Redo the move**, **Default arrangement**, **Close**.
+Drag the **Chat** entry of the menu out of EasyIsland and let go where you like, or press the arrow button at the top of the chat, or right-click **Chat** → **Open in a window**: the chat becomes a normal Windows window, opened maximized, with taskbar and Alt+Tab, to resize and place where you like. It is the same chat: conversations, engines, permissions and Stop stay EasyIsland's, and the **Chat** entry in the menu brings the window forward. Closing the window, or the same button (now «Put the chat back in the island»), puts the chat back in EasyIsland; the window remembers its size and place. **Panels.** When you open the **conversations**, the **Preview** or the **Terminal** beside the chat, in EasyIsland and in the chat's window they become **panels** with their tab on top: drag a tab beside, above or below another panel to split the window, or onto another's row of tabs to stack them; drag the edges between panels to resize them. The tab's ✕ closes the conversations, the Preview or the terminal; the chat always stays. EasyIsland and the window each remember how you arranged them, for each set of open panels. Double-click a tab: the panel takes all the room, again to go back. Right-click a tab: **Maximize the panel**, **Undo the move** and **Redo the move**, **Default arrangement**, **Close**.
 
 ## Model and fast mode
 With Claude Code, in the engine menu: **Claude's model** (Fable, Opus, Sonnet, Haiku or the one in Settings) for this conversation, and Claude goes on with the same session on the chosen model; **Fast mode** for faster answers, which costs more and needs extra usage on the Claude account (if missing, the chat says so); **Sub-agents**, only in Terminal mode, lets Claude hand parts of the work to other agents in parallel: off by default, because each one starts from scratch and uses many more tokens.
@@ -153,9 +153,9 @@ With Claude Code, in the engine menu: **Claude's model** (Fable, Opus, Sonnet, H
 At the bottom of the history, **Claude Code outside EasyIsland** lists the sessions of the last 30 days opened from the terminal, Claude Desktop or an editor. A click brings one into the history and resumes it here, with all its context. In terminal mode it works in its folder; without it, the conversation arrives as text.
 
 ## Continuing in Claude Desktop
-With Claude Code as the engine, **↗** at the top of the chat opens the conversation in the Claude Desktop app, with everything said so far, and you continue it there. When you write in the island's chat again, the messages written in Desktop show up before your question, under the line «Conversation continued in Claude Desktop», and Claude resumes the same session. Better not to write in both at once. It needs Claude Code 2.1.285 or later and signing in with a Claude subscription (not an API key). In terminal mode the session opens in the project folder.
+With Claude Code as the engine, **↗** at the top of the chat opens the conversation in the Claude Desktop app, with everything said so far, and you continue it there. When you write in EasyIsland's chat again, the messages written in Desktop show up before your question, under the line «Conversation continued in Claude Desktop», and Claude resumes the same session. Better not to write in both at once. It needs Claude Code 2.1.285 or later and signing in with a Claude subscription (not an API key). In terminal mode the session opens in the project folder.
 
 ## Asking from elsewhere
-- From the **field at the top** of the island with <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.
-- From **Telegram**, with its own conversation (see [Telegram](22-telegram.md)); `/riprendi` continues there the island's last conversation.
+- From the **field at the top**  with <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.
+- From **Telegram**, with its own conversation (see [Telegram](22-telegram.md)); `/riprendi` continues there EasyIsland's last conversation.
 - From an "Ask the chat" **quick action** or the <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> menu on the selected text.

@@ -21,7 +21,7 @@ When it's done EasyIsland starts and the character greets you. From then on you'
 | Keys, tokens, passwords | Windows Credential Manager (never on disk) |
 
 ## Update
-At startup and then once a day EasyIsland checks GitHub for a newer version. If there is one, the island shows an update card with **Install** and **Later**:
+At startup and then once a day EasyIsland checks GitHub for a newer version. If there is one, EasyIsland shows an update card with **Install** and **Later**:
 - nothing is installed without your click;
 - the update is **signed** and the signature is verified before running it;
 - while installing, EasyIsland closes and reopens by itself; settings and keys stay.

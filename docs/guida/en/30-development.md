@@ -38,8 +38,8 @@ In the browser preview settings change from the address, e.g. `?anchorV=bottom&a
 ```
 src/            interface (TypeScript, no framework, Canvas 2D)
   character/    the characters
-  island/       the island's state machine, hooks, integrations
-  views/        the island's views
+  island/       EasyIsland's state machine, hooks, integrations
+  views/        EasyIsland's views
   settings/     the Settings window
   memory/       the Memory window (graph, maps, timeline)
 src-tauri/      Rust backend (Tauri 2): windows, named pipe, AI engines, integrations, tasks, memory

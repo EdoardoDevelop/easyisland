@@ -36,7 +36,7 @@ Client since 2021, accountants, 8 workstations.
 - To save tokens, the chat first looks at a page's **card** (summary and links) and opens the whole text only when needed.
 - If you ask how two things are related, the chat finds the **shortest way** between the two pages, step by step, without reading them.
 - A line ending in `(dedotto)` is a link worked out by an engine, not written in a source: check it, and remove the mark if it is right.
-- The field at the top of the island searches the whole memory, like the Map: pages, notes, sources, also those shared by the group. When it finds something a small **constellation** opens with the node and its neighbours: the arrows or a click on a star move it, **Enter** or **New chat** opens a new chat that starts from that node and waits for your question, **Open in the Map** takes you to the big window.
+- The field at the top searches the whole memory, like the Map: pages, notes, sources, also those shared by the group. When it finds something a small **constellation** opens with the node and its neighbours: the arrows or a click on a star move it, **Enter** or **New chat** opens a new chat that starts from that node and waits for your question, **Open in the Map** takes you to the big window.
 - The chat writes them when you ask "make a page about…", and from sources (below).
 - **Safe writes**: if you edit a page by hand while the agent works on it, its write is refused; it must read it again and start from your version.
 
@@ -56,7 +56,7 @@ Put articles, notes, meeting transcripts, saved mails (`.md`, `.txt`, `.html`, `
 It happens in the evening with the **Memory digest** or right away with **Read now**. Files that aren't text (PDF, Word) are passed with their path: Claude Code can open them.
 
 ## Remember this
-Select some text in any program (a mail, a page, a chat) and press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd>: the island shows the **Remember** card with the text and where it came from. Fix it if needed, type in **About…** who or what it is about (optional) and press **Remember**: the AI puts it at once in the right page of the memory, linked to the others.
+Select some text in any program (a mail, a page, a chat) and press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd>: EasyIsland shows the **Remember** card with the text and where it came from. Fix it if needed, type in **About…** who or what it is about (optional) and press **Remember**: the AI puts it at once in the right page of the memory, linked to the others.
 
 With nothing selected the card is empty: type it yourself, for example "Rossi prefers to be called after 3 pm". It is also in the menu on the selected text (<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>). It also works from the top field (*remember that …*) and from Telegram with `/ricorda …`. The shortcut is changed in Settings → Quick actions; if you'd rather it learnt in the evening, turn off **"Remember this" learns at once** in Settings → Flows → Second brain.
 
@@ -64,14 +64,14 @@ With nothing selected the card is empty: type it yourself, for example "Rossi pr
 
 ## The second brain at work
 EasyIsland keeps the pages of people and customers up to date by itself, but **writes only what you approve**:
-- **after a call** answered on 3CX, the island offers **Take a note**: type two lines on what was said and they go on the caller's page;
+- **after a call** answered on 3CX, EasyIsland offers **Take a note**: type two lines on what was said and they go on the caller's page;
 - **when one of your Zammad tickets closes**, the problem and the solution;
 - **important mails** (with the Microsoft account connected): those marked important and those from someone who already has a page.
 
 Ten minutes later, a task proposes the lines to add and the **commitments made** ("I'll send you the quote tomorrow") as reminders in To Do: tick the ones to do and, if one is nearly right, press **Comment** and write what is wrong. On **Friday at 5 pm** comes the **weekly recap**: what the memory learnt and what is still open. Everything is switched on and off in Settings → Flows → Second brain (Take a note in Settings → Notifications → Proposals).
 
 ## The check
-EasyIsland finds by itself: similar notes or notes older than six months, links to pages that don't exist, pages that are isolated, old or about the same subject. The agent adds the **contradictions** it notices and proposes the fixes in the island, **one checkbox per fix**, with the whole text: untick the ones you don't want and, if one is nearly right, press **Comment** and write what is wrong (the agent fixes it before doing it); **All** / **None** change every checkbox, at the bottom a note for all. If you don't answer right away the question stays in Settings → Flows, with the same checkboxes. It applies **only the approved ones** and **never deletes**: at most it moves a note to `archivio.md` or a page to `archivio/pagine`.
+EasyIsland finds by itself: similar notes or notes older than six months, links to pages that don't exist, pages that are isolated, old or about the same subject. The agent adds the **contradictions** it notices and proposes the fixes in EasyIsland, **one checkbox per fix**, with the whole text: untick the ones you don't want and, if one is nearly right, press **Comment** and write what is wrong (the agent fixes it before doing it); **All** / **None** change every checkbox, at the bottom a note for all. If you don't answer right away the question stays in Settings → Flows, with the same checkboxes. It applies **only the approved ones** and **never deletes**: at most it moves a note to `archivio.md` or a page to `archivio/pagine`.
 
 It runs on Sunday evening with the digest, if there's something to fix, or right away with **Check**.
 
@@ -97,7 +97,7 @@ The recommended choice is **EasyIsland, on this PC**: press **Download** (about 
 **Link with AI** also checks the map's links: for every new or changed note the engine looks at the pages and notes it may belong to and keeps only the real ones (a shared word such as "server" or "customer" is no longer enough). The verdict stays in `collegamenti.json` beside the memory and the map uses it instead of guesses. It changes neither notes nor pages. With many notes it works in parts: press it again until it says it is done.
 
 ## The Memory window
-The button with three nodes at the top of the island (or **Settings → Chat and AI engines → Memory → Map**) opens a window of its own, maximized, with the memory drawn many ways. A note links to the pages it names, to those the AI confirmed and, until the AI has looked at it, to those it shares rare words with (a name, a device); links only guessed are dashed. Archived notes tied to nothing do not crowd the graph.
+The button with three nodes at the top (or **Settings → Chat and AI engines → Memory → Map**) opens a window of its own, maximized, with the memory drawn many ways. A note links to the pages it names, to those the AI confirmed and, until the AI has looked at it, to those it shares rare words with (a name, a device); links only guessed are dashed. Archived notes tied to nothing do not crowd the graph.
 
 At the top, «View» picks the drawing; beside it the filters:
 - **Colours by group / by kind**: groups are the subjects that go together (a customer with its people and notes), found by themselves, each with its colour and name.
@@ -111,7 +111,7 @@ With easymemory (**Settings → Sharing**) your memory is the same on all your P
 - **Sharing** (at the top, beside Overview) puts everything on one screen: on the left what is only yours, in the middle what you shared (with its state: updates by itself, change to send, written by hand), on the right your collaborators' entries. Search and filter by pages or notes; tick several entries (or press → on one) and **Share** opens the summary. At the top EasyIsland suggests what to share. A click on an entry opens it on the right: edit it and press **Save** (or Ctrl+S); if it is shared, the group gets the change by itself. **Stop sharing** (the × on the row, the ticked ones or from the panel) removes it from the group, but it stays on this PC. If the same page is also at one or more collaborators with a different text, it shows in **To fix**: you see the versions with the different lines in yellow and a merged proposal to change by hand, then you save it in your page, suggest it to the author or keep the versions apart. From a page's panel in the map, **Edit and sharing** brings you here.
 - **Mine** is your memory. A page or note you shared says "shared with the group"; to share one, pick the node and press **Share…**. The **Share with the group** window opens: you see what your collaborators will read (without the lines that look like passwords), the linked pages with the ones EasyIsland suggests already ticked, and you can change the text of each one before **Confirm and share**. A text changed there stays as written and no longer follows the page, until you share it again unedited.
 - In a page's panel, **In the integrations** lists the records about it (that customer's delivery notes, interventions, quotes); a click opens the integration. The chat finds them too when it searches the memory or reads the page.
-- New lines added to a shared page no longer leave by themselves: the entry becomes “new lines to check”, the island tells you, and they go with **Check and send…**, which shows them. Removed lines still go by themselves.
+- New lines added to a shared page no longer leave by themselves: the entry becomes “new lines to check”, EasyIsland tells you, and they go with **Check and send…**, which shows them. Removed lines still go by themselves.
 - A page the author made **Editable by everyone** can be corrected by the collaborators with **Save for the group**: the change merges into the author's page, or stays beside it to choose when the same places changed.
 - **Group** shows the entries your collaborators shared, with the author's name. They are read only: to correct one, pick it and write in **Leave a note**; the note goes to the author, who merges it with one click.
 - **All** puts together your memory, the group's and Claude Code's notes; the others' things carry their name, and the same page of yours and of the group is joined by a line.
