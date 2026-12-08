@@ -2,10 +2,10 @@
 > section: Artificial intelligence
 > summary: News from Google News on the subjects you follow, also suggested by your memory, with “More” and “Not interested”.
 
-EasyIsland searches the news on the subjects you choose and shows them in the island. As long as you follow no subject it contacts nobody.
+EasyIsland searches the news on the subjects you choose and shows them to you. As long as you follow no subject it contacts nobody.
 
 ## The News tab
-The island's menu has a **News** entry, with how many are new. If you don't need it: **Settings → News → “News” tab in the island**, switched off, removes the entry and the box in the Overview.
+The menu has a **News** entry, with how many are new. If you don't need it: **Settings → News → “News” tab in the island**, switched off, removes the entry and the box in the Overview.
 
 ## The subjects
 EasyIsland **chooses them by itself** from your memory: once a day the memory's engine (or, if you haven't chosen one, the chat's) looks at the pages and notes and follows only subjects fit for news, that is products, software, companies, sectors, places, with the right search words. Never people, yourself, customers or internal projects. **Choose now** does it right away; **Add subjects by themselves**, switched off, stops it.
@@ -33,6 +33,6 @@ The three buttons at the top of the News tab, next to the status, choose the loo
 Hovering a news item:
 - **More:** more news on that subject at each check, and more on the same story right away.
 - **Save:** the news goes to the memory, among the things to read.
-- **✕ Not interested:** the news disappears and the subject gets fewer. After a few “not interested” the island asks whether to stop following it: **Stop following it** moves it to the excluded ones, **Keep it** starts over.
+- **✕ Not interested:** the news disappears and the subject gets fewer. After a few “not interested” EasyIsland asks whether to stop following it: **Stop following it** moves it to the excluded ones, **Keep it** starts over.
 
 News and preferences stay on the PC only, in `%LOCALAPPDATA%\EasyIsland\notizie.json`.

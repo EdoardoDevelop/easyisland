@@ -33,12 +33,12 @@ Condizioni, tutte vere (ognuna può diventare «se non»): fascia oraria e giorn
 ## Allora
 Una sequenza di passi:
 - eseguire un'**azione rapida**;
-- mostrare un **avviso** nell'isola;
+- mostrare un **avviso** in EasyIsland;
 - aprire un **programma**, una **cartella** o un **link**;
-- **chiedere alla chat** (si apre nell'isola con la risposta);
+- **chiedere alla chat** (si apre in EasyIsland con la risposta);
 - avviare un **compito**;
 - **aspettare** N minuti prima del passo dopo;
-- **chiedere prima di continuare**: una card nell'isola con *Continua* / *Annulla* che elenca i passi seguenti; senza risposta in 3 minuti l'automazione si ferma.
+- **chiedere prima di continuare**: una card in EasyIsland con *Continua* / *Annulla* che elenca i passi seguenti; senza risposta in 3 minuti l'automazione si ferma.
 
 Se un passo non riesce, i seguenti si saltano; con **Continua dopo un errore** vanno avanti lo stesso.
 
@@ -48,7 +48,7 @@ Ogni automazione si può provare subito con **Prova ora**. Il **Registro** mostr
 
 ## La finestra Flussi
 Ogni automazione è un **flusso** e si costruisce nella finestra **Flussi** (Impostazioni → Flussi → **Modifica** o **Apri la finestra Flussi**).
-- **A sinistra** i tuoi flussi, **+ Nuovo flusso** e **Descrivilo a parole**: scrivi cosa vuoi e la chat lo prepara (lo confermi nell'isola).
+- **A sinistra** i tuoi flussi, **+ Nuovo flusso** e **Descrivilo a parole**: scrivi cosa vuoi e la chat lo prepara (lo confermi in EasyIsland).
 - **Al centro** il flusso dall'alto in basso: in cima la scheda **Quando**, poi i passi. Per aggiungere un passo **trascina un blocco** dalla barra in basso nel punto che vuoi, oppure premi il **+** fra due schede. Trascina una scheda per cambiarle posto. A flusso vuoto puoi partire da un modello: *Inizio giornata*, *File in arrivo*, *Ticket urgenti*.
 - **A destra** il pannello della scheda scelta: i suoi campi e, in fondo, i **dati da usare** (`{file}`, `{leggi}`, `{leggi.urgente}`…): un clic e finiscono nel campo dove stavi scrivendo.
 - Le schede dicono cosa manca (*da completare*) e dove vanno le strade; in alto **▶ Prova** lo fa partire subito e **Acceso** lo attiva. Si salva da solo.
@@ -64,5 +64,5 @@ Ogni automazione è un **flusso** e si costruisce nella finestra **Flussi** (Imp
 **Esecuzioni** (a destra, accanto a Modifica): le ultime volte che il flusso è partito, con cosa ha fatto ogni passo; le schede si colorano di verde o rosso. **Riprendi da qui** riparte da un passo con i dati di allora, **Prova da qui** (nel pannello del passo) con quelli dell'ultima volta. Se EasyIsland si chiude a metà, al riavvio il flusso riprende da dove era, senza rifare un passo che aveva già aperto un programma o mandato un avviso.
 
 ## A parole, in chat
-«Ogni giorno feriale alle 9 apri Outlook e il gestionale», «quando colleghi una chiavetta lancia il backup», «se il sito del cliente va giù avvisami»: la chat prepara l'automazione e l'isola te la mostra (Quando… / Allora…) con **Consenti / Nega**. Confermando, viene creata e accesa.
+«Ogni giorno feriale alle 9 apri Outlook e il gestionale», «quando colleghi una chiavetta lancia il backup», «se il sito del cliente va giù avvisami»: la chat prepara l'automazione e EasyIsland te la mostra (Quando… / Allora…) con **Consenti / Nega**. Confermando, viene creata e accesa.
 

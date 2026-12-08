@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Riga di comando e script — Guida di EasyIsland</title>
-<meta name="description" content="Messaggi sull'isola da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.">
+<meta name="description" content="Messaggi su EasyIsland da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.">
 <link rel="icon" href="../media/icon.png">
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../guida/guida.css">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="EasyIsland">
 <meta property="og:locale" content="it_IT">
 <meta property="og:title" content="Riga di comando e script — Guida di EasyIsland">
-<meta property="og:description" content="Messaggi sull'isola da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.">
+<meta property="og:description" content="Messaggi su EasyIsland da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.">
 <meta property="og:url" content="https://edoardodevelop.github.io/easyisland/guida/riga-di-comando.html">
 <meta property="og:image" content="https://edoardodevelop.github.io/easyisland/media/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -25,18 +25,18 @@
 <header class="top">
 <button class="menu-btn" aria-label="Menu" onclick="document.body.classList.toggle('open')">☰</button>
 <a href="../it/index.html" class="brand"><img src="../media/icon.png" alt=""><span>EasyIsland</span></a>
-<span class="badge">Guida · 1.0.61</span>
+<span class="badge">Guida · 1.0.62</span>
 <div class="search"><input id="q" type="search" placeholder="Cerca nella guida…" autocomplete="off"><div id="results"></div></div>
 <nav class="links"><a href="../it/index.html">Home</a><a href="index.html" class="on">Guida</a><a href="https://github.com/EdoardoDevelop/easyisland/releases">Download</a><a href="https://github.com/EdoardoDevelop/easyisland">GitHub</a><a class="lang" href="../en/guide/command-line.html" hreflang="en">English</a></nav>
 </header>
 <div class="layout">
-<aside class="side"><ul><li><a href="index.html">Guida di EasyIsland</a></li></ul><div class="group">Per iniziare</div><ul><li><a href="installazione.html">Installazione</a></li><li><a href="primi-passi.html">Primi passi</a></li><li><a href="isola.html">L'isola</a></li></ul><div class="group">Personalizzare</div><ul><li><a href="aspetto.html">Posizione e aspetto</a></li><li><a href="notifiche.html">Notifiche</a></li></ul><div class="group">Agenti di programmazione</div><ul><li><a href="agenti.html">Agenti di codice</a></li></ul><div class="group">Intelligenza artificiale</div><ul><li><a href="chat.html">La chat</a></li><li><a href="motori.html">Motori AI</a></li><li><a href="anteprima.html">Anteprima</a></li><li><a href="strumenti-ai.html">Modalità terminale e strumenti</a></li><li><a href="memoria.html">Memoria e secondo cervello</a></li><li><a href="notizie.html">Notizie</a></li><li><a href="compiti.html">Compiti, Battito e Abilità</a></li></ul><div class="group">Fare le cose</div><ul><li><a href="azioni.html">Azioni rapide e scorciatoie</a></li><li><a href="automazioni.html">Automazioni</a></li><li><a href="file-e-schermo.html">File e schermo</a></li></ul><div class="group">Collegare i servizi</div><ul><li><a href="integrazioni.html">Integrazioni</a></li><li><a href="3cx.html">3CX</a></li><li><a href="notion.html">Notion</a></li><li><a href="microsoft.html">Microsoft: Outlook, Teams, To Do</a></li><li><a href="telegram.html">Telegram</a></li><li><a href="assistenza-remota.html">Assistenza remota</a></li><li><a href="integrazioni-personali.html">Integrazioni personali</a></li><li><a href="widget.html">Widget</a></li></ul><div class="group">Riferimento</div><ul><li><a href="impostazioni.html">Impostazioni, pagina per pagina</a></li><li><a href="privacy.html">Privacy e sicurezza</a></li><li><a href="riga-di-comando.html" class="on" aria-current="page">Riga di comando e script</a></li><li><a href="problemi.html">Problemi e soluzioni</a></li><li><a href="sviluppo.html">Per sviluppatori</a></li></ul></aside>
+<aside class="side"><ul><li><a href="index.html">Guida di EasyIsland</a></li></ul><div class="group">Per iniziare</div><ul><li><a href="installazione.html">Installazione</a></li><li><a href="primi-passi.html">Primi passi</a></li><li><a href="isola.html">La finestra e l'isola</a></li></ul><div class="group">Personalizzare</div><ul><li><a href="aspetto.html">Aspetto e modalità Isola</a></li><li><a href="notifiche.html">Notifiche</a></li></ul><div class="group">Agenti di programmazione</div><ul><li><a href="agenti.html">Agenti di codice</a></li></ul><div class="group">Intelligenza artificiale</div><ul><li><a href="chat.html">La chat</a></li><li><a href="motori.html">Motori AI</a></li><li><a href="anteprima.html">Anteprima</a></li><li><a href="strumenti-ai.html">Modalità terminale e strumenti</a></li><li><a href="memoria.html">Memoria e secondo cervello</a></li><li><a href="notizie.html">Notizie</a></li><li><a href="compiti.html">Compiti, Battito e Abilità</a></li></ul><div class="group">Fare le cose</div><ul><li><a href="azioni.html">Azioni rapide e scorciatoie</a></li><li><a href="automazioni.html">Automazioni</a></li><li><a href="file-e-schermo.html">File e schermo</a></li></ul><div class="group">Collegare i servizi</div><ul><li><a href="integrazioni.html">Integrazioni</a></li><li><a href="3cx.html">3CX</a></li><li><a href="notion.html">Notion</a></li><li><a href="microsoft.html">Microsoft: Outlook, Teams, To Do</a></li><li><a href="telegram.html">Telegram</a></li><li><a href="assistenza-remota.html">Assistenza remota</a></li><li><a href="integrazioni-personali.html">Integrazioni personali</a></li><li><a href="widget.html">Widget</a></li></ul><div class="group">Riferimento</div><ul><li><a href="impostazioni.html">Impostazioni, pagina per pagina</a></li><li><a href="privacy.html">Privacy e sicurezza</a></li><li><a href="riga-di-comando.html" class="on" aria-current="page">Riga di comando e script</a></li><li><a href="problemi.html">Problemi e soluzioni</a></li><li><a href="sviluppo.html">Per sviluppatori</a></li></ul></aside>
 <main>
 <div class="crumb">Riferimento</div>
 <h1>Riga di comando e script</h1>
-<p class="lead">Messaggi sull'isola da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.</p>
+<p class="lead">Messaggi su EasyIsland da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.</p>
 <h2 id="messaggi-dagli-script"><a class="anchor" href="#messaggi-dagli-script">#</a>Messaggi dagli script</h2>
-<p>Qualsiasi script, attività pianificata, flusso n8n o programma può mostrare un messaggio sull'isola:</p>
+<p>Qualsiasi script, attività pianificata, flusso n8n o programma può mostrare un messaggio su EasyIsland:</p>
 <pre data-lang="powershell"><code>&amp; "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" notify "Backup" "Completato in 4 minuti" --stato ok</code></pre>
 <div class="table"><table><thead><tr><th>Opzione</th><th>Significato</th></tr></thead><tbody><tr><td><code>--stato</code></td><td><code>ok</code>, <code>avviso</code>, <code>errore</code> o <code>info</code> (colore e suono)</td></tr><tr><td><code>--apri https://…</code></td><td>Aggiunge un pulsante con un link</td></tr><tr><td><code>--help</code></td><td>L'aiuto</td></tr></tbody></table></div>
 <p>Esce con <strong>0</strong> se il messaggio è arrivato e con <strong>2</strong> se EasyIsland non è in esecuzione, quindi uno script non resta mai bloccato. Valgono le regole di notifica. In <strong>Impostazioni → Notifiche</strong> c'è il comando pronto da copiare e <strong>Prova</strong>.</p>
@@ -44,9 +44,9 @@
 <p>Uno script, un'attività pianificata o una sessione remota (WinRM, sempre con il tuo utente) può fare una domanda alla chat di EasyIsland e leggerne la risposta:</p>
 <pre data-lang="powershell"><code>&amp; "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" chiedi "quale vm ha la farmacia Falchi?"
 &amp; "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" chiedi "riassumi le novità di oggi" --motore gemini</code></pre>
-<p>La domanda fa la stessa strada di quelle scritte nell'isola: risposte dirette, memoria, ricette, motore. Sotto la risposta una riga dice com'è arrivata (senza motore o con quale motore, passi e token, note trovate per significato) e l'id della conversazione.</p>
+<p>La domanda fa la stessa strada di quelle scritte in EasyIsland: risposte dirette, memoria, ricette, motore. Sotto la risposta una riga dice com'è arrivata (senza motore o con quale motore, passi e token, note trovate per significato) e l'id della conversazione.</p>
 <div class="table"><table><thead><tr><th>Opzione</th><th>Significato</th></tr></thead><tbody><tr><td><code>--motore</code></td><td><code>subscription</code>, <code>api</code>, <code>opencode</code>, <code>antigravity</code>, <code>openrouter</code>, <code>openai</code>, <code>gemini</code>, <code>ollama</code>, <code>lmstudio</code>, <code>easyisland</code> (solo EasyIsland, senza motore); senza, quello predefinito della chat</td></tr><tr><td><code>--conversazione relay-…</code></td><td>continua la stessa conversazione</td></tr><tr><td><code>--json</code></td><td>la risposta completa, per gli script</td></tr></tbody></table></div>
-<p>La conversazione resta nella cronologia della chat con <strong>Relay ·</strong> davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare nell'isola e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete.</p>
+<p>La conversazione resta nella cronologia della chat con <strong>Relay ·</strong> davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare in EasyIsland e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete.</p>
 <h2 id="aprire-le-impostazioni"><a class="anchor" href="#aprire-le-impostazioni">#</a>Aprire le Impostazioni</h2>
 <pre data-lang="powershell"><code>&amp; "$env:LOCALAPPDATA\EasyIsland\easyisland.exe" --settings</code></pre>
 <h2 id="il-relay-degli-agenti"><a class="anchor" href="#il-relay-degli-agenti">#</a>Il relay degli agenti</h2>
@@ -65,7 +65,7 @@
 <h2 id="il-log"><a class="anchor" href="#il-log">#</a>Il log</h2>
 <p><code>%LOCALAPPDATA%\EasyIsland\easyisland.log</code>: avvio, eventi degli hook, decisioni sui permessi, tempi dei turni della chat e degli strumenti, problemi dei controlli. Resta sul tuo PC.</p>
 <div class="pager"><a class="prev" href="privacy.html"><small>Precedente</small>Privacy e sicurezza</a><a class="next" href="problemi.html"><small>Successiva</small>Problemi e soluzioni</a></div>
-<footer>© 2026 Edoardo Monti · <a href="mailto:edoardo.develop@gmail.com">edoardo.develop@gmail.com</a> · EasyIsland 1.0.61 · open source (MIT) · <a href="https://github.com/EdoardoDevelop/easyisland/blob/main/docs/guida/28-riga-di-comando.md">Modifica questa pagina su GitHub</a></footer>
+<footer>© 2026 Edoardo Monti · <a href="mailto:edoardo.develop@gmail.com">edoardo.develop@gmail.com</a> · EasyIsland 1.0.62 · open source (MIT) · <a href="https://github.com/EdoardoDevelop/easyisland/blob/main/docs/guida/28-riga-di-comando.md">Modifica questa pagina su GitHub</a></footer>
 </main>
 <nav class="toc" aria-label="In questa pagina"><div class="group">In questa pagina</div><ul><li class="l2"><a href="#messaggi-dagli-script">Messaggi dagli script</a></li><li class="l2"><a href="#domande-alla-chat">Domande alla chat</a></li><li class="l2"><a href="#aprire-le-impostazioni">Aprire le Impostazioni</a></li><li class="l2"><a href="#il-relay-degli-agenti">Il relay degli agenti</a></li><li class="l3"><a href="#un-tuo-strumento-in-agenti">Un tuo strumento in Agenti</a></li><li class="l2"><a href="#il-server-mcp-di-easyisland">Il server MCP di EasyIsland</a></li><li class="l2"><a href="#il-log">Il log</a></li></ul></nav>
 </div>

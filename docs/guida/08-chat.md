@@ -35,7 +35,7 @@
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | Il testo o l'immagine copiati |
 | 📎 accanto al microfono, o `@file` e `@cartella` | Uno o più file, o cartelle intere, scelti dal PC |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> nel campo | Immagini, e tutti i file e le cartelle copiati in Esplora file |
-| Trascinare file o cartelle sull'isola | Allegati alla domanda, senza ricominciare la conversazione |
+| Trascinare file o cartelle su EasyIsland | Allegati alla domanda, senza ricominciare la conversazione |
 | `@appunti` | Il testo o l'immagine copiati |
 | `@finestra` | La foto di una finestra aperta |
 | `@vassoio` | Un file del Vassoio |
@@ -122,15 +122,15 @@ In **Impostazioni → Chat → Istruzioni e memoria** crei assistenti con **nome
 ## Dettatura
 🎤 nel campo: clic per iniziare e per finire. Con un servizio di trascrizione scelto in Impostazioni → Telegram → Vocali, registra e trascrive con quello; senza, apre la dettatura di Windows (<kbd>Win</kbd>+<kbd>H</kbd>), locale e gratuita.
 
-## Parlare con l'isola
-Da qualunque programma premi <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> e parla: l'isola mostra che ti ascolta e, quando fai una pausa, trascrive e manda la domanda alla chat. Puoi finire anche con **Fine** o premendo di nuovo la scorciatoia; **Annulla** (o <kbd>Esc</kbd>) butta via tutto. La risposta si legge in chat e, con **Rispondi a voce** acceso, si sente anche dagli altoparlanti; <kbd>Esc</kbd> o la scorciatoia la fermano.
+## Parlare con EasyIsland
+Da qualunque programma premi <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> e parla: EasyIsland mostra che ti ascolta e, quando fai una pausa, trascrive e manda la domanda alla chat. Puoi finire anche con **Fine** o premendo di nuovo la scorciatoia; **Annulla** (o <kbd>Esc</kbd>) butta via tutto. La risposta si legge in chat e, con **Rispondi a voce** acceso, si sente anche dagli altoparlanti; <kbd>Esc</kbd> o la scorciatoia la fermano.
 
 Il microfono si accende **solo** quando premi la scorciatoia, mai da solo. Serve il servizio dei Vocali (Impostazioni → Telegram → Vocali); la voce che risponde c'è con OpenAI e Google AI. Scorciatoia e risposta a voce si cambiano in Impostazioni → Azioni rapide.
 
 ## Cronologia
 Le conversazioni con un **Progetto** stanno raggruppate per progetto nella barra laterale: un clic sul nome chiude o apre il gruppo, **+** inizia lì una chat nuova. Le altre restano divise per data.
 
-A sinistra della chat c'è la **barra delle conversazioni**: **Nuovo**, **Cerca** (apre e chiude il campo di ricerca) e le conversazioni di prima (fino a 100, solo su questo PC) divise per giorno. Il pulsante in alto a sinistra della chat (o <kbd>Ctrl</kbd>+<kbd>B</kbd>) la apre e la chiude; aperta, l'isola si allarga per farle posto. Trascinandone il bordo destro la fai più larga o più stretta (resta così); un doppio clic sul bordo la riporta com'era.
+A sinistra della chat c'è la **barra delle conversazioni**: **Nuovo**, **Cerca** (apre e chiude il campo di ricerca) e le conversazioni di prima (fino a 100, solo su questo PC) divise per giorno. Il pulsante in alto a sinistra della chat (o <kbd>Ctrl</kbd>+<kbd>B</kbd>) la apre e la chiude; aperta, EasyIsland si allarga per farle posto. Trascinandone il bordo destro la fai più larga o più stretta (resta così); un doppio clic sul bordo la riporta com'era.
 
 Puoi tenere **più conversazioni aperte insieme**: passando a un'altra, quella di prima non si chiude e se stava rispondendo continua. Nella barra un anello che gira indica chi sta rispondendo, un pallino una risposta arrivata mentre eri altrove, **!** una conversazione che chiede un permesso (e sopra il campo compare una riga per andarci). **Nuova chat** lascia aperta quella in corso. Oltre 8 conversazioni aperte, la meno usata e ferma si chiude da sola: resta nella cronologia.
 
@@ -141,7 +141,7 @@ Una domanda entra nella cronologia appena la mandi: se la risposta si interrompe
 ![La cronologia delle conversazioni](../media/chat-history.png)
 
 ## In una finestra
-Trascina la voce **Chat** del menu fuori dall'isola e lasciala dove vuoi, oppure premi il pulsante con la freccia in alto nella chat, oppure clic destro su **Chat** → **Apri in una finestra**: la chat diventa una finestra normale di Windows, aperta ingrandita a tutto schermo, con barra delle applicazioni e Alt+Tab, da allargare e spostare dove vuoi. È la stessa chat: conversazioni, motori, permessi e Ferma restano quelli dell'isola, e la voce **Chat** del menu porta avanti la finestra. Chiudendo la finestra, o con lo stesso pulsante (ora «Rimetti la chat nell'isola»), la chat torna nell'isola; la finestra si ricorda misura e posizione. **Pannelli.** Quando accanto alla chat apri le **conversazioni**, l'**Anteprima** o il **Terminale**, nell'isola e nella finestra della chat diventano **pannelli** con la loro scheda in alto: trascina una scheda accanto, sopra o sotto un altro pannello per dividere la finestra, o sulla fila delle schede di un altro per metterli uno dietro l'altro; trascina i bordi fra i pannelli per cambiarne la misura. La ✕ della scheda chiude le conversazioni, l'Anteprima o il terminale; la chat resta sempre. Isola e finestra ricordano ciascuna come li hai disposti, per ogni combinazione di pannelli aperti. Doppio clic su una scheda: il pannello prende tutto lo spazio, di nuovo per tornare. Clic destro su una scheda: **Ingrandisci il pannello**, **Annulla lo spostamento** e **Ripeti lo spostamento**, **Disposizione di partenza**, **Chiudi**.
+Trascina la voce **Chat** del menu fuori da EasyIsland e lasciala dove vuoi, oppure premi il pulsante con la freccia in alto nella chat, oppure clic destro su **Chat** → **Apri in una finestra**: la chat diventa una finestra normale di Windows, aperta ingrandita a tutto schermo, con barra delle applicazioni e Alt+Tab, da allargare e spostare dove vuoi. È la stessa chat: conversazioni, motori, permessi e Ferma restano quelli, e la voce **Chat** del menu porta avanti la finestra. Chiudendo la finestra, o con lo stesso pulsante (ora «Rimetti la chat nell'isola»), la chat torna in EasyIsland; la finestra si ricorda misura e posizione. **Pannelli.** Quando accanto alla chat apri le **conversazioni**, l'**Anteprima** o il **Terminale**, in EasyIsland e nella finestra della chat diventano **pannelli** con la loro scheda in alto: trascina una scheda accanto, sopra o sotto un altro pannello per dividere la finestra, o sulla fila delle schede di un altro per metterli uno dietro l'altro; trascina i bordi fra i pannelli per cambiarne la misura. La ✕ della scheda chiude le conversazioni, l'Anteprima o il terminale; la chat resta sempre. Isola e finestra ricordano ciascuna come li hai disposti, per ogni combinazione di pannelli aperti. Doppio clic su una scheda: il pannello prende tutto lo spazio, di nuovo per tornare. Clic destro su una scheda: **Ingrandisci il pannello**, **Annulla lo spostamento** e **Ripeti lo spostamento**, **Disposizione di partenza**, **Chiudi**.
 
 ## Modello e fast mode
 Con Claude Code, nel menu del motore: **Modello di Claude** (Fable, Opus, Sonnet, Haiku o quello delle Impostazioni) per questa conversazione, e Claude continua la stessa sessione con il modello scelto; **Fast mode** per risposte più rapide, che costa di più e richiede l'uso extra attivo sull'account Claude (se manca, la chat lo dice); **Sotto-agenti**, solo in Modalità terminale, lascia che Claude affidi pezzi del lavoro ad altri agenti in parallelo: è spento di serie perché ognuno riparte da capo e consuma molti token in più.
@@ -153,9 +153,9 @@ Con Claude Code, nel menu del motore: **Modello di Claude** (Fable, Opus, Sonnet
 In fondo alla cronologia, **Claude Code fuori da EasyIsland** elenca le sessioni degli ultimi 30 giorni aperte dal terminale, da Claude Desktop o da un editor. Un clic la porta nella cronologia e la riprende qui, con tutto il contesto. Con la modalità terminale lavora nella sua cartella; senza, la conversazione arriva come testo.
 
 ## Continuare in Claude Desktop
-Con Claude Code come motore, **↗** in alto nella chat apre la conversazione nell'app Claude Desktop, con tutto quello che vi siete detti, e lì la continui. Quando torni a scrivere nella chat dell'isola, prima della tua domanda compaiono i messaggi scritti in Desktop, sotto la riga «Conversazione proseguita in Claude Desktop», e Claude riprende la stessa sessione. Meglio non scrivere nelle due insieme. Serve Claude Code 2.1.285 o successivo e l'accesso con l'abbonamento Claude (non con una chiave API). Nella Modalità terminale la sessione si apre nella cartella del progetto.
+Con Claude Code come motore, **↗** in alto nella chat apre la conversazione nell'app Claude Desktop, con tutto quello che vi siete detti, e lì la continui. Quando torni a scrivere nella chat, prima della tua domanda compaiono i messaggi scritti in Desktop, sotto la riga «Conversazione proseguita in Claude Desktop», e Claude riprende la stessa sessione. Meglio non scrivere nelle due insieme. Serve Claude Code 2.1.285 o successivo e l'accesso con l'abbonamento Claude (non con una chiave API). Nella Modalità terminale la sessione si apre nella cartella del progetto.
 
 ## Chiedere da altri posti
-- Dal **campo in alto** dell'isola con <kbd>Ctrl</kbd>+<kbd>Invio</kbd>.
-- Da **Telegram**, con una conversazione sua (vedi [Telegram](22-telegram.md)); `/riprendi` continua lì l'ultima conversazione dell'isola.
+- Dal **campo in alto** con <kbd>Ctrl</kbd>+<kbd>Invio</kbd>.
+- Da **Telegram**, con una conversazione sua (vedi [Telegram](22-telegram.md)); `/riprendi` continua lì l'ultima conversazione.
 - Da un'**azione rapida** «Chiedi alla chat» o dal menu <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> sul testo selezionato.

@@ -40,7 +40,7 @@ You need **opencode 2** on the PC. EasyIsland starts a private opencode server o
 > **Warning:** with free online models your data may be used to train the model: no client data. For that, use a local model.
 
 ## Antigravity
-Install the CLI with `irm https://antigravity.google/cli/install.ps1 | iex`, then type `agy` and sign in with Google. With Antigravity's hooks installed, its commands ask Allow / Deny in the island.
+Install the CLI with `irm https://antigravity.google/cli/install.ps1 | iex`, then type `agy` and sign in with Google. With Antigravity's hooks installed, its commands ask Allow / Deny in EasyIsland.
 
 As with Claude, the engine menu picks the **model** (those of your Antigravity account) and the **effort** for that conversation, apart as for Claude: each model is listed once and **Effort** shows only the levels that model has (the effort is separate from Claude's); the mode button goes from **Manual** to **Accept edits**, **Plan** and **Automatic** (like its Turbo mode: no questions about commands; for now Antigravity's own automatic mode is off, so this needs its hooks, Settings → Coding agents → Antigravity). In **Plan** Antigravity prepares the plan and shows it in a card: **Go ahead** to let it work, **Keep planning** to change it.
 

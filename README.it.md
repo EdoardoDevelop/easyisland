@@ -4,9 +4,9 @@
 
 # EasyIsland
 
-**Una Dynamic Island per Claude Code e gli agenti AI su Windows: il tuo agente personale, in un'isola sempre a portata di mano.**
+**L'app di Windows per Claude Code e gli agenti AI: il tuo agente personale in una finestra, che aspetta nell'area di notifica finché non ha bisogno di te.**
 
-Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity), porta avanti da solo i compiti che gli affidi, ricorda clienti, persone e progetti in un secondo cervello che puoi esplorare, lavora con i tuoi servizi e i tuoi strumenti, e ti raggiunge anche su Telegram. Con il motore AI che scegli tu, anche gratuito o locale, e senza interrompere quello che stai facendo.
+Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity), porta avanti da solo i compiti che gli affidi, ricorda clienti, persone e progetti in un secondo cervello che puoi esplorare, lavora con i tuoi servizi e i tuoi strumenti, e ti raggiunge anche su Telegram. Con il motore AI che scegli tu, anche gratuito o locale, e senza interrompere quello che stai facendo. Lo vuoi sempre sullo schermo? Trasformalo in una Dynamic Island, con un personaggio animato in cima allo schermo.
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=black)
@@ -17,9 +17,9 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 </div>
 
-<img src="screenshots/overview.png" width="700" alt="EasyIsland aperta: il menu con le sezioni e le integrazioni, la Panoramica con l'agente al lavoro e un riquadro per integrazione">
+<img src="screenshots/overview.png" width="760" alt="La finestra di EasyIsland: il menu con le sezioni e le integrazioni, la Panoramica con l'agente al lavoro e un riquadro per integrazione">
 
-**Capitoli:** [Cosa fa](#cosa-fa) · [Ultime versioni](#ultime-versioni) · [Installazione](#installazione) · [Come si usa](#come-si-usa) · [Posizione e aspetto](#posizione-e-aspetto) · [Azioni rapide e scorciatoie](#azioni-rapide-e-scorciatoie) · [Integrazioni](#integrazioni) · [Widget](#widget) · [Davanti al cliente](#davanti-al-cliente) · [Messaggi dagli script](#messaggi-dagli-script) · [Tema e backup](#tema-e-backup) · [Claude Code](#claude-code) · [Chat con Claude](#chat-con-claude) · [Automazioni](#automazioni) · [Compilarlo da te](#compilarlo-da-te) · [Licenza](#licenza)
+**Capitoli:** [Cosa fa](#cosa-fa) · [Ultime versioni](#ultime-versioni) · [Installazione](#installazione) · [Come si usa](#come-si-usa) · [Modalità Isola e aspetto](#modalità-isola-e-aspetto) · [Azioni rapide e scorciatoie](#azioni-rapide-e-scorciatoie) · [Integrazioni](#integrazioni) · [Widget](#widget) · [Davanti al cliente](#davanti-al-cliente) · [Messaggi dagli script](#messaggi-dagli-script) · [Tema e backup](#tema-e-backup) · [Claude Code](#claude-code) · [Chat con Claude](#chat-con-claude) · [Automazioni](#automazioni) · [Compilarlo da te](#compilarlo-da-te) · [Licenza](#licenza)
 
 ## Cosa fa
 
@@ -29,13 +29,13 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
   tanto quello che gli dici e parla solo se serve; le **Abilità** sono le tue
   procedure in file .md; la **Modalità terminale** gli fa usare comandi e file con il
   tuo Consenti / Nega ([Chat con Claude](#chat-con-claude)).
-- **Claude Code nell'isola**: vedi le sessioni lavorare, rispondi ai permessi
+- **Claude Code in una finestra**: vedi le sessioni lavorare, rispondi ai permessi
   con **Nega / Consenti / Sempre** e alle domande, guarda le **modifiche ai file**
   in tempo reale, torna all'app della sessione con un clic; anche **Codex**,
   **opencode**, **Antigravity** di Google e Claude Code nel terminale di **Cursor**; il
   **riepilogo settimanale** degli agenti e i **limiti del piano** Pro/Max
   ([Claude Code](#claude-code)).
-- **Chat** dall'isola con Claude (abbonamento o chiave API), **opencode**, **Antigravity**, **OpenRouter**,
+- **Chat** con Claude (abbonamento o chiave API), **opencode**, **Antigravity**, **OpenRouter**,
   **OpenAI**, **Gemini** o modelli locali **Ollama** e **LM Studio**; allega
   testo, file, immagini copiate o una **zona dello schermo**; risposte formattate
   (elenchi, tabelle, codice con **Copia**); calcolatrice nel campo;
@@ -44,7 +44,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
   globali, oltre 150 icone o quella **automatica** (la favicon del sito, l'icona del
   programma), e suggerimenti per l'app che stai usando
   ([Azioni rapide](#azioni-rapide-e-scorciatoie)).
-- **Integrazioni** nel menu dell'isola: 3CX (chiamate, rubrica, chiamate in
+- **Integrazioni** nel menu: 3CX (chiamate, rubrica, chiamate in
   arrivo), Zammad, Outlook, stato del PC, sicurezza, rete, meteo, appunti con
   testi e immagini, musica, GitHub, Vercel, Stripe, n8n e altre
   ([Integrazioni](#integrazioni)); **widget** per siti, certificati, server,
@@ -71,10 +71,14 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
   abilità e integrazioni (il servizio easymemory, Impostazioni → Condivisione).
 - **Non disturbare**, modalità **davanti al cliente**, messaggi da qualsiasi
   script, backup delle impostazioni.
+- **Una finestra di Windows o un'isola**: di serie EasyIsland è una finestra come
+  le altre (menu Start, barra delle applicazioni, Alt+Tab, `Ctrl+Spazio`) che
+  aspetta nell'area di notifica e si fa avanti per permessi e chiamate; oppure
+  l'**isola**, un personaggio animato in cima allo schermo con la stessa app che
+  si apre accanto a lui.
 - **Undici personaggi** (Goccia, la predefinita, Slime, Geco, Fiamma, Magma,
-  Pietra, Roccia, Foglia, **Jarvis**, **Jarvis Sfera** e **Jarvis Plasma**), oppure al loro posto il
-  **logo di EasyIsland, il tuo logo PNG o il meteo**; posizione libera,
-  isola grande fino ai bordi dello schermo e aperta dove vuoi, sei stili (Windows 11, Classico, Monolite, Titanio, Vetro, Carta) in modalità **chiara, scura o automatica**, oppure il **Launcher**, una finestra di Windows al posto dell'isola, suoni
+  Pietra, Roccia, Foglia, **Jarvis**, **Jarvis Sfera** e **Jarvis Plasma**) in cima al menu, oppure al loro posto il
+  **logo di EasyIsland, il tuo logo PNG o il meteo**; sei stili (Windows 11, Classico, Monolite, Titanio, Vetro, Carta) in modalità **chiara, scura o automatica**, suoni
   generati nel codice, interfaccia in **italiano o inglese**; leggera a batteria,
   nessuna telemetria.
 
@@ -168,22 +172,23 @@ L'installer non è firmato, quindi Windows SmartScreen mostra un avviso: clicca
 
 ### Dopo l'installazione
 
-EasyIsland si avvia e il personaggio ti saluta; da lì in poi lo trovi nel menu Start e
-nell'area di notifica. Dall'icona di EasyIsland nell'area di notifica →
+EasyIsland si avvia nell'area di notifica (la freccia ^ accanto all'orologio) e
+sta nel menu Start come **EasyIsland**: apri la finestra da lì, dall'icona sul
+desktop o con `Ctrl+Spazio`. Dall'icona di EasyIsland nell'area di notifica →
 **Impostazioni…**:
 
 1. **Agenti di codice → Claude Code → Installa…** per vedere le sessioni
-   nell'isola (vedi sotto). Funziona anche con l'app desktop di Claude.
+   in EasyIsland (vedi sotto). Funziona anche con l'app desktop di Claude.
 2. **Chat**: scegli il motore. "Claude (abbonamento)" usa il tuo
    piano Pro o Max ma **richiede Claude Code da riga di comando** installato e con
    il login (vedi [Chat con Claude](#chat-con-claude)); altrimenti scegli una
    chiave API o un altro motore.
-3. **Generale → Come usi EasyIsland**: **Isola** (il personaggio sullo schermo) o **Launcher** (una finestra di Windows); poi in **Aspetto** stile, personaggio e posizione.
+3. **Generale → Come usi EasyIsland**: **Launcher** (di serie, una finestra di Windows) o **Isola** (il personaggio sullo schermo); poi in **Aspetto** stile, tema e personaggio.
 
 ### Aggiornare
 
 **Da solo:** all'avvio e poi una volta al giorno EasyIsland guarda se su GitHub
-c'è una release più recente. Se c'è, l'isola mostra **Aggiornamento
+c'è una release più recente. Se c'è, EasyIsland mostra **Aggiornamento
 disponibile** con **Installa** / **Più tardi**: niente si installa senza il tuo
 clic. L'aggiornamento è firmato e l'app ne verifica la firma prima di eseguirlo;
 installando, si chiude e si riapre da sola. Si controlla anche a mano, o si
@@ -215,62 +220,55 @@ disinstallatore volutamente non tocca il `settings.json` di Claude Code. Poi
 | `linker 'link.exe' not found` | mancano i Visual Studio Build Tools con il carico C++: rilancia l'ultimo comando `winget` del passo 1 |
 | `error: toolchain 'stable-x86_64-pc-windows-msvc' is not installed` | `rustup default stable-msvc` |
 | l'installer viene bloccato da Defender | è il falso positivo descritto sopra: usa "Esegui comunque", oppure lancia direttamente `target\release\easyisland.exe` |
-| Il personaggio non compare | guarda nell'area di notifica (la freccia ^ accanto all'orologio) e il log in `%LOCALAPPDATA%\EasyIsland\easyisland.log` |
+| EasyIsland non si apre | guarda nell'area di notifica (la freccia ^ accanto all'orologio), aprila dal menu Start e controlla il log in `%LOCALAPPDATA%\EasyIsland\easyisland.log` |
 | le Impostazioni | sono divise in pagine (Generale, Aspetto, Notifiche, Chat e motori AI, Agenti di codice, Azioni rapide, Flussi, Integrazioni, Widget, Notizie, Condivisione, Backup) nel menu a sinistra, con la ricerca in cima; la finestra ricorda l'ultima aperta |
 | una chiave o una password "non si salva" | Gestione credenziali di Windows è piena (spesso di centinaia di token in cache di Xbox o di altre app) e rifiuta le voci nuove: le Impostazioni lo dicono sotto il campo. Elimina le voci che non servono da Pannello di controllo → Gestione credenziali → Credenziali generiche e riprova |
 | vuoi aprire le impostazioni senza l'area di notifica | `"%LOCALAPPDATA%\EasyIsland\easyisland.exe" --settings` (anche come collegamento) |
 
 ## Come si usa
 
-<img src="screenshots/compact.png" width="288" alt="L'isola compatta a barra, con le integrazioni come mini personaggi">
-<img src="screenshots/strip-approval.png" width="298" alt="Isola chiusa: accanto al personaggio la richiesta di permesso con Nega e Consenti">
-<img src="screenshots/strip-call.png" width="312" alt="Isola chiusa: una chiamata 3CX in arrivo con Rispondi e Rifiuta">
 <img src="screenshots/overview.png" width="640" alt="La Panoramica: l'agente al lavoro in cima e le integrazioni a riquadri con il loro stato">
 <img src="screenshots/approval.png" width="640" alt="Una richiesta di permesso di Claude Code, con Nega e Consenti">
 <img src="screenshots/agenti.png" width="640" alt="La sessione di Claude Code aperta dalla Panoramica">
-<img src="screenshots/chat-history.png" width="760" alt="La chat: le conversazioni a sinistra, le schede in alto e la risposta di Claude">
+<img src="screenshots/chat-history.png" width="640" alt="La chat: le conversazioni a sinistra, le schede in alto e la risposta di Claude">
 <img src="screenshots/files.png" width="640" alt="File e schermo: rilascia un file, Riquadra e chiedi e il Vassoio">
-<img src="screenshots/drop.png" width="640" alt="Il personaggio trasformato in una scatola, in attesa di un file">
 
 _Schermate generate dall'anteprima con `node scripts/screenshots.mjs` (serve `npm run dev` acceso), con dati di prova delle scene in `dev/scenes.ts`._
 
-**Isola o Launcher** (Impostazioni → Generale → Come usi EasyIsland): con l'**Isola** il personaggio resta sullo schermo e l'isola si apre da lì; con il **Launcher**, di serie per le installazioni nuove, EasyIsland è una **finestra di Windows** con tutto quello che ha l'isola, che apri dalla barra delle applicazioni, dallo Start, dall'area di notifica o con `Ctrl+Spazio`. Chiusa resta nell'area di notifica e continua a lavorare: permessi e avvisi arrivano lo stesso. La tabella qui sotto vale per l'isola; nel Launcher valgono menu, viste e scorciatoie.
+EasyIsland è una **finestra di Windows** (il **Launcher**, di serie): la apri dal
+menu Start, dalla barra delle applicazioni, dall'icona sul desktop, dall'area di
+notifica o con `Ctrl+Spazio`, e si riapre dove e grande come l'avevi lasciata.
+Chiusa, aspetta nell'area di notifica e continua a lavorare: gli avvisi arrivano
+nella loro finestrella e le richieste di permesso la aprono da sole. **Impostazioni
+→ Generale → Apri la finestra all'avvio** la apre all'accesso a Windows. Per
+fissarla sulla barra delle applicazioni, mentre è aperta fai clic destro sulla sua
+icona → **Aggiungi alla barra delle applicazioni**. Preferisci il personaggio
+sempre sullo schermo? Vedi [Modalità Isola](#modalità-isola-e-aspetto).
 
 | Cosa fai | Cosa succede |
 |---|---|
-| Porti il mouse sull'icona del personaggio (in alto al centro, o nell'angolo che hai scelto) | Il personaggio si ingrandisce (o resta sempre così, con **Sempre visibile**), fa un balzo, ti guarda e alza una mano |
-| Clicchi sul personaggio, o lasci il mouse sopra per un attimo se "Apri dopo" lo prevede | Si apre l'isola, allineata a quel lato |
-| Trascini il personaggio tenendo premuto il tasto sinistro (anche l'icona a riposo) | Si sposta dove lo lasci, anche su un altro schermo, e la posizione resta salvata |
-| Trascini l'angolo in basso dell'isola aperta | Cambia larghezza e altezza dell'isola, fino ai bordi dello schermo; il contenuto si adatta. Doppio clic sull'angolo: misure predefinite |
-| Il **menu a sinistra** dell'isola aperta | In cima il personaggio, poi le **Sezioni** (**Panoramica**, **Chat**, **File e schermo**, **Notizie**) e sotto **Integrazioni**, ognuna con il suo logo (o un'emoji) e un pallino quando ha novità. La freccia accanto a «Sezioni» lo stringe a sole icone. In alto il personaggio ti dice in un fumetto cosa succede |
+| Il **menu a sinistra** | In cima il personaggio, poi le **Sezioni** (**Panoramica**, **Chat**, **File e schermo**, **Notizie**) e sotto **Integrazioni**, ognuna con il suo logo (o un'emoji) e un pallino quando ha novità. La freccia accanto a «Sezioni» lo stringe a sole icone. In alto il personaggio ti dice in un fumetto cosa succede |
 | **Panoramica** | In cima la sessione dell'agente al lavoro con **Apri**, poi tutte le integrazioni e gli agenti a riquadri, ognuno con la sua icona e il suo stato; un clic ne apre uno, trascinandoli li riordini. In fondo le tue azioni rapide. Accanto a «Panoramica» il numero di agenti al lavoro |
 | Un agente nella Panoramica | La sessione dell'agente di programmazione (Claude Code, Codex…): avanzamento, modifiche, permessi |
-| Trascini l'isola aperta dalla barra in alto | Resta lì finché è aperta; chiudendola torna al posto del personaggio |
 | Trascini una voce delle integrazioni nel menu o un riquadro della Panoramica | Cambia posto (si blocca in Impostazioni → Integrazioni) |
-| Clicchi sul personaggio | Si infastidisce. Tre volte di fila e gli gira la testa |
-| Lasci il puntatore sul personaggio per due secondi | Cuori |
-| Nella chat, trascini il personaggio su una finestra di un'altra app | La finestra diventa il contesto della chat: ne prende un'immagine, con il nome dell'app e il titolo, e la tua domanda parte insieme a lei. La ✕ sul chip la toglie, Esc annulla mentre lo trascini |
-| Trascini un file sull'isola, anche sull'icona a riposo o sul bordo | Si apre anche se è impostata "solo con un clic": il personaggio diventa una scatola, lo inghiotte e poi si offre di rispondere a domande sul file |
+| Scrivi nel **campo in alto** | Trova integrazioni, sessioni degli agenti, azioni ⚡ e programmi installati (anche quelli dello Store), e in fondo **Chiedi alla chat** con quello che hai scritto; frecce per scegliere, **Invio** per aprire, **Ctrl+Invio** per chiedere alla chat, **Esc** per svuotare |
 | La barra a sinistra della chat (<kbd>Ctrl</kbd>+<kbd>B</kbd>) | Le **conversazioni** per giorno, con la ricerca: più d'una resta aperta e continua a rispondere mentre passi all'altra; un clic ne riapre una vecchia |
-| `Esc`, la ✕ in alto a destra o **Chiudi finestra** dall'anteprima nella barra delle applicazioni | Chiude subito l'isola, senza aspettare i secondi della chiusura automatica |
-| 📌 in alto a destra | **Tieni aperta**: l'isola non si chiude più da sola finché non la togli (Esc e ✕ la chiudono comunque) |
 | Scrivi un calcolo nella chat, es. `840 + 22%` o `15% di 840` | Compare subito il risultato; **Invio** lo copia negli appunti, **Ctrl+Invio** chiede comunque alla chat. Il calcolo è fatto in locale, senza Claude |
+| Trascini un file su EasyIsland | Il personaggio diventa una scatola, lo inghiotte e poi si offre di rispondere a domande sul file |
 | Rilasci uno ZIP | Oltre a "Fai una domanda" c'è **Estrai…**: vedi cosa contiene e lo estrai in una cartella nuova accanto all'originale, in Download o sul Desktop |
 | **File e schermo** → **Riquadra e chiedi** (o `Ctrl+Alt+Shift+S`) | Lo schermo si ferma e si scurisce: riquadra una zona e accanto compare **Chiedi…** (Invio: la chat si apre con la zona e la domanda), le tue azioni rapide, **Copia immagine**, **Copia testo** (riconosciuto da Windows) e **Nel Vassoio**. Esc o il tasto destro annullano |
 | Selezioni del testo in qualsiasi app e premi `Ctrl+Alt+Shift+R` (o **Nella raccolta** in Riquadra e chiedi) | Finisce nella **Raccolta** di **File e schermo** con la sua fonte: programma, titolo della finestra e, da Chrome o Edge, l'indirizzo della pagina. Le dai un nome e i campi da ricavare (es. «Prodotto, Prezzo, Fornitore»); **Chiedi alla chat** passa tutto insieme e la chat ricava i campi in una tabella |
-| Il pulsante con i tre nodi in alto nell'isola | Apre la **mappa della memoria**: grafo, mappa mentale, mappa concettuale e timeline |
-| **File e schermo** (o il pulsante **Vassoio** dopo aver rilasciato un file) | I file rilasciati sull'isola, in elenco o a griglia, tenuti finché EasyIsland non si riavvia, tranne quelli fissati con la puntina: trascinali in un'altra app (mail, chat, cartella), chiedi alla chat, apri, mostra nella cartella, fissa, togli uno o tutti. Sono copie: gli originali non vengono toccati |
-| Scrivi nel **campo in alto** dell'isola aperta | Trova integrazioni, sessioni degli agenti, azioni ⚡ e programmi installati (anche quelli dello Store), e in fondo **Chiedi alla chat** con quello che hai scritto; frecce per scegliere, **Invio** per aprire, **Ctrl+Invio** per chiedere alla chat, **Esc** per svuotare. Si spegne in Impostazioni → Posizione e aspetto |
+| Il pulsante con i tre nodi in alto | Apre la **mappa della memoria**: grafo, mappa mentale, mappa concettuale e timeline |
+| **File e schermo** (o il pulsante **Vassoio** dopo aver rilasciato un file) | I file rilasciati, in elenco o a griglia, tenuti finché EasyIsland non si riavvia, tranne quelli fissati con la puntina: trascinali in un'altra app (mail, chat, cartella), chiedi alla chat, apri, mostra nella cartella, fissa, togli uno o tutti. Sono copie: gli originali non vengono toccati |
+| `Esc` o la ✕ della finestra | Chiude la finestra; EasyIsland resta nell'area di notifica |
 | Icona nell'area di notifica | Apri, Impostazioni…, Pausa, Esci |
 
-Tutto il resto succede da solo: una richiesta di permesso di Claude Code apre
-l'isola con **Nega / Consenti** (e **Sempre** quando Claude Code propone una regola
+Tutto il resto succede da solo: una richiesta di permesso di Claude Code porta
+davanti EasyIsland con **Nega / Consenti** (e **Sempre** quando Claude Code propone una regola
 da ricordare: la card dice quale; anche sopra un'altra scheda; resta finché non
-rispondi, poi l'isola torna dov'era), una sessione finita mostra l'ultimo messaggio
+rispondi), una sessione finita mostra l'ultimo messaggio
 di Claude e le tue integrazioni stanno nel menu a sinistra, sotto il personaggio. Non c'è un
-numero massimo di integrazioni e widget: l'isola si allunga per mostrare tutto il
-menu e il testo della scheda aperta (fino all'altezza dello schermo, poi
-l'elenco delle integrazioni scorre).
+numero massimo di integrazioni e widget: il menu scorre.
 
 **Modifiche in tempo reale:** mentre Claude Code lavora, ogni file che modifica
 compare nei passi con le righe aggiunte in verde e tolte in rosso (`+12 −3`), e
@@ -281,9 +279,33 @@ Claude Code passa all'hook, senza leggere il file; resta solo in memoria (50
 modifiche al massimo, un'ora al massimo, cancellate a fine sessione). Oltre
 200 KB o 4.000 righe si vede solo il bilancio.
 
-## Posizione e aspetto
+## Modalità Isola e aspetto
 
-**Impostazioni… → Aspetto** decide dove vive il personaggio e quanto si fa notare, a schede (Tema, Font, Personaggio, Posizione, Barra fissa, Isola chiusa, Isola aperta), ognuna con una miniatura che mostra l'effetto:
+<img src="screenshots/compact.png" width="288" alt="L'isola compatta a barra, con le integrazioni come mini personaggi">
+<img src="screenshots/strip-approval.png" width="298" alt="Isola chiusa: accanto al personaggio la richiesta di permesso con Nega e Consenti">
+<img src="screenshots/strip-call.png" width="312" alt="Isola chiusa: una chiamata 3CX in arrivo con Rispondi e Rifiuta">
+<img src="screenshots/drop.png" width="640" alt="Il personaggio trasformato in una scatola, in attesa di un file">
+
+**Impostazioni → Generale → Come usi EasyIsland → Isola** (EasyIsland si riavvia
+per cambiare): il personaggio animato resta sullo schermo, di serie in alto al
+centro, e la stessa app si apre accanto a lui come **isola**. A isola chiusa
+permessi e chiamate 3CX si rispondono direttamente accanto al personaggio.
+
+| Cosa fai | Cosa succede |
+|---|---|
+| Porti il mouse sull'icona del personaggio | Il personaggio si ingrandisce (o resta sempre così, con **Sempre visibile**), fa un balzo, ti guarda e alza una mano |
+| Clicchi sul personaggio, o lasci il mouse sopra per un attimo se "Apri dopo" lo prevede | Si apre l'isola, allineata a quel lato |
+| Trascini il personaggio tenendo premuto il tasto sinistro (anche l'icona a riposo) | Si sposta dove lo lasci, anche su un altro schermo, e la posizione resta salvata |
+| Trascini l'angolo in basso dell'isola aperta | Cambia larghezza e altezza dell'isola, fino ai bordi dello schermo; il contenuto si adatta. Doppio clic sull'angolo: misure predefinite |
+| Trascini l'isola aperta dalla barra in alto | Resta lì finché è aperta; chiudendola torna al posto del personaggio |
+| Clicchi sul personaggio | Si infastidisce. Tre volte di fila e gli gira la testa |
+| Lasci il puntatore sul personaggio per due secondi | Cuori |
+| Nella chat, trascini il personaggio su una finestra di un'altra app | La finestra diventa il contesto della chat: ne prende un'immagine, con il nome dell'app e il titolo, e la tua domanda parte insieme a lei. La ✕ sul chip la toglie, Esc annulla mentre lo trascini |
+| Trascini un file sull'isola, anche sull'icona a riposo o sul bordo | Si apre anche se è impostata "solo con un clic" |
+| `Esc`, la ✕ in alto a destra o **Chiudi finestra** dall'anteprima nella barra delle applicazioni | Chiude subito l'isola, senza aspettare i secondi della chiusura automatica |
+| 📌 in alto a destra | **Tieni aperta**: l'isola non si chiude più da sola finché non la togli (Esc e ✕ la chiudono comunque) |
+
+**Impostazioni… → Aspetto** sceglie tema e personaggio in tutte e due le modalità; con l'isola decide anche dove vive il personaggio e quanto si fa notare, a schede (Tema, Font, Personaggio, Posizione, Barra fissa, Isola chiusa, Isola aperta), ognuna con una miniatura che mostra l'effetto:
 
 <img src="screenshots/settings.png" width="700" alt="La finestra delle impostazioni, pagina Aspetto">
 
@@ -353,14 +375,14 @@ di EasyIsland. Le impostazioni si cambiano nell'indirizzo, per esempio
 
 ## Azioni rapide e scorciatoie
 
-**Impostazioni… → Azioni rapide** crea i pulsanti che trovi in fondo alla Panoramica e nella vista **Azioni rapide** dell'isola:
+**Impostazioni… → Azioni rapide** crea i pulsanti che trovi in fondo alla Panoramica e nella vista **Azioni rapide**:
 
 <img src="screenshots/actions.png" width="640" alt="Le azioni rapide: i suggerimenti per Outlook in alto e le tue azioni sotto">
 
 | Tipo | Cosa fa |
 |---|---|
-| **Chiedi alla chat** | manda un prompt salvato, applicato al testo copiato negli appunti o al file rilasciato sull'isola |
-| **Script** | esegue comandi PowerShell o del Prompt dei comandi, nascosti, e mostra l'output nell'isola (con *Interrompi*, timeout di 5 minuti). Parte **solo dopo un clic**; con "Chiedi conferma" mostra prima i comandi |
+| **Chiedi alla chat** | manda un prompt salvato, applicato al testo copiato negli appunti o al file rilasciato su EasyIsland |
+| **Script** | esegue comandi PowerShell o del Prompt dei comandi, nascosti, e mostra l'output in EasyIsland (con *Interrompi*, timeout di 5 minuti). Parte **solo dopo un clic**; con "Chiedi conferma" mostra prima i comandi |
 | **Programma / cartella** | avvia un programma con i suoi argomenti (es. `mstsc /v:server01`) o apre una cartella |
 | **Link** | apre un indirizzo nel browser |
 | **Tasti** | manda scorciatoie o testo al programma in uso (es. `Ctrl+Shift+V`) |
@@ -397,19 +419,19 @@ calendario, posta…); prende il colore dell'azione.
 - `Ctrl+Alt+Shift+S` **riquadra e chiedi**: lo schermo si ferma, riquadri la zona
   e accanto scrivi la domanda (per esempio per farti spiegare una finestra
   d'errore), oppure ne copi l'immagine o il testo, o la tieni nel Vassoio.
-  Si può fare anche da **File e schermo** nel menu dell'isola, con **Riquadra e chiedi**;
+  Si può fare anche da **File e schermo** nel menu, con **Riquadra e chiedi**;
 - `Ctrl+Alt+Shift+R` mette il **testo selezionato** nella **Raccolta**, con la sua fonte;
 - `Ctrl+Alt+Shift+P` va alla **richiesta in attesa** (permesso o domanda) e dà la
-  tastiera all'isola: `N` nega, `Y` consente, `S` sempre, `1`–`9` sceglie una risposta;
+  tastiera a EasyIsland: `N` nega, `Y` consente, `S` sempre, `1`–`9` sceglie una risposta;
 - `Ctrl+Alt+Shift+T` porta avanti l'**app della sessione** (terminale, VS Code,
   Cursor o l'app di Claude);
 - **integrazione successiva** e **suoni sì / no**: vuote di serie, si assegnano in
   Impostazioni → Azioni rapide;
 - ogni azione può avere la sua scorciatoia, es. `Ctrl+Alt+E` per "Spiega errore".
 
-**Nell'isola aperta da tastiera** (o nella chat): `←` `→` passano all'integrazione successiva,
+**In EasyIsland aperta da tastiera** (o nella chat): `←` `→` passano all'integrazione successiva,
 `↑` `↓` scorrono la lista, `Ctrl+N` apre una nuova chat, `Ctrl+P` la tiene aperta,
-`Esc` la chiude. Con il mouse l'isola non prende la tastiera, per non rubarla
+`Esc` la chiude. Con il mouse EasyIsland non prende la tastiera, per non rubarla
 all'app che stai usando.
 
 Per cambiarne una basta un clic sul campo e premere la combinazione: il campo la
@@ -420,7 +442,7 @@ Se una scorciatoia è già usata da un'altra app, le Impostazioni lo segnalano.
 ## Integrazioni
 
 **Impostazioni… → Integrazioni** accende le integrazioni, una per tipo, che
-compaiono nel menu a sinistra dell'isola e nei riquadri della **Panoramica**. Chiavi, token e
+compaiono nel menu a sinistra e nei riquadri della **Panoramica**. Chiavi, token e
 indirizzi stanno in Gestione credenziali di Windows.
 
 Le integrazioni si **riordinano trascinandole** nel menu o nella Panoramica (un clic senza
@@ -441,7 +463,7 @@ Integrazioni c'è **Blocca lo spostamento**, per non spostarle per sbaglio, e
 | **Meteo** | meteo di una città (Open-Meteo, gratuito e senza chiave): in cima il cielo di adesso animato, poi umidità, vento, alba e tramonto, le prossime 12 ore e i prossimi 7 giorni; avvisa se è probabile pioggia nelle prossime ore |
 | **Appunti** | gli ultimi 30 testi e immagini copiati (fino a 10 immagini), più quelli fissati: clic per incollarli nell'app in primo piano, oppure copia, trasforma (MAIUSCOLO, minuscolo, una riga, senza spazi, JSON, URL), fissa, elimina; sulle immagini **Chiedi alla chat**. Solo in memoria, mai su disco; ciò che i gestori di password segnano come privato non viene registrato |
 | **Media** | cosa è in riproduzione (musica, video, podcast) in qualsiasi app che compare nei controlli multimediali di Windows (Spotify, il browser, Lettore multimediale…), con copertina, avanzamento e ⏮ ⏯ ⏭; la Panoramica mostra il titolo del brano. Tutto in locale |
-| **3CX** | il centralino 3CX V20: chiamare (numero o ricerca in rubrica, da un dispositivo a scelta), chiamate in arrivo nell'isola con **Rispondi** / **Rifiuta**, **Riaggancia**, durata, stato, chiamate perse e recenti. Due accessi: **interno e password** (come l'app 3CX, senza licenze in più; accesso non documentato da 3CX) o un **client API** dell'Admin Console (licenza 8SC+; senza stato e cronologia). Numeri e nomi solo in memoria |
+| **3CX** | il centralino 3CX V20: chiamare (numero o ricerca in rubrica, da un dispositivo a scelta), chiamate in arrivo in EasyIsland con **Rispondi** / **Rifiuta**, **Riaggancia**, durata, stato, chiamate perse e recenti. Due accessi: **interno e password** (come l'app 3CX, senza licenze in più; accesso non documentato da 3CX) o un **client API** dell'Admin Console (licenza 8SC+; senza stato e cronologia). Numeri e nomi solo in memoria |
 
 Nel menu ogni integrazione mostra il suo logo (o il pallino del suo colore) oppure
 un'emoji a scelta ("Nel menu"), e ha un **colore** a scelta, che il personaggio
@@ -456,7 +478,7 @@ indossa quando la sua scheda è aperta.
 
 ### 3CX
 
-Chiamate, rubrica e chiamate in arrivo del tuo interno, dall'isola, su un
+Chiamate, rubrica e chiamate in arrivo del tuo interno, da EasyIsland, su un
 centralino **3CX V20**. In **Impostazioni → Integrazioni → 3CX** scegli
 l'accesso:
 
@@ -479,11 +501,11 @@ Nella scheda **3CX**:
   clicca il numero; **Invio** chiama il primo risultato.
 - **Dispositivo**: in fondo, **Da …** sceglie da dove parte la chiamata (app 3CX
   per Windows, telefono da scrivania, smartphone) oppure *automatico*.
-- **Chiamate in arrivo**: l'isola si apre sulla scheda 3CX con un suono e resta
+- **Chiamate in arrivo**: EasyIsland si apre sulla scheda 3CX con un suono e resta
   aperta finché squilla, con **Rispondi** (se il dispositivo si può comandare a
   distanza, come l'app 3CX) e **Rifiuta**. Con "davanti al cliente" attivo compare
   solo il pallino nel menu, senza il nome di chi chiama. Con le **risposte rapide**
-  accese e l'isola chiusa, Rispondi e Rifiuta compaiono accanto al personaggio.
+  accese e l'isola chiusa (modalità Isola), Rispondi e Rifiuta compaiono accanto al personaggio.
 - **In linea**: durata della chiamata e **Riaggancia**.
 - **Stato** (Disponibile, Assente, Non disturbare…) dal menu accanto a "3CX",
   **chiamate perse** e **Recenti** (solo con interno e password).
@@ -508,7 +530,7 @@ ricollega da solo se il collegamento cade. Numeri e nomi restano in memoria.
 | **API JSON** | qualsiasi API: scegli i campi da mostrare (percorso tipo `data.items[0].stato`) e una regola di avviso (es. `aperti > 10`). Le intestazioni segrete (token, chiavi) vanno in Gestione credenziali |
 
 Quando un controllo (widget o integrazione come Stato del PC, Rete, Outlook…)
-passa da OK a problema, la sua voce nel menu prende un pallino, il personaggio suona e l'isola si fa
+passa da OK a problema, la sua voce nel menu prende un pallino, il personaggio suona e EasyIsland si fa
 vedere (secondo le regole di notifica). Il pulsante ▶ prova un widget
 subito. I controlli si fermano con EasyIsland in pausa e diventano tre volte più
 radi a batteria.
@@ -530,7 +552,7 @@ qualcuno potrebbe vedere il tuo schermo.
 ## Messaggi dagli script
 
 Qualsiasi script, attività pianificata, flusso n8n o programma può mostrare un
-messaggio sull'isola:
+messaggio in EasyIsland:
 
 ```powershell
 & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" notify "Backup" "Completato in 4 minuti" --stato ok
@@ -588,12 +610,12 @@ e nel terminale di **Cursor** ("Apri" riporta a Cursor).
 
 <img src="screenshots/recap.png" width="640" alt="Il riepilogo settimanale degli agenti: ore al lavoro, sessioni, file, righe e comandi">
 
-**Riepilogo settimanale**: il lunedì dalle 8 l'isola mostra la settimana prima
+**Riepilogo settimanale**: il lunedì dalle 8 EasyIsland mostra la settimana prima
 degli agenti (ore al lavoro, sessioni, file e righe cambiati, comandi, permessi);
 anche dal menu dell'icona nell'area di notifica. Tiene solo i conteggi e il nome
 della cartella del progetto, mai comandi o contenuti. **Limiti del piano** (Pro e
 Max): la card Consumo mostra le percentuali delle 5 ore, della settimana e della
-settimana Opus, con un avviso dall'80 %, e le riporta in alto nell'isola (si tolgono
+settimana Opus, con un avviso dall'80 %, e le riporta in alto nel menu (si tolgono
 in Impostazioni → Integrazioni → Consumo; un clic lì passa al motore successivo: opencode, Antigravity, OpenRouter con il credito). Le chiede ad Anthropic ogni 5 minuti
 con l'accesso già fatto in Claude Code (lo stesso dato di `/usage`; l'accesso viene
 solo letto), anche se usi solo l'app desktop di Claude; arrivano anche dalla status
@@ -604,17 +626,17 @@ i loro hook, installati con le stesse regole: diff, backup datato, conferma.
 Ogni agente ha la sua sessione nella **Panoramica**, con passi, modifiche ai file e ultimo messaggio.
 
 - **Codex** (`%USERPROFILE%\.codex\hooks.json`): anche le richieste di permesso,
-  con **Consenti / Nega** nell'isola. Dopo l'installazione apri `/hooks` in Codex e
+  con **Consenti / Nega** in EasyIsland. Dopo l'installazione apri `/hooks` in Codex e
   approva gli hook di EasyIsland (Codex chiede di fidarsi degli hook nuovi).
 - **opencode**: con opencode 2 accendi **Collega opencode**. EasyIsland legge il
   servizio in background di opencode sul tuo PC, senza installare nulla. Le
-  richieste di permesso arrivano nell'isola con **Consenti / Nega / Sempre**, e
+  richieste di permesso arrivano in EasyIsland con **Consenti / Nega / Sempre**, e
   puoi rispondere anche in opencode come sempre. Con opencode 1.x c'è invece un
   plugin (`%USERPROFILE%\.config\opencode\plugins\easyisland.js`); dopo
   l'installazione riavvia opencode.
 - **Antigravity** di Google (`%USERPROFILE%\.gemini\config\hooks.json`, un gruppo
   «easyisland» tutto suo): sessioni della CLI `agy`, dell'IDE e dell'app, con passi e
-  diff; comandi e strumenti MCP con **Consenti / Nega** nell'isola. Se non rispondi
+  diff; comandi e strumenti MCP con **Consenti / Nega** in EasyIsland. Se non rispondi
   decide Antigravity, come sempre. È anche un **motore della chat** (Impostazioni →
   Chat e motori AI → Antigravity): installi la CLI con
   `irm https://antigravity.google/cli/install.ps1 | iex`, poi scrivi `agy` e accedi con
@@ -656,7 +678,7 @@ altro solo per quella conversazione (il menu mostra solo i motori pronti):
   > 3. in Impostazioni → Chat premi **Ricontrolla**: il pallino
   >    diventa verde.
   >
-  > Le sessioni di Claude Code nell'isola (permessi, modifiche…) invece
+  > Le sessioni di Claude Code in EasyIsland (permessi, modifiche…) invece
   > funzionano anche solo con l'app desktop: passano dagli hook.
 
   Claude Code gira in una cartella vuota
@@ -672,7 +694,7 @@ altro solo per quella conversazione (il menu mostra solo i motori pronti):
 - **opencode** (serve opencode 2 sul PC): modelli gratuiti di opencode Zen, locali
   (Ollama, LM Studio) o dei fornitori collegati in opencode, **con strumenti**. Il
   modello può eseguire comandi, leggere e modificare file e cercare sul web, e ogni
-  comando, modifica o accesso al web chiede **Consenti / Nega** nell'isola
+  comando, modifica o accesso al web chiede **Consenti / Nega** in EasyIsland
   (**Sempre** solo per i comandi che leggono soltanto); se non rispondi è un no.
   EasyIsland avvia un server privato di opencode solo mentre chatti, lo spegne dopo
   10 minuti e lavora in `%LOCALAPPDATA%\EasyIsland\opencode`. Il modello si scrive
@@ -690,17 +712,17 @@ nel messaggio; i PDF solo con Claude.
 server MCP che hai configurato in Claude Code per l'utente
 (`claude mcp add --scope user …`), scegliendo quali. Con
 "chiedi conferma" (predefinito) ogni operazione su quel connettore compare
-nell'isola con **Consenti / Nega**; disattivala solo per i connettori di sola
+in EasyIsland con **Consenti / Nega**; disattivala solo per i connettori di sola
 lettura. EasyIsland legge solo i nomi dei server, mai la loro configurazione. I
 connettori di claude.ai non sono disponibili quando Claude Code gira in questo
 modo.
 
 Le chiavi stanno in **Gestione credenziali di Windows**, mai su disco e mai
-nell'interfaccia: l'isola può solo chiedere se una chiave esiste. Lo stesso vale
+nell'interfaccia: l'interfaccia può solo chiedere se una chiave esiste. Lo stesso vale
 per le chiavi di ogni integrazione.
 
 Alla chat si può allegare il testo copiato o un'immagine (`Ctrl+Alt+K`), un file
-rilasciato sull'isola, una **zona dello schermo** (`Ctrl+Alt+Shift+S` o scheda
+rilasciato su EasyIsland, una **zona dello schermo** (`Ctrl+Alt+Shift+S` o scheda
 **+**) o un'immagine della cronologia Appunti (**Chiedi alla chat**).
 
 La chat risponde nella lingua dell'interfaccia, a meno che tu non gli scriva in un'altra lingua.
@@ -746,15 +768,15 @@ qualcosa per te.
 
 Si possono anche **chiedere a Claude a parole** nella chat (con l'abbonamento):
 "ogni giorno feriale alle 9 apri Outlook e il gestionale", "quando colleghi una
-chiavetta lancia il backup". Claude prepara l'automazione e l'isola te la mostra
+chiavetta lancia il backup". Claude prepara l'automazione e EasyIsland te la mostra
 (Quando… / Allora…) con **Consenti / Nega**: confermando, viene creata e accesa.
 
-**Allora** è una sequenza di passi: un'azione rapida, un avviso nell'isola,
+**Allora** è una sequenza di passi: un'azione rapida, un avviso in EasyIsland,
 aprire un programma o una cartella, aprire un link. Ogni automazione si può
 provare subito con **Prova ora**;
 il **Registro** mostra le ultime esecuzioni. Partono senza chiedere, perché
 le hai create tu, tranne gli script con "Chiedi conferma" e le domande a
-Claude, che si aprono nell'isola. Con EasyIsland in pausa non parte niente.
+Claude, che si aprono in EasyIsland. Con EasyIsland in pausa non parte niente.
 
 ### Claude può usare il PC
 
@@ -766,7 +788,7 @@ controllare la musica, mostrare un avviso. Esempi: "apri
 Outlook e il portale fornitori", "com'è messo il PC?", "lancia il backup".
 
 Tutto ciò che apre, esegue o cambia qualcosa chiede prima **Consenti / Nega**
-nell'isola, con una descrizione chiara di cosa sta per fare. Claude non può
+in EasyIsland, con una descrizione chiara di cosa sta per fare. Claude non può
 eseguire comandi qualsiasi: solo le azioni rapide che hai creato tu. Si spegne
 in **Impostazioni → Chat → Può usare il PC**.
 
@@ -784,7 +806,7 @@ npm run pack           # crea l'installer e lo mette in release/
 ```
 
 `npm run ui` serve il front end in un normale browser senza compilare nulla in
-Rust, che basta per lavorare all'aspetto dell'isola (vedi "Posizione e aspetto").
+Rust, che basta per lavorare all'aspetto della finestra e dell'isola (vedi "Modalità Isola e aspetto").
 Serve anche `dev/upload-preview.html`, che
 ripete in loop tutta la coreografia del rilascio di un file: è l'unica parte
 dell'interfaccia che altrimenti richiede un vero trascinamento da Esplora file.
@@ -799,9 +821,8 @@ EasyIsland-Windows-setup.exe          lo stesso file con il nome fisso
 ```
 
 Installare è facoltativo: `target/release/easyisland.exe` funziona da solo. Non c'è
-nessuna finestra nella barra delle applicazioni e nessuna console: l'isola in cima
-allo schermo e l'icona nell'area di notifica sono tutta l'app, ed Esci sta nel
-suo menu.
+nessuna console: la finestra (o l'isola in cima allo schermo) e l'icona
+nell'area di notifica sono tutta l'app, ed Esci sta nel suo menu.
 
 I 28 suoni sono generati nel codice, in `src/core/synth.ts`: nessun file audio.
 Per ascoltarli e ritoccarli: `npm run dev`, poi `/dev/sounds-preview.html`.
@@ -840,10 +861,10 @@ mano. Tienine una copia al sicuro.
 
 ```
 ./
-  src/                 front end dell'isola (TypeScript, nessun framework)
+  src/                 front end (TypeScript, nessun framework)
     character/         i personaggi (Goccia, Slime, Geco, Fiamma, gelatine, Jarvis) e il saluto, in Canvas 2D
     island/            macchina a stati, hook, integrazioni
-    views/             tutte le viste dell'isola
+    views/             tutte le viste della finestra e dell'isola
     settings/          la finestra delle impostazioni
   src-tauri/           backend Rust: finestra, named pipe, API Claude, integrazioni, 3CX, automazioni
   hook/                easyisland-hook.exe: il relay per Claude Code e il connettore MCP "easyisland"

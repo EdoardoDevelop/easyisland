@@ -20,9 +20,9 @@ With a connection open, **🔌** and the PC's name appear in the chat header (al
 Common errors (TrustedHosts, access denied, PC not answering, connection refused, old OpenSSH) become clear messages saying what to do.
 
 ## Remote Desktop Manager
-If you use Devolutions' **Remote Desktop Manager**, the integration brings it into the island. **RDM stays the program that connects**: EasyIsland finds the connection and asks RDM to open, edit or search it. It never reads a password.
+If you use Devolutions' **Remote Desktop Manager**, the integration brings it into EasyIsland. **RDM stays the program that connects**: EasyIsland finds the connection and asks RDM to open, edit or search it. It never reads a password.
 - **Connection list** from the official `Devolutions.PowerShell` module (needs PowerShell 7.2 or later): the same data source as RDM, **Devolutions Server** and **Hub** with the user's vaults too. It's kept **encrypted** on the PC for offline use and refreshed with **Sync**.
-- **Search** by name, folder or host, from the tab and the island's top field; a click opens the session in RDM.
+- **Search** by name, folder or host, from the tab and EasyIsland's top field; a click opens the session in RDM.
 - **Without the module**: search opens inside RDM, and you can connect to an address without saving it (RDP or SSH).
 - In Settings you see the state of RDM, PowerShell 7 and the module, with the commands to copy to install them (EasyIsland never runs them).
 - **In the chat**: “find Rossi's server” finds connections, folders and credentials (never passwords); “open it” asks **Allow / Deny** before opening the connection in RDM.

@@ -1,6 +1,6 @@
 # Integrazioni personali
 > sezione: Collegare i servizi
-> in breve: Chiedi alla chat la funzione che ti serve — un modulo, un cruscotto, un collegamento a un'API — e diventa una voce dell'isola. Senza scrivere codice.
+> in breve: Chiedi alla chat la funzione che ti serve — un modulo, un cruscotto, un collegamento a un'API — e diventa una voce. Senza scrivere codice.
 
 ## Crearne una
 Scrivi in chat quello che ti serve, per esempio:
@@ -9,7 +9,7 @@ Scrivi in chat quello che ti serve, per esempio:
 - «fammi un cruscotto che legge ogni 10 minuti lo stato dei miei server dall'API di Uptime Kuma e mi avvisa se uno è giù»;
 - «un pulsante che manda il modulo al mio webhook di n8n».
 
-La chat propone campi, calcoli e azioni utili, ti chiede quello che non è chiaro e ti mostra **l'anteprima della descrizione** con **Consenti / Nega**. Confermando, l'integrazione compare nel menu dell'isola con la sua icona. Per cambiarla basta chiedere («aggiungi un campo sconto», «fai il totale in grassetto»): stessa anteprima, stessa conferma.
+La chat propone campi, calcoli e azioni utili, ti chiede quello che non è chiaro e ti mostra **l'anteprima della descrizione** con **Consenti / Nega**. Confermando, l'integrazione compare nel menu con la sua icona. Per cambiarla basta chiedere («aggiungi un campo sconto», «fai il totale in grassetto»): stessa anteprima, stessa conferma.
 
 Quando la chat **cambia** un'integrazione, la card dice **cosa cambia**: i campi tolti (e in quante schede salvate erano compilati), i cambi di tipo, il numeratore che riparte, i campi nuovi, il modello molto più corto, le azioni tolte o con lo script cambiato. Le schede salvate restano, e la versione di prima viene copiata in `integrazioni\versioni`. Per un ritocco la chat manda solo il pezzo che cambia (un campo, il nome, il modello), non tutta la descrizione; può anche cambiare l'**id** (es. da `clienti-ddt` a `clienti`), e collegamenti, menu e Panoramica la ritrovano.
 
@@ -61,18 +61,18 @@ Il modello può essere anche **HTML vero**, con la tua grafica: basta che cominc
 | **Esporta CSV** | Tutte le schede, per Excel |
 | **Chiamata a un servizio** | GET/POST/PUT/PATCH/DELETE all'API di un tuo servizio, con i campi nel corpo; la risposta può riempire i campi e comparire in un messaggio. Se il servizio risponde con un **file** (una voce in mp3, un'immagine, un PDF) lo ascolti o lo vedi nella scheda e lo salvi; con una cartella e un nome scelti si salva da solo, senza mai sovrascrivere |
 | **Compito** | Avvia un [compito](14-compiti.md) con i campi nell'obiettivo |
-| **Avviso** | Un avviso nell'isola |
+| **Avviso** | Un avviso in EasyIsland |
 | **Sequenza** | Più azioni in fila (es. salva, poi chiama il servizio, poi fai il documento) |
 
 ### Fonti di dati: i cruscotti
-Una **fonte** legge un servizio ogni N minuti (o quando apri la scheda) e mostra **valori** ed **elenchi**. Un **avviso** è una formula su ogni elemento: quando è vera, l'isola ti avvisa, una volta sola per elemento, e la prima riga va nella Panoramica. Un'integrazione può essere anche **solo un cruscotto**, senza modulo.
+Una **fonte** legge un servizio ogni N minuti (o quando apri la scheda) e mostra **valori** ed **elenchi**. Un **avviso** è una formula su ogni elemento: quando è vera, EasyIsland ti avvisa, una volta sola per elemento, e la prima riga va nella Panoramica. Un'integrazione può essere anche **solo un cruscotto**, senza modulo.
 
 ![Un cruscotto](../media/custom-dati.png)
 
 ### Una pagina tutta sua
 Quando campi e pulsanti non bastano (un cruscotto con grafici, una tabella che si ordina, un calendario, un editor), chiedi alla chat **una pagina**: HTML con la sua grafica e i suoi script, mostrata al posto del modulo. Il modulo resta in **Modulo**.
 
-L'aspetto è curato da solo: ogni pagina prende i colori, i caratteri e il tema chiaro o scuro dell'isola, con schede, numeri in evidenza, etichette di stato e grafici già nello stile di EasyIsland. La chat segue le stesse regole ogni volta che crea o cambia una pagina, quindi non serve chiederlo.
+L'aspetto è curato da solo: ogni pagina prende i colori, i caratteri e il tema chiaro o scuro, con schede, numeri in evidenza, etichette di stato e grafici già nello stile di EasyIsland. La chat segue le stesse regole ogni volta che crea o cambia una pagina, quindi non serve chiederlo.
 
 La pagina è un'app vera e può fare quasi tutto:
 - **chiedere all'IA** e mostrare la risposta dentro di sé;
@@ -82,17 +82,17 @@ La pagina è un'app vera e può fare quasi tutto:
 - caricare **librerie da internet**, leggere dati dal web, usare **fotocamera e microfono**.
 
 Restano le tue conferme:
-- ciò che cambia, invia o elimina qualcosa passa dalla card **Consenti / Nega** nell'isola, come in chat;
+- ciò che cambia, invia o elimina qualcosa passa dalla card **Consenti / Nega** in EasyIsland, come in chat;
 - per eliminare una scheda la conferma la dai tu;
 - uno script aspetta comunque il tuo **Esegui**;
 - le chiavi la pagina non le vede mai e vanno solo ai servizi scritti nella descrizione.
 
-Quando la chat crea o cambia una pagina la apre nell'**Anteprima**, accanto alla chat, con le tue schede vere: la guarda, cerca gli errori e la prova come faresti tu prima di dirti che è pronta. Lo fa anche quando usa un'integrazione, per mostrarti il risultato. Lì le schede si salvano davvero, ma eliminare una scheda o far partire uno script aspetta sempre il tuo clic nell'isola, dove l'integrazione si apre in una finestra sua. Se la pagina o le schede cambiano altrove, l'Anteprima si aggiorna da sola.
+Quando la chat crea o cambia una pagina la apre nell'**Anteprima**, accanto alla chat, con le tue schede vere: la guarda, cerca gli errori e la prova come faresti tu prima di dirti che è pronta. Lo fa anche quando usa un'integrazione, per mostrarti il risultato. Lì le schede si salvano davvero, ma eliminare una scheda o far partire uno script aspetta sempre il tuo clic in EasyIsland, dove l'integrazione si apre in una finestra sua. Se la pagina o le schede cambiano altrove, l'Anteprima si aggiorna da sola.
 
 Ogni volta che la descrizione cambia, quella di prima resta tra le **Versioni…** (Impostazioni → Integrazioni → Create da te), da dove la ripristini con un clic.
 
 ### Da un artefatto di Claude
-Le pagine e le piccole app che Claude ti fa (gli **artefatti**) diventano integrazioni: **Impostazioni → Integrazioni → Create da te → Importa un artefatto…**. **Quelli del tuo account claude.ai EasyIsland non li vede finché non li scarichi**: non può leggere il tuo account, vede solo i file sul PC. Su claude.ai apri l'artefatto, **⋯ → Scarica**, e tornando in EasyIsland compare da solo; oppure ne copi il codice e usi «Incolla il codice». EasyIsland elenca quelli che trova in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code. Si convertono le pagine HTML e le app React, non documenti, presentazioni e fogli di calcolo. Per ognuno vedi cosa carica, cosa viene adattato e cosa non funzionerà, l'**Anteprima**, poi nome, icona e **Crea l'integrazione**: è nel menu dell'isola e nello Start.
+Le pagine e le piccole app che Claude ti fa (gli **artefatti**) diventano integrazioni: **Impostazioni → Integrazioni → Create da te → Importa un artefatto…**. **Quelli del tuo account claude.ai EasyIsland non li vede finché non li scarichi**: non può leggere il tuo account, vede solo i file sul PC. Su claude.ai apri l'artefatto, **⋯ → Scarica**, e tornando in EasyIsland compare da solo; oppure ne copi il codice e usi «Incolla il codice». EasyIsland elenca quelli che trova in Download, Desktop, Documenti, cartella di lavoro e nelle pagine scritte da Claude Code. Si convertono le pagine HTML e le app React, non documenti, presentazioni e fogli di calcolo. Per ognuno vedi cosa carica, cosa viene adattato e cosa non funzionerà, l'**Anteprima**, poi nome, icona e **Crea l'integrazione**: è nel menu e nello Start.
 
 - Una **pagina HTML** resta com'è; un **componente React** (JSX) viene compilato all'apertura, con React e le librerie da internet e i componenti dell'interfaccia rifatti da EasyIsland con lo stesso aspetto.
 - I **dati che salva** (come su claude.ai) vanno nelle schede dell'integrazione: restano, finiscono nel backup e, se la condividi, arrivano al gruppo.
@@ -113,7 +113,7 @@ Con questo PC collegato a easymemory, in **Impostazioni → Condivisione → Int
 - Se nel gruppo c'è già un'integrazione con lo stesso nome e delle schede, prima di accendere te lo dice: le tue si uniranno a quelle.
 - **Integrazioni condivise** dice per ognuna quando si è aggiornata, cosa aspetta di partire e cosa è da sistemare. Ti avvisa anche se i collaboratori non l'hanno ancora (con **Pubblica…** la metti nel catalogo) e se prende schede da un'altra integrazione non condivisa.
 - **Eliminate di recente** (nella card e in Impostazioni) riporta indietro una scheda eliminata da chiunque. **Versioni precedenti**, dentro una scheda, mette nel modulo una versione di prima, da salvare se ti va bene.
-- Quando un collaboratore pubblica qualcosa nel catalogo, o una nuova versione di ciò che hai installato, l'isola te lo dice.
+- Quando un collaboratore pubblica qualcosa nel catalogo, o una nuova versione di ciò che hai installato, EasyIsland te lo dice.
 
 ## Dal browser e dal telefono
 Le integrazioni con le schede condivise si usano anche dal **pannello di easymemory**, da qualsiasi browser e dal telefono, con la stessa grafica dell'app: **Nuova scheda**, **Schede salvate**, campi collegati (per esempio il cliente del DDT), anteprima e PDF (con «Salva come PDF» del browser). I numeri progressivi restano unici per tutto il gruppo.
@@ -125,7 +125,7 @@ Le integrazioni con le schede condivise si usano anche dal **pannello di easymem
 La chat e i compiti possono **leggere le schede**, **aggiungerne** (con Consenti / Nega), **leggere le fonti** e **chiamare le azioni** delle tue integrazioni: «quanti preventivi ho fatto a ottobre?», «registra un intervento di 2 ore per Rossi», «controlla i server e dimmi se c'è qualcosa».
 
 ## Gestirle
-**Impostazioni → Integrazioni → Create da te**: accendi o spegni nel menu, modifica la descrizione JSON, inserisci le chiavi, elimina. I file stanno in `%APPDATA%\EasyIsland\integrazioni` (descrizione e schede, leggibili): se cambi a mano una descrizione, l'isola la rilegge da sola.
+**Impostazioni → Integrazioni → Create da te**: accendi o spegni nel menu, modifica la descrizione JSON, inserisci le chiavi, elimina. I file stanno in `%APPDATA%\EasyIsland\integrazioni` (descrizione e schede, leggibili): se cambi a mano una descrizione, EasyIsland la rilegge da sola.
 
 ## Limiti, di proposito
 - **Azioni fisse**: un'azione fa solo quello che il suo tipo prevede; il codice gira solo nell'azione Script, dopo che l'hai visto, e nella pagina.

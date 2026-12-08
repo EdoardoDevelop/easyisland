@@ -10,14 +10,14 @@
 From then on the bot answers **only your chat**. EasyIsland reads Telegram with long polling: no open port, no server in between, only `api.telegram.org`. You can write **with the PC off** too: messages wait on Telegram and EasyIsland handles them in order as soon as it's back, telling you it's doing so. Handy for a "remember that…" while you're out. Telegram keeps them about **24 hours**: older ones are lost.
 
 ## The chat on Telegram
-A conversation **of its own**, separate from the island's, with engine and model chosen from there. The answer arrives as it's written, with **⏹ Stop**.
+A conversation **of its own**, separate from EasyIsland's, with engine and model chosen from there. The answer arrives as it's written, with **⏹ Stop**.
 
 | Command | What it does |
 |---|---|
 | `/nuova` | New conversation |
 | `/motore`, `/modello` | Chooses Telegram's engine and model |
 | `/stato` | Engine, model, conversation |
-| `/riprendi` | Continues here the island's last conversation |
+| `/riprendi` | Continues here EasyIsland's last conversation |
 | `/oggi`, `/domani` | The day: tasks, appointments, tickets, weather |
 | `/notizie` | The latest news on the subjects you follow |
 | `/ricorda …` | Puts what you write in the memory, in the right page. A **voice message** that starts with "remember", "remember that" or "remind me to…" works too |
@@ -29,7 +29,7 @@ A conversation **of its own**, separate from the island's, with engine and model
 | `/<skill>` | Uses a skill |
 
 ## Permissions
-Each permission is a **🔐 Permission requested** message with **✅ Allow** and **❌ Deny**. With terminal mode it works like in the island.
+Each permission is a **🔐 Permission requested** message with **✅ Allow** and **❌ Deny**. With terminal mode it works like in EasyIsland.
 
 **Telegram's Automatic** (`/automatica` or the switch in Settings): when you're away from the PC, it approves the Telegram chat's permissions by itself, **except deletions**, which it still asks about. It's the only exception to the "never without a click" rule, and only you can turn it on. It never applies to tasks.
 

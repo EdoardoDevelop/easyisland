@@ -16,7 +16,7 @@
 | Le sessioni di Claude Code non arrivano | Impostazioni → Agenti di codice → Installa…, poi apri una **nuova** sessione |
 | Codex non manda niente | Dopo l'installazione apri `/hooks` in Codex e approva gli hook di EasyIsland |
 | opencode non compare | Con opencode 2 accendi **Collega opencode**; con la 1.x riavvia opencode dopo l'installazione |
-| Il permesso non arriva all'isola | EasyIsland ha un tempo limite: se non risponde, l'agente lo chiede nel terminale. Controlla la Pausa e le notifiche |
+| Il permesso non arriva a EasyIsland | EasyIsland ha un tempo limite: se non risponde, l'agente lo chiede nel terminale. Controlla la Pausa e le notifiche |
 
 ## Chat
 | Problema | Soluzione |

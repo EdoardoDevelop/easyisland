@@ -11,14 +11,14 @@ The **Preview** is a window with tabs, like a small browser, next to the chat. I
 - **A file the chat mentions** (for example `src/app.ts` or `C:\Projects\site\README.md`): it is underlined with dots, a click opens it. Relative paths start from the chat's folder (Settings → Chat → Work folder).
 - **From the chat's files**: when the chat creates or changes a file, its path in the reply becomes a link; a click shows it in the Preview with the changes highlighted (right click: Open, Download, Open location, Copy path). If you want the Preview to open **by itself**, turn on Settings → Chat → "Open the chat's files by itself"; if you then close it, it does not open again until you open something.
 - **The window button** in the chat's header (with terminal mode on).
-- **A development server that just started**: the card in the island has a **Preview** button. **+** in the Preview also lists the servers listening on this PC.
+- **A development server that just started**: the card in EasyIsland has a **Preview** button. **+** in the Preview also lists the servers listening on this PC.
 - **Dropping a file** on the window, or typing an address or a path in the bar.
 
 In **Settings → Chat → Preview** you choose how to have it:
-- **In the island, on the right**: a panel inside the open island, to the right of the chat. Drag the edge between chat and Preview to give more room to one or the other, without the island changing size (double click: starting width); it hides when the island closes and comes back when you reopen it. It is there only with the chat: switching to another tab of the island hides it. The **✕** at the top right closes it, and so does the chat's Preview button, which opens and closes it.
+- **In the island, on the right** (also in the Launcher's window): a panel to the right of the chat. Drag the edge between chat and Preview to give more room to one or the other, without the window changing size (double click: starting width); it hides when EasyIsland closes and comes back when you reopen it. It is there only with the chat: switching to another tab hides it. The **✕** at the top right closes it, and so does the chat's Preview button, which opens and closes it.
 - **Separate window**: a normal window you move wherever you like, even to another screen.
 
-To switch between the island and a window you don't need the Settings: the button at the top right of the Preview, next to **+**, does it: **⧉** puts it in a window, **◨** puts it back in the island beside the chat. The tabs stay open and the choice holds for the next times too.
+To switch between the Preview beside the chat and a window of its own you don't need the Settings: the button at the top right of the Preview, next to **+**, does it: **⧉** puts it in a window, **◨** puts it back in EasyIsland beside the chat. The tabs stay open and the choice holds for the next times too.
 - **Off**: links and files go back to the browser and their programs.
 
 ## Files
@@ -48,13 +48,13 @@ With EasyIsland's tools on, the chat can open a page or a file in the Preview, r
 
 The chat sees the page the way screen readers read it: headings, texts, buttons and fields, each with its own reference. So it clicks exactly the right element, even when two buttons have the same text, it can wait for a page to finish loading and it sees the failed network requests. When the Preview is open, the chat knows by itself what is in it: you do not need to tell it.
 
-It can also **click**, **type**, press keys (Enter, Esc, arrows), scroll, hover over menus, pick in drop-downs and drag, as you would. Every time it asks **Allow / Deny** in the island; with **Always** it no longer asks **on that site**, until the end of the conversation. It never types passwords or payment details and **never clicks** “Add to cart”, “Buy”, “Order” or “Pay”, not even with Always: those are yours.
+It can also **click**, **type**, press keys (Enter, Esc, arrows), scroll, hover over menus, pick in drop-downs and drag, as you would. Every time it asks **Allow / Deny** in EasyIsland; with **Always** it no longer asks **on that site**, until the end of the conversation. It never types passwords or payment details and **never clicks** “Add to cart”, “Buy”, “Order” or “Pay”, not even with Always: those are yours.
 
 The chat **does not open the Preview by itself**: when it is closed, the pages it needs load behind, without a window, and the chat works on them anyway. To watch, open the Preview and you find its tabs (loaded again). Pages behind that the chat has not used for 10 minutes close by themselves.
 
 It clicks like a person: when the button is covered by something (a cookie notice, a window), hidden or disabled, the click is not made and the chat knows what covers it. It also reads the parts of a page that come from another site (a map, a payment form, a panel inside the page).
 
-When a site asks for a confirmation (“Delete?”, “Leave the page?”), the question reaches you as a card in the island with **OK** and **Cancel**: you decide, never the chat; with no answer in two minutes it is Cancel. The site's plain alerts are closed with OK and the chat reads them.
+When a site asks for a confirmation (“Delete?”, “Leave the page?”), the question reaches you as a card in EasyIsland with **OK** and **Cancel**: you decide, never the chat; with no answer in two minutes it is Cancel. The site's plain alerts are closed with OK and the chat reads them.
 
 It can put **files** in a page's “Choose file” field (from the Tray or files you name): it asks every time, even with Always, and never touches key and password files. Sending them is still a click on the page's button.
 

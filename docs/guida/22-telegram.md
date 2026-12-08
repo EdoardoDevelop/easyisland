@@ -10,14 +10,14 @@
 Da quel momento il bot risponde **solo alla tua chat**. EasyIsland legge Telegram con il long polling: nessuna porta aperta, nessun server in mezzo, solo `api.telegram.org`. Puoi scrivere anche **a PC spento**: i messaggi aspettano su Telegram e EasyIsland li elabora in ordine appena riparte, dicendoti che lo sta facendo. Comodo per un «ricordati che…» quando sei in giro. Telegram li tiene circa **24 ore**: quelli più vecchi si perdono.
 
 ## La chat su Telegram
-Una conversazione **tutta sua**, distinta da quella dell'isola, con motore e modello scelti da lì. La risposta arriva mentre si scrive, con **⏹ Ferma**.
+Una conversazione **tutta sua**, distinta da quella, con motore e modello scelti da lì. La risposta arriva mentre si scrive, con **⏹ Ferma**.
 
 | Comando | Cosa fa |
 |---|---|
 | `/nuova` | Nuova conversazione |
 | `/motore`, `/modello` | Sceglie motore e modello di Telegram |
 | `/stato` | Motore, modello, conversazione |
-| `/riprendi` | Continua qui l'ultima conversazione dell'isola |
+| `/riprendi` | Continua qui l'ultima conversazione |
 | `/oggi`, `/domani` | La giornata: attività, appuntamenti, ticket, meteo |
 | `/notizie` | Le ultime notizie sugli argomenti che segui |
 | `/ricorda …` | Mette quello che scrivi nella memoria, nella pagina giusta. Vale anche un **vocale** che comincia con «ricorda», «ricordati che» o «ricordami di…» |
@@ -29,7 +29,7 @@ Una conversazione **tutta sua**, distinta da quella dell'isola, con motore e mod
 | `/<abilità>` | Usa un'abilità |
 
 ## Permessi
-Ogni permesso è un messaggio **🔐 Permesso richiesto** con **✅ Consenti** e **❌ Nega**. Con la modalità terminale vale come nell'isola.
+Ogni permesso è un messaggio **🔐 Permesso richiesto** con **✅ Consenti** e **❌ Nega**. Con la modalità terminale vale come in EasyIsland.
 
 **Automatica di Telegram** (`/automatica` o l'interruttore in Impostazioni): quando non sei al PC, approva da sola i permessi della chat di Telegram, **tranne le cancellazioni**, che chiede comunque. È l'unica eccezione alla regola «mai senza un clic», e la accendi solo tu. Non vale mai per i compiti.
 

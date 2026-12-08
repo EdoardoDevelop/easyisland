@@ -1,9 +1,9 @@
 # Riga di comando e script
 > sezione: Riferimento
-> in breve: Messaggi sull'isola da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.
+> in breve: Messaggi su EasyIsland da qualsiasi script, il relay degli hook e gli altri strumenti che si collegano.
 
 ## Messaggi dagli script
-Qualsiasi script, attività pianificata, flusso n8n o programma può mostrare un messaggio sull'isola:
+Qualsiasi script, attività pianificata, flusso n8n o programma può mostrare un messaggio su EasyIsland:
 
 ```powershell
 & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" notify "Backup" "Completato in 4 minuti" --stato ok
@@ -25,7 +25,7 @@ Uno script, un'attività pianificata o una sessione remota (WinRM, sempre con il
 & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" chiedi "riassumi le novità di oggi" --motore gemini
 ```
 
-La domanda fa la stessa strada di quelle scritte nell'isola: risposte dirette, memoria, ricette, motore. Sotto la risposta una riga dice com'è arrivata (senza motore o con quale motore, passi e token, note trovate per significato) e l'id della conversazione.
+La domanda fa la stessa strada di quelle scritte in EasyIsland: risposte dirette, memoria, ricette, motore. Sotto la risposta una riga dice com'è arrivata (senza motore o con quale motore, passi e token, note trovate per significato) e l'id della conversazione.
 
 | Opzione | Significato |
 |---|---|
@@ -33,7 +33,7 @@ La domanda fa la stessa strada di quelle scritte nell'isola: risposte dirette, m
 | `--conversazione relay-…` | continua la stessa conversazione |
 | `--json` | la risposta completa, per gli script |
 
-La conversazione resta nella cronologia della chat con **Relay ·** davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare nell'isola e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete.
+La conversazione resta nella cronologia della chat con **Relay ·** davanti, così vedi cosa è stato chiesto. Se il motore vuole eseguire o modificare qualcosa, la card Consenti/Nega compare in EasyIsland e aspetta il tuo clic: dal comando non si approva niente. Funziona solo sul PC e con il tuo utente, nessuna porta in rete.
 
 ## Aprire le Impostazioni
 ```powershell

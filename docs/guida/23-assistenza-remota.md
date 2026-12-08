@@ -20,9 +20,9 @@ Con una connessione aperta, nella testata della chat compaiono **🔌** e il nom
 Gli errori comuni (TrustedHosts, accesso negato, PC che non risponde, connessione rifiutata, OpenSSH vecchio) diventano messaggi chiari con cosa fare.
 
 ## Remote Desktop Manager
-Se usi **Remote Desktop Manager** di Devolutions, l'integrazione lo porta nell'isola. **RDM resta il programma che si collega**: EasyIsland trova la connessione e chiede a RDM di aprirla, modificarla o cercarla. Non legge mai una password.
+Se usi **Remote Desktop Manager** di Devolutions, l'integrazione lo porta in EasyIsland. **RDM resta il programma che si collega**: EasyIsland trova la connessione e chiede a RDM di aprirla, modificarla o cercarla. Non legge mai una password.
 - **Elenco delle connessioni** dal modulo ufficiale `Devolutions.PowerShell` (serve PowerShell 7.2 o più): la stessa origine dati di RDM, anche **Devolutions Server** e **Hub** con i vault dell'utente. Viene tenuto **cifrato** sul PC per l'uso offline e si aggiorna con **Sincronizza**.
-- **Ricerca** per nome, cartella o host, dalla scheda e dal campo in alto dell'isola; un clic apre la sessione in RDM.
+- **Ricerca** per nome, cartella o host, dalla scheda e dal campo in alto; un clic apre la sessione in RDM.
 - **Senza modulo**: la ricerca si apre dentro RDM, e ci si collega a un indirizzo senza salvarlo (RDP o SSH).
 - In Impostazioni vedi lo stato di RDM, di PowerShell 7 e del modulo, con i comandi da copiare per installarli (EasyIsland non li esegue mai).
 - **Nella chat**: «cerca il server di Rossi» trova connessioni, cartelle e credenziali (mai le password); «aprilo» chiede **Consenti / Nega** prima di aprire la connessione in RDM.

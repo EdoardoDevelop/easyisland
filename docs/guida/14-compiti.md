@@ -27,16 +27,16 @@ Esempi: «controlla i ticket aperti da più di 3 giorni e prepara un riepilogo»
 ### Come lavora
 1. Scrive il **piano** (pochi passi concreti) e segna ogni passo fatto.
 2. Usa gli [strumenti di EasyIsland](11-strumenti-ai.md) e del motore, con i soliti **Consenti / Nega** per ciò che cambia qualcosa.
-3. Se gli serve una decisione o un dato, ti fa una **domanda**: una card nell'isola con le opzioni e la risposta libera, e anche su **Telegram** se è collegato. La prima risposta vince.
+3. Se gli serve una decisione o un dato, ti fa una **domanda**: una card in EasyIsland con le opzioni e la risposta libera, e anche su **Telegram** se è collegato. La prima risposta vince.
 4. Chiude con il **risultato**, breve e utile. Se è un controllo senza niente da dire, chiude **in silenzio**.
 5. Se il procedimento potrà servire di nuovo, propone di salvarlo come **abilità**.
 
 Non invia email, non elimina e non approva niente da solo: prepara bozze e lascia a te l'ultimo clic.
 
-Nell'isola ogni compito è una sessione dell'agente **Compiti** nella Panoramica, con piano, passi, domande e permessi come per Claude Code. Un compito alla volta; gli altri aspettano in coda.
+In EasyIsland ogni compito è una sessione dell'agente **Compiti** nella Panoramica, con piano, passi, domande e permessi come per Claude Code. Un compito alla volta; gli altri aspettano in coda.
 
 ### Stati e comandi
-In attesa del suo orario, In coda, Al lavoro, Aspetta una risposta, In pausa, Fatto, Non riuscito, Fermato. Dalle Impostazioni (e dall'isola) puoi **avviare ora**, **mettere in pausa**, **riprendere**, **fermare**, **rispondere**, **eliminare** e leggere il **registro** del compito (un file `.md`).
+In attesa del suo orario, In coda, Al lavoro, Aspetta una risposta, In pausa, Fatto, Non riuscito, Fermato. Dalle Impostazioni (e da EasyIsland) puoi **avviare ora**, **mettere in pausa**, **riprendere**, **fermare**, **rispondere**, **eliminare** e leggere il **registro** del compito (un file `.md`).
 
 **Limiti** (Impostazioni → Flussi): turni e minuti massimi per esecuzione (12 turni e 30 minuti di serie), poi il compito va in pausa e ti avvisa.
 

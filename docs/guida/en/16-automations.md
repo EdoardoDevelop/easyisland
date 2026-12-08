@@ -33,12 +33,12 @@ Conditions, all true (each can become "if not"): time window and days (also acro
 ## Then
 A sequence of steps:
 - run a **quick action**;
-- show a **notice** in the island;
+- show a **notice** in EasyIsland;
 - open a **program**, a **folder** or a **link**;
-- **ask the chat** (it opens in the island with the answer);
+- **ask the chat** (it opens in EasyIsland with the answer);
 - start a **task**;
 - **wait** N minutes before the next step;
-- **ask before going on**: a card in the island with *Continue* / *Cancel* listing the steps that follow; with no answer in 3 minutes the automation stops.
+- **ask before going on**: a card in EasyIsland with *Continue* / *Cancel* listing the steps that follow; with no answer in 3 minutes the automation stops.
 
 If a step fails, the next ones are skipped; with **Go on after an error** they run anyway.
 
@@ -48,7 +48,7 @@ Each automation can be tested right away with **Try now**. The **Log** shows the
 
 ## The Flows window
 Every automation is a **flow** and is built in the **Flows** window (Settings → Flows → **Edit** or **Open the Flows window**).
-- **On the left** your flows, **+ New flow** and **Describe it in words**: write what you want and the chat prepares it (you confirm in the island).
+- **On the left** your flows, **+ New flow** and **Describe it in words**: write what you want and the chat prepares it (you confirm in EasyIsland).
 - **In the middle** the flow from top to bottom: the **When** card first, then the steps. To add a step **drag a block** from the bar below to where you want it, or press the **+** between two cards. Drag a card to move it. An empty flow can start from a template: *Daily briefing*, *Incoming file*, *Urgent tickets*.
 - **On the right** the panel of the chosen card: its fields and, at the bottom, the **data to use** (`{file}`, `{leggi}`, `{leggi.urgente}`…): one click and it goes into the field you were typing in.
 - Cards say what is missing (*to complete*) and where the ways go; at the top **▶ Try** starts it now and **On** turns it on. It saves by itself.
@@ -60,5 +60,5 @@ Every automation is a **flow** and is built in the **Flows** window (Settings �
 **Runs** (on the right, next to Edit): the last times the flow ran, with what each step did; cards turn green or red. **Resume from here** starts again from a step with the data of then, **Try from here** with the latest. If EasyIsland closes halfway, the flow goes on at the next start, without redoing a step that had already opened a program or sent a notice.
 
 ## In plain words, in the chat
-"Every weekday at 9 open Outlook and the management software", "when I plug in a USB stick run the backup", "if the client's site goes down tell me": the chat prepares the automation and the island shows it to you (When… / Then…) with **Allow / Deny**. Confirming creates and turns it on.
+"Every weekday at 9 open Outlook and the management software", "when I plug in a USB stick run the backup", "if the client's site goes down tell me": the chat prepares the automation and EasyIsland shows it to you (When… / Then…) with **Allow / Deny**. Confirming creates and turns it on.
 

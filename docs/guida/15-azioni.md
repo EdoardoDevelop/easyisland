@@ -5,19 +5,19 @@
 ![Le azioni rapide](../media/actions.png)
 
 ## Tipi di azione
-**Impostazioni → Azioni rapide** crea i pulsanti che trovi in fondo alla **Panoramica** e nella vista **Azioni rapide** dell'isola:
+**Impostazioni → Azioni rapide** crea i pulsanti che trovi in fondo alla **Panoramica** e nella vista **Azioni rapide**:
 
 | Tipo | Cosa fa |
 |---|---|
 | **Chiedi alla chat** | Manda un prompt salvato, applicato al testo copiato, al testo selezionato o al file rilasciato, oppure il punto della **giornata di oggi o di domani** dalle integrazioni (con qualcosa da aggiungere, se vuoi). Con `{{campi}}` nel testo diventa un **modello** da completare |
-| **Script** | Comandi PowerShell o del Prompt dei comandi, nascosti, con l'output nell'isola (con *Interrompi*, timeout 5 minuti). Parte **solo dopo un clic**; con «Chiedi conferma» mostra prima i comandi |
+| **Script** | Comandi PowerShell o del Prompt dei comandi, nascosti, con l'output in EasyIsland (con *Interrompi*, timeout 5 minuti). Parte **solo dopo un clic**; con «Chiedi conferma» mostra prima i comandi |
 | **Programma / cartella** | Avvia un programma con i suoi argomenti (es. `mstsc /v:server01`) o apre una cartella |
 | **Link** | Apre un indirizzo nel browser |
 | **Tasti** | Preme una combinazione di tasti nell'app in uso (per la barra dell'app in uso) |
 
 Ogni azione ha **icona** (oltre 150 disegnate nel codice, oppure **Automatica**: per un link la favicon del sito, per un programma la sua icona; un link o un programma nuovo la prende da solo finché non ne scegli un'altra), **colore**, **cartella**, **scorciatoia** e si riordina con ↑ ↓. Con più di 8 azioni compare **Cerca un'azione**.
 
-Le azioni si eseguono anche da `/nome` in chat, dal campo in alto dell'isola, dalle [automazioni](16-automazioni.md), dalla chat stessa («lancia il backup») e da Telegram.
+Le azioni si eseguono anche da `/nome` in chat, dal campo in alto, dalle [automazioni](16-automazioni.md), dalla chat stessa («lancia il backup») e da Telegram.
 
 ## Suggerimenti per l'app in uso
 In cima alla vista Azioni rapide compaiono azioni pronte per l'app che stai usando, applicate al testo selezionato:
@@ -35,7 +35,7 @@ EasyIsland copia la selezione, apre la chat con il testo allegato e poi rimette 
 Seleziona un testo in **qualunque programma** e premi <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>: compare un menu al mouse con **le tue azioni rapide** che lavorano sul testo, con le cartelle come sottomenu. Con Notion attivo ci sono anche **Nota in Notion** e **Attività in Notion**.
 
 ### Sostituisci
-Quando un'azione riscrive il testo (correggi, traduci, rendi formale), l'isola mostra **prima e dopo** con **Sostituisci**, **Rigenera**, **Copia** e **Annulla**. Sostituisci incolla al posto della selezione **solo se** la finestra e il testo sono ancora gli stessi, e mantiene la **formattazione** (grassetti, elenchi, stili di Word e Outlook).
+Quando un'azione riscrive il testo (correggi, traduci, rendi formale), EasyIsland mostra **prima e dopo** con **Sostituisci**, **Rigenera**, **Copia** e **Annulla**. Sostituisci incolla al posto della selezione **solo se** la finestra e il testo sono ancora gli stessi, e mantiene la **formattazione** (grassetti, elenchi, stili di Word e Outlook).
 
 ![Sostituisci con prima e dopo](../media/rewrite.png)
 

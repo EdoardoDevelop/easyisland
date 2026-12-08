@@ -25,9 +25,9 @@ Con **Impostazioni → Chat → Può usare il PC** acceso (predefinito), i motor
 | Documenti Word e PDF | Leggerli; creare documenti Word nuovi, anche dai tuoi modelli e con immagini; farne il PDF con Word; unire e dividere PDF | Creare, fare il PDF, unire e dividere sì |
 | Fogli Excel | Leggerli; crearne di nuovi; aggiornarne una copia (celle e righe in fondo) | Creare e aggiornare sì |
 
-Tutto ciò che apre, esegue o cambia qualcosa chiede **Consenti / Nega** nell'isola, con una descrizione chiara.
+Tutto ciò che apre, esegue o cambia qualcosa chiede **Consenti / Nega** in EasyIsland, con una descrizione chiara.
 
-**Permessi per livelli.** Leggere è sempre libero. Le azioni che si possono annullare (aggiungere o cambiare righe di Notion e attività di To Do, mettere file nel Vassoio, spostarli nella cartella di lavoro) hanno anche **Sempre** sulla card: da lì in poi la chat le fa senza chiedere, finché non le togli in **Impostazioni → Chat → Permessi degli strumenti**. «Sempre» c'è anche nei pulsanti di Telegram. **Cosa ho fatto** elenca ogni azione che ha cambiato qualcosa, dalla chat, da Telegram o da un compito, con **Annulla** per quelle che si possono annullare: è in Impostazioni → Chat e nell'isola (scrivi «cosa ho fatto» nel campo in alto). Quando un'azione passa senza chiedere, l'isola te lo dice con **Annulla** a portata di clic. Inviare, eliminare, aprire, eseguire e cambiare le impostazioni chiedono ogni volta.
+**Permessi per livelli.** Leggere è sempre libero. Le azioni che si possono annullare (aggiungere o cambiare righe di Notion e attività di To Do, mettere file nel Vassoio, spostarli nella cartella di lavoro) hanno anche **Sempre** sulla card: da lì in poi la chat le fa senza chiedere, finché non le togli in **Impostazioni → Chat → Permessi degli strumenti**. «Sempre» c'è anche nei pulsanti di Telegram. **Cosa ho fatto** elenca ogni azione che ha cambiato qualcosa, dalla chat, da Telegram o da un compito, con **Annulla** per quelle che si possono annullare: è in Impostazioni → Chat e in EasyIsland (scrivi «cosa ho fatto» nel campo in alto). Quando un'azione passa senza chiedere, EasyIsland te lo dice con **Annulla** a portata di clic. Inviare, eliminare, aprire, eseguire e cambiare le impostazioni chiedono ogni volta.
 
 **Per tutto il lavoro.** Quando vuoi che la chat porti avanti da sola un lavoro lungo (compilare un gestionale, ripetere gli stessi passi su molte righe), alla prima conferma premi **Per tutto il lavoro**: le richieste successive di quella domanda passano senza chiedere, comprese quelle delicate, finché la chat non ha finito e ti ha risposto. Alla domanda dopo le conferme tornano. Restano comunque fuori i divieti degli strumenti: niente acquisti, niente pulsanti che inviano o eliminano nei programmi, niente password scritte dalla chat, e l'accesso ai siti con le password di Devolutions chiede sempre.
 
@@ -105,7 +105,7 @@ Gli ordini brevi non passano dal motore: «apri Teams» (se è una tua azione ra
 
 ## Modalità terminale
 **Impostazioni → Chat → Modalità terminale**, insieme alla **cartella di lavoro**: la chat lavora come Claude Code o opencode da terminale.
-- **Claude Code** usa i tuoi strumenti, server MCP, plugin, `CLAUDE.md`, skill, regole di permesso e hook, nella cartella scelta. Ogni domanda di permesso arriva all'isola.
+- **Claude Code** usa i tuoi strumenti, server MCP, plugin, `CLAUDE.md`, skill, regole di permesso e hook, nella cartella scelta. Ogni domanda di permesso arriva a EasyIsland.
 - **opencode** lavora nella cartella scelta; «Sempre» vale per i comandi e le modifiche di cui propone la regola.
 - **Gli altri motori** (API di Anthropic, OpenAI, OpenRouter, Gemini, Ollama, LM Studio) passano da opencode con lo stesso fornitore e modello.
 
@@ -113,7 +113,7 @@ Ogni comando compare **per intero** sulla card prima di partire.
 
 **Impegno di Claude.** Nel menu del motore (il pulsante «Claude (abbonamento) ▾» sotto il campo) scegli quanto ragiona Claude: da **Basso** (veloce ed economico) a **Massimo**. Vale subito, anche a metà conversazione, e resta per le chat successive; **Predefinito di Claude Code** usa il suo.
 
-**Lavori in background.** Per i lavori lunghi Claude può far lavorare più agenti insieme, o lasciare comandi in esecuzione. Sotto la conversazione compare **In background** con ogni lavoro: **✕** chiede di fermarne uno, **Ferma tutto** li ferma tutti. Intanto puoi continuare a scrivere. Quando finiscono, Claude scrive il risultato come in una risposta normale (vedi i passi mentre lavora) e l'isola ti avvisa, anche da chiusa.
+**Lavori in background.** Per i lavori lunghi Claude può far lavorare più agenti insieme, o lasciare comandi in esecuzione. Sotto la conversazione compare **In background** con ogni lavoro: **✕** chiede di fermarne uno, **Ferma tutto** li ferma tutti. Intanto puoi continuare a scrivere. Quando finiscono, Claude scrive il risultato come in una risposta normale (vedi i passi mentre lavora) e EasyIsland ti avvisa, anche da chiusa.
 
 ### ⚡ Automatica
 Il pulsante ⚡ sotto il campo della chat (solo con la modalità terminale) vale **per la conversazione in corso** ed è **acceso di serie**: ogni conversazione nuova parte in Automatica. Un clic lo spegne e diventa **Manuale** (ogni azione chiede Consenti / Nega). Da acceso la chat ha il bordo ambra.
