@@ -4447,6 +4447,12 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
     Ok(ok)
 }
 
+/// Messages written into the turn and not read yet (claude_cli::steer_waiting).
+#[tauri::command]
+fn chat_steer_waiting(chats: State<'_, Chats>, sid: String) -> usize {
+    chats.find(&sid).map(|c| claude_cli::steer_waiting(std::sync::Arc::as_ptr(&c) as usize)).unwrap_or(0)
+}
+
 /// «⟲ File»: what going back to the question after `at` lines would restore
 /// (path, deleted because created there), for the confirmation.
 #[tauri::command]
@@ -6557,6 +6563,7 @@ pub fn run() {
             preview_to_chat,
             chat_pull_request,
             chat_steer,
+            chat_steer_waiting,
             chat_worktree,
             chat_files_since,
             chat_files_restore,

@@ -739,6 +739,17 @@ export async function runScene(island: Island, scene: string) {
           ];
         if (new URLSearchParams(location.search).has("coda")) State.chat.queue = ["Quando hai finito controlla anche il backup"];
       }
+      // ?nonletto: a message written into the turn while a long command runs (9 Dec 2026).
+      if (new URLSearchParams(location.search).has("nonletto")) {
+        State.chatHistory = [
+          { id: 1, role: "user", content: "non aperti ma quelli chiusi dello stesso utente" },
+          { id: 2, role: "assistant", content: "Cerco in Outlook le mail del ticket.\n\n> ⚙ Esegue · 1.064 caratteri", part: true },
+          { id: 3, role: "user", content: "come fa a non essere accessibile se c'è l'integrazione?", steered: true },
+        ];
+        State.chat.sending = true;
+        State.chat.steeredOut = [{ id: 3, text: "come fa a non essere accessibile se c'è l'integrazione?" }];
+        State.chat.steerWaiting = 1;
+      }
       // ?history: the sidebar with earlier conversations; three of them open:
       // the one on screen, one answering in the background, one answered while away.
       if (new URLSearchParams(location.search).has("history")) {

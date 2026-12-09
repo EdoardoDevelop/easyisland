@@ -34,6 +34,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 9/12 — Ticket di Zammad nella chat
 - Dalle chat del portatile: la chat non vedeva i ticket chiusi del cliente (solo `list_status`, poi Zammad nell'Anteprima che chiede l'accesso). Ora `ticket_search` (per cliente: tutti i suoi ticket; o ricerca) e `ticket_read` in sola lettura; «Prepara»/«Consiglio IA» allegano anche gli altri ticket dello stesso cliente. Installer: la DLL del menu di Esplora file in uso si sposta (1.0.64).
+- Messaggio scritto mentre gira un comando lungo: riga «non ancora letto» con «Ferma e rispondi»; Ferma rimanda subito i messaggi non letti invece di perderli (`steer_waiting`, `takeBackUnread`).
 ### 9/12 — Chat «Libera», costo della conversazione, contesto gestito dal modello
 - «Libera» (`libera.rs`) dopo Automatica: comandi e file nella cartella senza card; copia della cartella prima del primo comando di ogni domanda (`checkpoints::before_command`), «⟲ File» rimette anche ciò che hanno fatto i comandi; chiedono sempre pubblicare, inviare, sistema, fuori dalla cartella. Claude Code in `default` con decisione in `control_answer`/`allowed_now`. Accanto all'anello costo e tempo della conversazione; `forget_context` nel terminale interno. Nuova regola in CLAUDE.md: annullare dopo, non chiedere prima. Non provato con un motore vero. `docs/chat.md`, guida 01 e 11.
 ### 8/12 — Scorciatoie zitte nei giochi

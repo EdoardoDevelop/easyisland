@@ -637,6 +637,7 @@ export const Bridge = {
   previewToChat: (text: string) => call<void>("preview_to_chat", { text }),
   /** Written while Claude Code answers: into the turn in progress (false: queue it). */
   chatSteer: (sid: string, text: string) => call<boolean>("chat_steer", { sid, text }),
+  chatSteerWaiting: async (sid: string) => (await call<number>("chat_steer_waiting", { sid })) ?? 0,
   /** «⟲ File»: what going back to the question after `at` lines would restore ([path, deleted]). */
   chatFilesSince: (sid: string, at: number) => call<[string, boolean][]>("chat_files_since", { sid, at }),
   chatFilesRestore: (sid: string, at: number) => callOrThrow<number>("chat_files_restore", { sid, at }),

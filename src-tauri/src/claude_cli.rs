@@ -1600,6 +1600,19 @@ pub(crate) fn has_background(chat: &Chat) -> bool {
     FOLLOWING.lock().unwrap().iter().any(|f| f.chat == id)
 }
 
+/// Messages written into the turn that Claude Code has not taken yet. It reads
+/// them only between two steps, so a long command keeps them waiting (9 Dec
+/// 2026, on the laptop: an Outlook search ran over a minute and the message
+/// looked ignored). 0 when no turn runs or the replays never come.
+pub fn steer_waiting(chat: usize) -> usize {
+    if !STEERING.lock().unwrap().iter().any(|(c, _)| *c == chat) {
+        return 0;
+    }
+    let sent = 1 + STEERED.lock().unwrap().get(&chat).copied().unwrap_or(0);
+    let taken = REPLAYED.lock().unwrap().get(&chat).copied().unwrap_or(0);
+    if taken == 0 { 0 } else { sent.saturating_sub(taken) }
+}
+
 /// A message for the turn in progress of `chat`; false when no turn of
 /// Claude Code is answering (the chat queues it as before).
 pub async fn steer(chat: usize, text: &str) -> bool {

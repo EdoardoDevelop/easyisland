@@ -7483,5 +7483,9 @@
   "Manca id (dal link …/#ticket/zoom/ID) o number del ticket.": "The ticket's id (from the link …/#ticket/zoom/ID) or number is missing.",
   "Altri ticket dello stesso cliente (leggili con ticket_read se servono):": "Other tickets of the same customer (read them with ticket_read if needed):",
   "Cerca nei ticket": "Searches the tickets",
-  "Legge un ticket": "Reads a ticket"
+  "Legge un ticket": "Reads a ticket",
+  "Claude lo legge appena finisce il passo in corso (un comando può durare a lungo).": "Claude reads it as soon as the current step ends (a command can take a while).",
+  "Claude Code legge i messaggi tra un passo e l'altro: finché un comando o uno strumento lavora, il messaggio aspetta.": "Claude Code reads messages between two steps: while a command or a tool works, the message waits.",
+  "Ferma e rispondi": "Stop and answer",
+  "Ferma il passo in corso e manda subito questo messaggio": "Stop the current step and send this message now"
 }

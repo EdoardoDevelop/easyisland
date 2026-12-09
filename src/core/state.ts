@@ -552,6 +552,10 @@ export interface ChatSessionState {
   draft: string;
   /** Messages written while it answered: each goes at the end of the turn, in order. */
   queue: string[];
+  /** Messages written into the turn («Invia subito»), with their place in the history. */
+  steeredOut?: { id: number; text: string }[];
+  /** How many of them Claude Code has not read yet (it reads between two steps). */
+  steerWaiting?: number;
   /** Last activity (ms): the least used idle one is closed past MAX_OPEN_CHATS. */
   at: number;
 }
