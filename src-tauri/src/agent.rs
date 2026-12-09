@@ -463,6 +463,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
             Ok(if lines.is_empty() { format!("Nessuna connessione trovata per «{query}» (se l'elenco è vecchio, l'utente preme Sincronizza nella scheda RDM).") } else { lines.join("\n") })
         }
 
+        "ticket_search" => crate::zammad::tool_search(args).await,
+        "ticket_read" => crate::zammad::tool_read(args).await,
         "dvc_vaults" => crate::dvc::tool_vaults(),
         "dvc_entries" => crate::dvc::tool_entries(args).await,
         "dvc_folder_id" => crate::dvc::tool_folder_id(args),

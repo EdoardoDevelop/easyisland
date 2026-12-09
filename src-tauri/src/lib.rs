@@ -3450,10 +3450,58 @@ async fn zammad_ticket(id: i64) -> Result<zammad::TicketDetail, String> {
     zammad::ticket(id).await
 }
 
-/// The Zammad card: state, owner or priority changed in a select.
+/// The Zammad card: the search (number, title, customer).
 #[tauri::command]
-async fn zammad_set(id: i64, field: String, value: i64, pending: Option<String>) -> Result<zammad::TicketDetail, String> {
-    zammad::set(id, &field, value, pending).await
+async fn zammad_find(query: String) -> Result<Vec<zammad::TicketRow>, String> {
+    zammad::find(&query).await
+}
+
+/// The Zammad card: a tag added or removed; the tags after.
+#[tauri::command]
+async fn zammad_tag(id: i64, tag: String, remove: bool) -> Result<Vec<String>, String> {
+    zammad::tag(id, &tag, remove).await
+}
+
+/// The Zammad card: «Unisci…» after the confirmation in the card.
+#[tauri::command]
+async fn zammad_merge(id: i64, into: String) -> Result<Option<i64>, String> {
+    zammad::merge(id, &into).await
+}
+
+/// The Zammad card: «Cronologia».
+#[tauri::command]
+async fn zammad_history(id: i64) -> Result<Vec<zammad::HistoryLine>, String> {
+    zammad::history(id).await
+}
+
+/// The Zammad card: «Risposte pronte».
+#[tauri::command]
+async fn zammad_text_modules() -> Result<Vec<zammad::TextModule>, String> {
+    zammad::text_modules().await
+}
+
+/// The Zammad card: groups and priorities for «Nuovo ticket».
+#[tauri::command]
+async fn zammad_form() -> Result<zammad::NewTicketForm, String> {
+    zammad::form().await
+}
+
+/// The Zammad card: «Crea il ticket».
+#[tauri::command]
+async fn zammad_create(ticket: zammad::NewTicket) -> Result<zammad::Created, String> {
+    zammad::create(ticket).await
+}
+
+/// The Zammad card: customers to open a ticket for.
+#[tauri::command]
+async fn zammad_contacts(query: String) -> Result<Vec<zammad::Contact>, String> {
+    zammad::contacts(&query).await
+}
+
+/// The Zammad card: «+ nuovo cliente».
+#[tauri::command]
+async fn zammad_customer_create(customer: zammad::NewCustomer) -> Result<zammad::Contact, String> {
+    zammad::create_customer(customer).await
 }
 
 /// The customer's page of the memory as a card (clients.rs), by a name from
@@ -3476,10 +3524,10 @@ fn client_list() -> Vec<String> {
     clients::list()
 }
 
-/// The Zammad card: «Salva» with the changed selects together.
+/// The Zammad card: «Salva» (title, state with its date, priority, group, owner) in one go.
 #[tauri::command]
-async fn zammad_save(id: i64, state_id: Option<i64>, owner_id: Option<i64>, priority_id: Option<i64>, pending: Option<String>) -> Result<zammad::TicketDetail, String> {
-    zammad::save(id, state_id, owner_id, priority_id, pending).await
+async fn zammad_save(id: i64, patch: zammad::TicketPatch) -> Result<zammad::TicketDetail, String> {
+    zammad::save(id, patch).await
 }
 
 /// The Zammad card: an image inside a message (a data: address, raster images only).
@@ -3494,10 +3542,10 @@ async fn zammad_attachment_save(ticket: i64, article: i64, id: i64, name: String
     zammad::save_attachment(ticket, article, id, &name).await
 }
 
-/// The Zammad card: an internal note, or a reply by email after the second click.
+/// The Zammad card: an internal note, a phone call, or an email after the confirmation.
 #[tauri::command]
-async fn zammad_reply(id: i64, text: String, email: bool) -> Result<zammad::TicketDetail, String> {
-    zammad::reply(id, &text, email).await
+async fn zammad_article(id: i64, article: zammad::NewArticle) -> Result<zammad::TicketDetail, String> {
+    zammad::article(id, article).await
 }
 
 /// «Parla»: starts listening, or ends the question (talk.rs). Ok(true) = listening.
@@ -4445,6 +4493,12 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
         chat_log::steered(&chat, &text);
     }
     Ok(ok)
+}
+
+/// Messages written into the turn and not read yet (claude_cli::steer_waiting).
+#[tauri::command]
+fn chat_steer_waiting(chats: State<'_, Chats>, sid: String) -> usize {
+    chats.find(&sid).map(|c| claude_cli::steer_waiting(std::sync::Arc::as_ptr(&c) as usize)).unwrap_or(0)
 }
 
 /// «⟲ File»: what going back to the question after `at` lines would restore
@@ -6557,6 +6611,7 @@ pub fn run() {
             preview_to_chat,
             chat_pull_request,
             chat_steer,
+            chat_steer_waiting,
             chat_worktree,
             chat_files_since,
             chat_files_restore,
@@ -6645,8 +6700,16 @@ pub fn run() {
             ticket_advice_refresh,
             zammad_tickets,
             zammad_ticket,
-            zammad_set,
-            zammad_reply,
+            zammad_find,
+            zammad_tag,
+            zammad_merge,
+            zammad_history,
+            zammad_text_modules,
+            zammad_form,
+            zammad_create,
+            zammad_contacts,
+            zammad_customer_create,
+            zammad_article,
             zammad_save,
             client_card,
             client_page_make,

@@ -637,6 +637,7 @@ export const Bridge = {
   previewToChat: (text: string) => call<void>("preview_to_chat", { text }),
   /** Written while Claude Code answers: into the turn in progress (false: queue it). */
   chatSteer: (sid: string, text: string) => call<boolean>("chat_steer", { sid, text }),
+  chatSteerWaiting: async (sid: string) => (await call<number>("chat_steer_waiting", { sid })) ?? 0,
   /** «⟲ File»: what going back to the question after `at` lines would restore ([path, deleted]). */
   chatFilesSince: (sid: string, at: number) => call<[string, boolean][]>("chat_files_since", { sid, at }),
   chatFilesRestore: (sid: string, at: number) => callOrThrow<number>("chat_files_restore", { sid, at }),
@@ -1082,9 +1083,19 @@ export const Bridge = {
   /** The Zammad card: the overviews and the tickets of `view` (zammad.rs `tickets`). */
   zammadTickets: (view: string | null) => callOrThrow<ZammadList>("zammad_tickets", { view }),
   zammadTicket: (id: number) => callOrThrow<ZammadTicket>("zammad_ticket", { id }),
-  /** A select of the ticket: state (with the reminder when pending), owner, priority. */
-  zammadSet: (id: number, field: "state_id" | "owner_id" | "priority_id", value: number, pending: string | null) =>
-    callOrThrow<ZammadTicket>("zammad_set", { id, field, value, pending }),
+  /** The card's search: number, title, customer (zammad.rs `find`). */
+  zammadFind: (query: string) => callOrThrow<ZammadRow[]>("zammad_find", { query }),
+  /** A tag added or removed; the ticket's tags after. */
+  zammadTag: (id: number, tag: string, remove: boolean) => callOrThrow<string[]>("zammad_tag", { id, tag, remove }),
+  /** «Unisci…»: into the ticket with that number; the id where it went. */
+  zammadMerge: (id: number, into: string) => callOrThrow<number | null>("zammad_merge", { id, into }),
+  zammadHistory: (id: number) => callOrThrow<ZammadHistoryLine[]>("zammad_history", { id }),
+  zammadTextModules: () => callOrThrow<ZammadTextModule[]>("zammad_text_modules"),
+  zammadForm: () => callOrThrow<{ groups: ZammadOpt[]; priorities: ZammadOpt[] }>("zammad_form"),
+  zammadCreate: (ticket: ZammadNewTicket) => callOrThrow<{ id: number; number: string }>("zammad_create", { ticket }),
+  zammadContacts: (query: string) => callOrThrow<ZammadContact[]>("zammad_contacts", { query }),
+  zammadCustomerCreate: (customer: { firstname: string; lastname: string; email: string; phone: string; organization: string }) =>
+    callOrThrow<ZammadContact>("zammad_customer_create", { customer }),
   /** The customer's page of the memory as a card (clients.rs), by a name from Zammad, 3CX or the search; null = no page. */
   clientCard: (name: string) => call<ClientCard | null>("client_card", { name }),
   /** «Crea la pagina cliente» / «Rendila pagina cliente»: sections added, nothing removed; contacts and access lines go in their sections. */
@@ -1092,16 +1103,15 @@ export const Bridge = {
     callOrThrow<ClientCard>("client_page_make", { name, aliases: extra.aliases ?? [], contacts: extra.contacts ?? [], access: extra.access ?? [] }),
   /** The titles of the customers' pages. */
   clientList: () => call<string[]>("client_list"),
-  /** «Salva» of the card: the changed selects together (null = unchanged). */
-  zammadSave: (id: number, changes: { state_id?: number | null; owner_id?: number | null; priority_id?: number | null; pending?: string | null }) =>
-    callOrThrow<ZammadTicket>("zammad_save", { id, stateId: changes.state_id ?? null, ownerId: changes.owner_id ?? null, priorityId: changes.priority_id ?? null, pending: changes.pending ?? null }),
+  /** «Salva», «Prendilo tu», «Chiudi», the title: what changed, in one go (missing = unchanged). */
+  zammadSave: (id: number, patch: ZammadPatch) => callOrThrow<ZammadTicket>("zammad_save", { id, patch }),
   /** An image of a message as a data: address (raster images only). */
   zammadImage: (ticket: number, article: number, id: number) => callOrThrow<string>("zammad_image", { ticket, article, id }),
   /** «Scarica» on a file: copied into Downloads and shown in Explorer; returns where. */
   zammadAttachmentSave: (ticket: number, article: number, id: number, name: string) =>
     callOrThrow<string>("zammad_attachment_save", { ticket, article, id, name }),
-  /** An internal note, or (`email`) a reply Zammad sends to the customer. */
-  zammadReply: (id: number, text: string, email: boolean) => callOrThrow<ZammadTicket>("zammad_reply", { id, text, email }),
+  /** A message: internal note, phone call, or email to the customer (after the card's confirmation). */
+  zammadArticle: (id: number, article: ZammadNewArticle) => callOrThrow<ZammadTicket>("zammad_article", { id, article }),
   /** «Parla» (talk.rs): starts listening or ends the question; true = listening now. */
   talkToggle: () => callOrThrow<boolean>("talk_toggle"),
   talkCancel: () => call<void>("talk_cancel"),
@@ -1476,11 +1486,25 @@ export interface ZammadList {
   overviews: { link: string; name: string; count: number }[];
   view: string;
   me: number;
-  tickets: {
-    id: number; number: string; title: string; who: string; state: string; kind: string;
-    priority: string; priority_id: number; owner: string; owner_id: number; updated: string; articles: number; url: string;
-  }[];
+  tickets: ZammadRow[];
 }
+
+/** A ticket of a list or of the search (zammad.rs TicketRow). */
+export interface ZammadRow {
+  id: number; number: string; title: string; who: string; customer: string; group: string; state: string; kind: string;
+  priority: string; priority_id: number; owner: string; owner_id: number; created: string; updated: string;
+  /** When the SLA runs out ("" = none): past it, new and open tickets are «In ritardo». */
+  escalation_at: string;
+  articles: number; url: string;
+}
+
+export interface ZammadPatch { title?: string; state_id?: number; priority_id?: number; owner_id?: number; group_id?: number; pending?: string }
+export interface ZammadNewFile { name: string; mime: string; data: string }
+export interface ZammadNewArticle { kind: "note" | "email" | "phone"; text: string; to?: string; cc?: string; subject?: string; time_unit?: number | null; files?: ZammadNewFile[] }
+export interface ZammadNewTicket { title: string; group_id: number; customer_id: number; kind: "note" | "email" | "phone"; text: string; priority_id: number | null; assign_me: boolean; files: ZammadNewFile[] }
+export interface ZammadContact { id: number; name: string; email: string; org_name: string }
+export interface ZammadHistoryLine { at: string; who: string; what: string }
+export interface ZammadTextModule { id: number; name: string; keywords: string; text: string }
 
 /** A message of a Zammad ticket (zammad.rs Article). */
 export interface ZammadArticle {
@@ -1499,6 +1523,8 @@ export interface ZammadArticle {
   attachments: ZammadAttachment[];
   /** Names of the files that are not inline images (older field). */
   files: string[];
+  /** Minutes accounted with this message. */
+  time_unit?: number | null;
 }
 
 /** A customer's page of the memory as a card (clients.rs ClientCard). Sections: Contatti, Rete, Server e VM, Accessi, Procedure, Note, then any other. */
@@ -1554,9 +1580,16 @@ export interface TicketAdvice {
 
 export interface ZammadTicket {
   id: number; number: string; title: string; url: string;
-  customer: string; customer_email: string; customer_phone: string; org: string; group: string;
+  customer: string; customer_id: number; customer_email: string; customer_phone: string; org: string; group: string;
   /** Zammad's tags of the ticket. */
   tags: string[];
+  group_id: number; groups: ZammadOpt[];
+  /** new, open, pending, closed, hidden. */
+  kind: string;
+  /** When the SLA runs out ("" = none). */
+  escalation_at: string;
+  /** Minutes accounted in all. */
+  time_unit: number;
   state_id: number; priority_id: number; owner_id: number;
   created: string; updated: string; pending: string;
   states: ZammadOpt[]; priorities: ZammadOpt[]; owners: ZammadOpt[];

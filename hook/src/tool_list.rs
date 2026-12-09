@@ -113,6 +113,25 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
+            "ticket_search",
+            "Cerca nei ticket di Zammad dell'utente, anche chiusi, con il collegamento di EasyIsland (non serve aprire Zammad nell'Anteprima). customer: nome, email o azienda del cliente = tutti i suoi ticket, aperti e chiusi, dal più recente; query: numero o parole del titolo. Ogni riga: numero, titolo, cliente, stato, data, id e link. Per i messaggi usa ticket_read.",
+            json!({ "type": "object", "properties": {
+                "customer": { "type": "string" },
+                "query": { "type": "string" },
+                "max": { "type": "integer" }
+            } }),
+            true,
+        ),
+        (
+            "ticket_read",
+            "Legge un ticket di Zammad con tutti i messaggi e le note interne, dal più vecchio: come è stato risolto. id: il numero alla fine del link …/#ticket/zoom/ID (da ticket_search), oppure number: il numero del ticket.",
+            json!({ "type": "object", "properties": {
+                "id": { "type": "integer" },
+                "number": { "type": "string" }
+            } }),
+            true,
+        ),
+        (
             "rdm_open",
             "Apre in Remote Desktop Manager una connessione trovata con rdm_search (RDP, SSH, web…). id: l'id della connessione.",
             json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),

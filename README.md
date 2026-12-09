@@ -82,10 +82,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.65** — a redone **Zammad card**, like a helpdesk: search and views, full reply (note, email, phone call, text modules, attachments, minutes), properties saved together, tags, history, merge and **new ticket**; tickets read from the chat, closed ones too.
 - **1.0.64** — updates no longer stop on the right-click menu's DLL.
 - **1.0.63** — **"Free"** chat mode with a copy of the folder and "⟲ Files" for commands too; the conversation's **cost and time**; context lightened by the engine; **shortcuts quiet in games**.
 - **1.0.62** — **Excel sheets** read, created and updated as a copy; **several jobs at once** and portals searched in parallel; Windows programs with dragging, the wheel and the **real mouse and keyboard** when needed; tidier **RDM and Tickets**, with columns to widen.
-- **1.0.61** — **EasyIsland's memory in Claude Code and Claude Desktop too**; **Devolutions** with OTP, new entries, QR and editing; **Preview per conversation**; Windows programs by image; a redone **Ticket card**.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---

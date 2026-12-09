@@ -1582,8 +1582,51 @@ export function buildPrompt(
     const body = splitStatus(c.streamed).body.trim();
     const before = afterCut(body, c.streamCut).trim();
     if (before) c.history.push({ id: nextId++, role: "assistant", content: before, part: true });
-    c.history.push({ id: nextId++, role: "user", content: text, steered: true });
+    const id = nextId++;
+    c.history.push({ id, role: "user", content: text, steered: true });
+    (c.steeredOut ??= []).push({ id, text });
     if (body) c.streamCut = body;
+    renderedCount = -1;
+    watchSteer(c);
+  }
+
+  /** While the turn runs: how many messages written into it Claude Code has not read yet. */
+  const steerTimers = new Map<string, number>();
+  function watchSteer(c: ChatSessionState) {
+    if (steerTimers.has(c.sid)) return;
+    const timer = window.setInterval(() => {
+      if (!c.sending) {
+        window.clearInterval(timer);
+        steerTimers.delete(c.sid);
+        c.steeredOut = [];
+        c.steerWaiting = 0;
+        State.notify();
+        return;
+      }
+      void Bridge.chatSteerWaiting(c.sid).then((n) => {
+        if (n === (c.steerWaiting ?? 0) || !c.sending) return;
+        c.steerWaiting = n;
+        State.notify();
+        onHeightChange();
+      });
+    }, 1000);
+    steerTimers.set(c.sid, timer);
+  }
+
+  /**
+   * «Ferma» with messages Claude Code has not read yet (it was in the middle
+   * of a long command): they leave the stopped turn and go first, as one
+   * message, instead of being lost with it.
+   */
+  function takeBackUnread(c: ChatSessionState) {
+    const n = c.steerWaiting ?? 0;
+    const out = c.steeredOut ?? [];
+    if (n <= 0 || !out.length) return;
+    const back = out.splice(-n);
+    const ids = new Set(back.map((b) => b.id));
+    c.history = c.history.filter((m) => !ids.has(m.id));
+    c.queue.unshift(back.map((b) => b.text).join("\n\n"));
+    c.steerWaiting = 0;
     renderedCount = -1;
   }
 
@@ -1694,10 +1737,24 @@ export function buildPrompt(
       saveQueues(all);
     }
     const c = State.chat;
-    const key = `${c.sid}|${c.sending ? 1 : 0}|${c.queue.join("\u0000")}`;
+    const unread = c.sending ? (c.steerWaiting ?? 0) : 0;
+    const key = `${c.sid}|${c.sending ? 1 : 0}|${unread}|${c.queue.join("\u0000")}`;
     if (key === queueKey) return;
     queueKey = key;
-    queueRow.replaceChildren(...c.queue.map((text, i) => h("div", { class: "chat-queued" },
+    const waiting = unread > 0 ? [h("div", { class: "chat-queued" },
+      h("span", { class: "chat-queued-tag", text: t("non ancora letto") }),
+      h("span", { class: "chat-queued-text", text: t("Claude lo legge appena finisce il passo in corso (un comando può durare a lungo)."),
+        title: t("Claude Code legge i messaggi tra un passo e l'altro: finché un comando o uno strumento lavora, il messaggio aspetta.") }),
+      h("button", { class: "chat-queued-btn now", text: t("Ferma e rispondi"),
+        title: t("Ferma il passo in corso e manda subito questo messaggio"),
+        onclick: () => {
+          if (!c.sending || c.stopping) return;
+          takeBackUnread(c);
+          c.stopping = true;
+          void Bridge.chatStop(c.sid);
+          State.notify();
+        } }))] : [];
+    queueRow.replaceChildren(...waiting, ...c.queue.map((text, i) => h("div", { class: "chat-queued" },
       h("span", { class: "chat-queued-tag", text: t("in attesa") }),
       h("span", { class: "chat-queued-text", text, title: text }),
       h("button", { class: "chat-queued-btn now", text: t("Invia subito"),
@@ -1714,7 +1771,7 @@ export function buildPrompt(
         } }),
       h("button", { class: "chat-queued-btn", text: "✕", title: t("Togli dalla coda"),
         onclick: () => { c.queue.splice(i, 1); State.notify(); onHeightChange(); } }))));
-    queueRow.style.display = c.queue.length ? "" : "none";
+    queueRow.style.display = c.queue.length || waiting.length ? "" : "none";
     onHeightChange();
   }
 
@@ -3959,6 +4016,7 @@ export function buildPrompt(
         return;
       }
       if (!c.session && !c.stopping) {
+        takeBackUnread(c);
         c.stopping = true;
         void Bridge.chatStop(c.sid);
       }

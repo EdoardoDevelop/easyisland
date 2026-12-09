@@ -234,6 +234,7 @@ Queste chiavi contengono oggetti, o elenchi di oggetti, oppure non hanno un valo
 | `pdf` | la chat chiede di unire dei PDF (card Consenti/Nega di `pdf_merge`) | — |
 | `domanda` | Claude Code nella chat fa una domanda con le scelte (`AskUserQuestion`) | `multi` (due domande, la seconda a più scelte); `piano` (il piano da approvare, `ExitPlanMode`); `agy` con `chatEngine=antigravity` (il piano di Antigravity in «Piano») |
 | `chat&background` | lavori lasciati in background da Claude Code sotto la conversazione, con ✕ e «Ferma tutto» | — |
+| `chat&nonletto` | messaggio scritto durante un comando lungo e non ancora letto: riga «non ancora letto» con «Ferma e rispondi» | — |
 | `compiti` | i Compiti | `ask`, `proposte` (correzioni con caselle e Commenta) |
 | `moment` | una proposta al momento giusto | `moment=download\|recording\|call\|ticket\|…` |
 | `daily` | Buongiorno / Fine giornata | `evening`, `news`, `ai` (con il riassunto dell'IA), `ai=ask` (con «Chiedi il riassunto all'IA») |
