@@ -395,6 +395,11 @@ pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
         crate::log::line(format!("permessi: {tool} consentito senza chiedere (solo lettura)"));
         return true;
     }
+    if crate::libera::hook_ok(payload) {
+        let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
+        crate::log::line(format!("permessi: {tool} consentito in «Libera»"));
+        return true;
+    }
     if agy_auto(payload) {
         let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
         crate::log::line(format!("permessi: {tool} di Antigravity consentito in «Automatica»"));

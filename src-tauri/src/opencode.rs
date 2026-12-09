@@ -963,7 +963,7 @@ async fn turn_once(chat: &Chat, model: Value, query: &str, context: Option<&Chat
 
                     out = shown(&out, &format!("> ✗ {}", msg.lines().next().unwrap_or_default()));
                 }
-                "permission.asked" if (auto && auto_ok(&data)) || (reads && reads_ok(&data)) => {
+                "permission.asked" if (auto && auto_ok(&data)) || (reads && reads_ok(&data)) || (terminal && crate::libera::opencode_ok(chat as *const Chat as usize, &data)) => {
                     if reads && !auto {
                         crate::log::line(format!("agentchat: lettura consentita senza chiedere ({})", data.get("action").and_then(Value::as_str).unwrap_or_default()));
                     }

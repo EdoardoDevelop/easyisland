@@ -28,7 +28,8 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
   solo quello che sai solo tu (anche su **Telegram**); un **Battito** controlla ogni
   tanto quello che gli dici e parla solo se serve; le **Abilità** sono le tue
   procedure in file .md; la **Modalità terminale** gli fa usare comandi e file con il
-  tuo Consenti / Nega ([Chat con Claude](#chat-con-claude)).
+  tuo Consenti / Nega, oppure da solo in modalità **Libera** con **⟲ File** per
+  tornare indietro ([Chat con Claude](#chat-con-claude)).
 - **Claude Code in una finestra**: vedi le sessioni lavorare, rispondi ai permessi
   con **Nega / Consenti / Sempre** e alle domande, guarda le **modifiche ai file**
   in tempo reale, torna all'app della sessione con un clic; anche **Codex**,

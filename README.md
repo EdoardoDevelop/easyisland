@@ -28,7 +28,8 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
   you only what only you know (on **Telegram** too); a **Heartbeat** checks now and
   then what you tell it and speaks only when needed; **Skills** are your own
   procedures in .md files; **Terminal mode** lets it use commands and files with
-  your Allow / Deny ([Chat with Claude](#chat-with-claude)).
+  your Allow / Deny, or on its own in **Free** mode with **⟲ Files** to go back
+  ([Chat with Claude](#chat-with-claude)).
 - **Claude Code in one window**: watch sessions work, answer permissions with
   **Deny / Allow / Always** and questions, see **file changes** live, jump back to
   the session's app with one click; also **Codex**, **opencode**, Google's **Antigravity**
@@ -472,7 +473,10 @@ your MCP servers, plugins and skills in a folder you choose, with Allow / Deny f
 each step. **⚡ Automatic** lets ordinary operations through for one conversation:
 file edits, web access, commands that are not delicate and connector tools; deleting,
 publishing, installing, changing the system, sending messages and folders outside the
-working one still ask.
+working one still ask. **Free** goes further: every command and file change inside the
+project folder runs without asking, and before the first command of each question
+EasyIsland keeps a copy of the folder, so **⟲ Files** puts back what commands changed
+too; publishing, sending, the system and anything outside the folder still ask.
 
 **Connectors**: the chat can use the MCP servers you configured in Claude Code,
 with "ask for confirmation" on by default.

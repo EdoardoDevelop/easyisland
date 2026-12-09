@@ -160,6 +160,8 @@ pub struct Chat {
     mode: Mutex<Option<String>>,
     /// Claude Code's fast mode for this conversation (`fastMode` in its settings).
     fast: std::sync::atomic::AtomicBool,
+    /// «Libera» (libera.rs): commands and edits in the folder go without a card.
+    free: std::sync::atomic::AtomicBool,
     /// The assistant picked for this conversation (Impostazioni → Chat →
     /// Assistenti): its instructions go in front of the first question. Not
     /// cleared by `reset` (an engine change resets too): `chat_reset` does it.
@@ -223,6 +225,10 @@ pub struct TurnUsage {
     pub tools: Vec<(String, u32)>,
     /// The turn started light (a new session with the conversation as text), from this context.
     pub light: Option<u64>,
+    /// What the turn cost in dollars, when the engine says (Claude Code's
+    /// `total_cost_usd`, an estimate with a subscription).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<f64>,
 }
 
 impl Chat {
@@ -310,6 +316,14 @@ impl Chat {
 
     pub(crate) fn set_fast(&self, on: bool) {
         self.fast.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn set_free(&self, on: bool) {
+        self.free.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn free(&self) -> bool {
+        self.free.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub(crate) fn fast(&self) -> bool {
@@ -482,6 +496,11 @@ impl Chat {
 
     pub(crate) fn snapshot(&self) -> Vec<Value> {
         self.messages.lock().unwrap().clone()
+    }
+
+    /// The history replaced (local_agent.rs `forget_context`: the model folds the older part into a summary).
+    pub(crate) fn replace_messages(&self, messages: Vec<Value>) {
+        *self.messages.lock().unwrap() = messages;
     }
 }
 

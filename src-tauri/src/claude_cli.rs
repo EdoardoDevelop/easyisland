@@ -600,6 +600,7 @@ fn terminal_args(
     extra_dir: Option<&Path>,
     connectors: &Connectors,
     auto: bool,
+    free: bool,
 ) -> Vec<String> {
     let mut a: Vec<String> = vec![
         "-p".into(),
@@ -612,7 +613,9 @@ fn terminal_args(
         "--append-system-prompt-file".into(),
         dir.join("chat-prompt.txt").to_string_lossy().into_owned(),
         "--permission-mode".into(),
-        if auto { "auto".into() } else { "default".into() },
+        // «Libera»: `default`, so every request reaches EasyIsland, which decides
+        // (libera.rs); Claude Code's own auto check would refuse some by itself.
+        if auto && !free { "auto".into() } else { "default".into() },
         "--tools".into(),
         TERMINAL_TOOLS.into(),
     ];
@@ -1185,7 +1188,25 @@ fn turn_usage(chat: &Chat, result: &str) -> Option<crate::claude::TurnUsage> {
         peak,
         tools,
         light: chat.take_light_from(),
+        cost: turn_cost(&v),
     })
+}
+
+/// Cost reported so far by each session's process: a kept process adds up its turns.
+static COSTS: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
+
+/// This turn's cost from the `result` line (the process's total minus what it had already reported).
+fn turn_cost(v: &Value) -> Option<f64> {
+    let total = v.get("total_cost_usd").and_then(Value::as_f64)?;
+    let session = v.get("session_id").and_then(Value::as_str).unwrap_or_default().to_string();
+    let mut all = COSTS.lock().unwrap();
+    let before = all.iter().find(|(s, _)| *s == session).map_or(0.0, |(_, c)| *c);
+    all.retain(|(s, _)| *s != session);
+    all.push((session, total));
+    if all.len() > 50 {
+        all.remove(0);
+    }
+    Some(if total >= before { total - before } else { total })
 }
 
 /// One line per turn in `consumo-chat.jsonl` (%LOCALAPPDATA%\EasyIsland): where
@@ -1639,7 +1660,7 @@ fn remember_session(chat: usize, id: &str) {
     all.push((chat, id.to_string()));
 }
 
-fn session_of(chat: usize) -> String {
+pub(crate) fn session_of(chat: usize) -> String {
     SESSIONS.lock().unwrap().iter().find(|(c, _)| *c == chat).map(|(_, s)| s.clone()).unwrap_or_default()
 }
 
@@ -1713,6 +1734,10 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     }
     let tool = request.get("tool_name").and_then(Value::as_str).unwrap_or_default().to_string();
     let input = request.get("input").cloned().unwrap_or_else(|| serde_json::json!({}));
+    // «Libera»: what its rules let through goes at once, no card (libera.rs).
+    if crate::libera::claude_ok(chat, &tool, &input) {
+        return Ok(control_decision(&tool, &input, Some("allow")));
+    }
     if !USER_TOOLS.contains(&tool.as_str()) {
         // Claude Code asks here and runs the PermissionRequest hook at the same
         // time, first answer wins: refused at once, a card still up in the
@@ -2239,7 +2264,7 @@ async fn send_mode(
         let mut cmd = command(&exe);
         crate::preview::conv_env(&mut cmd);
         let mut a = match terminal {
-            Some(_) => terminal_args(&dir, model, resume, extra_dir.as_deref(), &connectors, auto),
+            Some(_) => terminal_args(&dir, model, resume, extra_dir.as_deref(), &connectors, auto, crate::libera::on(chat as *const Chat as usize)),
             None => args(&dir, model, resume, extra_dir.as_deref(), &connectors),
         };
         // Fast mode (as Claude Desktop's): `fastMode` added to the settings this process reads.
@@ -2963,7 +2988,7 @@ mod tests {
 
     #[test]
     fn sub_agents_only_when_turned_on() {
-        let mut a = terminal_args(Path::new("C:/x"), "", None, None, &none(), false);
+        let mut a = terminal_args(Path::new("C:/x"), "", None, None, &none(), false, false);
         let tools = |a: &[String]| a[a.iter().position(|x| x == "--tools").unwrap() + 1].clone();
         assert!(!tools(&a).split(',').any(|t| t == "Agent"));
         with_agents(&mut a);
@@ -2978,7 +3003,7 @@ mod tests {
             disabled: vec!["altro".into()],
             agent: true,
         };
-        let a = terminal_args(Path::new("C:/x"), "opus", Some("abc"), None, &c, false);
+        let a = terminal_args(Path::new("C:/x"), "opus", Some("abc"), None, &c, false, false);
         let at = |flag: &str| a[a.iter().position(|x| x == flag).unwrap() + 1].clone();
         // The chat's built-in tools only: no sub-agents, workflows, schedules.
         let tools = at("--tools");
@@ -2993,7 +3018,7 @@ mod tests {
         assert!(allowed.starts_with("mcp__docs,mcp__easyisland__"));
         assert!(!allowed.contains("Bash"));
         assert_eq!(at("--resume"), "abc");
-        let a = terminal_args(Path::new("C:/x"), "", None, None, &none(), true);
+        let a = terminal_args(Path::new("C:/x"), "", None, None, &none(), true, false);
         assert_eq!(a[a.iter().position(|x| x == "--permission-mode").unwrap() + 1], "auto");
     }
 

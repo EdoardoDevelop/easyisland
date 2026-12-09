@@ -120,7 +120,18 @@ Il pulsante ⚡ sotto il campo della chat (solo con la modalità terminale) vale
 - **Claude Code**: la sua modalità automatica approva le azioni normali e blocca quelle rischiose.
 - **opencode e gli altri**: passano da soli modifiche ai file, web e comandi non delicati. Restano sulla card i comandi delicati (cancellare, `git push` e `reset --hard`, installare, registro, servizi, rete, processi, codice scaricato), le cartelle fuori da quella di lavoro e gli strumenti dei connettori che cancellano.
 
-**Le modalità di Claude Code**, come in Claude Desktop: con Claude Code lo stesso pulsante passa, a ogni clic, fra **Manuale** (ogni azione chiede Consenti / Nega), **Accetta modifiche** (le modifiche ai file vanno da sole, i comandi chiedono), **Piano** (Claude legge e prepara un piano senza cambiare niente; lo approvi dalla card e poi lavora, e la chat torna a Consenti / Nega) e **Automatica**.
+### Libera
+Un clic in più dopo Automatica porta a **Libera** (pulsante e bordo arancio; non con Antigravity). Comandi e modifiche ai file **dentro la cartella del progetto** vanno senza chiedere niente, anche cancellare, spostare, installare i pacchetti del progetto o chiudere un programma.
+
+La sicurezza sta dopo: prima del primo comando di ogni domanda EasyIsland salva una copia della cartella (senza `node_modules`, `.git`, `target`, `dist` e simili). Se qualcosa va storto, **⟲ File** sotto la domanda rimette i file com'erano e toglie quelli creati, anche dai comandi.
+
+Chiedono sempre, anche in Libera: pubblicare o inviare (`git push`, pubblicare pacchetti, pull request), cambiare il sistema (registro, servizi, utenti, dischi, installazioni per tutto il PC, permessi da amministratore), codice nascosto o scaricato e lanciato, cancellare o scrivere **fuori** dalla cartella, i posti di chiavi e password, gli strumenti che inviano, eliminano o pagano. Con una cartella troppo grande da copiare (oltre 300 MB o 20.000 file) valgono le regole di Automatica.
+
+**Le modalità di Claude Code**, come in Claude Desktop: con Claude Code lo stesso pulsante passa, a ogni clic, fra **Manuale** (ogni azione chiede Consenti / Nega), **Accetta modifiche** (le modifiche ai file vanno da sole, i comandi chiedono), **Piano** (Claude legge e prepara un piano senza cambiare niente; lo approvi dalla card e poi lavora, e la chat torna a Consenti / Nega), **Automatica** e **Libera**.
+
+**Quanto costa la conversazione.** Accanto all'anello del contesto, sotto il campo, la chat mostra il tempo di lavoro del motore e, quando il motore lo dice (Claude Code), il costo; con il mouse sopra vedi anche le risposte e i token letti e scritti. Con un abbonamento il costo è una stima: non lo paghi a parte.
+
+**Il contesto lo gestisce il motore.** Con il Modello sul PC, OpenRouter, Ollama e LM Studio il motore può alleggerire da solo la conversazione: toglie le uscite lunghe che non gli servono più e riassume gli scambi vecchi. Lo vedi come passo «🧹 Contesto alleggerito».
 
 **«Sempre» vale per tutta la conversazione**: un comando, un sito o le modifiche ai file consentiti con «Sempre» non chiedono più finché la conversazione continua, anche dopo una pausa lunga.
 

@@ -682,7 +682,7 @@ export async function runScene(island: Island, scene: string) {
         }
         State.chatHistory = [
           { id: 1, role: "user", content: "Che file ci sono in questa cartella?" },
-          { id: 2, role: "assistant", content: "> ⚙ Esegue · `Get-ChildItem`\n\nCi sono `package.json`, `src` e `README.md`." },
+          { id: 2, role: "assistant", engine: "subscription", usage: { steps: 2, read: 48200, out: 310, peak: 24600, tools: [["Bash", 1]], cost: 0.0412 }, ms: 38_000, content: "> ⚙ Esegue · `Get-ChildItem`\n\nCi sono `package.json`, `src` e `README.md`." },
         ];
         State.notify();
       }

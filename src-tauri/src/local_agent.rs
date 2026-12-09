@@ -280,6 +280,8 @@ where
         total_read += in_tok;
         total_out += out_tok;
         peak = peak.max(in_tok);
+        // The context ring under the chat, as for Claude Code (size unknown here).
+        chat.set_context(in_tok, 0);
 
         let Some(msg) = v.pointer("/choices/0/message") else {
             return Err(tf("Risposta inattesa da {p}.", &[("p", &name)]));
@@ -303,6 +305,7 @@ where
                 peak,
                 tools: tool_counts,
                 light: None,
+                cost: None,
             }));
             return Ok(ChatReply { text: reply_text });
         };
@@ -332,6 +335,22 @@ where
                 }
             };
 
+            // The model lightens its own context (no permission: it only drops text it had).
+            if name == "forget_context" {
+                let before: usize = messages.iter().map(|m| m.to_string().len()).sum();
+                forget_context(chat, &mut messages, &args);
+                let after: usize = messages.iter().map(|m| m.to_string().len()).sum();
+                let freed = crate::engine_usage::estimate(before.saturating_sub(after));
+                crate::log::line(format!("terminale interno: contesto alleggerito dal modello, circa {freed} token"));
+                steps_shown.push(format!("> 🧹 {}", tf("Contesto alleggerito: circa {n} token in meno", &[("n", &freed.to_string())])));
+                on_text(&steps_shown.join("\n\n"));
+                messages.push(json!({
+                    "role": "tool",
+                    "tool_call_id": call_id,
+                    "content": format!("Done: about {freed} tokens dropped."),
+                }));
+                continue;
+            }
             steps_shown.push(match crate::steps::edit_block(name, &args) {
                 Some(change) => format!("{}\n\n{change}", step_line_for(name, &args)),
                 None => step_line_for(name, &args),
@@ -372,6 +391,7 @@ where
         peak,
         tools: tool_counts,
         light: None,
+        cost: None,
     }));
     Ok(ChatReply { text: reply_text })
 }
@@ -485,6 +505,41 @@ fn trim_tool_message(msg: &mut Value, max_chars: usize) -> bool {
     false
 }
 
+/// `forget_context`: the outputs named by `tool_ids` become a short note, and
+/// the exchanges before the last `keep_turns` become one with the summary, in
+/// this turn's messages and in the conversation kept by `chat`.
+fn forget_context(chat: &Chat, messages: &mut Vec<Value>, args: &Value) {
+    let summary = args.get("summary").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let ids: Vec<&str> = args.get("tool_ids").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    for m in messages.iter_mut() {
+        let id = m.get("tool_call_id").and_then(Value::as_str).unwrap_or_default().to_string();
+        if m.get("role").and_then(Value::as_str) == Some("tool") && ids.contains(&id.as_str()) {
+            m["content"] = Value::String("(output dropped from the context by you; see your summary)".into());
+        }
+    }
+    let Some(keep) = args.get("keep_turns").and_then(Value::as_u64) else { return };
+    let history = chat.snapshot();
+    // The history is question / answer pairs; the turn's own messages come after it.
+    let keep_msgs = (keep as usize).saturating_mul(2).min(history.len());
+    let drop = history.len() - keep_msgs;
+    if drop == 0 || summary.is_empty() {
+        return;
+    }
+    let mut kept = vec![
+        json!({ "role": "user", "content": format!("[Earlier in this conversation, as you summarized it]\n{summary}") }),
+        json!({ "role": "assistant", "content": "OK." }),
+    ];
+    kept.extend(history.get(drop..).unwrap_or_default().iter().cloned());
+    // messages = [system, ...history, ...this turn]: the history part is swapped.
+    let turn: Vec<Value> = messages.get(1 + history.len()..).unwrap_or_default().to_vec();
+    let system = messages.first().cloned();
+    messages.clear();
+    messages.extend(system);
+    messages.extend(kept.iter().cloned());
+    messages.extend(turn);
+    chat.replace_messages(kept);
+}
+
 fn system_prompt(folder: &Path) -> String {
     format!(
         "You are the assistant in the chat of the EasyIsland desktop app on Windows. \
@@ -492,6 +547,9 @@ Respond in Italian if the user writes in Italian. \
 You work in folder {}; shell commands run in PowerShell. \
 Use tools when needed; read files before editing; run tests after editing code if present. \
 Commands, external paths or edits may ask the user for permission: if denied, do not retry and tell the user. \
+You manage your own context: every step reads all of it again. When a tool output you no longer need is long, or the \
+conversation has grown, call forget_context: drop those outputs and fold the older exchanges into a short summary of what \
+still matters (decisions, paths, numbers, what is left to do). Never drop what you still need for the answer. \
 When you create or save a file for the user, write its full path in your reply: the chat makes it a link. \
 No web access: say so if needed.{}",
         folder.display(),
@@ -501,6 +559,22 @@ No web access: say so if needed.{}",
 
 fn tool_definitions(query: &str) -> Vec<Value> {
     let mut out = vec![
+        json!({
+            "type": "function",
+            "function": {
+                "name": "forget_context",
+                "description": "Lighten your own context. tool_ids: ids of earlier tool calls of this turn whose outputs you no longer need (they are replaced by a short note). keep_turns: earlier question-and-answer exchanges to keep whole; the older ones are replaced by summary. Write in summary what still matters from what you drop.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "tool_ids": { "type": "array", "items": { "type": "string" } },
+                        "keep_turns": { "type": "integer" },
+                        "summary": { "type": "string" }
+                    },
+                    "required": ["summary"]
+                }
+            }
+        }),
         json!({
             "type": "function",
             "function": {
@@ -923,7 +997,12 @@ where
     FEasy: Fn(String, Value) -> FutEasy,
     FutEasy: Future<Output = String>,
 {
-    match needs_ask(name, args, folder, auto, mode, read_only_chat) {
+    let decision = match needs_ask(name, args, folder, auto, mode, read_only_chat) {
+        // «Libera» (libera.rs): what would ask goes, inside its rules.
+        Decision::Ask if crate::libera::local_ok(chat_ptr, name, args) => Decision::Run,
+        d => d,
+    };
+    match decision {
         Decision::Run => {}
         Decision::Refuse(why) => return why,
         Decision::Ask => {
