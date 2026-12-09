@@ -23,6 +23,9 @@ const GROUPS: &[(&[&str], &[&str])] = &[
     // The island's own buttons and tabs (island_layout.rs).
     (&["isola", "pulsant", "bottone", "tab", "schede", "menu", "testata", "panoramica", "footer", "piede"],
      &["island_layout", "island_layout_set", "island_layout_undo", "list_quick_actions"]),
+    // Helpdesk tickets.
+    (&["ticket", "zammad", "segnalazion"],
+     &["ticket_search", "ticket_read"]),
     // Passwords and connections.
     (&["password", "credenzial", "devolutions", "rdm", "vault", "connession"],
      &["rdm_search", "dvc_vaults", "dvc_entries", "dvc_show"]),

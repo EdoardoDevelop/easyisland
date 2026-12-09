@@ -7474,5 +7474,14 @@
   "Libera: comandi e modifiche nella cartella vanno senza chiedere; prima del primo comando di ogni domanda EasyIsland salva la cartella e «⟲ File» rimette com'era. Chiedono sempre: pubblicare, inviare, il sistema, cancellare fuori dalla cartella, le password. Clic per tornare a Consenti / Nega": "Free: commands and edits in the folder go without asking; before the first command of each question EasyIsland saves the folder and \"⟲ Files\" puts it back. Always asked: publishing, sending, the system, deleting outside the folder, passwords. Click to go back to Allow / Deny",
   "Automatica: Claude Code decide da solo e blocca le azioni rischiose. Clic: Libera": "Automatic: Claude Code decides by itself and blocks risky actions. Click: Free",
   "Automatica: comandi e modifiche normali vanno da soli; cancellare, pubblicare, installare o cambiare il sistema chiede ancora. Clic: Libera": "Automatic: ordinary commands and edits go by themselves; deleting, publishing, installing or changing the system still asks. Click: Free",
-  "Contesto alleggerito: circa {n} token in meno": "Context lightened: about {n} tokens fewer"
+  "Contesto alleggerito: circa {n} token in meno": "Context lightened: about {n} tokens fewer",
+  "aperto il": "opened on",
+  "nessun ticket": "no tickets",
+  "Nessun utente di Zammad per «{q}»: prova con l'email, il cognome o l'azienda.": "No Zammad user for \"{q}\": try the email, the surname or the company.",
+  "Manca customer o query.": "customer or query is missing.",
+  "Nessun ticket per «{q}». Senza Elasticsearch Zammad cerca solo nel titolo e nel numero: per i ticket di una persona usa customer.": "No tickets for \"{q}\". Without Elasticsearch Zammad only searches the title and the number: for a person's tickets use customer.",
+  "Manca id (dal link …/#ticket/zoom/ID) o number del ticket.": "The ticket's id (from the link …/#ticket/zoom/ID) or number is missing.",
+  "Altri ticket dello stesso cliente (leggili con ticket_read se servono):": "Other tickets of the same customer (read them with ticket_read if needed):",
+  "Cerca nei ticket": "Searches the tickets",
+  "Legge un ticket": "Reads a ticket"
 }

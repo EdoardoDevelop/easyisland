@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 6/12 — Fogli Excel nella chat
+- `xlsx.rs` senza dipendenze: `document_read` legge `.xlsx/.xlsm` (tabella con colonne e righe, date, formule; `sheet`, `range`), anche per motori, memoria e cartelle; `sheet_create` e `sheet_edit` (celle per indirizzo, righe in fondo) scrivono sempre un file nuovo nel Vassoio, formati e macro tenuti, formule ricalcolate da Excel all'apertura. Provato in Excel con un listino vero. `docs/chat.md`, guida 11.
 ### 6/12 — Più lavori insieme
 - `parallel_work` (`team.rs`): la chat divide un lavoro in 2–6 pezzi indipendenti che girano insieme, ognuno con un aiutante in sola lettura, e mette insieme i risultati; «Ferma» li ferma. `portal_search` ora interroga i portali insieme. Non provato dal vivo da qui. `docs/chat.md`, `decisioni.md`, guida 08.
 

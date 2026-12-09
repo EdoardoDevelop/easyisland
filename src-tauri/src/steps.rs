@@ -20,6 +20,8 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "open_url" => t("Apre un link"),
         "chat_start" => t("Propone una conversazione a parte"),
         "rdm_search" => t("Cerca in Remote Desktop Manager"),
+        "ticket_search" => t("Cerca nei ticket"),
+        "ticket_read" => t("Legge un ticket"),
         "rdm_open" => t("Apre una connessione in RDM"),
         "dvc_vaults" | "dvc_entries" | "dvc_folder_id" | "dvc_show" => t("Legge Devolutions Cloud"),
         "dvc_password_list_preview" => t("Prepara una lista password"),

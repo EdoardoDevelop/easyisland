@@ -374,6 +374,16 @@ pub async fn prepare(id: i64) -> Result<TicketPrep, String> {
         parts.push(format!("{}\n{}", t("Ticket simili:"), lines.join("\n\n")));
     }
 
+    // The same customer's other tickets (9 Dec 2026: the same problem came
+    // back from one person, and nothing told the chat).
+    if let Some(customer) = ticket.get("customer_id").and_then(Value::as_i64) {
+        let others: Vec<i64> = customer_tickets(&z, customer).await.into_iter().filter(|o| *o != id).collect();
+        let lines = ticket_lines(&z, others, 8).await;
+        if !lines.is_empty() {
+            parts.push(format!("{}\n{}", t("Altri ticket dello stesso cliente (leggili con ticket_read se servono):"), lines.join("\n")));
+        }
+    }
+
     let context: String = parts.join("\n\n").chars().take(12_000).collect();
     let question = match who {
         Some(_) => t("Ho questo ticket da gestire (i dati sono allegati). Dimmi in breve: cosa sappiamo del cliente, come si sono risolti i ticket simili e cosa proverei per primo. Poi scrivi una bozza di risposta al cliente, breve e cordiale, nella sua lingua. Non inviare niente."),
@@ -1321,4 +1331,118 @@ fine");
         assert_eq!(new_ticket_event("t1", 3), Some(1));
         assert_eq!(new_ticket_event("t1", 1), None);
     }
+}
+
+// ── The chat (agent.rs): tickets searched and read, never written ────────────
+// On the laptop (9 Dec 2026) the chat could not see a customer's earlier,
+// closed tickets: it only had list_status (the open counts) and tried the
+// Zammad page in the preview, which asks for a login. These two read through
+// EasyIsland's own token; writing stays in the Ticket card.
+
+/// All of a customer's tickets: the list Zammad keeps for the customer's
+/// sidebar (no Elasticsearch needed), else the search on customer_id.
+async fn customer_tickets(z: &Conn, customer: i64) -> Vec<i64> {
+    let ids = |v: &Value, k: &str| -> Vec<i64> { v.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default() };
+    if let Ok(v) = z.get(&format!("/api/v1/ticket_customer?customer_id={customer}")).await {
+        let all: Vec<i64> = ids(&v, "ticket_ids_open").into_iter().chain(ids(&v, "ticket_ids_closed")).collect();
+        if !all.is_empty() {
+            return all;
+        }
+    }
+    let query = format!("customer_id:{customer}");
+    let Ok(url) = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", query.as_str()), ("limit", "50")]) else { return Vec::new() };
+    get_json(&z.c, url.as_str(), &z.token).await.map(|v| ids(&v, "tickets")).unwrap_or_default()
+}
+
+/// One line per ticket for the engine: number, title, who, state, day, id, link.
+fn ticket_line(base: &str, id: i64, ticket: &Value) -> String {
+    let s = |k: &str| ticket.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let day = s("created_at").get(..10).unwrap_or_default().to_string();
+    format!("{} · {} · {} {day} · id {id} · {base}/#ticket/zoom/{id}", expanded_title(ticket), s("state"), t("aperto il"))
+}
+
+/// The lines of these tickets, newest first, at most `max`.
+async fn ticket_lines(z: &Conn, mut ids: Vec<i64>, max: usize) -> Vec<String> {
+    ids.sort_unstable_by(|a, b| b.cmp(a));
+    ids.dedup();
+    let mut out = Vec::new();
+    for id in ids.into_iter().take(max) {
+        if let Ok(ticket) = z.get(&format!("/api/v1/tickets/{id}?expand=true")).await {
+            out.push(ticket_line(&z.base, id, &ticket));
+        }
+    }
+    out
+}
+
+/// ticket_search: a person's or organization's tickets (`customer`: name,
+/// email or company), or Zammad's search (`query`).
+pub async fn tool_search(args: &Value) -> Result<String, String> {
+    let z = Conn::open()?;
+    let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let (customer, query) = (text("customer"), text("query"));
+    let max = args.get("max").and_then(Value::as_u64).unwrap_or(15).clamp(1, 30) as usize;
+    if !customer.is_empty() {
+        let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/users/search", z.base), &[("query", customer.as_str()), ("limit", "5")]).map_err(|e| e.to_string())?;
+        let users = get_json(&z.c, url.as_str(), &z.token).await?;
+        let users: Vec<&Value> = users.as_array().into_iter().flatten().take(4).collect();
+        let mut blocks = Vec::new();
+        for u in users {
+            let Some(id) = u.get("id").and_then(Value::as_i64) else { continue };
+            let email = u.get("email").and_then(Value::as_str).unwrap_or_default();
+            let lines = ticket_lines(&z, customer_tickets(&z, id).await, max).await;
+            let head = format!("{} <{email}>", user_name(u));
+            blocks.push(if lines.is_empty() { format!("{head}: {}", t("nessun ticket")) } else { format!("{head}:\n{}", lines.join("\n")) });
+        }
+        if blocks.is_empty() {
+            return Ok(tf("Nessun utente di Zammad per «{q}»: prova con l'email, il cognome o l'azienda.", &[("q", &customer)]));
+        }
+        return Ok(blocks.join("\n\n"));
+    }
+    if query.is_empty() {
+        return Err(t("Manca customer o query.").into());
+    }
+    let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", query.as_str()), ("limit", "30")]).map_err(|e| e.to_string())?;
+    let data = get_json(&z.c, url.as_str(), &z.token).await?;
+    let ids: Vec<i64> = data.get("tickets").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
+    let lines = ticket_lines(&z, ids, max).await;
+    Ok(if lines.is_empty() {
+        tf("Nessun ticket per «{q}». Senza Elasticsearch Zammad cerca solo nel titolo e nel numero: per i ticket di una persona usa customer.", &[("q", &query)])
+    } else {
+        lines.join("\n")
+    })
+}
+
+/// ticket_read: a ticket with all its messages, oldest first (`id` from the
+/// link …/#ticket/zoom/ID, or `number`).
+pub async fn tool_read(args: &Value) -> Result<String, String> {
+    let z = Conn::open()?;
+    let mut id = args.get("id").and_then(|v| v.as_i64().or_else(|| v.as_str()?.trim().parse().ok())).unwrap_or(0);
+    let number = args.get("number").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
+    let number = number.trim().trim_start_matches('#').to_string();
+    if id <= 0 && !number.is_empty() {
+        let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", number.as_str()), ("limit", "10")]).map_err(|e| e.to_string())?;
+        let data = get_json(&z.c, url.as_str(), &z.token).await?;
+        id = data.get("tickets").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64)
+            .find(|i| data.pointer(&format!("/assets/Ticket/{i}/number")).and_then(Value::as_str) == Some(number.as_str()))
+            .unwrap_or(0);
+    }
+    if id <= 0 {
+        return Err(t("Manca id (dal link …/#ticket/zoom/ID) o number del ticket.").into());
+    }
+    let ticket = z.get(&format!("/api/v1/tickets/{id}?expand=true")).await?;
+    let articles = z.get(&format!("/api/v1/ticket_articles/by_ticket/{id}")).await.unwrap_or(Value::Null);
+    let messages: Vec<String> = articles.as_array().into_iter().flatten()
+        .filter_map(|a| {
+            let body = a.get("body").and_then(Value::as_str)?;
+            let html = a.get("content_type").and_then(Value::as_str).unwrap_or_default().contains("html");
+            let text = if html { crate::brain::html_text(body) } else { body.trim().to_string() };
+            let from = a.get("from").and_then(Value::as_str).unwrap_or_default();
+            let when = a.get("created_at").and_then(Value::as_str).and_then(|s| s.get(..16)).unwrap_or_default().replace('T', " ");
+            let note = if a.get("internal").and_then(Value::as_bool) == Some(true) { format!(" ({})", t("nota interna")) } else { String::new() };
+            let text: String = text.chars().take(2500).collect();
+            (!text.trim().is_empty()).then(|| format!("{when} {from}{note}:\n{text}"))
+        })
+        .collect();
+    let story: String = messages.join("\n---\n").chars().take(14_000).collect();
+    Ok(format!("{}\n\n{story}", ticket_line(&z.base, id, &ticket)))
 }
