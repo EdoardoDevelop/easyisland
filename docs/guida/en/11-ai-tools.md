@@ -120,7 +120,18 @@ The ⚡ button under the chat field (terminal mode only) applies **to the curren
 - **Claude Code**: its automatic mode approves normal actions and blocks risky ones.
 - **opencode and the others**: file changes, web and non-sensitive commands go through by themselves. Sensitive commands stay on the card (deleting, `git push` and `reset --hard`, installing, registry, services, network, processes, downloaded code), as do folders outside the working one and connector tools that delete.
 
-**Claude Code's modes**, as in Claude Desktop: with Claude Code the same button goes, at each click, through **Manual** (every action asks Allow / Deny), **Accept edits** (file edits go by themselves, commands ask), **Plan** (Claude reads and prepares a plan without changing anything; you approve it on the card and then it works, and the chat goes back to Allow / Deny) and **Automatic**.
+### Free
+One more click after Automatic brings **Free** (orange button and border; not with Antigravity). Commands and file changes **inside the project folder** go without asking anything, deleting, moving, installing the project's packages or closing a program included.
+
+The safety comes after: before the first command of each question EasyIsland keeps a copy of the folder (without `node_modules`, `.git`, `target`, `dist` and the like). If something goes wrong, **⟲ Files** under the question puts the files back as they were and removes the ones created, by commands too.
+
+Always asked, also in Free: publishing or sending (`git push`, publishing packages, pull requests), changing the system (registry, services, users, disks, installs for the whole PC, administrator rights), hidden or downloaded code run, deleting or writing **outside** the folder, the places of keys and passwords, tools that send, delete or pay. With a folder too big to copy (over 300 MB or 20,000 files) Automatic's rules apply.
+
+**Claude Code's modes**, as in Claude Desktop: with Claude Code the same button goes, at each click, through **Manual** (every action asks Allow / Deny), **Accept edits** (file edits go by themselves, commands ask), **Plan** (Claude reads and prepares a plan without changing anything; you approve it on the card and then it works, and the chat goes back to Allow / Deny), **Automatic** and **Free**.
+
+**What the conversation costs.** Next to the context ring, under the field, the chat shows the engine's working time and, when the engine says (Claude Code), the cost; with the mouse over it you also see the answers and the tokens read and written. With a subscription the cost is an estimate: you don't pay it separately.
+
+**The engine manages its context.** With the Model on this PC, OpenRouter, Ollama and LM Studio the engine can lighten the conversation by itself: it drops long outputs it no longer needs and summarizes old exchanges. You see it as a "🧹 Context lightened" step.
 
 **"Always" holds for the whole conversation**: a command, a site or file edits allowed with "Always" stop asking while the conversation goes on, even after a long pause.
 

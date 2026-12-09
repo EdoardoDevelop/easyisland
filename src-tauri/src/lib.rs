@@ -30,6 +30,7 @@ mod votes;
 mod memory_tips;
 mod local_model;
 mod local_agent;
+mod libera;
 mod toolhint;
 mod pccheck;
 mod agent_settings;
@@ -1807,6 +1808,8 @@ async fn chat_send(
     chat.set_folder(folder);
     chat.set_fast(fast == Some(true));
     chat.set_agents(agents == Some(true));
+    // «Libera» comes as the mode "free" with «Automatica» on (libera.rs).
+    chat.set_free(auto == Some(true) && mode.as_deref() == Some("free"));
     // Piano, Accetta modifiche: Claude Code's permission mode for this conversation.
     chat.set_mode(mode);
     // The effort picked in the chat, else the last one picked (Impostazioni keeps it).
@@ -2439,6 +2442,12 @@ pub(crate) async fn chat_turn(
     if terminal.is_some() && matches!(channel, Channel::Island | Channel::Telegram) {
         let ptr = chat as *const Chat as usize;
         checkpoints::begin(ptr, &checkpoints::key(ptr, chat.log_id()), lines_before);
+    }
+    // «Libera»: only for the island's turns in Modalità terminale, with its folder.
+    {
+        let ptr = chat as *const Chat as usize;
+        let free = auto && chat.free() && channel == Channel::Island && !read_only;
+        libera::set(ptr, terminal.clone().filter(|_| free));
     }
     let shown = std::sync::Mutex::new((String::new(), std::time::Instant::now()));
     let timed = |text: &str| {

@@ -7461,5 +7461,18 @@
   "Salvati in Gestione credenziali di Windows, mai su disco.": "Saved in Windows Credential Manager, never on disk.",
   "Collego…": "Connecting…",
   "Scrivi una nota interna o rispondi al cliente…": "Write an internal note or reply to the customer…",
-  "Tutti i ticket": "All tickets"
+  "Tutti i ticket": "All tickets",
+  "Anche a schermo intero": "In full screen too",
+  "spento: con un gioco, un video o una presentazione a schermo intero in primo piano le scorciatoie tacciono e i tasti arrivano al programma": "off: while a game, a video or a presentation runs full screen in front, the shortcuts keep quiet and the keys reach that program",
+  "{n} min": "{n} min",
+  "{n} s": "{n} s",
+  "Risposte in questa conversazione: {n}": "Answers in this conversation: {n}",
+  "Tempo di lavoro del motore: {t}": "Engine working time: {t}",
+  "Token letti {r}, scritti {o}": "Tokens read {r}, written {o}",
+  "Costo: {c} (stima del motore; con un abbonamento non lo paghi a parte)": "Cost: {c} (the engine's estimate; with a subscription you don't pay it separately)",
+  "Libera": "Free",
+  "Libera: comandi e modifiche nella cartella vanno senza chiedere; prima del primo comando di ogni domanda EasyIsland salva la cartella e «⟲ File» rimette com'era. Chiedono sempre: pubblicare, inviare, il sistema, cancellare fuori dalla cartella, le password. Clic per tornare a Consenti / Nega": "Free: commands and edits in the folder go without asking; before the first command of each question EasyIsland saves the folder and \"⟲ Files\" puts it back. Always asked: publishing, sending, the system, deleting outside the folder, passwords. Click to go back to Allow / Deny",
+  "Automatica: Claude Code decide da solo e blocca le azioni rischiose. Clic: Libera": "Automatic: Claude Code decides by itself and blocks risky actions. Click: Free",
+  "Automatica: comandi e modifiche normali vanno da soli; cancellare, pubblicare, installare o cambiare il sistema chiede ancora. Clic: Libera": "Automatic: ordinary commands and edits go by themselves; deleting, publishing, installing or changing the system still asks. Click: Free",
+  "Contesto alleggerito: circa {n} token in meno": "Context lightened: about {n} tokens fewer"
 }

@@ -28,7 +28,7 @@ EasyIsland è un'**app di Windows** per gli agenti AI: una finestra che aspetta 
 
 ## Principi
 EasyIsland è costruita su poche regole che valgono ovunque:
-- **Niente si fa senza di te.** Permessi, email, eliminazioni, installazioni: sempre un clic tuo. L'unica eccezione è la modalità «Automatica» che accendi tu, e anche lì le cancellazioni chiedono.
+- **Niente si fa senza di te.** Permessi, email, eliminazioni, installazioni: sempre un clic tuo. Le eccezioni sono le modalità «Automatica» e «Libera» della chat, che scegli tu: in Libera comandi e file nella cartella del progetto vanno da soli e «⟲ File» li rimette com'erano; pubblicare, inviare e toccare il sistema chiedono sempre.
 - **Nessuna telemetria.** Le richieste di rete vanno solo ai servizi che configuri tu, più il controllo degli aggiornamenti su GitHub, che si può spegnere.
 - **Segreti al sicuro.** Chiavi, token e password stanno in **Gestione credenziali di Windows**, mai su disco o nell'interfaccia.
 - **Non blocca mai gli agenti.** Se EasyIsland non risponde, gli agenti continuano nel terminale come se non ci fosse.

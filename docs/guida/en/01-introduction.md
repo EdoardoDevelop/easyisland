@@ -28,7 +28,7 @@ EasyIsland is a **Windows app** for AI agents: a window that waits in the notifi
 
 ## Principles
 EasyIsland is built on a few rules that hold everywhere:
-- **Nothing happens without you.** Permissions, emails, deletions, installs: always your click. The only exception is the "Automatic" mode you turn on yourself, and even there deletions still ask.
+- **Nothing happens without you.** Permissions, emails, deletions, installs: always your click. The exceptions are the chat's "Automatic" and "Free" modes, which you pick: in Free, commands and files in the project folder go by themselves and "⟲ Files" puts them back; publishing, sending and touching the system always ask.
 - **No telemetry.** Network requests only go to the services you configure, plus the update check on GitHub, which can be turned off.
 - **Secrets kept safe.** Keys, tokens and passwords live in the **Windows Credential Manager**, never on disk or in the interface.
 - **Never blocks an agent.** If EasyIsland doesn't answer, agents carry on in the terminal as if it weren't there.

@@ -28,7 +28,8 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
   solo quello che sai solo tu (anche su **Telegram**); un **Battito** controlla ogni
   tanto quello che gli dici e parla solo se serve; le **Abilità** sono le tue
   procedure in file .md; la **Modalità terminale** gli fa usare comandi e file con il
-  tuo Consenti / Nega ([Chat con Claude](#chat-con-claude)).
+  tuo Consenti / Nega, oppure da solo in modalità **Libera** con **⟲ File** per
+  tornare indietro ([Chat con Claude](#chat-con-claude)).
 - **Claude Code in una finestra**: vedi le sessioni lavorare, rispondi ai permessi
   con **Nega / Consenti / Sempre** e alle domande, guarda le **modifiche ai file**
   in tempo reale, torna all'app della sessione con un clic; anche **Codex**,
@@ -84,10 +85,10 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.63** — chat **«Libera»** con la copia della cartella e «⟲ File» anche per i comandi; **costo e tempo** della conversazione; contesto alleggerito dal motore; **scorciatoie zitte nei giochi**.
 - **1.0.62** — **fogli Excel** letti, creati e aggiornati in copia; **più lavori insieme** e portali cercati in parallelo; programmi di Windows con trascinamento, rotella e **mouse e tastiera veri** quando serve; **RDM e Ticket** più ordinati, con le colonne da allargare.
 - **1.0.61** — **memoria di EasyIsland anche in Claude Code e Claude Desktop**; **Devolutions** con OTP, nuove voci, QR e modifica; **Anteprima per conversazione**; programmi di Windows per immagine; **scheda Ticket** rifatta.
 - **1.0.60** — **file ai collaboratori** tramite il servizio del gruppo, ricevuti fissati nel Vassoio; **clic destro in Esplora file** (menu nuovo di Windows 11) per chiedere alla chat o inviare; **integrazioni nel menu della barra delle applicazioni** con il loro logo.
-- **1.0.59** — **memoria con il gruppo** (uguale su tutti i tuoi PC, condivisa con i collaboratori, catalogo del gruppo e schede delle integrazioni condivise); **artefatti di Claude in integrazioni**; pagine delle integrazioni come app; lo stile **«Carta»**.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).
 
 ---

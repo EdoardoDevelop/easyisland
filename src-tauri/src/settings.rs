@@ -847,6 +847,10 @@ pub struct Settings {
     /// «Parla»: the microphone until a pause, the words to the chat (talk.rs).
     #[serde(default = "default_hotkey_talk")]
     pub hotkey_talk: String,
+    /// Shortcuts let go while a full-screen app (a game) is in front, so its keys
+    /// reach it (hotkeys.rs). True = they stay on in full screen too.
+    #[serde(default)]
+    pub hotkeys_in_fullscreen: bool,
     /// «Parla»: the reply read aloud too.
     #[serde(default = "default_true")]
     pub talk_reply: bool,
@@ -1241,6 +1245,7 @@ impl Default for Settings {
             hotkey_collect: default_hotkey_collect(),
             hotkey_remember: default_hotkey_remember(),
             hotkey_talk: default_hotkey_talk(),
+            hotkeys_in_fullscreen: false,
             talk_reply: true,
             context_actions: true,
             agent_tools: true,

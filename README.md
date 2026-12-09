@@ -28,7 +28,8 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
   you only what only you know (on **Telegram** too); a **Heartbeat** checks now and
   then what you tell it and speaks only when needed; **Skills** are your own
   procedures in .md files; **Terminal mode** lets it use commands and files with
-  your Allow / Deny ([Chat with Claude](#chat-with-claude)).
+  your Allow / Deny, or on its own in **Free** mode with **⟲ Files** to go back
+  ([Chat with Claude](#chat-with-claude)).
 - **Claude Code in one window**: watch sessions work, answer permissions with
   **Deny / Allow / Always** and questions, see **file changes** live, jump back to
   the session's app with one click; also **Codex**, **opencode**, Google's **Antigravity**
@@ -81,10 +82,10 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.63** — **"Free"** chat mode with a copy of the folder and "⟲ Files" for commands too; the conversation's **cost and time**; context lightened by the engine; **shortcuts quiet in games**.
 - **1.0.62** — **Excel sheets** read, created and updated as a copy; **several jobs at once** and portals searched in parallel; Windows programs with dragging, the wheel and the **real mouse and keyboard** when needed; tidier **RDM and Tickets**, with columns to widen.
 - **1.0.61** — **EasyIsland's memory in Claude Code and Claude Desktop too**; **Devolutions** with OTP, new entries, QR and editing; **Preview per conversation**; Windows programs by image; a redone **Ticket card**.
 - **1.0.60** — **files to collaborators** through your group's service, received pinned in the Tray; **right-click in File Explorer** (Windows 11's new menu) to ask the chat or send; **integrations in the taskbar menu** with their logos.
-- **1.0.59** — **memory with your group** (the same on all your PCs, shared with collaborators, a group catalogue and shared integration records); **Claude's artifacts as integrations**; integration pages as apps; the **"Carta"** style.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ---
@@ -472,7 +473,10 @@ your MCP servers, plugins and skills in a folder you choose, with Allow / Deny f
 each step. **⚡ Automatic** lets ordinary operations through for one conversation:
 file edits, web access, commands that are not delicate and connector tools; deleting,
 publishing, installing, changing the system, sending messages and folders outside the
-working one still ask.
+working one still ask. **Free** goes further: every command and file change inside the
+project folder runs without asking, and before the first command of each question
+EasyIsland keeps a copy of the folder, so **⟲ Files** puts back what commands changed
+too; publishing, sending, the system and anything outside the folder still ask.
 
 **Connectors**: the chat can use the MCP servers you configured in Claude Code,
 with "ask for confirmation" on by default.

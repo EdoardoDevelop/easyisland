@@ -851,6 +851,8 @@ export function buildPrompt(
   // Two rows: the text on the whole width, under it what goes with the message.
   const contextPct = h("span", { class: "ctx-pct" });
   const contextMeter = h("span", { class: "ctx-meter" }, h("span", { class: "ctx-ring" }), contextPct);
+  // The conversation so far: cost (when the engine says) and time at work; tokens on hover.
+  const convTotals = h("span", { class: "ctx-totals" });
   // A heavy conversation: a click compacts it (as «/compatta»).
   contextMeter.addEventListener("click", () => {
     const c = State.chat;
@@ -859,6 +861,30 @@ export function buildPrompt(
     if (c.sending) c.queue.push("/compatta");
     else void submit("/compatta", c);
   });
+  function drawTotals(): void {
+    const answers = State.chat.history.filter((m) => m.role === "assistant" && (m.usage || m.ms));
+    convTotals.style.display = answers.length ? "" : "none";
+    if (!answers.length) return;
+    const sum = (f: (m: ChatMessage) => number) => answers.reduce((a, m) => a + f(m), 0);
+    const read = sum((m) => m.usage?.read ?? 0);
+    const out = sum((m) => m.usage?.out ?? 0);
+    const priced = answers.some((m) => m.usage?.cost != null);
+    const cost = sum((m) => m.usage?.cost ?? 0);
+    const ms = sum((m) => m.ms ?? 0);
+    const mins = ms / 60_000;
+    const time = mins >= 1 ? t("{n} min", { n: Math.round(mins) }) : t("{n} s", { n: Math.max(1, Math.round(ms / 1000)) });
+    const money = priced ? cost.toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", maximumFractionDigits: cost < 1 ? 3 : 2 }) : "";
+    const text = money ? `${money} · ${time}` : time;
+    if (convTotals.textContent !== text) convTotals.textContent = text;
+    const big = (n: number) => n.toLocaleString(locale());
+    const lines = [
+      t("Risposte in questa conversazione: {n}", { n: answers.length }),
+      t("Tempo di lavoro del motore: {t}", { t: time }),
+    ];
+    if (read || out) lines.push(t("Token letti {r}, scritti {o}", { r: big(read), o: big(out) }));
+    if (money) lines.push(t("Costo: {c} (stima del motore; con un abbonamento non lo paghi a parte)", { c: money }));
+    convTotals.title = lines.join("\n");
+  }
   const slashQuickBtn = h("button", { class: "auto-btn tool-quick", text: "/", title: t("Comandi (/)") }) as HTMLButtonElement;
   slashQuickBtn.addEventListener("click", () => {
     // What is already written waits aside: it comes back after the command
@@ -883,7 +909,7 @@ export function buildPrompt(
     "div",
     { class: "chat-ctx-bar" },
     h("div", { class: "chat-ctx-left" }, folderBtn, prBtn, engineBtn, autoBtn),
-    h("div", { class: "chat-ctx-right" }, contextMeter),
+    h("div", { class: "chat-ctx-right" }, convTotals, contextMeter),
   );
   const tools = h("div", { class: "chat-tools" }, slashQuickBtn, atQuickBtn, fresh, remoteBtn, teamBtn, clip, mic, send);
   const bar = h("div", { class: "chat-bar" }, h("div", { class: "chat-glow" }), field, tools);
@@ -1434,7 +1460,7 @@ export function buildPrompt(
           return { text: r.text, log: null, context: null };
         })
         : await Bridge.chatSend(c.sid, asked, context, sent, c.auto && State.settings.chatTerminal === true, c.folder, c.team, engine === "antigravity" ? (c.agyEffort ?? State.settings.agyEffort ?? "") : c.effort ?? (State.settings.cliEffort || null),
-          State.settings.chatTerminal === true && !c.auto ? c.mode : "", engine === "subscription" ? c.model : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
+          State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "subscription" ? c.model : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
       if (reply.log) c.logId = reply.log;
       // «Piano» ends when its plan is approved, as in Claude Desktop.
       if (!session && "mode" in reply && !c.auto) c.mode = (reply as { mode?: string }).mode ?? "";
@@ -1458,7 +1484,7 @@ export function buildPrompt(
       const saved = c.savedSoon?.length ? c.savedSoon : undefined;
       c.savedSoon = undefined;
       c.savedUntil = Date.now() + 3 * 60_000;
-      c.history.push({ id: nextId++, role: "assistant", content: afterCut(reply.text, c.streamCut), engine: session ? undefined : sent, usage, direct: direct || undefined, command, meaning: meaning?.length ? meaning : undefined, memory: memory?.length ? memory : undefined, saved });
+      c.history.push({ id: nextId++, role: "assistant", content: afterCut(reply.text, c.streamCut), engine: session ? undefined : sent, usage, ms: Date.now() - began, direct: direct || undefined, command, meaning: meaning?.length ? meaning : undefined, memory: memory?.length ? memory : undefined, saved });
       Sound.play("finish");
       takeReplyHook()?.(reply.text);
       doneNotice(c, began, true);
@@ -2173,6 +2199,7 @@ export function buildPrompt(
       // An engine picked in the menu was for that conversation only; "Automatica" starts on (Edoardo, 12 Nov 2026).
       c.engineOverride = null;
       c.auto = true;
+      c.free = false;
       c.mode = "";
       c.model = null;
       c.fast = false;
@@ -3392,6 +3419,7 @@ export function buildPrompt(
       c.engineOverride = got.engine === State.settings.chatEngine || c.onlyEasy || !CHAT_ENGINES.some((e) => e.id === got.engine) ? null : (got.engine as ChatEngine);
       c.folder = got.folder || null;
       c.auto = true;
+      c.free = false;
       c.mode = "";
       c.model = null;
       c.fast = false;
@@ -3449,16 +3477,15 @@ export function buildPrompt(
   autoBtn.addEventListener("click", () => {
     // Claude Code: Consenti / Nega → Accetta modifiche → Piano → Automatica (its own modes, as Claude Desktop offers them).
     const c = State.chat;
-    if (hasModes(engineOf(c))) {
-      const order = ["", "acceptEdits", "plan", "auto"];
-      const now = c.auto ? "auto" : c.mode;
-      const next = order[(order.indexOf(now) + 1) % order.length];
-      c.auto = next === "auto";
-      c.mode = next === "auto" ? "" : next;
-    } else {
-      c.auto = !c.auto;
-      c.mode = "";
-    }
+    // Then «Libera» (libera.rs), not for Antigravity: it decides by itself in its Turbo.
+    const engine = engineOf(c);
+    const tail = engine === "antigravity" ? ["auto"] : ["auto", "free"];
+    const order = hasModes(engine) ? ["", "acceptEdits", "plan", ...tail] : ["", ...tail];
+    const now = c.auto ? (c.free && tail.includes("free") ? "free" : "auto") : (order.includes(c.mode) ? c.mode : "");
+    const next = order[(order.indexOf(now) + 1) % order.length];
+    c.auto = next === "auto" || next === "free";
+    c.free = next === "free";
+    c.mode = c.auto ? "" : next;
     Sound.play("blip");
     State.notify();
     input.focus();
@@ -4112,6 +4139,7 @@ export function buildPrompt(
         : t("Contesto: {used} token", { used: ctxUsed.toLocaleString(locale()) });
       if (heavy) contextMeter.title += `
 ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.")}`;
+      drawTotals();
       const folderLabel = ownFolder ? folderName(ownFolder) : t("Progetto…");
       const folderKey = `${folderLabel}|${branch}`;
       if (folderBtn.dataset.label !== folderKey) {
@@ -4205,6 +4233,7 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
       // "Automatica": only with Modalità terminale, never on a session copy.
       const terminal = State.settings.chatTerminal === true && !asked;
       const auto = terminal && State.chatAuto;
+      const free = auto && !!State.chat.free && State.chatEngine !== "antigravity";
       autoBtn.style.display = terminal ? "" : "none";
       const team = (State.settings.chatTeam ?? []).some((e) => e !== engineOf(State.chat)) && !State.chat.session;
       teamBtn.style.display = team ? "" : "none";
@@ -4223,14 +4252,18 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
       previewBtn.classList.toggle("on", State.previewOpen);
       tip(previewBtn, State.previewOpen ? t("Chiudi l'Anteprima") : t("Anteprima: file e pagine web accanto alla chat"));
       autoBtn.classList.toggle("on", auto);
+      autoBtn.classList.toggle("free", free);
       const claudeMode = terminal && !auto && hasModes(engineOf(State.chat)) ? State.chat.mode : "";
       autoBtn.classList.toggle("mode", !!claudeMode);
-      const modeLabel = auto ? t("Automatica") : claudeMode === "plan" ? t("Piano") : claudeMode === "acceptEdits" ? t("Accetta modifiche") : t("Manuale");
+      const modeLabel = free ? t("Libera") : auto ? t("Automatica") : claudeMode === "plan" ? t("Piano") : claudeMode === "acceptEdits" ? t("Accetta modifiche") : t("Manuale");
       const labelEl = autoBtn.querySelector("span");
       if (labelEl && labelEl.textContent !== modeLabel) labelEl.textContent = modeLabel;
       el.querySelector(".chat-card")?.classList.toggle("auto", auto);
+      el.querySelector(".chat-card")?.classList.toggle("free", free);
       const agy = State.chatEngine === "antigravity";
-      tip(autoBtn, claudeMode === "plan"
+      tip(autoBtn, free
+        ? t("Libera: comandi e modifiche nella cartella vanno senza chiedere; prima del primo comando di ogni domanda EasyIsland salva la cartella e «⟲ File» rimette com'era. Chiedono sempre: pubblicare, inviare, il sistema, cancellare fuori dalla cartella, le password. Clic per tornare a Consenti / Nega")
+        : claudeMode === "plan"
         ? (agy ? t("Piano: Antigravity legge e prepara un piano senza cambiare niente; lo approvi dalla card e poi lavora. Clic: Automatica")
           : t("Piano: Claude Code legge e prepara un piano senza cambiare niente; lo approvi dalla card e poi lavora. Clic: Automatica"))
         : claudeMode === "acceptEdits"
@@ -4239,9 +4272,9 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
         ? (auto ? t("Automatica: Antigravity decide da solo quali comandi eseguire, come nella sua modalità Turbo. Clic per tornare a Consenti / Nega")
           : t("Manuale: ogni comando chiede Consenti / Nega. Clic: Accetta modifiche, poi Piano, poi Automatica"))
         : State.chatEngine === "subscription"
-        ? (auto ? t("Automatica: Claude Code decide da solo e blocca le azioni rischiose. Clic per tornare a Consenti / Nega")
+        ? (auto ? t("Automatica: Claude Code decide da solo e blocca le azioni rischiose. Clic: Libera")
           : t("Manuale: ogni comando e modifica chiede Consenti / Nega. Clic: Accetta modifiche, poi Piano, poi Automatica"))
-        : (auto ? t("Automatica: comandi e modifiche normali vanno da soli; cancellare, pubblicare, installare o cambiare il sistema chiede ancora. Clic per tornare a Consenti / Nega")
+        : (auto ? t("Automatica: comandi e modifiche normali vanno da soli; cancellare, pubblicare, installare o cambiare il sistema chiede ancora. Clic: Libera")
           : t("Manuale: ogni comando e modifica chiede Consenti / Nega. Clic: Automatica, comandi e modifiche normali vanno da soli")));
       // The conversation's title: as the history has it, else its first question.
       const known = lastList.find((x) => x.id === State.chat.logId)?.title;

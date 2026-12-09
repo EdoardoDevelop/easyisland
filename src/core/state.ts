@@ -490,6 +490,8 @@ export interface ChatSessionState {
   /** «Chiedi al motore» in «Solo EasyIsland»: the next question only goes to the engine. */
   engineOnce: boolean;
   auto: boolean;
+  /** «Libera» (with auto, libera.rs): commands and edits in the folder go without a card; ⟲ File puts back what commands did too. */
+  free?: boolean;
   /** Claude Code's mode in Modalità terminale besides «Automatica»: "" asks, "acceptEdits", "plan". */
   mode: string;
   /** Claude Code's model for this conversation ("opus", "sonnet"…; null = Impostazioni). */
@@ -590,6 +592,8 @@ export interface ChatMessage {
   file?: string;
   /** What the turn cost (Claude Code): shown small under the answer. */
   usage?: TurnUsage;
+  /** How long the engine worked on this answer, in ms (the conversation's totals by the context ring). */
+  ms?: number;
   /** Answered by EasyIsland with no engine (router.rs): «Chiedi al motore» under it. */
   direct?: boolean;
   /** A short order the chat recognised (commands.rs): «Esegui» runs it, after the click only. */
@@ -632,6 +636,8 @@ export interface TurnUsage {
   tools: [string, number][];
   /** The turn started light, from a context of this many tokens. */
   light?: number | null;
+  /** Dollars, when the engine says (Claude Code; an estimate with a subscription). */
+  cost?: number;
 }
 
 export type PromptContext =
@@ -830,6 +836,8 @@ export interface Settings {
   memoryClaudeCode?: boolean;
   /** «Parla» (talk.rs): its shortcut, and the reply read aloud too. */
   hotkeyTalk?: string;
+  /** Shortcuts on also while a full-screen app (a game) is in front (hotkeys.rs). */
+  hotkeysInFullscreen?: boolean;
   talkReply?: boolean;
   tasksMaxTurns: number;
   tasksMaxMinutes: number;
@@ -1505,6 +1513,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rememberNow: true,
   memoryClaudeCode: true,
   hotkeyTalk: "Win+Alt+V",
+  hotkeysInFullscreen: false,
   talkReply: true,
   tasksMaxTurns: 12,
   tasksMaxMinutes: 30,
