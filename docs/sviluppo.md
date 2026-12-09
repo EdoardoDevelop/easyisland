@@ -29,6 +29,7 @@
 - Dopo `npm run pack`, avvia `release\installa.cmd` (installa `EasyIsland-Windows-setup.exe`, copia senza versione) tramite Esplora file:
   `Start-Process explorer.exe -ArgumentList "`"$PWD\release\installa.cmd`""`
 - Verifica: `\\localhost\C$\Users\Edoardo\AppData\Local\EasyIsland\` (data dell'exe, riga `started` in `easyisland.log`).
+- **DLL del menu di Esplora file in uso** (9/12/2026, 1.0.63: «Errore nell'apertura del file per la scrittura» su `easyisland_shell.dll`): Esplora file la tiene caricata. `NSIS_HOOK_PREINSTALL` in `src-tauri/nsis/hooks.nsh` la rinomina in `easyisland_shell.oldN.dll` (una DLL caricata si può rinominare, non sovrascrivere) e cancella quelle vecchie ormai libere; la disinstallazione le toglie al riavvio. Provato con un installer di prova e la DLL caricata da un altro processo.
 - **Avvio dopo un aggiornamento:** i processi WebView2 vecchi possono tenere occupato `%LOCALAPPDATA%\it.edoardo.easyisland\EBWebView` (0x800700AA → panic → 0xc0000409, e WerFault bloccava l'istanza singola). `webview_profile.rs` aspetta, chiude gli avanzi e, se serve, usa `spare\EBWebView`; per questo la finestra dell'isola ha `"create": false` in `tauri.conf.json` e la crea il setup. I panic vanno nel log come `panic: …`.
 
 ## Prove dal vivo sul portatile
