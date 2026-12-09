@@ -1412,31 +1412,33 @@ export async function runScene(island: Island, scene: string) {
     }
     case "zammad": {
       // ?activeIntegrations=integration_zammad — the card with made-up tickets (Bridge mocked);
-      // &open: ticket 31012 open; &email: and «Rispondi al cliente» chosen;
+      // &open: ticket 31012 open; &email: and «Email al cliente» chosen; &nuovo: «Nuovo ticket»;
+      // &cerca=VPN: the search;
       // &vuoto: not configured yet («Collega il tuo Zammad»); &rifiuta: configured, token refused (401).
       const q = new URLSearchParams(location.search);
       const saved = { "zammad-url": !q.has("vuoto"), "zammad-token": !q.has("vuoto") } as Record<string, boolean>;
       let refused = q.has("rifiuta");
       const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
       const states = [
-        { id: 1, name: "nuovo", kind: "new" }, { id: 2, name: "aperto", kind: "open" },
-        { id: 3, name: "in attesa di promemoria", kind: "pending" }, { id: 4, name: "chiuso", kind: "closed" },
+        { id: 1, name: "new", kind: "new" }, { id: 2, name: "open", kind: "open" },
+        { id: 3, name: "pending reminder", kind: "pending" }, { id: 4, name: "closed", kind: "closed" },
       ];
-      const priorities = [{ id: 1, name: "1 bassa" }, { id: 2, name: "2 normale" }, { id: 3, name: "3 alta" }];
+      const priorities = [{ id: 1, name: "1 low" }, { id: 2, name: "2 normal" }, { id: 3, name: "3 high" }];
+      const groups = [{ id: 1, name: "Assistenza" }, { id: 2, name: "Sistemi" }, { id: 3, name: "Amministrazione" }];
       const owners = [{ id: 1, name: "— nessuno —" }, { id: 4, name: "Edoardo" }, { id: 5, name: "Marco Verdi" }, { id: 6, name: "Sara Neri" }];
-      const row = (id: number, title: string, who: string, state: number, prio: number, owner: number, min: number, articles: number) => ({
-        id, number: String(31000 + id), title, who, state: states[state - 1].name, kind: states[state - 1].kind,
+      const row = (id: number, title: string, who: string, state: number, prio: number, owner: number, min: number, articles: number, lateBy = 0) => ({
+        id, number: String(31000 + id), title, who, customer: who, group: "Assistenza", state: states[state - 1].name, kind: states[state - 1].kind,
         priority: priorities[prio - 1].name, priority_id: prio, owner: owners.find((o) => o.id === owner && owner > 1)?.name ?? "", owner_id: owner,
-        updated: ago(min), articles, url: `https://help.example.it/#ticket/zoom/${id}`,
+        created: ago(min + 60), updated: ago(min), escalation_at: lateBy ? ago(lateBy) : "", articles, url: `https://help.example.it/#ticket/zoom/${id}`,
       });
       const lists: Record<string, ReturnType<typeof row>[]> = {
         my_assigned: [
-          row(12, "VPN non si collega dallo smart working", "Farmacia Falchi", 2, 3, 4, 12, 4),
+          row(12, "VPN non si collega dallo smart working", "Farmacia Falchi", 2, 3, 4, 12, 4, 30),
           row(9, "Stampante etichette ferma in magazzino", "Rossi Srl", 3, 2, 4, 95, 6),
           row(7, "Nuovo utente per la segreteria", "Studio Bianchi", 2, 1, 4, 60 * 26, 2),
         ],
         all_unassigned: [
-          row(14, "Posta non arriva su Outlook", "Comune di Prova", 1, 2, 1, 4, 1),
+          row(14, "Posta non arriva su Outlook", "Comune di Prova", 1, 4 - 1, 1, 4, 1),
           row(13, "Rinnovo certificato SSL del sito", "Rossi Srl", 1, 2, 1, 50, 1),
         ],
         all_escalated: [],
@@ -1444,7 +1446,8 @@ export async function runScene(island: Island, scene: string) {
       const detail = {
         id: 12, number: "31012", title: "VPN non si collega dallo smart working", url: "https://help.example.it/#ticket/zoom/12",
         customer: "Anna Bianchi", customer_email: "anna.bianchi@falchi.example.it", customer_phone: "+39 02 9845 1120",
-        org: "Farmacia Falchi", group: "Assistenza", tags: ["VPN", "L2TP", "Urgente"],
+        customer_id: 70, org: "Farmacia Falchi", group: "Assistenza", group_id: 1, groups, kind: "open",
+        escalation_at: ago(30), time_unit: 25, tags: ["VPN", "L2TP", "Urgente"],
         state_id: 2, priority_id: 3, owner_id: 4,
         created: ago(60 * 5), updated: ago(12), pending: "", states, priorities, owners, me: 4, reply_to: "anna.bianchi@falchi.example.it",
         articles: [
@@ -1457,12 +1460,12 @@ export async function runScene(island: Island, scene: string) {
               { id: 103, name: "diagnostica-rete.pdf", size: 245760, mime: "application/pdf", inline: false },
             ],
             files: ["log-connessione.txt", "diagnostica-rete.pdf"] },
-          { id: 2, from: "Edoardo", to: "", cc: "", sender: "Agent", kind: "note", internal: true, at: ago(60 * 4), subject: "",
+          { id: 2, from: "Edoardo", to: "", cc: "", sender: "Agent", kind: "note", internal: true, at: ago(60 * 4), subject: "", time_unit: 15,
             text: "Il firewall è stato aggiornato ieri sera: probabilmente la regola L2TP è sparita. Controllo su RDM.", attachments: [], files: [] },
           { id: 3, from: "Edoardo <assistenza@example.it>", to: "anna.bianchi@falchi.example.it", cc: "", sender: "Agent", kind: "email", internal: false, at: ago(60 * 3), subject: "VPN",
             text: "Buongiorno Anna,\nstiamo verificando la configurazione del firewall. Le scrivo appena ho novità.", attachments: [], files: [] },
           { id: 4, from: "Anna Bianchi <anna.bianchi@falchi.example.it>", to: "assistenza@example.it", cc: "", sender: "Customer", kind: "email", internal: false, at: ago(12), subject: "Re: VPN",
-            text: "Grazie! Mi serve entro le 15 per la riunione.\n[immagine]", attachments: [], files: [] },
+            text: "Grazie! Mi serve entro le 15 per la riunione.\n[immagine]\n\nIl giorno 9 dic, Edoardo ha scritto:\n> Buongiorno Anna,\n> stiamo verificando la configurazione del firewall.", attachments: [], files: [] },
         ],
       };
       // Tiny real PNG generated via canvas in browser preview (pure client-side, zero network).
@@ -1511,28 +1514,68 @@ export async function runScene(island: Island, scene: string) {
           };
         },
         zammadTicket: async () => { await wait(150); return { ...detail }; },
-        zammadSet: async (_id: number, field: "state_id" | "owner_id" | "priority_id", value: number) => {
-          await wait(250);
-          Object.assign(detail, { [field]: value });
-          return { ...detail };
-        },
-        zammadSave: async (_id: number, changes: { state_id?: number | null; owner_id?: number | null; priority_id?: number | null; pending?: string | null }) => {
+        zammadSave: async (_id: number, patch: { title?: string; state_id?: number; owner_id?: number; priority_id?: number; group_id?: number; pending?: string }) => {
           await wait(280);
-          if (changes.state_id != null) detail.state_id = changes.state_id;
-          if (changes.owner_id != null) detail.owner_id = changes.owner_id;
-          if (changes.priority_id != null) detail.priority_id = changes.priority_id;
-          if (changes.pending != null) detail.pending = changes.pending;
+          if (patch.title) detail.title = patch.title;
+          if (patch.state_id != null) { detail.state_id = patch.state_id; detail.kind = states.find((x) => x.id === patch.state_id)?.kind ?? "open"; }
+          if (patch.owner_id != null) detail.owner_id = patch.owner_id;
+          if (patch.priority_id != null) detail.priority_id = patch.priority_id;
+          if (patch.group_id != null) { detail.group_id = patch.group_id; detail.group = groups.find((g) => g.id === patch.group_id)?.name ?? ""; }
+          if (patch.pending != null) detail.pending = patch.pending;
+          detail.updated = new Date().toISOString();
           return { ...detail };
         },
+        zammadFind: async (query: string) => {
+          await wait(200);
+          const all = [...lists.my_assigned, ...lists.all_unassigned, row(5, "VPN lenta dopo il cambio del router", "Farmacia Falchi", 4, 2, 5, 60 * 24 * 30, 5)];
+          const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+          return all.filter((r) => words.some((w) => `${r.number} ${r.title} ${r.who}`.toLowerCase().includes(w)));
+        },
+        zammadTag: async (_id: number, tag: string, remove: boolean) => {
+          await wait(150);
+          detail.tags = remove ? detail.tags.filter((x) => x !== tag) : [...detail.tags, tag];
+          return [...detail.tags];
+        },
+        zammadMerge: async () => { await wait(300); return null; },
+        zammadHistory: async () => {
+          await wait(200);
+          return [
+            { at: ago(12), who: "Anna Bianchi", what: "ha aggiunto un messaggio" },
+            { at: ago(60 * 3), who: "Edoardo", what: "stato: new → open" },
+            { at: ago(60 * 4), who: "Edoardo", what: "ha aggiunto il tag «VPN»" },
+            { at: ago(60 * 5), who: "Anna Bianchi", what: "ha creato il ticket" },
+          ];
+        },
+        zammadTextModules: async () => {
+          await wait(200);
+          return [
+            { id: 1, name: "Presa in carico", keywords: "presa", text: "Buongiorno #{ticket.customer.firstname},\nabbiamo preso in carico la richiesta #{ticket.number}: la ricontattiamo appena possibile." },
+            { id: 2, name: "Chiusura", keywords: "chiudo", text: "Buongiorno, chiudiamo il ticket: se il problema si ripresenta basta rispondere a questa email." },
+          ];
+        },
+        zammadForm: async () => { await wait(150); return { groups, priorities }; },
+        zammadContacts: async (query: string) => {
+          await wait(150);
+          return [
+            { id: 70, name: "Anna Bianchi", email: "anna.bianchi@falchi.example.it", org_name: "Farmacia Falchi" },
+            { id: 71, name: "Paolo Falchi", email: "paolo@falchi.example.it", org_name: "Farmacia Falchi" },
+          ].filter((c) => `${c.name} ${c.email} ${c.org_name}`.toLowerCase().includes(query.toLowerCase()));
+        },
+        zammadCustomerCreate: async (c: { firstname: string; lastname: string; email: string; organization: string }) => {
+          await wait(200);
+          return { id: 90, name: `${c.firstname} ${c.lastname}`.trim(), email: c.email, org_name: c.organization };
+        },
+        zammadCreate: async () => { await wait(300); return { id: 12, number: "31012" }; },
         zammadImage: async () => { await wait(120); return mockInlinePng(); },
         zammadAttachmentSave: async (_t: number, _a: number, _id: number, name: string) => {
           await wait(180);
           return `C:\\Users\\Edoardo\\Downloads\\${name}`;
         },
-        zammadReply: async (_id: number, text: string, email: boolean) => {
+        zammadArticle: async (_id: number, a: { kind: string; text: string; to?: string; cc?: string; subject?: string; time_unit?: number | null; files?: { name: string; data: string }[] }) => {
           await wait(250);
-          detail.articles.push({ id: detail.articles.length + 1, from: "Edoardo", to: email ? detail.reply_to : "", cc: "", sender: "Agent", kind: email ? "email" : "note",
-            internal: !email, at: new Date().toISOString(), subject: "", text, attachments: [], files: [] });
+          detail.articles.push({ id: detail.articles.length + 1, from: "Edoardo", to: a.kind === "email" ? a.to ?? "" : "", cc: a.cc ?? "", sender: "Agent", kind: a.kind,
+            internal: a.kind === "note", at: new Date().toISOString(), subject: a.subject ?? "", text: a.text, time_unit: a.time_unit ?? undefined,
+            attachments: (a.files ?? []).map((f, i) => ({ id: 500 + i, name: f.name, size: Math.round(f.data.length * 0.75), mime: "", inline: false })), files: [] } as unknown as (typeof detail.articles)[number]);
           return { ...detail, articles: [...detail.articles] };
         },
         widgetRefresh: async () => {},
@@ -1575,10 +1618,19 @@ export async function runScene(island: Island, scene: string) {
       State.isPinned = true;
       island.alert("overview");
       if (q.has("open") || q.has("email")) {
-        await wait(500);
+        await wait(1200);
         document.querySelector<HTMLElement>(".zm-row")?.click();
         await wait(400);
-        if (q.has("email")) document.querySelectorAll<HTMLElement>(".zm-mode")[1]?.click();
+        if (q.has("email")) document.querySelectorAll<HTMLElement>(".zm-tab")[1]?.click();
+      }
+      if (q.has("nuovo")) {
+        await wait(1200);
+        document.querySelector<HTMLElement>(".zm-head-actions .zm-btn.primary")?.click();
+      }
+      if (q.get("cerca")) {
+        await wait(1200);
+        const input = document.querySelector<HTMLInputElement>('.zm-card [data-k="q"]');
+        if (input) { input.value = q.get("cerca")!; input.dispatchEvent(new Event("input")); }
       }
       await wait(1500);
       break;

@@ -1,20 +1,27 @@
-// The Zammad Ticket workspace (src-tauri/src/zammad.rs): Panoramica-inspired
-// header & flat hairline queue, 2-zone split >= 760px (ticket queue + active
-// ticket detail) and single-column drill-down when narrow (< 760px), customer
-// details (email, phone, tags), pending state/owner/priority edits saved
-// together via Bridge.zammadSave, full messages with lazy-cached inline images
-// ([[img:ID]] via Bridge.zammadImage, remote images never loaded), non-inline
-// attachments downloaded via Bridge.zammadAttachmentSave, «Consiglio IA», RDM
-// quick-lookup, and internal note / confirmed customer email composer.
+// The Zammad card (src-tauri/src/zammad.rs), laid out like a help desk:
+// the list page (the agent's views with their counts and the search on the
+// left, the tickets on the right: priority, number, title, state, «In ritardo»,
+// customer, owner, time, messages) and the ticket page that replaces it
+// («← Ticket»): header with the editable title, the conversation (first message
+// and the last six when long, quoted mail folded, inline images, files), the
+// reply (internal note, email to the customer after a confirmation, phone call;
+// Cc, subject, files, minutes, ready answers) and on the right the properties
+// (state with its date, priority, group, owner saved together; «Prendilo tu»,
+// «Chiudi»), the customer, the tags, similar tickets, history and «Unisci…».
+// Kept from before: «Consiglio IA», «Scheda cliente», RDM, «Collega Zammad».
 //
 // The view lives outside the card lifecycle (views.ts keys it on `zammadKey()`):
-// it is redrawn here so typing and scroll positions stay intact.
+// it is redrawn here, and the field being typed in keeps focus and caret
+// (`data-k`) and the scrolled boxes their place (`data-scroll`).
 
-import { columnGrip, applySavedWidth } from "./colgrip";
-import { h, brandOrDot, clear, clipMark, drainBar, svg } from "./dom";
+import { h, brandOrDot, clear, clipMark, svg } from "./dom";
 import { ICONS } from "./icons";
 import { State } from "../core/state";
-import { Bridge, onEvent, type TicketAdvice, type ZammadArticle, type ZammadAttachment, type ZammadList, type ZammadOpt, type ZammadTicket } from "../core/bridge";
+import {
+  Bridge, onEvent,
+  type TicketAdvice, type ZammadArticle, type ZammadAttachment, type ZammadContact, type ZammadHistoryLine, type ZammadList,
+  type ZammadNewFile, type ZammadOpt, type ZammadPatch, type ZammadRow, type ZammadTextModule, type ZammadTicket,
+} from "../core/bridge";
 import { openClientCard } from "./clientcard";
 import { t } from "../core/i18n";
 import { frameFor } from "../core/motion";
@@ -24,93 +31,155 @@ import { rdmActive, rdmCopyText, rdmLookFor, rdmSkelRows, renderHighlight } from
 
 export const ZAMMAD = "integration_zammad";
 const COLOR = "#F59E0B";
-/** Fold only very long messages so emails + inline screenshots read complete by default. */
-const FOLD_CHARS = 1800;
+const MAX_UPLOAD = 20 * 1024 * 1024;
 
-const KIND_LABEL = (): Record<string, string> => ({
-  new: t("nuovo"), open: t("aperto"), pending: t("in attesa"), closed: t("chiuso"), hidden: t("unito"),
-});
-
-const kindIcon = (kind: string): string => {
-  switch (kind) {
-    case "email": return ICONS.mail;
-    case "note": return ICONS.pencil;
-    case "phone": return ICONS.phone;
-    case "web": return ICONS.rdmWeb;
-    case "sms":
-    case "chat": return ICONS.bubble;
-    default: return ICONS.mail;
-  }
+/** Line icons drawn here (24×24, stroked). */
+const ZI = {
+  lock: "M6.5 11h11v8.5h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  clock: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 1.8",
+  alarm: "M12 6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM12 10v3.2l2 1.3M4.5 6 7 3.8M19.5 6 17 3.8",
+  building: "M5 20V5.5L12 4v16M12 9h7v11M8 8h1.5M8 11.5h1.5M8 15h1.5M15 12.5h1.5M15 16h1.5M3.5 20h17",
+  merge: "M7 4.5v15M7 8.5c0 4.5 10 4 10 9.5M17 18v1.5",
+  back: "M19 12H5.5M11 6l-6 6 6 6",
+  up: "M12 19V5.5M6 11l6-6 6 6",
+  down: "M12 5v13.5M6 13l6 6 6-6",
+  equal: "M6 9.5h12M6 14.5h12",
+  urgent: "M12 4.5 20 18.5H4zM12 10v3.8M12 16.3v.2",
+  message: "M5 5.5h14v10H10l-4 3.5v-3.5H5z",
+  note: "M7 4h7.5L18 7.5V20H7zM14 4v4h4M9.5 12h6M9.5 15.5h6",
+  phone: "M8.2 4.5 10 8.6 8.4 10a10 10 0 0 0 5.6 5.6l1.4-1.6 4.1 1.8-.6 3.2A1.5 1.5 0 0 1 17.4 20 13.5 13.5 0 0 1 4 6.6a1.5 1.5 0 0 1 1-1.5z",
+  mail: "M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6",
+  tag: "M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5zM8 8.5v.1",
+  send: "M4.5 12 19.5 5l-4 14.5-4-5.8zM11.5 13.7 19.5 5",
+  plus: "M12 5v14M5 12h14",
+  x: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  user: "M12 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5.5 19.5c0-3 2.9-5 6.5-5s6.5 2 6.5 5",
+  inbox: "M4 13.5 6.5 5h11l2.5 8.5V19H4zM4 13.5h4.5l1 2h5l1-2H20",
+  search: "M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l4.5 4.5",
+  external: "M13.5 5H19v5.5M19 5l-8 8M17 13.5V19H5V7h5.5",
+  download: "M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14",
 };
+const ico = (d: string, size = 13, stroke = 1.9) => svg(d, size, { stroke });
 
-interface DraftProps {
-  state_id: number;
-  owner_id: number;
-  priority_id: number;
-  /** Local datetime-local string when state is pending, else "". */
-  pending: string;
+// ── Words ────────────────────────────────────────────────────────────────────
+
+/** Zammad's standard states in words; the ones made by the user stay as they are. */
+function stateLabel(name: string): string {
+  const map: Record<string, string> = {
+    new: t("Nuovo"), open: t("Aperto"), "pending reminder": t("In attesa (promemoria)"), "pending close": t("In chiusura"),
+    closed: t("Chiuso"), merged: t("Unito"), removed: t("Rimosso"),
+  };
+  return map[name.trim().toLowerCase()] ?? name;
 }
 
-interface ImgEntry {
-  state: "loading" | "ok" | "err";
-  src?: string;
-  err?: string;
+type Prio = "low" | "normal" | "high" | "urgent";
+/** Zammad's priority ("1 low", "2 normal", "3 high") as one of four. */
+function prioOf(name: string): Prio {
+  const n = name.toLowerCase();
+  if (/urgent|urgente|4/.test(n)) return "urgent";
+  if (/high|alta|3/.test(n)) return "high";
+  if (/low|bassa|1/.test(n)) return "low";
+  return "normal";
+}
+/** The priority without its number ("2 normal" → «Normale»). */
+function prioLabel(name: string): string {
+  const bare = name.replace(/^\d+\s*/, "");
+  const map: Record<string, string> = { low: t("Bassa"), normal: t("Normale"), high: t("Alta"), urgent: t("Urgente") };
+  return map[bare.toLowerCase()] ?? bare;
+}
+function prioIcon(name: string): HTMLElement {
+  const p = prioOf(name);
+  const d = p === "urgent" ? ZI.urgent : p === "high" ? ZI.up : p === "low" ? ZI.down : ZI.equal;
+  return h("span", { class: `zm-prio ${p}`, title: t("Priorità: {p}", { p: prioLabel(name) || t("Normale") }) }, ico(d, 13, 2.3));
 }
 
-const zm = {
-  el: null as HTMLElement | null,
-  filterInput: null as HTMLInputElement | null,
-  view: "",
-  list: null as ZammadList | null,
-  loading: false,
-  error: "",
-  filter: "",
-  seenAt: -1,
-  activeRowId: 0,
-  open: null as ZammadTicket | null,
-  openId: 0,
-  openTitle: "",
-  detailError: "",
-  draftProps: null as DraftProps | null,
-  status: "" as "" | "saving" | "saved" | "error",
-  statusMsg: "",
-  statusTimer: 0,
-  unfolded: new Set<number>(),
-  drafts: new Map<number, string>(),
-  email: false,
-  confirm: false,
-  confirmUntil: 0,
-  confirmTimer: 0,
-  sending: false,
-  openSettings: (() => {}) as () => void,
-  prepare: ((_m: TicketAsk) => {}) as (m: TicketAsk) => void,
-  advice: null as TicketAdvice | null,
-  adviceFor: 0,
-  adviceOpen: true,
-  adviceHistory: false,
-  adviceFull: false,
-  adviceAsked: 0,
-  /** Cached inline images keyed by "ticket:article:attId". */
-  imgCache: new Map<string, ImgEntry>(),
-  /** Attachment download status keyed by "ticket:article:attId". */
-  attState: new Map<string, "saving" | "saved" | "err">(),
-  lightbox: null as { src: string; name: string } | null,
-  copiedField: "",
-  copiedTimer: 0,
-  keysWired: false,
-  /** After a failed load: which of address and token are saved (null = not checked / working). */
-  setup: null as null | { url: boolean; token: boolean },
-  setupForm: false,
-  setupBusy: false,
-  setupErr: "",
-  /** What is being typed in «Collega Zammad»; the token only in memory, dropped once saved. */
-  setupUrl: "",
-  setupToken: "",
-  /** A draw asked to land on the last message; kept until a frame applied it (a quick redraw must not lose it). */
-  toBottom: false,
+/** Zammad's standard views in words; the ones made by the user stay as they are. */
+function viewLabel(o: { link: string; name: string }): string {
+  const map: Record<string, string> = {
+    my_assigned: t("Assegnati a me"), all_unassigned: t("Non assegnati"), my_pending_reached: t("I miei promemoria scaduti"),
+    my_subscribed_tickets: t("Che seguo"), all_open: t("Tutti aperti"), all_pending_reached: t("Promemoria scaduti"),
+    all_escalated: t("In ritardo (SLA)"), my_replacement_tickets: t("Che sostituisco"),
+  };
+  return map[o.link] ?? o.name;
+}
+
+/** Past the SLA, for a new or open ticket. */
+function late(escalation: string, kind: string): boolean {
+  if (!escalation || !(kind === "new" || kind === "open")) return false;
+  const at = Date.parse(escalation);
+  return Number.isFinite(at) && at < Date.now();
+}
+
+/** The words of a title that find similar tickets (the longest that say something). */
+function keywords(title: string, max = 2): string[] {
+  const generic = new Set(
+    "problema problemi richiesta assistenza supporto urgente ticket info informazioni aiuto della delle dello degli nella nelle sulla dalla come dopo prima sono questo questa quando anche ancora funziona riesco please issue request help with from".split(" "));
+  const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !generic.has(w) && !/^\d+$/.test(w));
+  return [...new Set(words)].sort((a, b) => b.length - a.length).slice(0, max);
+}
+
+function senderName(from: string): string {
+  return from.replace(/\s*<[^>]*>\s*$/, "").replace(/^"|"$/g, "").trim() || from;
+}
+
+function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleString([], { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), hour: "2-digit", minute: "2-digit" });
+}
+const ago = (iso: string) => {
+  const a = timeAgo(iso);
+  return !a ? "" : a === t("adesso") ? a : t("{a} fa", { a });
 };
+
+function toLocalInput(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function tomorrowNine(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return toLocalInput(d.toISOString());
+}
 
 const errText = (e: unknown) => String(e).replace(/^Error:\s*/, "");
+
+function fileBase64(f: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(new Error(t("«{n}» non leggibile", { n: f.name })));
+    r.readAsDataURL(f);
+  });
+}
+const filesOut = (files: File[]): Promise<ZammadNewFile[]> =>
+  Promise.all(files.map(async (f) => ({ name: f.name, mime: f.type, data: await fileBase64(f) })));
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+type Kind = "note" | "email" | "phone";
+interface Props { state: number; prio: number; owner: number; group: number; pending: string }
+interface Draft { kind: Kind; text: string; to: string; cc: string; subject: string; minutes: string; files: File[] }
+interface ImgEntry { state: "loading" | "ok" | "err"; src?: string; err?: string }
+type Modal =
+  | { kind: "modules"; q: string }
+  | { kind: "history" }
+  | { kind: "merge"; into: string; busy: boolean; err: string }
+  | { kind: "email" }
+  | { kind: "new" }
+  | { kind: "lightbox"; src: string; name: string };
 
 /** What views.ts keys the card on: a ticket open stays put, the list follows the checks. */
 export function zammadKey(): string {
@@ -120,22 +189,101 @@ export function zammadKey(): string {
 /** What the card asks the chat for (island.ts prepareTicket). */
 export type TicketAsk = { id: number; title: string; url: string; mode?: "advice" | "talk"; advice?: string };
 
+const zm = {
+  el: null as HTMLElement | null,
+  view: "",
+  list: null as ZammadList | null,
+  loading: false,
+  error: "",
+  seenAt: -1,
+  activeRowId: 0,
+  /** The search: at least 2 characters, asked to Zammad 350 ms after the last key. */
+  q: "",
+  found: null as ZammadRow[] | null,
+  finding: false,
+  findErr: "",
+  findTimer: 0,
+  findSeq: 0,
+
+  openId: 0,
+  openTitle: "",
+  open: null as ZammadTicket | null,
+  detailError: "",
+  ticketBusy: false,
+  props: null as Props | null,
+  propsBusy: false,
+  propsErr: "",
+  titleEdit: false,
+  titleText: "",
+  showAll: false,
+  quoted: new Set<number>(),
+  drafts: new Map<number, Draft>(),
+  sending: false,
+  sendErr: "",
+  tagText: "",
+  similar: null as null | { id: number; rows: ZammadRow[] | null },
+  modal: null as Modal | null,
+  modules: null as ZammadTextModule[] | null,
+  modulesErr: "",
+  history: null as null | { id: number; lines: ZammadHistoryLine[] | null; err: string },
+  pollTimer: 0,
+
+  advice: null as TicketAdvice | null,
+  adviceFor: 0,
+  adviceOpen: true,
+  adviceHistory: false,
+  adviceFull: false,
+  adviceAsked: 0,
+  imgCache: new Map<string, ImgEntry>(),
+  attState: new Map<string, "saving" | "saved" | "err">(),
+  toast: "",
+  toastBad: false,
+  toastTimer: 0,
+
+  setup: null as null | { url: boolean; token: boolean },
+  setupForm: false,
+  setupBusy: false,
+  setupErr: "",
+  setupUrl: "",
+  setupToken: "",
+
+  openSettings: (() => {}) as () => void,
+  prepare: ((_m: TicketAsk) => {}) as (m: TicketAsk) => void,
+};
+
+/** «Nuovo ticket»: what is being written (kept if the window is closed by mistake). */
+const nt = {
+  form: null as null | { groups: ZammadOpt[]; priorities: ZammadOpt[] },
+  formErr: "",
+  title: "",
+  group: 0,
+  prio: 0,
+  kind: "phone" as Kind,
+  text: "",
+  assignMe: true,
+  q: "",
+  contacts: null as ZammadContact[] | null,
+  contactTimer: 0,
+  contact: null as ZammadContact | null,
+  newCustomer: false,
+  nc: { firstname: "", lastname: "", email: "", phone: "", organization: "" },
+  files: [] as File[],
+  busy: false,
+  err: "",
+};
+
 export function zammadLookFor(customer: string, ticket?: { id: number; title: string }) {
   State.summary = false;
   State.setFocus(ZAMMAD);
   if (ticket) {
-    zm.filter = "";
-    if (zm.filterInput) zm.filterInput.value = "";
     void openTicket(ticket.id, ticket.title);
     if (!zm.list && !zm.loading) void loadList();
     return;
   }
-  zm.openId = 0;
-  zm.open = null;
-  zm.draftProps = null;
-  zm.filter = customer.trim();
-  if (zm.filterInput) zm.filterInput.value = zm.filter;
+  closeTicket();
+  setSearch(customer.trim());
   if (!zm.list && !zm.loading) void loadList();
+  else if (searching()) void runSearch();
   else draw();
   State.notify();
 }
@@ -144,11 +292,7 @@ export function zammadCard(openSettings: () => void, prepare: (m: TicketAsk) => 
   zm.openSettings = openSettings;
   zm.prepare = prepare;
   if (!zm.el) {
-    zm.el = h("div", {
-      class: "int-card zm-card",
-      tabindex: "-1",
-      onpointerdown: () => void Bridge.focusWindow(true),
-    });
+    zm.el = h("div", { class: "int-card zm-card", tabindex: "-1", onpointerdown: () => void Bridge.focusWindow(true) });
     wireKeys(zm.el);
   }
   const at = State.widgetStatus[ZAMMAD]?.at ?? 0;
@@ -161,183 +305,58 @@ export function zammadCard(openSettings: () => void, prepare: (m: TicketAsk) => 
   return zm.el;
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function formatBytes(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function tomorrowNineLocal(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(9, 0, 0, 0);
-  return toLocalInput(d);
-}
-
-function toLocalInput(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function isoToLocalInput(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : toLocalInput(d);
-}
-
-function fullDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
-}
-
-/** Message time: «14:32» today, «ieri 14:32», «3 dic 14:32», with the year when it is another one. */
-function clockOf(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const now = new Date();
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(now) - day(d)) / 86400000);
-  if (diff === 0) return hm;
-  if (diff === 1) return `${t("ieri")} ${hm}`;
-  const date = d.toLocaleDateString([], d.getFullYear() === now.getFullYear()
-    ? { day: "numeric", month: "short" }
-    : { day: "numeric", month: "short", year: "numeric" });
-  return `${date} ${hm}`;
-}
-
-function shortName(from: string): string {
-  const m = from.match(/^\s*"?([^"<]+?)"?\s*<[^>]+>\s*$/);
-  return (m ? m[1] : from).trim();
-}
-
-function prioLevel(name: string, id: number): number {
-  const n = Number(name.trim().charAt(0));
-  return Number.isFinite(n) && n > 0 ? n : id || 2;
-}
-
-function stateKindOf(d: ZammadTicket, stateId: number): string {
-  return d.states.find((o) => o.id === stateId)?.kind ?? "";
-}
-
-function initialDraft(d: ZammadTicket): DraftProps {
-  return {
-    state_id: d.state_id,
-    owner_id: d.owner_id,
-    priority_id: d.priority_id,
-    pending: stateKindOf(d, d.state_id) === "pending" ? isoToLocalInput(d.pending) : "",
-  };
-}
-
-function ensureDraft(d: ZammadTicket): DraftProps {
-  if (!zm.draftProps) zm.draftProps = initialDraft(d);
-  return zm.draftProps;
-}
-
-function diffDraft(d: ZammadTicket, draft: DraftProps) {
-  const draftKind = stateKindOf(d, draft.state_id);
-  const stateChanged = draft.state_id !== d.state_id;
-  const ownerChanged = draft.owner_id !== d.owner_id;
-  const prioChanged = draft.priority_id !== d.priority_id;
-  const initPend = stateKindOf(d, d.state_id) === "pending" ? isoToLocalInput(d.pending) : "";
-  const pendingChanged = draftKind === "pending" && draft.pending !== initPend;
-  const dirty = stateChanged || ownerChanged || prioChanged || pendingChanged;
-  return { draftKind, stateChanged, ownerChanged, prioChanged, pendingChanged, dirty };
-}
-
-function flashCopy(fieldKey: string, value: string, label: string) {
-  zm.copiedField = fieldKey;
-  window.clearTimeout(zm.copiedTimer);
-  zm.copiedTimer = window.setTimeout(() => { zm.copiedField = ""; draw(); }, 2000);
-  void rdmCopyText(value, t("{l} copiato", { l: label }), (msg) => showSavedStatus(msg));
+function say(msg: string, bad = false) {
+  window.clearTimeout(zm.toastTimer);
+  zm.toast = msg;
+  zm.toastBad = bad;
+  zm.toastTimer = window.setTimeout(() => { zm.toast = ""; draw(); }, bad ? 6000 : 2400);
   draw();
 }
 
-function showSavedStatus(msg: string, isError = false) {
-  window.clearTimeout(zm.statusTimer);
-  zm.status = isError ? "error" : "saved";
-  zm.statusMsg = msg;
-  drawStatus();
-  if (!isError) {
-    zm.statusTimer = window.setTimeout(() => { zm.status = ""; zm.statusMsg = ""; drawStatus(); }, 2200);
-  }
-}
-
-// ── Keyboard navigation ──────────────────────────────────────────────────────
+// ── Keys ─────────────────────────────────────────────────────────────────────
 
 function wireKeys(card: HTMLElement) {
-  if (zm.keysWired) return;
-  zm.keysWired = true;
+  card.addEventListener("paste", (e) => e.stopPropagation());
   card.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement | null;
-    const inInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
-
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-      e.preventDefault();
-      e.stopPropagation();
-      zm.filterInput?.focus();
-      zm.filterInput?.select();
-      return;
-    }
-    if (e.key === "/" && !inInput) {
-      e.preventDefault();
-      e.stopPropagation();
-      zm.filterInput?.focus();
-      return;
-    }
+    const inField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
     if (e.key === "Escape") {
-      if (zm.lightbox) {
-        e.preventDefault();
-        e.stopPropagation();
-        zm.lightbox = null;
-        draw();
-        return;
-      }
-      if (zm.filterInput && document.activeElement === zm.filterInput && zm.filter) {
-        e.preventDefault();
-        e.stopPropagation();
-        zm.filter = "";
-        zm.filterInput.value = "";
-        draw();
-        return;
-      }
-      if (zm.openId) {
-        e.preventDefault();
-        e.stopPropagation();
-        back();
-        return;
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      if (zm.modal) { zm.modal = null; draw(); return; }
+      if (zm.titleEdit) { zm.titleEdit = false; draw(); return; }
+      if (target instanceof HTMLInputElement && target.dataset.k === "q" && zm.q) { setSearch(""); draw(); return; }
+      if (inField) { target.blur(); return; }
+      if (zm.openId) back();
       return;
     }
-    if (inInput) return;
-
+    if (inField) { e.stopPropagation(); return; }
+    if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") || e.key === "/") {
+      if (zm.openId || zm.modal) return;
+      e.preventDefault();
+      e.stopPropagation();
+      card.querySelector<HTMLInputElement>('[data-k="q"]')?.focus();
+      return;
+    }
+    if (zm.openId || zm.modal) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const items = filteredTickets();
+      const items = rowsShown();
       if (!items.length) return;
       e.preventDefault();
       e.stopPropagation();
-      const idx = items.findIndex((x) => x.id === (zm.activeRowId || zm.openId));
-      const next = e.key === "ArrowDown"
-        ? (idx < 0 ? 0 : Math.min(idx + 1, items.length - 1))
-        : (idx <= 0 ? 0 : idx - 1);
+      const idx = items.findIndex((x) => x.id === zm.activeRowId);
+      const next = e.key === "ArrowDown" ? (idx < 0 ? 0 : Math.min(idx + 1, items.length - 1)) : Math.max(idx - 1, 0);
       zm.activeRowId = items[next].id;
       draw();
       card.querySelector<HTMLElement>(`.zm-row[data-id="${zm.activeRowId}"]`)?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter" && zm.activeRowId) {
-      const hit = filteredTickets().find((x) => x.id === zm.activeRowId);
-      if (hit) {
-        e.preventDefault();
-        e.stopPropagation();
-        void openTicket(hit.id, `#${hit.number} ${hit.title}`);
-      }
+      const hit = rowsShown().find((x) => x.id === zm.activeRowId);
+      if (hit) { e.preventDefault(); e.stopPropagation(); void openTicket(hit.id, hit.title); }
     }
   });
 }
 
-// ── Loading and saving ───────────────────────────────────────────────────────
+// ── Loading ──────────────────────────────────────────────────────────────────
 
 async function loadList(view?: string) {
   if (view !== undefined) zm.view = view;
@@ -354,8 +373,47 @@ async function loadList(view?: string) {
     await checkSetup();
   }
   zm.loading = false;
+  if (searching()) void runSearch();
   draw();
   State.notify();
+}
+
+function setSearch(q: string) {
+  zm.q = q;
+  window.clearTimeout(zm.findTimer);
+  if (q.trim().length < 2) {
+    zm.found = null;
+    zm.finding = false;
+    zm.findErr = "";
+    zm.findSeq++;
+    return;
+  }
+  zm.finding = true;
+  zm.findTimer = window.setTimeout(() => void runSearch(), 350);
+}
+
+async function runSearch() {
+  const q = zm.q.trim();
+  if (q.length < 2) return;
+  const seq = ++zm.findSeq;
+  zm.finding = true;
+  draw();
+  try {
+    const rows = await Bridge.zammadFind(q);
+    if (seq !== zm.findSeq) return;
+    zm.found = rows;
+    zm.findErr = "";
+  } catch (e) {
+    if (seq !== zm.findSeq) return;
+    zm.findErr = errText(e);
+  }
+  zm.finding = false;
+  draw();
+}
+
+const searching = () => zm.q.trim().length >= 2;
+function rowsShown(): ZammadRow[] {
+  return (searching() ? zm.found : zm.list?.tickets) ?? [];
 }
 
 async function checkSetup() {
@@ -413,6 +471,30 @@ void onEvent<number>("ticket-advice", (id) => {
   if (id === zm.openId) void loadAdvice(id);
 });
 
+function propsOf(d: ZammadTicket): Props {
+  return { state: d.state_id, prio: d.priority_id, owner: d.owner_id, group: d.group_id, pending: toLocalInput(d.pending) };
+}
+
+/** A ticket read again from Zammad: the page shows it, the properties being changed stay. */
+function show(d: ZammadTicket) {
+  const before = zm.open;
+  zm.open = d;
+  zm.openTitle = d.title;
+  if (!zm.props || !before || before.id !== d.id || !propsDirty(before)) zm.props = propsOf(d);
+  // The list behind shows the same ticket as it is now.
+  const row = zm.list?.tickets.find((r) => r.id === d.id);
+  if (row) {
+    const st = d.states.find((s) => s.id === d.state_id);
+    if (st) { row.state = st.name; row.kind = st.kind ?? row.kind; }
+    row.owner_id = d.owner_id;
+    row.owner = d.owner_id > 1 ? d.owners.find((o) => o.id === d.owner_id)?.name ?? row.owner : "";
+    row.priority_id = d.priority_id;
+    row.priority = d.priorities.find((p) => p.id === d.priority_id)?.name ?? row.priority;
+    row.title = d.title;
+    row.updated = d.updated;
+  }
+}
+
 async function openTicket(id: number, title: string) {
   if (zm.adviceFor !== id) {
     zm.advice = null;
@@ -423,157 +505,347 @@ async function openTicket(id: number, title: string) {
   zm.activeRowId = id;
   zm.openTitle = title;
   zm.open = null;
-  zm.draftProps = null;
+  zm.props = null;
+  zm.propsErr = "";
   zm.detailError = "";
-  zm.unfolded.clear();
-  zm.confirm = false;
-  zm.status = "";
-  zm.statusMsg = "";
-  zm.lightbox = null;
+  zm.titleEdit = false;
+  zm.showAll = false;
+  zm.quoted.clear();
+  zm.sendErr = "";
+  zm.tagText = "";
+  zm.modal = null;
+  zm.similar = null;
+  zm.history = null;
+  window.clearInterval(zm.pollTimer);
   draw();
   State.notify();
   try {
     const d = await Bridge.zammadTicket(id);
     if (zm.openId !== id) return;
-    zm.open = d;
-    zm.draftProps = initialDraft(d);
+    show(d);
     void loadAdvice(id);
+    void loadSimilar(d);
   } catch (e) {
     if (zm.openId !== id) return;
     zm.detailError = errText(e);
   }
-  draw(true);
+  draw();
+  // Read again every minute while it is open and nothing is being done with it.
+  zm.pollTimer = window.setInterval(() => {
+    if (zm.openId !== id) { window.clearInterval(zm.pollTimer); return; }
+    if (!zm.el?.isConnected || zm.ticketBusy || zm.propsBusy || zm.sending || zm.modal || zm.titleEdit) return;
+    void reloadTicket(true);
+  }, 60_000);
+}
+
+async function reloadTicket(quiet = false) {
+  const id = zm.openId;
+  if (!id) return;
+  zm.ticketBusy = true;
+  if (!quiet) draw();
+  try {
+    const d = await Bridge.zammadTicket(id);
+    if (zm.openId === id) {
+      const changed = !zm.open || d.updated !== zm.open.updated || d.articles.length !== zm.open.articles.length;
+      show(d);
+      if (changed && quiet) draw();
+    }
+  } catch (e) {
+    if (!quiet) say(errText(e), true);
+  }
+  zm.ticketBusy = false;
+  if (!quiet) draw();
+}
+
+function closeTicket() {
+  window.clearInterval(zm.pollTimer);
+  zm.openId = 0;
+  zm.open = null;
+  zm.props = null;
+  zm.modal = null;
+  zm.titleEdit = false;
 }
 
 function back() {
-  zm.openId = 0;
-  zm.open = null;
-  zm.draftProps = null;
-  zm.lightbox = null;
-  zm.status = "";
-  zm.statusMsg = "";
+  closeTicket();
   zm.seenAt = State.widgetStatus[ZAMMAD]?.at ?? 0;
   void loadList();
   State.notify();
 }
 
-async function saving(p: Promise<ZammadTicket>, id: number, resetDraft = false): Promise<boolean> {
-  window.clearTimeout(zm.statusTimer);
-  zm.status = "saving";
-  zm.statusMsg = "";
+async function loadSimilar(d: ZammadTicket) {
+  const words = keywords(d.title);
+  if (!words.length) { zm.similar = { id: d.id, rows: [] }; return; }
+  zm.similar = { id: d.id, rows: null };
+  const rows = await Bridge.zammadFind(words.join(" ")).catch(() => [] as ZammadRow[]);
+  if (zm.openId !== d.id) return;
+  const who = d.org || d.customer;
+  // Same customer first, then the closed ones (they tell how it was solved).
+  zm.similar = {
+    id: d.id,
+    rows: rows.filter((r) => r.id !== d.id)
+      .sort((a, b) => Number(b.who === who) - Number(a.who === who) || Number(b.kind === "closed") - Number(a.kind === "closed"))
+      .slice(0, 5),
+  };
+  draw();
+}
+
+// ── Changing the ticket ──────────────────────────────────────────────────────
+
+function propsDirty(d: ZammadTicket): boolean {
+  const p = zm.props;
+  if (!p) return false;
+  const pending = d.states.find((s) => s.id === p.state)?.kind === "pending";
+  return p.state !== d.state_id || p.prio !== d.priority_id || p.owner !== d.owner_id || p.group !== d.group_id
+    || (pending && p.pending !== toLocalInput(d.pending));
+}
+
+async function saveTicket(patch: ZammadPatch, done: string) {
+  const d = zm.open;
+  if (!d || zm.propsBusy) return;
+  zm.propsBusy = true;
+  zm.propsErr = "";
   draw();
   try {
-    const d = await p;
-    if (zm.openId === id) {
-      zm.open = d;
-      if (resetDraft || !zm.draftProps) zm.draftProps = initialDraft(d);
+    const fresh = await Bridge.zammadSave(d.id, patch);
+    if (zm.openId === d.id) {
+      zm.props = propsOf(fresh);
+      show(fresh);
     }
-    zm.status = "saved";
-    zm.statusMsg = "";
-    zm.statusTimer = window.setTimeout(() => { zm.status = ""; drawStatus(); }, 2000);
+    Sound.play("blip");
+    say(done);
     void Bridge.widgetRefresh(ZAMMAD);
-    return true;
   } catch (e) {
-    zm.status = "error";
-    zm.statusMsg = errText(e);
+    zm.propsErr = errText(e);
     Sound.play("error");
-    return false;
-  } finally {
+  }
+  zm.propsBusy = false;
+  draw();
+}
+
+function saveProps() {
+  const d = zm.open;
+  const p = zm.props;
+  if (!d || !p) return;
+  const patch: ZammadPatch = {};
+  if (p.state !== d.state_id) patch.state_id = p.state;
+  if (p.prio !== d.priority_id) patch.priority_id = p.prio;
+  if (p.owner !== d.owner_id) patch.owner_id = p.owner;
+  if (p.group !== d.group_id) patch.group_id = p.group;
+  if (d.states.find((s) => s.id === p.state)?.kind === "pending") {
+    const at = new Date(p.pending);
+    if (!p.pending || Number.isNaN(at.getTime())) { zm.propsErr = t("Scegli fino a quando resta in attesa"); draw(); return; }
+    patch.pending = at.toISOString();
+  }
+  void saveTicket(patch, t("Ticket aggiornato"));
+}
+
+async function saveTitle() {
+  const d = zm.open;
+  zm.titleEdit = false;
+  const v = zm.titleText.trim();
+  if (!d || !v || v === d.title) { draw(); return; }
+  await saveTicket({ title: v }, t("Titolo cambiato"));
+}
+
+function draftOf(d: ZammadTicket): Draft {
+  let x = zm.drafts.get(d.id);
+  if (!x) {
+    x = { kind: "note", text: "", to: d.reply_to, cc: "", subject: d.title, minutes: "", files: [] };
+    zm.drafts.set(d.id, x);
+  }
+  return x;
+}
+
+async function send(confirmed = false) {
+  const d = zm.open;
+  if (!d || zm.sending) return;
+  const x = draftOf(d);
+  if (!x.text.trim() && !x.files.length) return;
+  // An email leaves only after «Invia» in the window that names the address.
+  if (x.kind === "email" && !confirmed) { zm.modal = { kind: "email" }; draw(); return; }
+  zm.modal = null;
+  zm.sending = true;
+  zm.sendErr = "";
+  draw();
+  try {
+    const minutes = Number(x.minutes.replace(",", "."));
+    const fresh = await Bridge.zammadArticle(d.id, {
+      kind: x.kind, text: x.text, to: x.to, cc: x.cc, subject: x.subject,
+      time_unit: minutes > 0 ? minutes : null,
+      files: await filesOut(x.files),
+    });
+    zm.drafts.delete(d.id);
+    if (zm.openId === d.id) show(fresh);
+    Sound.play("send");
+    say(x.kind === "email" ? t("Email inviata") : x.kind === "phone" ? t("Telefonata registrata") : t("Nota aggiunta"));
+    void Bridge.widgetRefresh(ZAMMAD);
+  } catch (e) {
+    zm.sendErr = errText(e);
+    Sound.play("error");
+  }
+  zm.sending = false;
+  draw();
+}
+
+async function changeTag(tag: string, remove: boolean) {
+  const d = zm.open;
+  const v = tag.trim();
+  if (!d || !v || (!remove && d.tags.includes(v))) return;
+  const before = d.tags;
+  d.tags = remove ? d.tags.filter((x) => x !== v) : [...d.tags, v];
+  draw();
+  try {
+    const tags = await Bridge.zammadTag(d.id, v, remove);
+    if (zm.open?.id === d.id) zm.open.tags = tags;
+  } catch (e) {
+    if (zm.open?.id === d.id) zm.open.tags = before;
+    say(errText(e), true);
+  }
+  draw();
+}
+
+async function merge() {
+  const d = zm.open;
+  const m = zm.modal;
+  if (!d || m?.kind !== "merge" || m.busy || !m.into.trim()) return;
+  m.busy = true;
+  m.err = "";
+  draw();
+  try {
+    const into = await Bridge.zammadMerge(d.id, m.into);
+    zm.modal = null;
+    Sound.play("blip");
+    say(t("Ticket #{n} unito", { n: d.number }));
+    void Bridge.widgetRefresh(ZAMMAD);
+    if (into) void openTicket(into, "");
+    else back();
+  } catch (e) {
+    m.busy = false;
+    m.err = errText(e);
     draw();
   }
 }
 
-async function savePendingProps() {
-  const d = zm.open;
-  if (!d || !zm.draftProps || zm.status === "saving") return;
-  const { draftKind, stateChanged, ownerChanged, prioChanged, pendingChanged, dirty } = diffDraft(d, zm.draftProps);
-  if (!dirty) return;
-
-  let pendingIso: string | null = null;
-  if (draftKind === "pending") {
-    const raw = zm.draftProps.pending || tomorrowNineLocal();
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) {
-      showSavedStatus(t("Data promemoria non valida."), true);
-      return;
-    }
-    pendingIso = parsed.toISOString();
+async function openModules() {
+  zm.modal = { kind: "modules", q: "" };
+  draw();
+  if (zm.modules) return;
+  try {
+    zm.modules = await Bridge.zammadTextModules();
+    zm.modulesErr = "";
+  } catch (e) {
+    zm.modulesErr = errText(e);
   }
-
-  const ok = await saving(Bridge.zammadSave(d.id, {
-    state_id: stateChanged ? zm.draftProps.state_id : null,
-    owner_id: ownerChanged ? zm.draftProps.owner_id : null,
-    priority_id: prioChanged ? zm.draftProps.priority_id : null,
-    pending: stateChanged || pendingChanged ? pendingIso : null,
-  }), d.id, true);
-  if (ok) {
-    Sound.play("blip");
-    // Update cached list row immediately so the queue reflects the new state/owner/priority.
-    if (zm.list && zm.open) {
-      const updated = zm.open;
-      const stOpt = updated.states.find((s) => s.id === updated.state_id);
-      const owOpt = updated.owners.find((o) => o.id === updated.owner_id);
-      const prOpt = updated.priorities.find((p) => p.id === updated.priority_id);
-      for (const r of zm.list.tickets) {
-        if (r.id === updated.id) {
-          if (stOpt) { r.state = stOpt.name; r.kind = stOpt.kind ?? r.kind; }
-          if (owOpt) { r.owner_id = updated.owner_id; r.owner = updated.owner_id > 1 ? owOpt.name : ""; }
-          if (prOpt) { r.priority_id = updated.priority_id; r.priority = prOpt.name; }
-          r.updated = updated.updated;
-        }
-      }
-      draw();
-    }
-  }
+  draw();
 }
 
-async function send() {
+function pickModule(m: ZammadTextModule) {
   const d = zm.open;
-  if (!d || zm.sending || !composer.field) return;
-  const text = composer.field.value.trim();
-  if (!text) return;
-  if (zm.email && !zm.confirm) {
-    zm.confirm = true;
-    zm.confirmUntil = Date.now() + 6000;
-    window.clearTimeout(zm.confirmTimer);
-    zm.confirmTimer = window.setTimeout(() => { zm.confirm = false; zm.confirmUntil = 0; drawComposer(); }, 6000);
-    drawComposer();
+  if (!d) return;
+  const x = draftOf(d);
+  const first = d.customer.split(" ")[0] ?? "";
+  const filled = m.text
+    .replace(/#\{ticket\.customer\.firstname\}/g, first)
+    .replace(/#\{ticket\.number\}/g, d.number)
+    .replace(/#\{ticket\.title\}/g, d.title);
+  x.text = x.text.trim() ? `${x.text.trimEnd()}\n\n${filled}` : filled;
+  zm.modal = null;
+  draw();
+  zm.el?.querySelector<HTMLTextAreaElement>('[data-k="text"]')?.focus();
+}
+
+async function openHistory() {
+  const d = zm.open;
+  if (!d) return;
+  zm.modal = { kind: "history" };
+  zm.history = { id: d.id, lines: null, err: "" };
+  draw();
+  try {
+    const lines = await Bridge.zammadHistory(d.id);
+    if (zm.history?.id === d.id) zm.history.lines = lines;
+  } catch (e) {
+    if (zm.history?.id === d.id) zm.history.err = errText(e);
+  }
+  draw();
+}
+
+// «Nuovo ticket»
+
+async function openNew() {
+  zm.modal = { kind: "new" };
+  nt.err = "";
+  draw();
+  if (nt.form) return;
+  try {
+    const f = await Bridge.zammadForm();
+    nt.form = f;
+    nt.formErr = "";
+    if (!nt.group) nt.group = f.groups[0]?.id ?? 0;
+    if (!nt.prio) nt.prio = f.priorities.find((p) => /normal/i.test(p.name))?.id ?? f.priorities[0]?.id ?? 0;
+  } catch (e) {
+    nt.formErr = errText(e);
+  }
+  draw();
+}
+
+function findContacts() {
+  window.clearTimeout(nt.contactTimer);
+  const q = nt.q.trim();
+  if (q.length < 2) {
+    if (nt.contacts) { nt.contacts = null; draw(); }
     return;
   }
-  zm.sending = true;
-  zm.confirm = false;
-  zm.confirmUntil = 0;
-  drawComposer();
-  const ok = await saving(Bridge.zammadReply(d.id, text, zm.email), d.id, false);
-  zm.sending = false;
-  if (ok) {
-    Sound.play("send");
-    composer.field.value = "";
-    zm.drafts.delete(d.id);
-  }
-  draw(true);
+  nt.contactTimer = window.setTimeout(async () => {
+    const list = await Bridge.zammadContacts(q).catch(() => [] as ZammadContact[]);
+    if (nt.q.trim() === q) { nt.contacts = list; draw(); }
+  }, 300);
 }
 
-// ── Inline images & attachment downloads ─────────────────────────────────────
+async function createTicket() {
+  if (nt.busy) return;
+  nt.busy = true;
+  nt.err = "";
+  draw();
+  try {
+    let customer = nt.contact?.id ?? 0;
+    if (nt.newCustomer) {
+      const c = await Bridge.zammadCustomerCreate(nt.nc);
+      customer = c.id;
+      nt.contact = c;
+      nt.newCustomer = false;
+    }
+    if (!customer) throw new Error(t("Scegli il cliente"));
+    const r = await Bridge.zammadCreate({
+      title: nt.title, group_id: nt.group, customer_id: customer, kind: nt.kind, text: nt.text,
+      priority_id: nt.prio || null, assign_me: nt.assignMe, files: await filesOut(nt.files),
+    });
+    Object.assign(nt, { title: "", text: "", q: "", contacts: null, contact: null, files: [], nc: { firstname: "", lastname: "", email: "", phone: "", organization: "" } });
+    nt.busy = false;
+    zm.modal = null;
+    Sound.play("blip");
+    say(t("Ticket #{n} creato", { n: r.number }));
+    void Bridge.widgetRefresh(ZAMMAD);
+    void openTicket(r.id, "");
+    return;
+  } catch (e) {
+    nt.err = errText(e);
+    Sound.play("error");
+  }
+  nt.busy = false;
+  draw();
+}
 
-function requestInlineImage(ticketId: number, articleId: number, attId: number) {
+// ── Images and files of the messages ─────────────────────────────────────────
+
+function requestImage(ticketId: number, articleId: number, attId: number) {
   const key = `${ticketId}:${articleId}:${attId}`;
-  const cur = zm.imgCache.get(key);
-  if (cur && (cur.state === "loading" || cur.state === "ok")) return;
+  if (zm.imgCache.has(key)) return;
   zm.imgCache.set(key, { state: "loading" });
   void Bridge.zammadImage(ticketId, articleId, attId)
-    .then((src) => {
-      if (!src || !src.startsWith("data:")) {
-        zm.imgCache.set(key, { state: "err", err: t("Non è un'immagine") });
-      } else {
-        zm.imgCache.set(key, { state: "ok", src });
-      }
-      if (zm.openId === ticketId) draw();
-    })
-    .catch((err) => {
-      zm.imgCache.set(key, { state: "err", err: errText(err) });
-      if (zm.openId === ticketId) draw();
-    });
+    .then((src) => zm.imgCache.set(key, src?.startsWith("data:") ? { state: "ok", src } : { state: "err", err: t("Non è un'immagine") }))
+    .catch((err) => zm.imgCache.set(key, { state: "err", err: errText(err) }))
+    .finally(() => { if (zm.openId === ticketId) draw(); });
 }
 
 async function downloadAttachment(ticketId: number, articleId: number, att: ZammadAttachment) {
@@ -585,167 +857,117 @@ async function downloadAttachment(ticketId: number, articleId: number, att: Zamm
     await Bridge.zammadAttachmentSave(ticketId, articleId, att.id, att.name);
     zm.attState.set(key, "saved");
     Sound.play("blip");
-    showSavedStatus(t("Salvato in Download: {n}", { n: att.name }));
+    say(t("Salvato in Download: {n}", { n: att.name }));
   } catch (err) {
     zm.attState.set(key, "err");
     Sound.play("error");
-    showSavedStatus(errText(err), true);
+    say(errText(err), true);
   }
-  if (zm.openId === ticketId) draw();
+  draw();
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
-let statusEl: HTMLElement | null = null;
-function drawStatus() {
-  if (!statusEl) return;
-  statusEl.className = `zm-saved${zm.status === "error" ? " bad" : zm.status === "saving" ? " wait" : ""}`;
-  statusEl.textContent = zm.status === "saving"
-    ? t("Salvo…")
-    : zm.status === "saved" ? (zm.statusMsg || t("Salvato ✓"))
-    : zm.status === "error" ? zm.statusMsg
-    : "";
+type Attrs = Record<string, string | boolean | undefined>;
+
+/** A text field bound to a value: typing changes the value, never redraws. */
+function field(k: string, value: string, set: (v: string) => void, attrs: Attrs = {}, area = false): HTMLInputElement | HTMLTextAreaElement {
+  const el = area
+    ? h("textarea", { class: "zm-input", spellcheck: "true", ...attrs, "data-k": k })
+    : h("input", { class: "zm-input", spellcheck: "false", autocomplete: "off", ...attrs, "data-k": k });
+  el.value = value;
+  el.addEventListener("input", () => set(el.value));
+  return el;
 }
 
-function filteredTickets(): ZammadList["tickets"] {
-  const q = zm.filter.trim().toLowerCase().replace(/^#/, "");
-  const all = zm.list?.tickets ?? [];
-  if (!q) return all;
-  return all.filter((x) => `${x.number} ${x.title} ${x.who} ${x.owner} ${x.state}`.toLowerCase().includes(q));
+function select(k: string, opts: ZammadOpt[], value: number, set: (v: number) => void, label: (o: ZammadOpt) => string = (o) => o.name, disabled = false): HTMLSelectElement {
+  const s = h("select", { class: "zm-input zm-select", "data-k": k });
+  for (const o of opts) s.append(h("option", { value: String(o.id), text: label(o) }));
+  s.value = String(value);
+  s.disabled = disabled;
+  s.addEventListener("change", () => set(Number(s.value)));
+  return s;
 }
 
-function draw(toBottom = false) {
+function btn(text: string, onclick: () => void, cls = "zm-btn", icon?: string, attrs: Attrs = {}): HTMLButtonElement {
+  return h("button", { class: cls, type: "button", ...attrs, onclick: (e: Event) => { e.stopPropagation(); onclick(); } },
+    icon ? ico(icon, 13) : null, text ? h("span", { text }) : null);
+}
+
+function draw() {
   const el = zm.el;
   if (!el) return;
-
-  const doc = el.ownerDocument;
-  const filterFocused = !!zm.filterInput && doc.activeElement === zm.filterInput;
-  const selStart = filterFocused ? zm.filterInput!.selectionStart : null;
-  const selEnd = filterFocused ? zm.filterInput!.selectionEnd : null;
-
-  const listEl = el.querySelector<HTMLElement>(".zm-list");
-  const listTop = listEl ? listEl.scrollTop : 0;
-  const scrollEl = el.querySelector<HTMLElement>(".zm-detail-scroll");
-  const keepKey = zm.openId ? `t${zm.openId}` : `l${zm.view}`;
-  const detailTop = scrollEl && scrollEl.dataset.key === keepKey ? scrollEl.scrollTop : 0;
+  // What is being typed and where each box was scrolled stay through the redraw.
+  const active = el.ownerDocument.activeElement as HTMLElement | null;
+  const focusKey = active && el.contains(active) ? active.dataset.k : undefined;
+  const sel = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
+    ? [active.selectionStart, active.selectionEnd] as const : null;
+  const scrolls = new Map<string, number>();
+  el.querySelectorAll<HTMLElement>("[data-scroll]").forEach((b) => scrolls.set(b.dataset.scroll!, b.scrollTop));
 
   clear(el);
   if (zm.setup && !zm.list && !zm.openId) {
-    // Not configured: the «Collega» panel is the header; refused: the header stays.
     if (zm.setup.url && zm.setup.token) el.append(head());
     el.append(setupPane());
-    return;
+  } else if (zm.openId) {
+    el.append(ticketPage());
+  } else {
+    el.append(head(), listPage());
   }
-  el.append(head());
+  const m = modal();
+  if (m) el.append(m);
+  if (zm.toast) el.append(h("div", { class: zm.toastBad ? "zm-toast bad" : "zm-toast", role: "status", text: zm.toast }));
 
-  // No ticket open: the list takes the whole card (the «home»).
-  const ws = h("div", { class: zm.openId ? "zm-workspace has-detail" : "zm-workspace is-home" },
-    queuePane(),
-    detailPane());
-  // Wide: the views' edge (home) and the list's edge (ticket open) are dragged in width.
-  ws.append(zmGrip(ws, zm.openId ? "queue" : "rail"));
-  for (const side of ["rail", "queue"] as const) applySavedWidth(ws, ZM_COL[side].key, `--zm-${side}-w`, ZM_COL[side].min, ZM_COL[side].max);
-  el.append(ws);
-
-  if (zm.lightbox) el.append(lightboxOverlay(zm.lightbox));
-
-  const newList = el.querySelector<HTMLElement>(".zm-list");
-  if (newList) newList.scrollTop = listTop;
-  const newScroll = el.querySelector<HTMLElement>(".zm-detail-scroll");
-  if (toBottom) zm.toBottom = true;
-  if (newScroll) {
-    newScroll.dataset.key = keepKey;
-    newScroll.scrollTop = detailTop;
-    frameFor(newScroll, () => {
-      if (!newScroll.isConnected) return;
-      if (zm.toBottom) { newScroll.scrollTop = newScroll.scrollHeight; zm.toBottom = false; }
-      else newScroll.scrollTop = detailTop;
-      barTitle(newScroll);
-    });
-  }
-  if (filterFocused && zm.filterInput) {
-    zm.filterInput.focus();
-    zm.filterInput.setSelectionRange(selStart ?? 0, selEnd ?? 0);
-  }
-}
-
-const ZM_COL = {
-  rail: { key: "easyisland.zammadRailWidth", min: 140, max: 320 },
-  queue: { key: "easyisland.zammadListWidth", min: 220, max: 520 },
-} as const;
-
-function zmGrip(ws: HTMLElement, side: "rail" | "queue"): HTMLElement {
-  const sel = side === "rail" ? ".zm-rail" : ".zm-queue";
-  return columnGrip({
-    key: ZM_COL[side].key,
-    cssVar: `--zm-${side}-w`,
-    min: ZM_COL[side].min,
-    max: ZM_COL[side].max,
-    side: "start",
-    column: () => ws.querySelector<HTMLElement>(sel),
-    // The list (home) or the ticket keeps at least 320 px.
-    room: () => ws.getBoundingClientRect().width - 320,
-    className: `zm-col-grip ${side}`,
-    title: side === "rail"
-      ? t("Trascina per allargare o stringere le viste; doppio clic per la larghezza di sempre")
-      : t("Trascina per allargare o stringere l'elenco; doppio clic per la larghezza di sempre"),
+  el.querySelectorAll<HTMLElement>("[data-scroll]").forEach((b) => {
+    const top = scrolls.get(b.dataset.scroll!);
+    if (top) b.scrollTop = top;
   });
-}
-
-/** Scrolled past the ticket's title: the bar shows it. */
-function barTitle(scroll: HTMLElement) {
-  const bar = scroll.parentElement?.querySelector<HTMLElement>(".zm-bar");
-  const hero = scroll.querySelector<HTMLElement>(".zm-hero-block");
-  if (bar && hero) bar.classList.toggle("show-title", scroll.scrollTop > hero.offsetHeight - 8);
-}
-
-function linkBtn(text: string, onclick: () => void, title?: string): HTMLElement {
-  return h("button", { class: "link-btn", text, title: title ?? "",
-    onclick: (e: Event) => { e.stopPropagation(); onclick(); } });
+  if (focusKey) {
+    const again = el.querySelector<HTMLElement>(`[data-k="${focusKey}"]`);
+    if (again) {
+      again.focus({ preventScroll: true });
+      if (sel && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && again.type !== "datetime-local") {
+        try { again.setSelectionRange(sel[0] ?? 0, sel[1] ?? 0); } catch { /* not a text field */ }
+      }
+    }
+  }
 }
 
 function head(): HTMLElement {
   const st = State.widgetStatus[ZAMMAD];
   const unset = !!zm.setup && !zm.list;
-  // Just connected: the check that said «not configured» is older than the list.
   const stale = st?.level === "error" && !!zm.list && !zm.error;
-  // The counts are on the view tabs below: here only how it is going.
   const status = unset
     ? h("span", { class: "rdm-status", text: !zm.setup!.url || !zm.setup!.token ? t("da collegare") : tokenRefused() ? t("token rifiutato") : t("non raggiungibile") })
     : h("span", { class: `rdm-status ${st?.level === "error" && !stale ? "bad" : st?.level === "warn" ? "warn" : "ok"}` },
       h("i", { class: "rdm-status-dot" }),
       h("span", { text: stale ? t("collegato") : st?.summary || t("Ticket") }));
-
-  return h("div", { class: zm.openId ? "rdm-dash-top zm-dash-top has-open" : "rdm-dash-top zm-dash-top" },
+  const busy = searching() ? zm.finding : zm.loading;
+  return h("div", { class: "rdm-dash-top zm-dash-top" },
     h("div", { class: "rdm-dash-title" },
       h("span", { class: "rdm-kicker", text: t("ZAMMAD · HELPDESK") }),
       h("div", { class: "rdm-title-row" },
         brandOrDot(ZAMMAD, COLOR, 7),
-        h("b", { class: "rdm-card-title", text: "Zammad" }),
+        h("b", { class: "rdm-card-title", text: t("Ticket") }),
         st && !unset ? updatedAgo(st.at * 1000) : null),
       h("div", { class: "rdm-subline zm-subline" }, status)),
-    unset ? null : h("div", { class: "rdm-dash-right" },
-      h("div", { class: "rdm-dash-actions" },
-        h("button", {
-          class: zm.loading ? "rdm-icon-act spinning" : "rdm-icon-act",
-          title: t("Aggiorna"),
-          onclick: (e: Event) => {
-            e.stopPropagation();
-            void Bridge.widgetRefresh(ZAMMAD);
-            if (zm.openId) void openTicket(zm.openId, zm.openTitle);
-            else void loadList();
-          },
-        }, svg(ICONS.refresh, 14, { stroke: 1.8 })),
-        h("button", {
-          class: "rdm-icon-act",
-          title: t("Apri Zammad"),
-          onclick: (e: Event) => { e.stopPropagation(); void (zm.open ? Bridge.openUrl(zm.open.url) : Bridge.openZammad()); },
-        }, svg(ICONS.arrowUpRight, 14, { stroke: 1.8 })),
-        h("button", {
-          class: "rdm-icon-act",
-          title: t("Impostazioni…"),
-          onclick: (e: Event) => { e.stopPropagation(); zm.openSettings(); },
-        }, svg(ICONS.sliders, 14)))));
+    unset ? null : h("div", { class: "rdm-dash-right zm-head-actions" },
+      h("button", {
+        class: busy ? "rdm-icon-act spinning" : "rdm-icon-act",
+        title: t("Aggiorna"),
+        onclick: (e: Event) => {
+          e.stopPropagation();
+          void Bridge.widgetRefresh(ZAMMAD);
+          void loadList();
+        },
+      }, svg(ICONS.refresh, 14, { stroke: 1.8 })),
+      btn(t("Apri Zammad"), () => void Bridge.openZammad(), "zm-btn", ZI.external),
+      btn(t("Nuovo ticket"), () => void openNew(), "zm-btn primary", ZI.plus),
+      h("button", {
+        class: "rdm-icon-act",
+        title: t("Impostazioni…"),
+        onclick: (e: Event) => { e.stopPropagation(); zm.openSettings(); },
+      }, svg(ICONS.sliders, 14))));
 }
 
 // ── «Collega Zammad»: not configured, or Zammad refusing ─────────────────────
@@ -780,32 +1002,32 @@ function setupPane(): HTMLElement {
         text: zm.setupForm ? t("Chiudi") : t("Cambia indirizzo o token"),
         onclick: (e: Event) => { e.stopPropagation(); zm.setupForm = !zm.setupForm; zm.setupErr = ""; draw(); },
       }),
-      s.url ? linkBtn(t("Apri Zammad"), () => void Bridge.openZammad()) : null));
+      s.url ? h("button", { class: "link-btn", text: t("Apri Zammad"), onclick: (e: Event) => { e.stopPropagation(); void Bridge.openZammad(); } }) : null));
   }
   if (!missing && !refused && !zm.setupForm) return box;
 
-  const field = (label: string, input: HTMLInputElement, saved: boolean) => h("label", { class: "zm-setup-field" },
+  const fieldBox = (label: string, input: HTMLInputElement, saved: boolean) => h("label", { class: "zm-setup-field" },
     h("span", {}, h("b", { text: label }), saved ? h("small", { class: "zm-setup-saved" }, svg(ICONS.check, 10, { stroke: 2.2 }), h("span", { text: t("salvato") })) : null),
     input);
-  const keys = (input: HTMLInputElement) => input.addEventListener("keydown", (e) => {
-    e.stopPropagation();
+  const enter = (input: HTMLInputElement) => input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); void connect(); }
   });
 
   const url = h("input", {
-    class: "zm-setup-input", type: "url", spellcheck: "false", autocomplete: "off", value: zm.setupUrl,
+    class: "zm-setup-input", type: "url", spellcheck: "false", autocomplete: "off", "data-k": "setup-url",
     placeholder: s.url ? t("già salvato: scrivi solo per cambiarlo") : "https://helpdesk.azienda.it",
-  }) as HTMLInputElement;
+  });
+  url.value = zm.setupUrl;
   url.addEventListener("input", () => { zm.setupUrl = url.value; tokenLink.disabled = !url.value.trim() && !s.url; });
-  keys(url);
+  enter(url);
   const token = h("input", {
-    class: "zm-setup-input", type: "password", spellcheck: "false", autocomplete: "off", value: zm.setupToken,
+    class: "zm-setup-input", type: "password", spellcheck: "false", autocomplete: "off", "data-k": "setup-token",
     placeholder: s.token ? t("già salvato: incolla solo per cambiarlo") : t("token di accesso"),
-  }) as HTMLInputElement;
+  });
+  token.value = zm.setupToken;
   token.addEventListener("input", () => { zm.setupToken = token.value; });
-  keys(token);
+  enter(token);
 
-  // Zammad's own page for personal tokens: from the typed address, or the saved one.
   const tokenLink = h("button", {
     class: "link-btn zm-setup-link",
     text: t("Crea il token in Zammad ↗"),
@@ -817,13 +1039,13 @@ function setupPane(): HTMLElement {
       if (typed) void Bridge.openUrl(`${/^https?:\/\//i.test(typed) ? typed : `https://${typed}`}/#profile/token_access`);
       else void Bridge.openZammad();
     },
-  }) as HTMLButtonElement;
+  });
   tokenLink.disabled = !zm.setupUrl.trim() && !s.url;
 
   box.append(h("div", { class: "zm-setup-form" },
     h("div", { class: "zm-setup-fields" },
-      field(t("Indirizzo"), url, s.url),
-      field(t("Token"), token, s.token)),
+      fieldBox(t("Indirizzo"), url, s.url),
+      fieldBox(t("Token"), token, s.token)),
     h("div", { class: "zm-setup-help" },
       h("span", { text: t("Il token: in Zammad avatar → Profilo → Token di accesso → Crea, con il permesso ticket.agent.") }),
       tokenLink),
@@ -840,346 +1062,455 @@ function setupPane(): HTMLElement {
   return box;
 }
 
+// ── The list page ────────────────────────────────────────────────────────────
+
 function stateBadge(kind: string, name: string): HTMLElement {
-  return h("span", { class: `zm-state ${kind || "open"}`, text: name || KIND_LABEL()[kind] || "" });
+  return h("span", { class: `zm-state ${kind || "open"}`, text: stateLabel(name) });
+}
+function lateBadge(text: string): HTMLElement {
+  return h("span", { class: "zm-late" }, ico(ZI.alarm, 11, 2), h("span", { text }));
 }
 
-// ── Left Queue Pane ──────────────────────────────────────────────────────────
-
-function queuePane(): HTMLElement {
-  const pane = h("div", { class: "zm-queue" });
+function listPage(): HTMLElement {
   const list = zm.list;
+  const q = field("q", zm.q, (v) => {
+    const was = searching();
+    setSearch(v);
+    // Only the switch between the view and the search redraws while typing.
+    if (was !== searching()) draw();
+  }, { type: "search", placeholder: t("Cerca numero, titolo, cliente…"), "aria-label": t("Cerca nei ticket") });
 
-  if (list) {
-    // Escalated and unassigned tickets stand out by their count, like the character's warnings.
-    const tone = (o: ZammadList["overviews"][number]) => !o.count ? ""
-      : /escalat/i.test(o.link) ? " danger"
-      : /unassigned/i.test(o.link) ? " warn" : "";
-    pane.append(h("div", { class: "zm-rail" }, h("div", { class: "rdm-rail-kicker zm-rail-kicker", text: t("Viste") }), h("div", { class: "zm-tabs", role: "tablist" }, ...list.overviews.map((o) =>
-      h("button", {
-        class: `zm-tab${o.link === zm.view ? " on" : ""}${tone(o)}`,
-        role: "tab",
-        "aria-selected": o.link === zm.view ? "true" : "false",
-        title: o.name,
-        onclick: (e: Event) => {
-          e.stopPropagation();
-          if (o.link === zm.view) { if (zm.openId) back(); return; }
-          zm.filter = "";
-          if (zm.openId) { zm.openId = 0; zm.open = null; zm.draftProps = null; zm.lightbox = null; }
-          void loadList(o.link);
-        },
-      }, h("span", { text: o.name }), h("b", { text: String(o.count) }))))));
+  const views = list?.overviews ?? [];
+  const viewSelect = views.length ? select("view", views.map((o, i) => ({ id: i, name: `${viewLabel(o)} (${o.count})` })),
+    Math.max(0, views.findIndex((o) => o.link === zm.view)),
+    (i) => { setSearch(""); void loadList(views[i].link); }) : null;
+  viewSelect?.classList.add("zm-view-select");
+  const nav = h("nav", { class: "zm-nav", "aria-label": t("Viste di Zammad") },
+    h("label", { class: "zm-search" }, ico(ZI.search, 14), q),
+    viewSelect,
+    h("ul", { class: "zm-views" }, ...views.map((o) => {
+      const on = !searching() && o.link === zm.view;
+      const tone = !o.count ? "" : /escalat/i.test(o.link) ? " danger" : /unassigned/i.test(o.link) ? " warn" : "";
+      return h("li", {}, h("button", {
+        class: `zm-view${on ? " on" : ""}${tone}`,
+        "aria-current": on ? "page" : undefined,
+        onclick: (e: Event) => { e.stopPropagation(); setSearch(""); void loadList(o.link); },
+      }, h("span", { class: "zm-view-name", text: viewLabel(o) }), h("b", { class: o.count ? "" : "zero", text: String(o.count) })));
+    })));
+
+  const box = h("div", { class: "zm-list-card" });
+  const rows = rowsShown();
+  const err = searching() ? zm.findErr : zm.error;
+  const busy = searching() ? zm.finding && !zm.found : zm.loading && !list;
+  if (err) box.append(h("div", { class: "zm-error", text: err }));
+  if (busy) {
+    box.append(rdmSkelRows(6));
+  } else if (!rows.length) {
+    box.append(h("div", { class: "zm-empty" },
+      ico(ZI.inbox, 30, 1.5),
+      h("b", { text: searching() ? t("Nessun ticket trovato") : t("Nessun ticket in questa vista") }),
+      h("span", { text: searching() ? t("Prova con il numero del ticket o un'altra parola del titolo.") : t("Quando ne arriva uno lo vedi qui.") })));
+  } else {
+    const me = list?.me ?? 0;
+    box.append(h("ul", { class: "zm-rows", "data-scroll": `rows:${searching() ? "q" : zm.view}`, "aria-label": t("Ticket") },
+      ...rows.map((r) => h("li", {}, ticketRow(r, me)))));
   }
-
-  const filterInput = h("input", {
-    class: "rdm-search-input zm-filter",
-    type: "search",
-    spellcheck: "false",
-    value: zm.filter,
-    placeholder: t("Filtra: numero, titolo, cliente, tecnico…"),
-  }) as HTMLInputElement;
-  zm.filterInput = filterInput;
-
-  const clearBtn = h("button", {
-    class: "rdm-search-clear",
-    title: t("Pulisci (Esc)"),
-    style: zm.filter.trim() ? "" : "display:none",
-    onclick: (e: Event) => { e.stopPropagation(); zm.filter = ""; filterInput.value = ""; draw(); zm.filterInput?.focus(); },
-  }, svg(ICONS.xmark, 12));
-
-  const kbdHint = h("span", {
-    class: "rdm-search-kbd",
-    style: zm.filter.trim() ? "display:none" : "",
-  }, h("kbd", { text: "/" }));
-
-  const rowsBox = h("div", { class: "zm-list" });
-
-  const renderRows = () => {
-    const items = filteredTickets();
-    clear(rowsBox);
-    if (zm.loading && !list) {
-      rowsBox.append(rdmSkelRows(5));
-    } else if (!items.length && !zm.loading) {
-      rowsBox.append(h("div", { class: "rdm-empty-state compact" },
-        svg(ICONS.search, 20, { stroke: 1.5 }),
-        h("b", { text: zm.filter.trim() ? t("Nessun ticket con «{q}» in questa vista.", { q: zm.filter.trim() }) : t("Nessun ticket in questa vista.") })));
-    } else {
-      for (const x of items) rowsBox.append(ticketRow(x, list?.me ?? 0));
-    }
-    clearBtn.style.display = zm.filter.trim() ? "" : "none";
-    kbdHint.style.display = zm.filter.trim() ? "none" : "";
-  };
-
-  filterInput.addEventListener("input", () => {
-    zm.filter = filterInput.value;
-    renderRows();
-  });
-  filterInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      if (filterInput.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        filterInput.value = "";
-        zm.filter = "";
-        renderRows();
-      }
-      return;
-    }
-    e.stopPropagation();
-  });
-
-  const main = h("div", { class: "zm-queue-main" });
-  if (list?.tickets.length || zm.filter) {
-    main.append(h("div", { class: "rdm-search-zone zm-search-zone" },
-      h("span", { class: "rdm-search-ico" }, svg(ICONS.search, 14, { stroke: 1.9 })),
-      filterInput,
-      kbdHint,
-      clearBtn));
-  }
-
-  if (zm.error) main.append(h("div", { class: "notion-note bad", text: zm.error }));
-  renderRows();
-  main.append(rowsBox);
-  if (zm.loading && list) main.append(h("div", { class: "zm-loading", text: t("Aggiorno…") }));
-  pane.append(main);
-  return pane;
+  if (!busy && (searching() ? zm.finding : zm.loading)) box.append(h("div", { class: "zm-loading", text: t("Aggiorno…") }));
+  return h("div", { class: "zm-home" }, nav, box);
 }
 
-function ticketRow(x: ZammadList["tickets"][number], me: number): HTMLElement {
-  const q = zm.filter.trim();
-  const isOpen = zm.openId === x.id;
-  const isActive = zm.activeRowId === x.id && !isOpen;
+function ticketRow(x: ZammadRow, me: number): HTMLElement {
+  const q = searching() ? zm.q.trim() : "";
+  const hl = (s: string) => (q ? renderHighlight(s, q) : [s]);
   const client = rdmActive() ? x.who : "";
-  const owner = x.owner_id <= 1
-    ? h("span", { class: "zm-free", text: t("non assegnato") })
-    : h("span", { class: x.owner_id === me ? "zm-me" : "", text: x.owner_id === me ? t("tu") : x.owner });
-
   return h("div", {
-    class: `zm-row prio-${prioLevel(x.priority, x.priority_id)}${isOpen ? " is-open" : ""}${isActive ? " is-active" : ""}`,
+    class: `zm-row${zm.activeRowId === x.id ? " is-active" : ""}`,
     role: "button",
     tabindex: "0",
     "data-id": String(x.id),
-    title: t("Apri il ticket qui"),
-    onclick: () => void openTicket(x.id, `#${x.number} ${x.title}`),
-    onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Enter") void openTicket(x.id, `#${x.number} ${x.title}`); },
+    onclick: () => void openTicket(x.id, x.title),
+    onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Enter") void openTicket(x.id, x.title); },
   },
-  // Like RDM's rows: the title first, then state, number and people on one line.
-  h("div", { class: "zm-line top" },
-    h("b", { class: "zm-title" }, ...(q ? renderHighlight(x.title, q) : [x.title])),
-    h("span", { class: "int-ago", text: x.updated ? timeAgo(x.updated) : "", title: fullDate(x.updated) })),
-  h("div", { class: "zm-line sub" },
-    stateBadge(x.kind, x.state),
-    h("span", { class: "zm-num" }, ...(q ? renderHighlight(`#${x.number}`, q) : [`#${x.number}`])),
-    h("span", { class: "zm-dot", text: "·" }),
-    h("span", { class: "zm-who" }, ...(q ? renderHighlight(x.who || "—", q) : [x.who || "—"])),
-    h("span", { class: "zm-dot", text: "·" }),
-    owner,
-    x.articles ? h("span", { class: "zm-count" }, svg(ICONS.bubble, 11), h("span", { text: String(x.articles) })) : null,
-    client ? h("button", {
-      class: "link-btn rdm-link",
-      text: "RDM",
-      title: t("Connessioni di «{c}» in Remote Desktop Manager", { c: client }),
-      onclick: (e: Event) => { e.stopPropagation(); rdmLookFor(client); },
-    }) : null));
+  prioIcon(x.priority),
+  h("span", { class: "zm-row-main" },
+    h("span", { class: "zm-row-top" },
+      h("span", { class: "zm-num" }, ...hl(`#${x.number}`)),
+      h("b", { class: "zm-row-title" }, ...hl(x.title || t("(senza titolo)")))),
+    h("span", { class: "zm-row-sub" },
+      stateBadge(x.kind, x.state),
+      late(x.escalation_at, x.kind) ? lateBadge(t("In ritardo")) : null,
+      x.who ? h("span", { class: "zm-who" }, ico(ZI.building, 12, 1.8), h("span", {}, ...hl(x.who))) : null,
+      h("span", { class: "zm-who" }, ico(ZI.user, 12, 1.8),
+        x.owner_id <= 1 ? h("em", { text: t("nessuno") }) : h("span", { class: x.owner_id === me ? "zm-me" : "", text: x.owner_id === me ? t("tu") : x.owner })),
+      client ? h("button", {
+        class: "link-btn rdm-link",
+        text: "RDM",
+        title: t("Connessioni di «{c}» in Remote Desktop Manager", { c: client }),
+        onclick: (e: Event) => { e.stopPropagation(); rdmLookFor(client); },
+      }) : null)),
+  h("span", { class: "zm-row-side", title: when(x.updated) },
+    h("span", { text: x.updated ? ago(x.updated) : "" }),
+    x.articles > 0 ? h("span", { class: "zm-count" }, ico(ZI.message, 12, 1.8), h("span", { text: String(x.articles) })) : null));
 }
 
-// ── Right Ticket Detail Pane ─────────────────────────────────────────────────
+// ── The ticket page ──────────────────────────────────────────────────────────
 
-function selectProp(label: string, opts: ZammadOpt[], value: number, origValue: number, onchange: (v: number) => void, extra?: HTMLElement | null): HTMLElement {
-  const dirty = value !== origValue;
-  const s = h("select", { class: dirty ? "zm-select is-dirty" : "zm-select" }) as HTMLSelectElement;
-  for (const o of opts) s.append(h("option", { value: String(o.id), text: o.name }));
-  s.value = String(value);
-  s.disabled = zm.status === "saving";
-  s.addEventListener("change", () => onchange(Number(s.value)));
-  s.addEventListener("keydown", (e) => e.stopPropagation());
-  return h("label", { class: dirty ? "zm-prop is-dirty" : "zm-prop" },
-    h("span", { text: label }),
-    s,
-    extra ?? null);
-}
-
-function customerChips(d: ZammadTicket): HTMLElement | null {
-  const chips: HTMLElement[] = [];
-  if (d.customer_email) {
-    const copied = zm.copiedField === "email";
-    chips.push(h("button", {
-      class: copied ? "zm-info-chip is-copied" : "zm-info-chip",
-      title: t("Copia email: {e}", { e: d.customer_email }),
-      onclick: (ev: Event) => { ev.stopPropagation(); flashCopy("email", d.customer_email, t("Email")); },
-    }, svg(copied ? ICONS.check : ICONS.mail, 11, { stroke: 1.8 }), h("span", { text: d.customer_email })));
-  }
-  if (d.customer_phone) {
-    const copied = zm.copiedField === "phone";
-    chips.push(h("button", {
-      class: copied ? "zm-info-chip is-copied" : "zm-info-chip",
-      title: t("Copia telefono: {p}", { p: d.customer_phone }),
-      onclick: (ev: Event) => { ev.stopPropagation(); flashCopy("phone", d.customer_phone, t("Telefono")); },
-    }, svg(copied ? ICONS.check : ICONS.phone, 11, { stroke: 1.8 }), h("span", { text: d.customer_phone })));
-  }
-  for (const tag of d.tags ?? []) {
-    if (!tag.trim()) continue;
-    chips.push(h("span", { class: "zm-tag-chip" }, svg(ICONS.tag, 10, { stroke: 1.8 }), h("span", { text: tag })));
-  }
-  return chips.length ? h("div", { class: "zm-meta-chips" }, ...chips) : null;
-}
-
-function detailPane(): HTMLElement {
-  const pane = h("div", { class: "zm-detail-pane" });
-  if (!zm.openId) {
-    pane.append(h("div", { class: "rdm-detail-empty" },
-      svg(ICONS.mail, 26, { stroke: 1.4 }),
-      h("b", { text: t("Seleziona un ticket") }),
-      h("span", { text: t("Frecce ↑ ↓ per scorrere i ticket, Invio per aprire i messaggi completi e rispondere.") })));
-    return pane;
-  }
-
+function ticketPage(): HTMLElement {
   const d = zm.open;
-  const rdmCustomer = d ? (d.org || d.customer) : "";
-  const stOpt = d?.states.find((s) => s.id === d.state_id);
-
-  pane.append(h("div", { class: "zm-bar" },
-    h("button", {
-      class: "rdm-back-btn zm-back-btn",
-      title: t("Tutti i ticket"),
-      onclick: (e: Event) => { e.stopPropagation(); back(); },
-    }, svg(ICONS.house, 13, { stroke: 1.8 }), h("span", { text: t("Ticket") })),
-    d ? h("span", { class: "zm-num", text: `#${d.number}` }) : null,
-    d && stOpt ? stateBadge(stOpt.kind ?? "", stOpt.name) : null,
-    h("span", { class: "zm-grow zm-bar-title", text: d?.title ?? "", title: d?.title ?? "" }),
-    d && rdmCustomer ? h("button", {
-      class: "link-btn zm-rdm-btn",
-      text: t("Scheda cliente"),
-      title: t("Apri la scheda cliente nella Memoria"),
-      onclick: (e: Event) => {
-        e.stopPropagation();
-        openClientCard(rdmCustomer, {
-          contactName: d.customer,
-          email: d.customer_email,
-          phone: d.customer_phone,
-          source: "zammad",
-        });
-      },
-    }) : null,
-    d && rdmActive() && rdmCustomer ? h("button", {
-      class: "link-btn zm-rdm-btn",
-      text: "RDM",
-      title: t("Connessioni di «{c}» in Remote Desktop Manager", { c: rdmCustomer }),
-      onclick: (e: Event) => { e.stopPropagation(); rdmLookFor(rdmCustomer); },
-    }) : null,
-    d ? adviceButton(d) : null,
-    d ? h("button", {
-      class: "rdm-icon-act sm",
-      title: t("Apri in Zammad"),
-      onclick: (e: Event) => { e.stopPropagation(); void Bridge.openUrl(d.url); },
-    }, svg(ICONS.arrowUpRight, 13, { stroke: 1.8 })) : null));
-
+  const page = h("div", { class: "zm-page", "data-scroll": `t${zm.openId}` });
+  page.append(h("button", { class: "zm-back", onclick: (e: Event) => { e.stopPropagation(); back(); } }, ico(ZI.back, 14), h("span", { text: t("Ticket") })));
   if (!d) {
-    if (zm.detailError) {
-      pane.append(h("div", { class: "notion-note bad", text: zm.detailError }));
-    } else {
-      pane.append(h("div", { class: "zm-hero-block" },
-        h("div", { class: "zm-ticket-title", text: zm.openTitle })),
-      rdmSkelRows(4));
-    }
-    return pane;
+    if (zm.detailError) page.append(h("div", { class: "zm-error", text: zm.detailError }));
+    else page.append(h("h2", { class: "zm-title", text: zm.openTitle }), rdmSkelRows(5));
+    return page;
   }
-
-  const scroll = h("div", { class: "zm-detail-scroll" });
-  scroll.addEventListener("scroll", () => barTitle(scroll), { passive: true });
-  const who = [d.org, d.customer].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
-  const clientName = (d.org || d.customer).trim();
-  const openClient = () => openClientCard(clientName, {
-    contactName: d.customer,
-    email: d.customer_email,
-    phone: d.customer_phone,
-    source: "zammad",
-  });
-  scroll.append(h("div", { class: "zm-hero-block" },
-    h("div", { class: "zm-ticket-title", text: d.title }),
-    h("div", { class: "zm-ticket-sub" },
-      clientName
-        ? h("button", { class: "zm-client-link", title: t("Apri scheda cliente di «{c}»", { c: clientName }), onclick: (e: Event) => { e.stopPropagation(); openClient(); } },
-          svg(ICONS.people, 11), h("b", { text: who || "—" }))
-        : h("b", { text: who || "—" }),
-      d.group ? h("span", { text: `· ${d.group}` }) : null,
-      h("span", { text: `· ${t("aperto {ago}", { ago: timeAgo(d.created) })}`, title: fullDate(d.created) })),
-    customerChips(d)));
-
-  // Pending edits on Stato / Proprietario / Priorità with explicit Salva / Annulla.
-  const draft = ensureDraft(d);
-  const { draftKind, dirty } = diffDraft(d, draft);
-
-  const pendingExtra = (() => {
-    if (draftKind === "pending") {
-      const val = draft.pending || tomorrowNineLocal();
-      if (!draft.pending) draft.pending = val;
-      const when = h("input", { class: "zm-date", type: "datetime-local", value: val }) as HTMLInputElement;
-      when.disabled = zm.status === "saving";
-      when.addEventListener("input", () => { draft.pending = when.value; });
-      when.addEventListener("change", () => { draft.pending = when.value; draw(); });
-      when.addEventListener("keydown", (e) => e.stopPropagation());
-      return when;
-    }
-    return d.pending && stateKindOf(d, d.state_id) === "pending"
-      ? h("small", { class: "zm-pending", text: t("promemoria {when}", { when: fullDate(d.pending) }) })
-      : null;
-  })();
-
-  const canMine = d.me > 1 && draft.owner_id !== d.me;
-  const propsCard = h("div", { class: dirty ? "zm-props-card is-dirty" : "zm-props-card" },
-    h("div", { class: "zm-props" },
-      selectProp(t("Stato"), d.states, draft.state_id, d.state_id, (v) => {
-        draft.state_id = v;
-        if (stateKindOf(d, v) === "pending" && !draft.pending) draft.pending = tomorrowNineLocal();
-        draw();
-      }, pendingExtra),
-      selectProp(t("Proprietario"), d.owners, draft.owner_id, d.owner_id, (v) => {
-        draft.owner_id = v;
-        draw();
-      }, canMine ? h("button", {
-        class: "link-btn",
-        text: t("Assegna a me"),
-        onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); draft.owner_id = d.me; draw(); },
-      }) : null),
-      d.priorities.length ? selectProp(t("Priorità"), d.priorities, draft.priority_id, d.priority_id, (v) => {
-        draft.priority_id = v;
-        draw();
-      }) : null));
-
-  if (dirty) {
-    propsCard.append(h("div", { class: "zm-save-bar" },
-      h("span", { class: "zm-dirty-note", text: t("Modifiche non salvate") }),
-      h("button", {
-        class: "teams-btn plain zm-mini",
-        text: t("Annulla"),
-        disabled: zm.status === "saving",
-        onclick: (e: Event) => { e.stopPropagation(); zm.draftProps = initialDraft(d); draw(); },
-      }),
-      h("button", {
-        class: "teams-btn light zm-mini",
-        text: zm.status === "saving" ? t("Salvo…") : t("Salva"),
-        disabled: zm.status === "saving",
-        onclick: (e: Event) => { e.stopPropagation(); void savePendingProps(); },
-      })));
-  }
-  scroll.append(propsCard);
-
-  statusEl = h("div", { class: "zm-saved" });
-  drawStatus();
-  scroll.append(statusEl);
-
+  page.append(ticketHeader(d));
+  const main = h("div", { class: "zm-main" });
   const advice = adviceBox(d);
-  if (advice) scroll.append(advice);
+  if (advice) main.append(advice);
+  main.append(thread(d), composer(d));
+  const aside = h("aside", { class: "zm-aside" },
+    propsCard(d), customerCard(d), tagsCard(d), similarCard(d),
+    h("div", { class: "zm-more" },
+      btn(t("Cronologia"), () => void openHistory(), "zm-btn ghost sm", ICONS.history),
+      btn(t("Unisci…"), () => { zm.modal = { kind: "merge", into: "", busy: false, err: "" }; draw(); }, "zm-btn ghost sm", ZI.merge)));
+  page.append(h("div", { class: "zm-grid" }, main, aside));
+  return page;
+}
 
-  const thread = h("div", { class: "zm-thread" });
-  if (!d.articles.length) thread.append(h("div", { class: "rdm-empty-state compact" }, h("b", { text: t("Nessun messaggio.") })));
-  for (const a of d.articles) thread.append(message(a, d));
-  scroll.append(thread);
+function ticketHeader(d: ZammadTicket): HTMLElement {
+  const st = d.states.find((s) => s.id === d.state_id);
+  const client = (d.org || d.customer).trim();
+  let title: HTMLElement;
+  if (zm.titleEdit) {
+    const input = field("title", zm.titleText, (v) => { zm.titleText = v; }, { class: "zm-input zm-title-input", "aria-label": t("Titolo del ticket") });
+    input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") { e.preventDefault(); void saveTitle(); } });
+    input.addEventListener("blur", () => { if (zm.titleEdit) void saveTitle(); });
+    frameFor(input, () => { if (input.isConnected && input.ownerDocument.activeElement !== input) { input.focus(); input.select(); } });
+    title = input;
+  } else {
+    title = h("h2", { class: "zm-title" }, h("button", {
+      class: "zm-title-btn",
+      title: t("Cambia il titolo"),
+      onclick: (e: Event) => { e.stopPropagation(); zm.titleEdit = true; zm.titleText = d.title; draw(); },
+    }, d.title || t("(senza titolo)")));
+  }
+  return h("div", { class: "zm-tk-head" },
+    h("div", { class: "zm-tk-head-main" },
+      h("div", { class: "zm-tk-meta" },
+        h("span", { class: "zm-num", text: `#${d.number}` }),
+        stateBadge(d.kind, st?.name ?? ""),
+        late(d.escalation_at, d.kind) ? lateBadge(t("In ritardo dal {d}", { d: when(d.escalation_at) })) : null,
+        d.kind === "pending" && d.pending ? h("span", { class: "zm-wait" }, ico(ZI.alarm, 11, 2), h("span", { text: t("in attesa fino al {d}", { d: when(d.pending) }) })) : null,
+        h("span", { text: `· ${t("aggiornato {a}", { a: ago(d.updated) })}`, title: when(d.updated) })),
+      title),
+    h("div", { class: "zm-tk-actions" },
+      adviceButton(d),
+      client ? btn(t("Scheda cliente"), () => openClientCard(client, { contactName: d.customer, email: d.customer_email, phone: d.customer_phone, source: "zammad" }), "zm-btn ghost") : null,
+      rdmActive() && client ? btn("RDM", () => rdmLookFor(client), "zm-btn ghost", undefined, { title: t("Connessioni di «{c}» in Remote Desktop Manager", { c: client }) }) : null,
+      h("button", {
+        class: zm.ticketBusy ? "rdm-icon-act spinning" : "rdm-icon-act",
+        title: t("Aggiorna"),
+        onclick: (e: Event) => { e.stopPropagation(); void reloadTicket(); void loadAdvice(d.id); },
+      }, svg(ICONS.refresh, 14, { stroke: 1.8 })),
+      btn(t("In Zammad"), () => void Bridge.openUrl(d.url), "zm-btn", ZI.external)));
+}
 
-  pane.append(scroll);
-  placeComposer(pane, d);
-  return pane;
+// The conversation
+
+function thread(d: ZammadTicket): HTMLElement {
+  const list = d.articles;
+  // Long conversations show the first message and the last six; the rest on request.
+  const hidden = !zm.showAll && list.length > 8 ? list.length - 7 : 0;
+  const shown = hidden ? [list[0], ...list.slice(-6)] : list;
+  const box = h("div", { class: "zm-thread", "aria-label": t("Conversazione") });
+  shown.forEach((a, i) => {
+    if (hidden && i === 1) {
+      box.append(h("button", { class: "zm-show-more", onclick: (e: Event) => { e.stopPropagation(); zm.showAll = true; draw(); } },
+        t("Mostra altri {n} messaggi", { n: hidden })));
+    }
+    box.append(articleCard(d, a));
+  });
+  if (!list.length) box.append(h("p", { class: "zm-muted", text: t("Nessun messaggio.") }));
+  return box;
+}
+
+function articleCard(d: ZammadTicket, a: ZammadArticle): HTMLElement {
+  const customer = a.sender === "Customer";
+  const system = a.sender === "System";
+  const kinds: Record<string, string> = { email: t("Email"), phone: t("Telefonata"), note: t("Nota"), web: t("Dal portale"), sms: "SMS" };
+  const kindLabel = a.internal ? t("Nota interna") : kinds[a.kind] ?? a.kind;
+  const kindIcon = a.internal ? ZI.lock : a.kind === "email" ? ZI.mail : a.kind === "phone" ? ZI.phone : a.kind === "note" ? ZI.note : ZI.message;
+  const files = (a.attachments ?? []).filter((f) => !f.inline);
+  const legacy = !a.attachments?.length ? a.files : [];
+  const side = a.internal ? "internal" : customer ? "customer" : system ? "system" : "agent";
+  return h("article", { class: `zm-msg ${side}` },
+    h("header", { class: "zm-msg-head" },
+      h("b", { text: senderName(a.from) || (customer ? d.customer || t("Cliente") : t("Agente")), title: a.from }),
+      h("span", { class: "zm-msg-kind" }, ico(kindIcon, 12, 1.9), h("span", { text: kindLabel })),
+      a.to && !a.internal && a.kind === "email" ? h("span", { class: "zm-msg-to", text: t("a {to}", { to: a.to }), title: a.to }) : null,
+      a.time_unit ? h("span", { class: "zm-msg-kind" }, ico(ZI.clock, 12, 1.9), h("span", { text: t("{n} min", { n: a.time_unit }) })) : null,
+      h("span", { class: "zm-msg-when", title: when(a.at), text: ago(a.at) })),
+    a.cc ? h("p", { class: "zm-msg-cc", text: `Cc: ${a.cc}`, title: a.cc }) : null,
+    articleText(d, a),
+    files.length || legacy.length ? h("ul", { class: "zm-files" },
+      ...files.map((f) => {
+        const st = zm.attState.get(`${d.id}:${a.id}:${f.id}`);
+        return h("li", {}, h("button", {
+          class: st === "saved" ? "zm-file saved" : "zm-file",
+          disabled: st === "saving",
+          title: t("Scarica in Download e mostra in Esplora file"),
+          onclick: (e: Event) => { e.stopPropagation(); void downloadAttachment(d.id, a.id, f); },
+        }, clipMark(13), h("span", { class: "zm-file-name", text: f.name }), h("span", { class: "zm-muted", text: formatBytes(f.size) }),
+        st === "saving" ? h("span", { text: "…" }) : st === "saved" ? svg(ICONS.check, 12, { stroke: 2 }) : ico(ZI.download, 13)));
+      }),
+      ...legacy.map((name) => h("li", {}, h("button", {
+        class: "zm-file",
+        title: t("Apri il ticket in Zammad per scaricarlo"),
+        onclick: (e: Event) => { e.stopPropagation(); void Bridge.openUrl(d.url); },
+      }, clipMark(13), h("span", { class: "zm-file-name", text: name }))))) : null);
+}
+
+/** The text: `[[img:ID]]` lines become the attached images; the quoted mail opens on request. */
+function articleText(d: ZammadTicket, a: ZammadArticle): HTMLElement {
+  const lines = (a.text || "").split("\n");
+  const cut = lines.findIndex((l, i) => i > 0
+    && /^(il .+ ha scritto:|on .+ wrote:|-{2,}\s*(original message|messaggio originale)|da:\s.+|from:\s.+)$/i.test(l.trim()));
+  const open = zm.quoted.has(a.id);
+  const body = cut > 0 && !open ? lines.slice(0, cut) : lines;
+  const box = h("div", { class: "zm-msg-text" });
+  let buf: string[] = [];
+  const flush = () => {
+    const text = buf.join("\n").replace(/^\n+|\n+$/g, "");
+    if (text) box.append(h("p", { text }));
+    buf = [];
+  };
+  for (const l of body) {
+    const m = /^\[\[img:(\d+)\]\]$/.exec(l.trim());
+    if (m) {
+      flush();
+      box.append(inlineImage(d, a, Number(m[1])));
+    } else if (l.trim() === "[immagine]") {
+      flush();
+      box.append(h("span", { class: "zm-remote-img", title: t("Immagine remota bloccata per proteggere la privacy") },
+        svg(ICONS.shield, 12, { stroke: 1.7 }), h("span", { text: t("[immagine]") })));
+    } else {
+      buf.push(l);
+    }
+  }
+  flush();
+  if (!box.childNodes.length) box.append(h("p", { class: "zm-muted", text: t("(nessun testo)") }));
+  if (cut > 0) {
+    box.append(h("button", {
+      class: "zm-quote-btn",
+      "aria-expanded": open ? "true" : "false",
+      onclick: (e: Event) => { e.stopPropagation(); if (open) zm.quoted.delete(a.id); else zm.quoted.add(a.id); draw(); },
+    }, open ? t("Nascondi il messaggio citato") : t("··· messaggio citato")));
+  }
+  return box;
+}
+
+function inlineImage(d: ZammadTicket, a: ZammadArticle, attId: number): HTMLElement {
+  const key = `${d.id}:${a.id}:${attId}`;
+  const att = (a.attachments ?? []).find((x) => x.id === attId);
+  const name = att?.name || `#${attId}`;
+  const cached = zm.imgCache.get(key);
+  if (!cached) requestImage(d.id, a.id, attId);
+  if (cached?.state === "ok" && cached.src) {
+    const src = cached.src;
+    return h("img", {
+      class: "zm-img",
+      src,
+      alt: name,
+      title: t("Clicca per ingrandire: {n}", { n: name }),
+      onclick: (e: Event) => { e.stopPropagation(); zm.modal = { kind: "lightbox", src, name }; draw(); },
+    });
+  }
+  if (cached?.state === "err") return h("span", { class: "zm-muted", text: t("[immagine {n} non disponibile]", { n: name }) });
+  return h("span", { class: "zm-img-wait rdm-skel", "aria-label": t("Carico immagine {n}…", { n: name }) });
+}
+
+// The reply
+
+function composer(d: ZammadTicket): HTMLElement {
+  const x = draftOf(d);
+  const tab = (k: Kind, label: string, icon: string) => h("button", {
+    class: x.kind === k ? "zm-tab on" : "zm-tab",
+    role: "tab",
+    "aria-selected": x.kind === k ? "true" : "false",
+    onclick: (e: Event) => { e.stopPropagation(); x.kind = k; zm.sendErr = ""; draw(); },
+  }, ico(icon, 13), h("span", { text: label }));
+
+  const text = field("text", x.text, (v) => {
+    const had = !!(x.text.trim() || x.files.length);
+    x.text = v;
+    if (had !== !!(v.trim() || x.files.length)) syncSend();
+  }, {
+    class: `zm-input zm-text${x.kind === "note" ? " note" : ""}`,
+    "aria-label": t("Messaggio"),
+    placeholder: x.kind === "note" ? t("Nota visibile solo ai colleghi…")
+      : x.kind === "email" ? t("Risposta al cliente (Zammad aggiunge la firma)…") : t("Cosa vi siete detti al telefono…"),
+  }, true);
+  text.addEventListener("keydown", (e) => {
+    const k = e as KeyboardEvent;
+    if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) { e.preventDefault(); void send(); }
+  });
+
+  const total = x.files.reduce((n, f) => n + f.size, 0);
+  const tooBig = total > MAX_UPLOAD;
+  const picker = h("input", { type: "file", multiple: true, hidden: true });
+  picker.addEventListener("change", () => {
+    x.files = [...x.files, ...Array.from(picker.files ?? [])];
+    picker.value = "";
+    draw();
+  });
+  const label = zm.sending ? t("Invio…") : x.kind === "email" ? t("Invia email") : x.kind === "phone" ? t("Registra") : t("Aggiungi nota");
+  const sendBtn = btn(label, () => void send(), "zm-btn primary zm-send", ZI.send, { "data-send": "1" });
+  sendBtn.disabled = zm.sending || (!x.text.trim() && !x.files.length) || tooBig;
+
+  return h("section", { class: "zm-panel zm-compose" },
+    h("div", { class: "zm-compose-top" },
+      h("div", { class: "zm-tabs", role: "tablist", "aria-label": t("Tipo di risposta") },
+        tab("note", t("Nota interna"), ZI.lock),
+        tab("email", t("Email al cliente"), ZI.mail),
+        tab("phone", t("Telefonata"), ZI.phone)),
+      btn(t("Risposte pronte"), () => void openModules(), "zm-btn ghost sm", ZI.message)),
+    x.kind === "email" ? h("div", { class: "zm-mailfields" },
+      h("span", { text: t("A") }), field("to", x.to, (v) => { x.to = v; }, { "aria-label": t("Destinatario"), placeholder: t("email del cliente") }),
+      h("span", { text: "Cc" }), field("cc", x.cc, (v) => { x.cc = v; }, { "aria-label": t("Copia a"), placeholder: t("facoltativo") }),
+      h("span", { text: t("Oggetto") }), field("subject", x.subject, (v) => { x.subject = v; }, { "aria-label": t("Oggetto") })) : null,
+    text,
+    x.files.length ? h("ul", { class: "zm-files" }, ...x.files.map((f, i) => h("li", { class: "zm-file static" },
+      clipMark(12), h("span", { class: "zm-file-name", text: f.name }), h("span", { class: "zm-muted", text: formatBytes(f.size) }),
+      h("button", { class: "zm-x", title: t("Togli {n}", { n: f.name }), onclick: (e: Event) => { e.stopPropagation(); x.files.splice(i, 1); draw(); } }, ico(ZI.x, 12, 2))))) : null,
+    tooBig ? h("p", { class: "zm-error", text: t("Gli allegati superano 20 MB.") }) : null,
+    h("div", { class: "zm-compose-foot" },
+      picker,
+      btn(t("Allega"), () => picker.click(), "zm-btn ghost sm", ICONS.clip),
+      h("label", { class: "zm-minutes", title: t("Tempo contabilizzato nel ticket di Zammad") },
+        ico(ZI.clock, 14),
+        field("minutes", x.minutes, (v) => { x.minutes = v.replace(/[^\d.,]/g, ""); }, { inputmode: "decimal", placeholder: "0", "aria-label": t("Minuti di lavoro") }),
+        h("span", { text: t("minuti") })),
+      h("span", { class: "zm-keys", text: t("Ctrl+Invio") }),
+      sendBtn),
+    zm.sendErr ? h("div", { class: "zm-error", text: zm.sendErr }) : null);
+}
+
+/** The send button follows the text without a redraw. */
+function syncSend() {
+  const d = zm.open;
+  const b = zm.el?.querySelector<HTMLButtonElement>("[data-send]");
+  if (!d || !b) return;
+  const x = draftOf(d);
+  b.disabled = zm.sending || (!x.text.trim() && !x.files.length) || x.files.reduce((n, f) => n + f.size, 0) > MAX_UPLOAD;
+}
+
+// The column on the right
+
+function panel(title: string, body: (Node | null)[], actions?: (Node | null)[], icon?: string): HTMLElement {
+  const acts = (actions ?? []).filter(Boolean);
+  return h("section", { class: "zm-panel" },
+    h("header", { class: "zm-panel-head" },
+      icon ? ico(icon, 13) : null,
+      h("b", { text: title }),
+      acts.length ? h("span", { class: "zm-panel-actions" }, ...acts) : null),
+    h("div", { class: "zm-panel-body" }, ...body));
+}
+
+function labeled(label: string, control: Node, icon?: string): HTMLElement {
+  return h("label", { class: "zm-field" }, h("span", {}, icon ? ico(icon, 11, 2) : null, label), control);
+}
+
+function propsCard(d: ZammadTicket): HTMLElement {
+  if (!zm.props) zm.props = propsOf(d);
+  const p = zm.props;
+  const busy = zm.propsBusy;
+  const pendingState = d.states.find((s) => s.id === p.state)?.kind === "pending";
+  const dirty = propsDirty(d);
+  const closed = d.states.find((s) => s.kind === "closed");
+  let pending: HTMLElement | null = null;
+  if (pendingState) {
+    const input = h("input", { class: "zm-input", type: "datetime-local", "data-k": "pending" });
+    input.value = p.pending;
+    input.disabled = busy;
+    input.addEventListener("change", () => { p.pending = input.value; draw(); });
+    pending = labeled(t("In attesa fino al"), input, ZI.alarm);
+  }
+  return panel(t("Ticket"), [
+    labeled(t("Stato"), select("state", d.states, p.state, (v) => {
+      p.state = v;
+      if (d.states.find((s) => s.id === v)?.kind === "pending" && !p.pending) p.pending = tomorrowNine();
+      draw();
+    }, (o) => stateLabel(o.name), busy)),
+    pending,
+    d.priorities.length ? labeled(t("Priorità"), select("prio", d.priorities, p.prio, (v) => { p.prio = v; draw(); }, (o) => prioLabel(o.name), busy)) : null,
+    d.groups.length ? labeled(t("Gruppo"), select("group", d.groups, p.group, (v) => { p.group = v; draw(); }, undefined, busy)) : null,
+    labeled(t("Responsabile"), select("owner", d.owners, p.owner, (v) => { p.owner = v; draw(); },
+      (o) => (o.id === d.me ? t("{n} (tu)", { n: o.name }) : o.name), busy)),
+    p.group !== d.group_id ? h("p", { class: "zm-muted", text: t("I responsabili ammessi nel nuovo gruppo li controlla Zammad al salvataggio.") }) : null,
+    zm.propsErr ? h("div", { class: "zm-error", text: zm.propsErr }) : null,
+    dirty ? h("div", { class: "zm-save-row" },
+      btn(t("Annulla"), () => { zm.props = propsOf(d); zm.propsErr = ""; draw(); }, "zm-btn ghost sm", undefined, { disabled: busy }),
+      btn(busy ? t("Salvo…") : t("Salva"), () => saveProps(), "zm-btn primary sm", undefined, { disabled: busy })) : null,
+    h("dl", { class: "zm-facts" },
+      h("dt", { text: t("Creato") }), h("dd", { text: when(d.created), title: ago(d.created) }),
+      d.time_unit > 0 ? h("dt", { text: t("Tempo") }) : null,
+      d.time_unit > 0 ? h("dd", { text: t("{n} min contabilizzati", { n: d.time_unit.toLocaleString() }) }) : null),
+  ], [
+    d.owner_id !== d.me && d.me > 1 ? btn(t("Prendilo tu"), () => void saveTicket({ owner_id: d.me }, t("Ora è tuo")), "zm-btn ghost sm", undefined, { disabled: busy }) : null,
+    closed && d.kind !== "closed" ? btn(t("Chiudi"), () => void saveTicket({ state_id: closed.id }, t("Ticket chiuso")), "zm-btn ghost sm", undefined, { disabled: busy }) : null,
+  ]);
+}
+
+function copyLink(value: string, icon: string, what: string): HTMLElement {
+  return h("button", {
+    class: "zm-contact",
+    title: t("Copia: {v}", { v: value }),
+    onclick: (e: Event) => { e.stopPropagation(); void rdmCopyText(value, t("{l} copiato", { l: what }), (msg) => say(msg)); },
+  }, ico(icon, 13), h("span", { text: value }));
+}
+
+function customerCard(d: ZammadTicket): HTMLElement {
+  const client = (d.org || d.customer).trim();
+  return panel(t("Cliente"), [
+    h("p", { class: "zm-cust-name", text: d.customer || "—" }),
+    d.org ? h("p", { class: "zm-cust-line" }, ico(ZI.building, 13), h("span", { text: d.org })) : null,
+    d.customer_email ? copyLink(d.customer_email, ZI.mail, t("Email")) : null,
+    d.customer_phone ? copyLink(d.customer_phone, ZI.phone, t("Telefono")) : null,
+  ], client ? [
+    btn(t("Scheda cliente"), () => openClientCard(client, { contactName: d.customer, email: d.customer_email, phone: d.customer_phone, source: "zammad" }), "zm-btn ghost sm"),
+  ] : undefined);
+}
+
+function tagsCard(d: ZammadTicket): HTMLElement {
+  const add = field("tag", zm.tagText, (v) => { zm.tagText = v; }, { class: "zm-input zm-tag-input", placeholder: t("+ tag"), "aria-label": t("Aggiungi un tag") });
+  add.addEventListener("keydown", (e) => {
+    const k = (e as KeyboardEvent).key;
+    if (k === "Enter" || k === ",") {
+      e.preventDefault();
+      const v = zm.tagText;
+      zm.tagText = "";
+      void changeTag(v, false);
+    }
+  });
+  return panel(t("Tag"), [h("div", { class: "zm-tags" },
+    ...d.tags.map((tag) => h("span", { class: "zm-tag" },
+      h("span", { text: tag }),
+      h("button", { class: "zm-x", title: t("Togli il tag {t}", { t: tag }), onclick: (e: Event) => { e.stopPropagation(); void changeTag(tag, true); } }, ico(ZI.x, 11, 2)))),
+    add)], undefined, ZI.tag);
+}
+
+function similarCard(d: ZammadTicket): HTMLElement | null {
+  const s = zm.similar?.id === d.id ? zm.similar : null;
+  if (!s || (s.rows && !s.rows.length)) return null;
+  return panel(t("Ticket simili"), s.rows
+    ? [h("ul", { class: "zm-similar" }, ...s.rows.map((r) => h("li", {}, h("button", {
+      class: "zm-similar-row",
+      onclick: (e: Event) => { e.stopPropagation(); void openTicket(r.id, r.title); },
+    },
+    h("span", { class: "zm-similar-title" }, h("span", { class: "zm-num", text: `#${r.number}` }), ` ${r.title}`),
+    h("span", { class: "zm-similar-sub" }, stateBadge(r.kind, r.state), h("span", { text: r.who }))))))]
+    : [h("p", { class: "zm-muted", text: t("Cerco…") })]);
 }
 
 // ── «Consiglio IA» (ticket_advice.rs) ────────────────────────────────────────
@@ -1188,13 +1519,13 @@ function adviceButton(d: ZammadTicket): HTMLElement {
   const title = `#${d.number} ${d.title}`;
   const current = zm.advice?.id === d.id ? zm.advice.current : null;
   if (current) {
-    return linkBtn(t("Parlane in chat"), () => zm.prepare({ id: d.id, title, url: d.url, mode: "talk", advice: current.text }),
-      t("La chat con il ticket e il consiglio attuale, per chiedere di più"));
+    return btn(t("Parlane in chat"), () => zm.prepare({ id: d.id, title, url: d.url, mode: "talk", advice: current.text }), "zm-btn ghost", undefined,
+      { title: t("La chat con il ticket e il consiglio attuale, per chiedere di più") });
   }
-  return linkBtn(t("💡 Consiglio IA"), () => {
+  return btn(t("💡 Consiglio IA"), () => {
     zm.adviceAsked = d.id;
     zm.prepare({ id: d.id, title, url: d.url, mode: "advice" });
-  }, t("Si apre la chat con il ticket, la pagina del cliente e i ticket simili: la risposta resta qui come consiglio del ticket e si aggiorna quando arrivano messaggi nuovi"));
+  }, "zm-btn ghost", undefined, { title: t("Si apre la chat con il ticket, la pagina del cliente e i ticket simili: la risposta resta qui come consiglio del ticket e si aggiorna quando arrivano messaggi nuovi") });
 }
 
 const WHY: Record<string, string> = { chat: t("dalla chat"), news: t("con le novità"), manual: t("aggiornato a mano") };
@@ -1206,11 +1537,11 @@ function adviceBox(d: ZammadTicket): HTMLElement | null {
       ? h("div", { class: "zm-advice wait" }, h("span", { text: t("💡 La chat sta scrivendo il consiglio: resta qui quando ha risposto.") }))
       : null;
   }
+  const link = (text: string, fn: () => void, title?: string) =>
+    h("button", { class: "link-btn", text, title: title ?? "", onclick: (e: Event) => { e.stopPropagation(); fn(); } });
   const box = h("div", { class: "zm-advice" });
   const cur = a.current;
-  const sub = a.updating
-    ? t("aggiorno con le novità…")
-    : cur ? [cur.at, WHY[cur.why] ?? ""].filter(Boolean).join(" · ") : "";
+  const sub = a.updating ? t("aggiorno con le novità…") : cur ? [cur.at, WHY[cur.why] ?? ""].filter(Boolean).join(" · ") : "";
   box.append(h("div", { class: "zm-advice-head" },
     h("button", {
       class: "link-btn zm-advice-title",
@@ -1219,19 +1550,17 @@ function adviceBox(d: ZammadTicket): HTMLElement | null {
     }),
     h("span", { class: "zm-advice-sub", text: sub }),
     h("span", { class: "zm-grow" }),
-    a.updating ? null : linkBtn(t("Aggiorna"), () => {
-      void Bridge.ticketAdviceRefresh(d.id).then(() => loadAdvice(d.id));
-    }, t("Riscrive il consiglio adesso, con i messaggi di oggi (si aggiorna da solo quando arrivano messaggi nuovi)")),
-    a.history.length ? linkBtn(zm.adviceHistory ? t("Nascondi lo storico") : t("Storico ({n})", { n: a.history.length }), () => {
+    a.updating ? null : link(t("Aggiorna"), () => { void Bridge.ticketAdviceRefresh(d.id).then(() => loadAdvice(d.id)); },
+      t("Riscrive il consiglio adesso, con i messaggi di oggi (si aggiorna da solo quando arrivano messaggi nuovi)")),
+    a.history.length ? link(zm.adviceHistory ? t("Nascondi lo storico") : t("Storico ({n})", { n: a.history.length }), () => {
       zm.adviceHistory = !zm.adviceHistory;
       draw();
     }) : null));
-  if (a.error) box.append(h("div", { class: "notion-note bad", text: t("Aggiornamento non riuscito: {e}", { e: a.error }) }));
+  if (a.error) box.append(h("div", { class: "zm-error", text: t("Aggiornamento non riuscito: {e}", { e: a.error }) }));
   if (zm.adviceOpen && cur) {
     box.append(h("div", { class: zm.adviceFull ? "zm-advice-text" : "zm-advice-text folded", text: cur.text }));
     if (!zm.adviceFull && (cur.text.split("\n").length > 8 || cur.text.length > 700)) {
-      box.append(h("button", { class: "link-btn zm-advice-more", text: t("Mostra tutto"),
-        onclick: (e: Event) => { e.stopPropagation(); zm.adviceFull = true; draw(); } }));
+      box.append(link(t("Mostra tutto"), () => { zm.adviceFull = true; draw(); }));
     }
   }
   if (zm.adviceHistory) {
@@ -1246,267 +1575,171 @@ function adviceBox(d: ZammadTicket): HTMLElement | null {
   return box;
 }
 
-// ── Message rendering (inline images, CC, non-inline attachments) ────────────
+// ── Windows over the card ────────────────────────────────────────────────────
 
-function sliceSafely(text: string, maxChars: number): { shown: string; cut: boolean } {
-  if (text.length <= maxChars) return { shown: text, cut: false };
-  // Never cut inside a `[[img:ID]]` placeholder line.
-  let pos = maxChars;
-  const nl = text.lastIndexOf("\n", pos);
-  if (nl > maxChars - 180) pos = nl;
-  return { shown: text.slice(0, pos).trimEnd(), cut: true };
-}
-
-function renderInlineImageSlot(d: ZammadTicket, a: ZammadArticle, attId: number): HTMLElement {
-  const key = `${d.id}:${a.id}:${attId}`;
-  const att = (a.attachments ?? []).find((x) => x.id === attId);
-  const name = att?.name || `#${attId}`;
-  const cached = zm.imgCache.get(key);
-  if (!cached) requestInlineImage(d.id, a.id, attId);
-
-  const state = cached?.state ?? "loading";
-  if (state === "ok" && cached?.src) {
-    return h("figure", { class: "zm-inline-fig" },
-      h("img", {
-        class: "zm-inline-img",
-        src: cached.src,
-        alt: name,
-        title: t("Clicca per ingrandire: {n}", { n: name }),
-        onclick: (ev: Event) => {
-          ev.stopPropagation();
-          zm.lightbox = { src: cached.src!, name };
-          draw();
-        },
-      }),
-      att ? h("figcaption", { class: "zm-inline-cap", text: name }) : null);
-  }
-  if (state === "err") {
-    return h("div", { class: "zm-img-fallback" },
-      svg(ICONS.bang, 12),
-      h("span", { text: `${name} · ${cached?.err || t("Non è un'immagine")}` }));
-  }
-  return h("div", { class: "zm-img-skel" },
-    h("div", { class: "rdm-skel zm-img-skel-box" }),
-    h("span", { text: t("Carico immagine {n}…", { n: name }) }));
-}
-
-function renderArticleBody(d: ZammadTicket, a: ZammadArticle, text: string): HTMLElement {
-  const wrap = h("div", { class: "zm-text-rich" });
-  if (!text.trim()) {
-    wrap.append(h("div", { class: "zm-text muted", text: t("(nessun testo)") }));
-    return wrap;
-  }
-
-  const lines = text.split("\n");
-  let textBuf: string[] = [];
-  const flushText = () => {
-    const joined = textBuf.join("\n").replace(/^\n+|\n+$/g, "");
-    if (joined) wrap.append(h("div", { class: "zm-text", text: joined }));
-    textBuf = [];
-  };
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    const imgMatch = trimmed.match(/^\[\[img:(\d+)\]\]$/);
-    if (imgMatch) {
-      flushText();
-      wrap.append(renderInlineImageSlot(d, a, Number(imgMatch[1])));
-      continue;
-    }
-    if (trimmed === "[immagine]") {
-      flushText();
-      wrap.append(h("div", {
-        class: "zm-remote-img-note",
-        title: t("Immagine remota bloccata per proteggere la privacy"),
-      }, svg(ICONS.shield, 12, { stroke: 1.7 }), h("span", { text: t("[immagine]") })));
-      continue;
-    }
-    textBuf.push(rawLine);
-  }
-  flushText();
-  return wrap;
-}
-
-function message(a: ZammadArticle, d: ZammadTicket): HTMLElement {
-  const side = a.sender === "Customer" ? "customer" : a.sender === "System" ? "system" : "agent";
-  const unfolded = zm.unfolded.has(a.id);
-  const sliced = unfolded ? { shown: a.text, cut: false } : sliceSafely(a.text, FOLD_CHARS);
-
-  // Non-inline attachments only: inline:true ones are rendered inside the text via [[img:ID]].
-  const nonInline: ZammadAttachment[] = (a.attachments ?? []).filter((x) => !x.inline);
-  const legacyFiles = !a.attachments?.length ? a.files : [];
-
-  const attRow = nonInline.length || legacyFiles.length
-    ? h("div", { class: "zm-att-list" },
-      ...nonInline.map((att) => {
-        const st = zm.attState.get(`${d.id}:${a.id}:${att.id}`);
-        const sizeLabel = formatBytes(att.size);
-        return h("div", { class: "zm-att-card" },
-          clipMark(12),
-          h("div", { class: "zm-att-info" },
-            h("span", { class: "zm-att-name", text: att.name, title: att.name }),
-            sizeLabel ? h("small", { class: "zm-att-meta", text: sizeLabel }) : null),
-          h("button", {
-            class: st === "saved" ? "zm-att-dl saved" : "zm-att-dl",
-            disabled: st === "saving",
-            title: t("Scarica in Download e mostra in Esplora file"),
-            onclick: (e: Event) => { e.stopPropagation(); void downloadAttachment(d.id, a.id, att); },
-          },
-          svg(st === "saved" ? ICONS.check : ICONS.download, 11, { stroke: 1.9 }),
-          h("span", { text: st === "saving" ? "…" : st === "saved" ? t("Salvato ✓") : t("Scarica") })));
-      }),
-      ...legacyFiles.map((fname) => h("button", {
-        class: "zm-file",
-        title: t("Apri il ticket in Zammad per scaricarlo"),
-        onclick: (e: Event) => { e.stopPropagation(); void Bridge.openUrl(d.url); },
-      }, clipMark(), fname)))
-    : null;
-
-  return h("div", { class: `zm-msg ${side}${a.internal ? " internal" : ""}` },
-    h("div", { class: "zm-meta" },
-      h("span", { class: "zm-type-ico", title: a.kind }, svg(kindIcon(a.kind), 12, { stroke: 1.8 })),
-      h("b", { text: shortName(a.from) || (side === "customer" ? d.customer : t("Sistema")), title: a.from }),
-      a.internal ? h("span", { class: "zm-note-tag", text: t("nota interna") }) : null,
-      a.to && a.kind === "email" ? h("span", { class: "zm-to", text: `→ ${shortName(a.to)}`, title: a.to }) : null,
-      h("span", { class: "zm-when", title: `${fullDate(a.at)} · ${timeAgo(a.at)}` },
-        h("time", { text: clockOf(a.at) }),
-        h("span", { class: "int-ago", text: timeAgo(a.at) }))),
-    a.cc ? h("div", { class: "zm-cc", title: a.cc },
-      h("span", { class: "zm-cc-k", text: "CC" }),
-      h("span", { class: "zm-cc-v", text: a.cc })) : null,
-    renderArticleBody(d, a, sliced.shown),
-    sliced.cut ? h("button", {
-      class: "link-btn zm-more",
-      text: t("Mostra tutto"),
-      onclick: (e: Event) => { e.stopPropagation(); zm.unfolded.add(a.id); draw(); },
-    }) : null,
-    attRow);
-}
-
-function lightboxOverlay(box: { src: string; name: string }): HTMLElement {
+function sheet(title: string, body: (Node | null)[], foot?: (Node | null)[], wide = false): HTMLElement {
   return h("div", {
-    class: "zm-lightbox",
-    onclick: () => { zm.lightbox = null; draw(); },
-  },
-  h("div", { class: "zm-lightbox-bar", onclick: (e: Event) => e.stopPropagation() },
-    h("span", { class: "zm-lightbox-name", text: box.name }),
-    h("button", {
-      class: "rdm-icon-act",
-      title: t("Chiudi"),
-      onclick: () => { zm.lightbox = null; draw(); },
-    }, svg(ICONS.xmark, 13))),
-  h("img", {
-    class: "zm-lightbox-img",
-    src: box.src,
-    alt: box.name,
-    onclick: (e: Event) => e.stopPropagation(),
-  }));
+    class: "zm-overlay",
+    onclick: (e: Event) => { if (e.target === e.currentTarget) { zm.modal = null; draw(); } },
+  }, h("div", { class: wide ? "zm-sheet wide" : "zm-sheet", role: "dialog", "aria-label": title },
+    h("header", { class: "zm-sheet-head" },
+      h("b", { text: title }),
+      h("button", { class: "zm-x", title: t("Chiudi"), onclick: (e: Event) => { e.stopPropagation(); zm.modal = null; draw(); } }, ico(ZI.x, 14, 2))),
+    h("div", { class: "zm-sheet-body", "data-scroll": "sheet" }, ...body),
+    foot?.length ? h("footer", { class: "zm-sheet-foot" }, ...foot) : null));
 }
 
-// ── Writing: a note, or a reply by email ─────────────────────────────────────
-
-const composer = {
-  box: null as HTMLElement | null,
-  field: null as HTMLTextAreaElement | null,
-  modes: null as HTMLElement | null,
-  to: null as HTMLElement | null,
-  sendBtn: null as HTMLButtonElement | null,
-  forId: 0,
-};
-
-function buildComposer(): HTMLElement {
-  const field = h("textarea", { class: "ac-field zm-field", rows: "2", spellcheck: "true" }) as HTMLTextAreaElement;
-  const grow = () => {
-    field.style.height = "auto";
-    field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
-  };
-  field.addEventListener("input", () => {
-    grow();
-    if (composer.forId) zm.drafts.set(composer.forId, field.value);
-    if (zm.confirm) zm.confirm = false;
-    drawComposer();
+/** Focus on the first field of a window just opened (not when something inside already has it). */
+function focusFirst(input: HTMLElement) {
+  frameFor(input, () => {
+    if (input.isConnected && !input.closest(".zm-sheet")?.contains(input.ownerDocument.activeElement)) input.focus();
   });
-  field.addEventListener("keydown", (e) => {
-    e.stopPropagation();
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) {
-      e.preventDefault();
-      void send();
-    }
-  });
-  field.addEventListener("paste", (e) => e.stopPropagation());
-  // Empty and not in use: one line, so the messages keep the room (the modes come with the focus).
-  field.addEventListener("focus", () => { drawComposer(); grow(); });
-  const sendBtn = h("button", { class: "teams-btn light zm-send" }) as HTMLButtonElement;
-  sendBtn.addEventListener("click", (e) => { e.stopPropagation(); void send(); });
-  composer.field = field;
-  composer.sendBtn = sendBtn;
-  composer.modes = h("div", { class: "zm-modes" });
-  composer.to = h("span", { class: "zm-reply-to" });
-  composer.box = h("div", { class: "zm-compose" },
-    h("div", { class: "zm-compose-top" }, composer.modes, composer.to),
-    field,
-    h("div", { class: "zm-compose-bottom" }, h("small", { class: "zm-keys", text: t("Ctrl+Invio per inviare") }), sendBtn));
-  composer.box.addEventListener("focusout", () => {
-    window.setTimeout(() => { if (!composer.box?.contains(composer.box.ownerDocument.activeElement)) drawComposer(); }, 0);
-  });
-  return composer.box;
 }
 
-/** Empty, not focused, nothing pending: the composer folds to one line. */
-function composerIdle(): boolean {
-  const { box, field } = composer;
-  if (!box || !field) return false;
-  return !field.value.trim() && !zm.sending && !zm.confirm && !box.contains(box.ownerDocument.activeElement);
-}
-
-function drawComposer() {
-  const { field, modes, to, sendBtn } = composer;
+function modal(): HTMLElement | null {
+  const m = zm.modal;
   const d = zm.open;
-  if (!field || !modes || !to || !sendBtn || !d) return;
-  const mode = (email: boolean, icon: string, label: string, tip: string) => h("button", {
-    class: zm.email === email ? "zm-mode on" : "zm-mode",
-    title: tip,
-    onclick: (e: Event) => { e.stopPropagation(); zm.email = email; zm.confirm = false; zm.confirmUntil = 0; window.clearTimeout(zm.confirmTimer); drawComposer(); field.focus(); },
-  }, svg(icon, 11, { stroke: 1.8 }), h("span", { text: label }));
-  modes.replaceChildren(
-    mode(false, ICONS.pencil, t("Nota interna"), t("Visibile solo ai tecnici")),
-    mode(true, ICONS.mail, t("Rispondi al cliente"), t("Zammad la invia per email al cliente")));
-  to.textContent = zm.email ? (d.reply_to ? t("a {to}", { to: d.reply_to }) : t("nessun indirizzo email")) : "";
-  const idle = composerIdle();
-  composer.box?.classList.toggle("idle", idle);
-  field.placeholder = idle ? t("Scrivi una nota interna o rispondi al cliente…")
-    : zm.email ? t("Risposta al cliente…") : t("Nota per i tecnici…");
-  field.classList.toggle("email", zm.email);
-  sendBtn.disabled = zm.sending || !field.value.trim() || (zm.email && !d.reply_to);
-  sendBtn.classList.toggle("red", zm.confirm);
-  const label = zm.sending ? t("Invio…")
-    : zm.confirm ? t("Conferma: invia a {to}", { to: d.reply_to })
-    : zm.email ? t("Invia al cliente") : t("Aggiungi nota");
-  const drain = zm.confirm && !zm.sending ? drainBar(zm.confirmUntil, 6000, { slim: true }) : null;
-  if (drain) sendBtn.replaceChildren(h("span", { text: label }), drain);
-  else sendBtn.textContent = label;
+  if (!m) return null;
+  if (m.kind === "lightbox") {
+    return h("div", { class: "zm-lightbox", onclick: () => { zm.modal = null; draw(); } },
+      h("div", { class: "zm-lightbox-bar", onclick: (e: Event) => e.stopPropagation() },
+        h("span", { class: "zm-lightbox-name", text: m.name }),
+        h("button", { class: "rdm-icon-act", title: t("Chiudi"), onclick: () => { zm.modal = null; draw(); } }, svg(ICONS.xmark, 13))),
+      h("img", { class: "zm-lightbox-img", src: m.src, alt: m.name, onclick: (e: Event) => e.stopPropagation() }));
+  }
+  if (m.kind === "new") return newTicketSheet();
+  if (!d) return null;
+  if (m.kind === "email") {
+    const x = draftOf(d);
+    const go = btn(t("Invia"), () => void send(true), "zm-btn primary", ZI.send);
+    focusFirst(go);
+    return sheet(t("Inviare l'email al cliente?"), [
+      h("p", { text: t("Zammad la invia subito a {to}.", { to: x.to }) }),
+      x.cc.trim() ? h("p", { class: "zm-muted", text: `Cc: ${x.cc}` }) : null,
+    ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), go]);
+  }
+  if (m.kind === "modules") {
+    const q = m.q.trim().toLowerCase();
+    const list = (zm.modules ?? []).filter((x) => `${x.name} ${x.keywords} ${x.text}`.toLowerCase().includes(q));
+    const search = field("modules-q", m.q, (v) => { m.q = v; draw(); }, { placeholder: t("Cerca…"), "aria-label": t("Cerca una risposta pronta") });
+    focusFirst(search);
+    return sheet(t("Risposte pronte di Zammad"), [
+      search,
+      zm.modulesErr ? h("div", { class: "zm-error", text: zm.modulesErr }) : null,
+      !zm.modules && !zm.modulesErr ? rdmSkelRows(3) : null,
+      zm.modules && !list.length ? h("p", { class: "zm-muted", text: q ? t("Nessuna risposta pronta trovata.") : t("Nessuna risposta pronta: si creano in Zammad (Gestione → Moduli di testo).") }) : null,
+      h("ul", { class: "zm-pick" }, ...list.map((x) => h("li", {}, h("button", {
+        class: "zm-pick-row",
+        onclick: (e: Event) => { e.stopPropagation(); pickModule(x); },
+      }, h("b", { text: x.name }), h("span", { text: x.text }))))),
+    ], undefined, true);
+  }
+  if (m.kind === "history") {
+    const hs = zm.history?.id === d.id ? zm.history : null;
+    return sheet(t("Cronologia del ticket"), [
+      hs?.err ? h("div", { class: "zm-error", text: hs.err }) : null,
+      !hs?.lines && !hs?.err ? rdmSkelRows(4) : null,
+      hs?.lines && !hs.lines.length ? h("p", { class: "zm-muted", text: t("Nessuna modifica.") }) : null,
+      h("ul", { class: "zm-history" }, ...(hs?.lines ?? []).map((l) => h("li", {},
+        h("span", { class: "zm-muted", text: l.at ? when(l.at) : "" }),
+        h("span", {}, l.who ? h("b", { text: `${l.who} ` }) : null, historyText(l.what))))),
+    ], undefined, true);
+  }
+  if (m.kind === "merge") {
+    const into = field("merge", m.into, (v) => { m.into = v; syncMerge(); }, { placeholder: t("Numero del ticket di destinazione"), "aria-label": t("Numero del ticket di destinazione") });
+    into.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") { e.preventDefault(); void merge(); } });
+    focusFirst(into);
+    const go = btn(m.busy ? t("Unisco…") : t("Unisci"), () => void merge(), "zm-btn danger", ZI.merge, { "data-merge": "1" });
+    go.disabled = m.busy || !m.into.trim();
+    return sheet(t("Unisci #{n} in un altro ticket", { n: d.number }), [
+      h("p", { text: t("Questo ticket viene chiuso come «unito» e la conversazione passa all'altro. Non si può annullare.") }),
+      into,
+      m.err ? h("div", { class: "zm-error", text: m.err }) : null,
+    ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), go]);
+  }
+  return null;
 }
 
-function placeComposer(host: HTMLElement, d: ZammadTicket) {
-  if (!composer.box) buildComposer();
-  const field = composer.field!;
-  const focused = field.ownerDocument.activeElement === field;
-  const sel = [field.selectionStart, field.selectionEnd] as const;
-  if (composer.forId !== d.id) {
-    composer.forId = d.id;
-    field.value = zm.drafts.get(d.id) ?? "";
-    zm.email = false;
-    zm.confirm = false;
-    zm.confirmUntil = 0;
-    window.clearTimeout(zm.confirmTimer);
+function syncMerge() {
+  const m = zm.modal;
+  const b = zm.el?.querySelector<HTMLButtonElement>("[data-merge]");
+  if (b && m?.kind === "merge") b.disabled = m.busy || !m.into.trim();
+}
+
+/** History lines readable: dates and Zammad's state names in words. */
+function historyText(what: string): string {
+  const dated = what.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?/g, (iso) => when(iso));
+  const m = /^(.+?): (.*?)(?: → (.*))?$/.exec(dated);
+  if (!m || m[1] !== t("stato")) return dated;
+  return m[3] ? `${m[1]}: ${stateLabel(m[2])} → ${stateLabel(m[3])}` : `${m[1]}: ${stateLabel(m[2])}`;
+}
+
+function newTicketSheet(): HTMLElement {
+  const f = nt.form;
+  const ready = () => !!nt.title.trim() && !!nt.text.trim() && (!!nt.contact || nt.newCustomer) && !!nt.group;
+  const sync = () => {
+    const b = zm.el?.querySelector<HTMLButtonElement>("[data-create]");
+    if (b) b.disabled = nt.busy || !ready();
+  };
+  let contact: HTMLElement;
+  if (nt.contact) {
+    contact = h("div", { class: "zm-chosen" },
+      h("span", {}, h("b", { text: nt.contact.name }), h("small", { text: [nt.contact.email, nt.contact.org_name].filter(Boolean).join(" · ") })),
+      btn(t("Cambia"), () => { nt.contact = null; draw(); }, "zm-btn ghost sm"));
+  } else if (nt.newCustomer) {
+    contact = h("div", { class: "zm-newcust" },
+      field("nc-first", nt.nc.firstname, (v) => { nt.nc.firstname = v; }, { placeholder: t("Nome"), "aria-label": t("Nome") }),
+      field("nc-last", nt.nc.lastname, (v) => { nt.nc.lastname = v; }, { placeholder: t("Cognome"), "aria-label": t("Cognome") }),
+      field("nc-email", nt.nc.email, (v) => { nt.nc.email = v; }, { placeholder: t("Email"), "aria-label": t("Email") }),
+      field("nc-phone", nt.nc.phone, (v) => { nt.nc.phone = v; }, { placeholder: t("Telefono"), "aria-label": t("Telefono") }),
+      field("nc-org", nt.nc.organization, (v) => { nt.nc.organization = v; }, { class: "zm-input wide", placeholder: t("Organizzazione (come si chiama in Zammad, facoltativa)"), "aria-label": t("Organizzazione") }),
+      h("button", { class: "link-btn wide", text: t("← cerca tra i clienti di Zammad"), onclick: (e: Event) => { e.stopPropagation(); nt.newCustomer = false; draw(); } }));
+  } else {
+    const q = field("nt-q", nt.q, (v) => { nt.q = v; findContacts(); }, { placeholder: t("Nome, email o azienda"), "aria-label": t("Cliente") });
+    focusFirst(q);
+    contact = h("div", {}, q,
+      nt.contacts ? h("ul", { class: "zm-pick small" },
+        ...nt.contacts.map((c) => h("li", {}, h("button", {
+          class: "zm-pick-row",
+          onclick: (e: Event) => { e.stopPropagation(); nt.contact = c; draw(); },
+        }, h("b", { text: c.name }), h("span", { text: [c.email, c.org_name].filter(Boolean).join(" · ") })))),
+        nt.contacts.length ? null : h("li", { class: "zm-muted", text: t("Nessuno: crea un nuovo cliente.") })) : null);
   }
-  host.append(composer.box!);
-  drawComposer();
-  if (focused) {
-    queueMicrotask(() => {
-      if (!field.isConnected) return;
-      field.focus();
-      field.setSelectionRange(sel[0] ?? 0, sel[1] ?? 0);
-    });
-  }
+
+  const kinds: [Kind, string][] = [["phone", t("Telefonata ricevuta")], ["email", t("Email al cliente")], ["note", t("Nota interna")]];
+  const picker = h("input", { type: "file", multiple: true, hidden: true });
+  picker.addEventListener("change", () => { nt.files = [...nt.files, ...Array.from(picker.files ?? [])]; picker.value = ""; draw(); });
+  const assign = h("input", { type: "checkbox" });
+  assign.checked = nt.assignMe;
+  assign.addEventListener("change", () => { nt.assignMe = assign.checked; });
+  const create = btn(nt.busy ? t("Creo…") : t("Crea il ticket"), () => void createTicket(), "zm-btn primary", undefined, { "data-create": "1" });
+  create.disabled = nt.busy || !ready();
+
+  return sheet(t("Nuovo ticket in Zammad"), [
+    nt.formErr ? h("div", { class: "zm-error", text: nt.formErr }) : null,
+    h("div", { class: "zm-field" },
+      h("span", {}, ico(ZI.user, 11, 2), t("Cliente"),
+        !nt.contact && !nt.newCustomer ? h("button", { class: "link-btn zm-field-hint", text: t("+ nuovo cliente"), onclick: (e: Event) => { e.stopPropagation(); nt.newCustomer = true; draw(); } }) : null),
+      contact),
+    labeled(t("Titolo"), field("nt-title", nt.title, (v) => { nt.title = v; sync(); }, { placeholder: t("Di cosa si tratta") })),
+    h("div", { class: "zm-two" },
+      labeled(t("Gruppo"), select("nt-group", f?.groups ?? [], nt.group, (v) => { nt.group = v; sync(); })),
+      labeled(t("Priorità"), select("nt-prio", f?.priorities ?? [], nt.prio, (v) => { nt.prio = v; }, (o) => prioLabel(o.name)))),
+    h("div", { class: "zm-field" },
+      h("span", {}, t("Primo messaggio")),
+      h("div", { class: "zm-radios", role: "radiogroup", "aria-label": t("Tipo del primo messaggio") }, ...kinds.map(([k, label]) => {
+        const r = h("input", { type: "radio", name: "zm-nt-kind" });
+        r.checked = nt.kind === k;
+        r.addEventListener("change", () => { nt.kind = k; });
+        return h("label", {}, r, h("span", { text: label }));
+      })),
+      field("nt-text", nt.text, (v) => { nt.text = v; sync(); }, { class: "zm-input zm-text", "aria-label": t("Testo del primo messaggio") }, true)),
+    h("div", { class: "zm-compose-foot" },
+      picker,
+      btn(t("Allega"), () => picker.click(), "zm-btn ghost sm", ICONS.clip),
+      ...nt.files.map((file, i) => h("span", { class: "zm-file static" }, h("span", { class: "zm-file-name", text: file.name }),
+        h("button", { class: "zm-x", title: t("Togli {n}", { n: file.name }), onclick: (e: Event) => { e.stopPropagation(); nt.files.splice(i, 1); draw(); } }, ico(ZI.x, 11, 2)))),
+      h("label", { class: "zm-check" }, assign, h("span", { text: t("Assegna a me") }))),
+    nt.err ? h("div", { class: "zm-error", text: nt.err }) : null,
+  ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), create], true);
 }

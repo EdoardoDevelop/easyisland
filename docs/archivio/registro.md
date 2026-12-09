@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 7/12 — RDM e Ticket più ordinati
+- Icone dei tipi senza riquadro, righe più spaziate, accento nel blu del logo di RDM (`#146ef5`). Ticket come RDM: viste nel binario, righe con il titolo intero. Bordi delle colonne trascinabili solo in larghezza con `colgrip.ts` (comune), larghezze in `localStorage`. `docs/integrazioni.md`.
 ### 6/12 — Fogli Excel nella chat
 - `xlsx.rs` senza dipendenze: `document_read` legge `.xlsx/.xlsm` (tabella con colonne e righe, date, formule; `sheet`, `range`), anche per motori, memoria e cartelle; `sheet_create` e `sheet_edit` (celle per indirizzo, righe in fondo) scrivono sempre un file nuovo nel Vassoio, formati e macro tenuti, formule ricalcolate da Excel all'apertura. Provato in Excel con un listino vero. `docs/chat.md`, guida 11.
 ### 6/12 — Più lavori insieme

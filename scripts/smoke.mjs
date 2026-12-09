@@ -41,7 +41,7 @@ const SCENES = [
   "rewrite", "diff", "finished", "stop", "capture", "strip&strip=approval", "strip&strip=call", "strip&strip=live",
   "strip&strip=work&compactStrip=left",
   "moment", "moment&moment=zip", "moment&moment=tray", "moment&moment=error", "moment&moment=port", "moment&moment=server",
-  "moment&moment=card", "avvisi", "daily", "daily&evening", "done", "done&alone", "search", "remember", "remember&empty", "talk", "talk&hearing", "remember&call", "moment&moment=call", "moment&moment=ticket", "zammad", "zammad&open", "zammad&email", "zammad&open&consiglio", "zammad&vuoto", "zammad&rifiuta", "rdm&cloud", "rdm&tied",
+  "moment&moment=card", "avvisi", "daily", "daily&evening", "done", "done&alone", "search", "remember", "remember&empty", "talk", "talk&hearing", "remember&call", "moment&moment=call", "moment&moment=ticket", "zammad", "zammad&open", "zammad&email", "zammad&open&consiglio", "zammad&nuovo", "zammad&cerca=VPN", "zammad&vuoto", "zammad&rifiuta", "rdm&cloud", "rdm&tied",
   // The island built from a JSON (dev/scenes.ts `isola`): tabs, the Panoramica, the footer, the look.
   "chat&docs", "chat&ricca", "chat&diagrammi", "chat&procedura", "chat&vivace", "chat&modifiche", "chat&modifiche=permesso", "chat&lunga", "chat&ritorno", "chat&segna", "chat&passi", "chat&schede", "chat&schede&docs", "isola&board", "isola&tab=stato", "isola&ov", "isola&more&tab=altro", "isola&look", "isola&look=caldo", "isola&look&draft", "isola&look&ov", "isola&look&ov&quattro", "isola&look&ov&quattro&nascondi", "isola&look&nascondi",
   // Random events, clicks and malformed data (dev/scenes.ts `fuzz`), a few seeds.

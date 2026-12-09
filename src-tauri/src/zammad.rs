@@ -558,6 +558,8 @@ pub struct TicketRow {
     pub title: String,
     /// The company, else the customer.
     pub who: String,
+    pub customer: String,
+    pub group: String,
     pub state: String,
     pub kind: String,
     pub priority: String,
@@ -565,7 +567,10 @@ pub struct TicketRow {
     /// Empty when nobody has it (owner 1 in Zammad).
     pub owner: String,
     pub owner_id: i64,
+    pub created: String,
     pub updated: String,
+    /// When the SLA runs out (empty = none); the card says «In ritardo» once past, for new and open tickets.
+    pub escalation_at: String,
     pub articles: i64,
     pub url: String,
 }
@@ -582,9 +587,9 @@ fn name_of(list: &[Opt], id: i64) -> String {
     list.iter().find(|o| o.id == id).map(|o| o.name.clone()).unwrap_or_default()
 }
 
-/// The tickets of an overview's data, in Zammad's order.
+/// The tickets of an overview (`index.tickets`) or of a search (`tickets`), in Zammad's order.
 fn rows(data: &Value, base: &str, states: &[Opt], priorities: &[Opt]) -> Vec<TicketRow> {
-    let Some(ids) = data.pointer("/index/tickets").and_then(Value::as_array) else { return Vec::new() };
+    let Some(ids) = data.pointer("/index/tickets").or_else(|| data.get("tickets")).and_then(Value::as_array) else { return Vec::new() };
     ids.iter()
         .filter_map(|x| {
             let id = x.get("id").and_then(Value::as_i64).or_else(|| x.as_i64())?;
@@ -598,13 +603,17 @@ fn rows(data: &Value, base: &str, states: &[Opt], priorities: &[Opt]) -> Vec<Tic
                 number: s("number"),
                 title: if s("title").is_empty() { t("(senza titolo)").to_string() } else { s("title") },
                 who: client_of(data, tk),
+                customer: person(data, tk.get("customer_id").and_then(Value::as_i64)),
+                group: data.pointer(&format!("/assets/Group/{}/name", n("group_id"))).and_then(Value::as_str).unwrap_or_default().to_string(),
                 state: state.map(|o| o.name.clone()).unwrap_or_default(),
                 kind: state.map(|o| o.kind.clone()).unwrap_or_else(|| "open".into()),
                 priority: name_of(priorities, n("priority_id")),
                 priority_id: n("priority_id"),
                 owner: if owner_id > 1 { person(data, Some(owner_id)) } else { String::new() },
                 owner_id,
+                created: s("created_at"),
                 updated: s("updated_at"),
+                escalation_at: s("escalation_at"),
                 articles: n("article_count"),
                 url: format!("{base}/#ticket/zoom/{id}"),
             })
@@ -641,6 +650,19 @@ pub async fn tickets(view: Option<String>) -> Result<TicketList, String> {
     Ok(TicketList { tickets: rows(&data, &z.base, &m.states, &m.priorities), overviews, view, me: m.me })
 }
 
+/// The card's search: number, title and (with Elasticsearch) text, customer, company. At most 50.
+pub async fn find(query: &str) -> Result<Vec<TicketRow>, String> {
+    let q: String = query.trim().chars().take(120).collect();
+    if q.is_empty() {
+        return Ok(Vec::new());
+    }
+    let z = Conn::open()?;
+    let m = meta(&z).await;
+    let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", q.as_str()), ("limit", "50")]).map_err(|e| e.to_string())?;
+    let data = get_json(&z.c, url.as_str(), &z.token).await?;
+    Ok(rows(&data, &z.base, &m.states, &m.priorities))
+}
+
 /// A file of a message. `inline`: an image shown inside the text (a
 /// `[[img:ID]]` line of `text`), not listed again under it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -670,6 +692,8 @@ pub struct Article {
     pub subject: String,
     pub text: String,
     pub files: Vec<String>,
+    /// Minutes accounted with this message (Zammad's time_unit).
+    pub time_unit: Option<f64>,
 }
 
 #[derive(serde::Serialize)]
@@ -679,12 +703,22 @@ pub struct TicketDetail {
     pub title: String,
     pub url: String,
     pub customer: String,
+    pub customer_id: i64,
     pub customer_email: String,
     pub customer_phone: String,
     pub org: String,
     /// Zammad's tags of the ticket.
     pub tags: Vec<String>,
     pub group: String,
+    pub group_id: i64,
+    /// The groups it can move to (`form_meta`, else every group).
+    pub groups: Vec<Opt>,
+    /// new, open, pending, closed, hidden.
+    pub kind: String,
+    /// When the SLA runs out (empty = none).
+    pub escalation_at: String,
+    /// Minutes accounted in all.
+    pub time_unit: f64,
     pub state_id: i64,
     pub priority_id: i64,
     pub owner_id: i64,
@@ -730,6 +764,7 @@ fn articles(list: &Value) -> Vec<Article> {
                 subject: s("subject"),
                 text: text.chars().take(20_000).collect(),
                 files,
+                time_unit: number(a.get("time_unit")).filter(|t| *t > 0.0),
             })
         })
         .collect();
@@ -959,6 +994,23 @@ pub async fn ticket(id: i64) -> Result<TicketDetail, String> {
         .and_then(|o| all.pointer(&format!("/assets/Organization/{o}/name"))?.as_str().map(str::to_string))
         .unwrap_or_default();
     let group_name = all.pointer(&format!("/assets/Group/{group}/name")).and_then(Value::as_str).unwrap_or_default().to_string();
+    let mut groups = groups_allowed(&all);
+    if groups.is_empty() || groups.iter().any(|g| g.name.is_empty()) {
+        let known = groups_list(&z).await;
+        if groups.is_empty() {
+            groups = known;
+        } else {
+            for g in groups.iter_mut().filter(|g| g.name.is_empty()) {
+                g.name = name_of(&known, g.id);
+            }
+            groups.retain(|g| !g.name.is_empty());
+        }
+    }
+    if group > 0 && !groups.iter().any(|g| g.id == group) {
+        groups.push(Opt { id: group, name: if group_name.is_empty() { format!("#{group}") } else { group_name.clone() }, kind: String::new() });
+    }
+    groups.sort_by_key(|g| g.name.to_lowercase());
+    let kind = m.states.iter().find(|o| o.id == n("state_id")).map(|o| o.kind.clone()).unwrap_or_else(|| "open".into());
     let user_field = |k: &str| customer_id
         .and_then(|c| all.pointer(&format!("/assets/User/{c}/{k}"))?.as_str().map(|x| x.trim().to_string()))
         .unwrap_or_default();
@@ -972,11 +1024,17 @@ pub async fn ticket(id: i64) -> Result<TicketDetail, String> {
         title: if s("title").is_empty() { t("(senza titolo)").to_string() } else { s("title") },
         url: format!("{}/#ticket/zoom/{id}", z.base),
         customer: person(&all, customer_id),
+        customer_id: customer_id.unwrap_or(0),
         customer_email: user_field("email"),
         customer_phone: phone,
         org,
         tags,
         group: group_name,
+        group_id: group,
+        groups,
+        kind,
+        escalation_at: s("escalation_at"),
+        time_unit: number(tk.get("time_unit")).unwrap_or(0.0),
         state_id: n("state_id"),
         priority_id: n("priority_id"),
         owner_id: n("owner_id"),
@@ -992,37 +1050,72 @@ pub async fn ticket(id: i64) -> Result<TicketDetail, String> {
     })
 }
 
-/// A select of the card: state (with the reminder's date when pending), owner or priority.
-pub async fn set(id: i64, field: &str, value: i64, pending: Option<String>) -> Result<TicketDetail, String> {
-    if !["state_id", "owner_id", "priority_id"].contains(&field) {
-        return Err(t("Campo non modificabile").into());
-    }
-    let z = Conn::open()?;
-    let mut body = serde_json::json!({ field: value });
-    if let Some(p) = pending.filter(|p| !p.trim().is_empty()) {
-        body["pending_time"] = Value::String(p);
-    }
-    z.send(reqwest::Method::PUT, &format!("/api/v1/tickets/{id}"), &body).await?;
-    ticket(id).await
+/// A number Zammad gives as a number or as a string ("15").
+fn number(v: Option<&Value>) -> Option<f64> {
+    let v = v?;
+    v.as_f64().or_else(|| v.as_str()?.trim().parse().ok())
 }
 
-/// «Salva» of the card: the changed selects in one go (Zammad checks them together,
-/// e.g. a pending state with its date). Only state, owner and priority.
-pub async fn save(id: i64, state_id: Option<i64>, owner_id: Option<i64>, priority_id: Option<i64>, pending: Option<String>) -> Result<TicketDetail, String> {
+/// The groups a ticket can move to: the keys of `form_meta`'s group dependencies, named from the assets.
+fn groups_allowed(all: &Value) -> Vec<Opt> {
+    all.pointer("/form_meta/dependencies/group_id")
+        .and_then(Value::as_object)
+        .map(|o| o.keys().filter_map(|k| k.parse::<i64>().ok()).filter(|g| *g > 0).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|g| Opt {
+            id: g,
+            name: all.pointer(&format!("/assets/Group/{g}/name")).and_then(Value::as_str).unwrap_or_default().to_string(),
+            kind: String::new(),
+        })
+        .collect()
+}
+
+async fn groups_list(z: &Conn) -> Vec<Opt> {
+    z.get("/api/v1/groups").await.map(|v| options(&v, false)).unwrap_or_default()
+}
+
+/// What «Salva» (and «Prendilo tu», «Chiudi», the title) change, all in one PUT:
+/// Zammad checks them together (a pending state with its date).
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct TicketPatch {
+    pub title: Option<String>,
+    pub state_id: Option<i64>,
+    pub priority_id: Option<i64>,
+    pub owner_id: Option<i64>,
+    pub group_id: Option<i64>,
+    /// For pending states: until when (ISO time).
+    pub pending: Option<String>,
+}
+
+fn patch_body(p: &TicketPatch) -> Result<serde_json::Map<String, Value>, String> {
     let mut body = serde_json::Map::new();
-    for (k, v) in [("state_id", state_id), ("owner_id", owner_id), ("priority_id", priority_id)] {
-        if let Some(v) = v.filter(|v| *v > 0) {
+    if let Some(title) = p.title.as_deref().map(str::trim) {
+        if title.is_empty() || title.chars().count() > 250 {
+            return Err(t("Titolo del ticket non valido").into());
+        }
+        body.insert("title".into(), title.into());
+    }
+    for (k, v) in [("state_id", p.state_id), ("priority_id", p.priority_id), ("owner_id", p.owner_id), ("group_id", p.group_id)] {
+        if let Some(v) = v {
+            if v <= 0 {
+                return Err(t("Valore non valido").into());
+            }
             body.insert(k.into(), v.into());
         }
     }
-    if let Some(p) = pending.filter(|p| !p.trim().is_empty()) {
-        body.insert("pending_time".into(), Value::String(p));
+    if let Some(when) = p.pending.as_deref().map(str::trim).filter(|x| !x.is_empty()) {
+        body.insert("pending_time".into(), when.into());
     }
-    if body.is_empty() {
-        return ticket(id).await;
+    Ok(body)
+}
+
+pub async fn save(id: i64, patch: TicketPatch) -> Result<TicketDetail, String> {
+    let body = patch_body(&patch)?;
+    if !body.is_empty() {
+        let z = Conn::open()?;
+        z.send(reqwest::Method::PUT, &format!("/api/v1/tickets/{id}"), &Value::Object(body)).await?;
     }
-    let z = Conn::open()?;
-    z.send(reqwest::Method::PUT, &format!("/api/v1/tickets/{id}"), &Value::Object(body)).await?;
     ticket(id).await
 }
 
@@ -1036,12 +1129,71 @@ fn text_html(text: &str) -> String {
         .replace('\n', "<br>")
 }
 
-/// An internal note, or a reply by email to the customer (sent by Zammad).
-pub async fn reply(id: i64, text: &str, email: bool) -> Result<TicketDetail, String> {
-    if text.trim().is_empty() {
+/// Addresses separated by commas or semicolons, each with an @ and no spaces (empty is fine).
+fn valid_addresses(list: &str) -> bool {
+    list.split([',', ';'])
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .all(|a| a.contains('@') && !a.contains(char::is_whitespace) && a.len() <= 254)
+}
+
+/// A file attached in the card: name, type, content in base64.
+#[derive(Debug, serde::Deserialize)]
+pub struct NewFile {
+    pub name: String,
+    #[serde(default)]
+    pub mime: String,
+    pub data: String,
+}
+
+/// At most for the files of one message, before base64.
+const MAX_UPLOAD: usize = 20 * 1024 * 1024;
+
+fn files_json(files: &[NewFile]) -> Result<Vec<Value>, String> {
+    let mut total = 0usize;
+    let mut out = Vec::new();
+    for f in files.iter().take(20) {
+        let name: String = f.name.trim().chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\')).take(200).collect();
+        if name.is_empty() {
+            return Err(t("Allegato senza nome").into());
+        }
+        let bytes = crate::backup::base64_decode(f.data.trim()).ok_or_else(|| tf("Allegato «{n}» non leggibile", &[("n", &name)]))?;
+        total += bytes.len();
+        if total > MAX_UPLOAD {
+            return Err(t("Allegati troppo grandi: al massimo 20 MB per messaggio").into());
+        }
+        let mime = if f.mime.trim().is_empty() || f.mime.len() > 120 { "application/octet-stream".to_string() } else { f.mime.trim().to_string() };
+        out.push(serde_json::json!({ "filename": name, "data": crate::claude::base64_for(&bytes), "mime-type": mime }));
+    }
+    Ok(out)
+}
+
+/// A message of the card: an internal note, an email to the customer (the card asks first), a phone call.
+#[derive(Debug, serde::Deserialize)]
+pub struct NewArticle {
+    /// note, email or phone.
+    pub kind: String,
+    pub text: String,
+    #[serde(default)]
+    pub to: String,
+    #[serde(default)]
+    pub cc: String,
+    #[serde(default)]
+    pub subject: String,
+    /// Minutes to account in the ticket.
+    pub time_unit: Option<f64>,
+    #[serde(default)]
+    pub files: Vec<NewFile>,
+}
+
+fn article_body(id: i64, b: &NewArticle) -> Result<Value, String> {
+    let text = b.text.trim();
+    if text.is_empty() && b.files.is_empty() {
         return Err(t("Scrivi il messaggio").into());
     }
-    let z = Conn::open()?;
+    if text.chars().count() > 50_000 {
+        return Err(t("Messaggio troppo lungo").into());
+    }
     let mut article = serde_json::json!({
         "ticket_id": id,
         "body": text_html(text),
@@ -1050,18 +1202,337 @@ pub async fn reply(id: i64, text: &str, email: bool) -> Result<TicketDetail, Str
         "internal": true,
         "sender": "Agent",
     });
-    if email {
-        let now = ticket(id).await?;
-        if now.reply_to.is_empty() {
-            return Err(t("Il cliente non ha un indirizzo email: rispondi da Zammad").into());
+    match b.kind.as_str() {
+        "note" => {}
+        "email" => {
+            let to = b.to.trim();
+            if to.is_empty() {
+                return Err(t("Manca l'indirizzo del cliente: scrivilo nel campo «A»").into());
+            }
+            if !valid_addresses(to) || !valid_addresses(&b.cc) {
+                return Err(t("Indirizzo email non valido").into());
+            }
+            article["type"] = "email".into();
+            article["internal"] = false.into();
+            article["to"] = to.into();
+            if !b.cc.trim().is_empty() {
+                article["cc"] = b.cc.trim().into();
+            }
+            article["subject"] = b.subject.trim().chars().take(250).collect::<String>().into();
         }
-        article["type"] = "email".into();
-        article["internal"] = false.into();
-        article["to"] = now.reply_to.into();
-        article["subject"] = now.title.into();
+        "phone" => {
+            article["type"] = "phone".into();
+            article["internal"] = false.into();
+        }
+        _ => return Err(t("Tipo di messaggio non valido").into()),
     }
-    z.send(reqwest::Method::POST, "/api/v1/ticket_articles", &article).await?;
+    if let Some(min) = b.time_unit {
+        if !(0.0..=10_000.0).contains(&min) {
+            return Err(t("Tempo non valido").into());
+        }
+        if min > 0.0 {
+            article["time_unit"] = Value::String(min.to_string());
+        }
+    }
+    let files = files_json(&b.files)?;
+    if !files.is_empty() {
+        article["attachments"] = files.into();
+    }
+    Ok(article)
+}
+
+pub async fn article(id: i64, b: NewArticle) -> Result<TicketDetail, String> {
+    let body = article_body(id, &b)?;
+    let z = Conn::open()?;
+    z.send(reqwest::Method::POST, "/api/v1/ticket_articles", &body).await?;
     ticket(id).await
+}
+
+/// A tag added or removed; the ticket's tags as Zammad has them after.
+pub async fn tag(id: i64, tag: &str, remove: bool) -> Result<Vec<String>, String> {
+    let tag = tag.trim();
+    if tag.is_empty() || tag.chars().count() > 100 {
+        return Err(t("Tag non valido").into());
+    }
+    let z = Conn::open()?;
+    let body = serde_json::json!({ "object": "Ticket", "o_id": id, "item": tag });
+    let method = if remove { reqwest::Method::DELETE } else { reqwest::Method::POST };
+    z.send(method, if remove { "/api/v1/tags/remove" } else { "/api/v1/tags/add" }, &body).await?;
+    let v = z.get(&format!("/api/v1/tags?object=Ticket&o_id={id}")).await?;
+    Ok(v.get("tags").and_then(Value::as_array).into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect())
+}
+
+/// «Unisci…»: this ticket into the one with that number; the id of where it went.
+pub async fn merge(id: i64, into: &str) -> Result<Option<i64>, String> {
+    let target = into.trim().trim_start_matches('#').trim();
+    if target.is_empty() || target.len() > 30 || !target.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(t("Scrivi il numero del ticket in cui unirlo").into());
+    }
+    let z = Conn::open()?;
+    let v = z.send(reqwest::Method::PUT, &format!("/api/v1/ticket_merge/{id}/{target}"), &serde_json::json!({})).await?;
+    Ok(v.pointer("/target_ticket/id").and_then(Value::as_i64))
+}
+
+/// A line of the ticket's history.
+#[derive(Debug, serde::Serialize)]
+pub struct HistoryLine {
+    pub at: String,
+    pub who: String,
+    pub what: String,
+}
+
+fn attribute_label(a: &str) -> String {
+    match a {
+        "state" | "state_id" => t("stato").into(),
+        "priority" | "priority_id" => t("priorità").into(),
+        "owner" | "owner_id" => t("responsabile").into(),
+        "group" | "group_id" => t("gruppo").into(),
+        "title" => t("titolo").into(),
+        "pending_time" => t("in attesa fino al").into(),
+        "customer" | "customer_id" => t("cliente").into(),
+        "organization" | "organization_id" => t("organizzazione").into(),
+        other => other.to_string(),
+    }
+}
+
+/// Zammad's history in words, newest first; notifications left out.
+fn history_lines(v: &Value) -> Vec<HistoryLine> {
+    let s = |h: &Value, k: &str| h.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let mut out: Vec<HistoryLine> = v
+        .get("history")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|h| {
+            let (kind, object, attr) = (s(h, "type"), s(h, "object"), s(h, "attribute"));
+            let (from, to) = (s(h, "value_from"), s(h, "value_to"));
+            let either = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.to_string() };
+            let what = match (kind.as_str(), object.as_str()) {
+                ("created", "Ticket") => t("ha creato il ticket").to_string(),
+                ("created", "Ticket::Article") => t("ha aggiunto un messaggio").to_string(),
+                ("email", _) => tf("email a {to}", &[("to", &to)]),
+                ("added", _) if attr == "tag" => tf("ha aggiunto il tag «{t}»", &[("t", &either(&to, &from))]),
+                ("removed", _) if attr == "tag" => tf("ha tolto il tag «{t}»", &[("t", &either(&from, &to))]),
+                ("updated", "Ticket") if !attr.is_empty() => {
+                    if from.is_empty() {
+                        format!("{}: {to}", attribute_label(&attr))
+                    } else {
+                        format!("{}: {from} → {to}", attribute_label(&attr))
+                    }
+                }
+                ("merged_into", _) => tf("unito nel ticket {to}", &[("to", &to)]),
+                ("received_merge", _) => tf("ha ricevuto il ticket {from}", &[("from", &from)]),
+                _ => return None,
+            };
+            let who = person(v, h.get("created_by_id").and_then(Value::as_i64));
+            Some(HistoryLine { at: s(h, "created_at"), who, what })
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
+pub async fn history(id: i64) -> Result<Vec<HistoryLine>, String> {
+    let z = Conn::open()?;
+    let v = z.get(&format!("/api/v1/ticket_history/{id}")).await?;
+    Ok(history_lines(&v))
+}
+
+/// A ready answer of Zammad (Gestione → Moduli di testo), as plain text.
+#[derive(Debug, serde::Serialize)]
+pub struct TextModule {
+    pub id: i64,
+    pub name: String,
+    pub keywords: String,
+    pub text: String,
+}
+
+fn text_modules_of(v: &Value) -> Vec<TextModule> {
+    let s = |m: &Value, k: &str| m.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let mut list: Vec<TextModule> = v
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m.get("active").and_then(Value::as_bool) != Some(false))
+        .filter_map(|m| Some(TextModule {
+            id: m.get("id")?.as_i64()?,
+            name: s(m, "name"),
+            keywords: s(m, "keywords"),
+            text: crate::brain::html_text(&s(m, "content")),
+        }))
+        .collect();
+    list.sort_by_key(|m| m.name.to_lowercase());
+    list
+}
+
+pub async fn text_modules() -> Result<Vec<TextModule>, String> {
+    let z = Conn::open()?;
+    Ok(text_modules_of(&z.get("/api/v1/text_modules").await.unwrap_or(Value::Null)))
+}
+
+/// What «Nuovo ticket» offers: groups and priorities.
+#[derive(serde::Serialize)]
+pub struct NewTicketForm {
+    pub groups: Vec<Opt>,
+    pub priorities: Vec<Opt>,
+}
+
+pub async fn form() -> Result<NewTicketForm, String> {
+    let z = Conn::open()?;
+    let m = meta(&z).await;
+    let mut groups = groups_list(&z).await;
+    groups.sort_by_key(|g| g.name.to_lowercase());
+    Ok(NewTicketForm { groups, priorities: m.priorities })
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct NewTicket {
+    pub title: String,
+    pub group_id: i64,
+    pub customer_id: i64,
+    /// phone (a call received), email (to the customer) or note (internal).
+    pub kind: String,
+    pub text: String,
+    pub priority_id: Option<i64>,
+    #[serde(default)]
+    pub assign_me: bool,
+    #[serde(default)]
+    pub files: Vec<NewFile>,
+}
+
+#[derive(serde::Serialize)]
+pub struct Created {
+    pub id: i64,
+    pub number: String,
+}
+
+pub async fn create(b: NewTicket) -> Result<Created, String> {
+    let title = b.title.trim();
+    if title.is_empty() || title.chars().count() > 250 {
+        return Err(t("Scrivi il titolo del ticket").into());
+    }
+    if b.group_id <= 0 || b.customer_id <= 0 {
+        return Err(t("Scegli il gruppo e il cliente").into());
+    }
+    let text = b.text.trim();
+    if text.is_empty() {
+        return Err(t("Scrivi il primo messaggio").into());
+    }
+    let z = Conn::open()?;
+    let mut article = serde_json::json!({ "subject": title, "body": text_html(text), "content_type": "text/html" });
+    match b.kind.as_str() {
+        "phone" => {
+            article["type"] = "phone".into();
+            article["sender"] = "Customer".into();
+            article["internal"] = false.into();
+        }
+        "email" => {
+            let c = z.get(&format!("/api/v1/users/{}", b.customer_id)).await?;
+            let email = c.get("email").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+            if !email.contains('@') {
+                return Err(t("Il cliente non ha un indirizzo email: scegli «Telefonata» o «Nota interna»").into());
+            }
+            article["type"] = "email".into();
+            article["sender"] = "Agent".into();
+            article["internal"] = false.into();
+            article["to"] = email.into();
+        }
+        "note" => {
+            article["type"] = "note".into();
+            article["sender"] = "Agent".into();
+            article["internal"] = true.into();
+        }
+        _ => return Err(t("Tipo di messaggio non valido").into()),
+    }
+    let files = files_json(&b.files)?;
+    if !files.is_empty() {
+        article["attachments"] = files.into();
+    }
+    let mut body = serde_json::json!({ "title": title, "group_id": b.group_id, "customer_id": b.customer_id, "article": article });
+    if let Some(p) = b.priority_id.filter(|p| *p > 0) {
+        body["priority_id"] = p.into();
+    }
+    if b.assign_me {
+        let me = meta(&z).await.me;
+        if me > 1 {
+            body["owner_id"] = me.into();
+        }
+    }
+    let v = z.send(reqwest::Method::POST, "/api/v1/tickets", &body).await?;
+    let id = v.get("id").and_then(Value::as_i64).ok_or_else(|| t("Zammad non ha restituito il ticket creato").to_string())?;
+    Ok(Created { id, number: v.get("number").and_then(Value::as_str).unwrap_or_default().to_string() })
+}
+
+/// A customer of Zammad to open a ticket for.
+#[derive(Debug, serde::Serialize)]
+pub struct Contact {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub org_name: String,
+}
+
+fn contact_of(v: &Value) -> Option<Contact> {
+    Some(Contact {
+        id: v.get("id")?.as_i64()?,
+        name: user_name(v),
+        email: v.get("email").and_then(Value::as_str).unwrap_or_default().to_string(),
+        org_name: v.get("organization").and_then(Value::as_str).unwrap_or_default().to_string(),
+    })
+}
+
+/// Customers by name, email or company (at most 15).
+pub async fn contacts(query: &str) -> Result<Vec<Contact>, String> {
+    let q: String = query.trim().chars().take(100).collect();
+    if q.chars().count() < 2 {
+        return Ok(Vec::new());
+    }
+    let z = Conn::open()?;
+    let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/users/search", z.base), &[("query", q.as_str()), ("limit", "15"), ("expand", "true")]).map_err(|e| e.to_string())?;
+    let v = get_json(&z.c, url.as_str(), &z.token).await?;
+    Ok(v.as_array().into_iter().flatten().filter(|u| u.get("active").and_then(Value::as_bool) != Some(false)).filter_map(contact_of).collect())
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct NewCustomer {
+    #[serde(default)]
+    pub firstname: String,
+    #[serde(default)]
+    pub lastname: String,
+    #[serde(default)]
+    pub email: String,
+    #[serde(default)]
+    pub phone: String,
+    /// The name of a company that already exists in Zammad.
+    #[serde(default)]
+    pub organization: String,
+}
+
+pub async fn create_customer(b: NewCustomer) -> Result<Contact, String> {
+    let (first, last, email) = (b.firstname.trim(), b.lastname.trim(), b.email.trim());
+    if first.is_empty() && last.is_empty() {
+        return Err(t("Scrivi il nome del cliente").into());
+    }
+    if !email.is_empty() && !valid_addresses(email) {
+        return Err(t("Email non valida").into());
+    }
+    let mut body = serde_json::json!({ "firstname": first, "lastname": last, "roles": ["Customer"] });
+    if !email.is_empty() {
+        body["email"] = email.into();
+    }
+    if !b.phone.trim().is_empty() {
+        body["phone"] = b.phone.trim().into();
+    }
+    if !b.organization.trim().is_empty() {
+        body["organization"] = b.organization.trim().into();
+    }
+    let z = Conn::open()?;
+    let v = z.send(reqwest::Method::POST, "/api/v1/users", &body).await?;
+    let mut c = contact_of(&v).ok_or_else(|| t("Zammad non ha restituito il cliente creato").to_string())?;
+    if c.org_name.is_empty() {
+        c.org_name = b.organization.trim().to_string();
+    }
+    Ok(c)
 }
 
 pub async fn probe(w: &Widget) -> WidgetResult {
@@ -1262,6 +1733,71 @@ mod tests {
 fine");
         assert!(atts[0].inline && !atts[1].inline && atts[2].inline);
         assert_eq!((atts[0].size, atts[0].mime.as_str(), atts[1].mime.as_str()), (1200, "image/png", "text/plain"));
+    }
+
+    #[test]
+    fn messages_of_every_kind() {
+        let note = |kind: &str| NewArticle { kind: kind.into(), text: "ciao".into(), to: String::new(), cc: String::new(), subject: String::new(), time_unit: Some(15.0), files: vec![] };
+        let a = article_body(7, &note("note")).unwrap();
+        assert_eq!((a["type"].as_str(), a["internal"].as_bool(), a["time_unit"].as_str()), (Some("note"), Some(true), Some("15")));
+        let p = article_body(7, &note("phone")).unwrap();
+        assert_eq!((p["type"].as_str(), p["internal"].as_bool()), (Some("phone"), Some(false)));
+        assert!(article_body(7, &note("email")).is_err(), "an email without «A» is refused");
+        let mut e = note("email");
+        e.to = "anna@rossi.it".into();
+        e.cc = "b@x.it; c@y.it".into();
+        e.subject = "VPN".into();
+        let e = article_body(7, &e).unwrap();
+        assert_eq!((e["to"].as_str(), e["cc"].as_str(), e["subject"].as_str()), (Some("anna@rossi.it"), Some("b@x.it; c@y.it"), Some("VPN")));
+        assert!(article_body(7, &NewArticle { cc: "non va".into(), to: "a@b.it".into(), ..note("email") }).is_err());
+        assert!(article_body(7, &note("sms")).is_err());
+        let f = files_json(&[NewFile { name: "../x.txt".into(), mime: String::new(), data: "Y2lhbw==".into() }]).unwrap();
+        assert_eq!((f[0]["filename"].as_str(), f[0]["mime-type"].as_str(), f[0]["data"].as_str()), (Some("..x.txt"), Some("application/octet-stream"), Some("Y2lhbw==")));
+        assert!(files_json(&[NewFile { name: "a".into(), mime: String::new(), data: "%%%".into() }]).is_err());
+        assert!(valid_addresses("") && valid_addresses("a@b.it, c@d.it") && !valid_addresses("non è un indirizzo"));
+    }
+
+    #[test]
+    fn patch_history_modules_and_groups() {
+        let b = patch_body(&TicketPatch { title: Some(" VPN ".into()), state_id: Some(3), pending: Some("2026-12-10T08:00:00Z".into()), ..Default::default() }).unwrap();
+        assert_eq!((b["title"].as_str(), b["state_id"].as_i64(), b["pending_time"].as_str()), (Some("VPN"), Some(3), Some("2026-12-10T08:00:00Z")));
+        assert!(patch_body(&TicketPatch { title: Some("  ".into()), ..Default::default() }).is_err());
+        assert!(patch_body(&TicketPatch { owner_id: Some(0), ..Default::default() }).is_err());
+
+        let v = json!({ "history": [
+            { "type": "created", "object": "Ticket", "created_by_id": 5, "created_at": "1" },
+            { "type": "updated", "object": "Ticket", "attribute": "state", "value_from": "new", "value_to": "open", "created_by_id": 5, "created_at": "2" },
+            { "type": "added", "object": "Ticket", "attribute": "tag", "value_to": "vip", "created_by_id": 5, "created_at": "3" },
+            { "type": "notification", "object": "Ticket", "created_at": "4" }
+        ], "assets": { "User": { "5": { "firstname": "Edo", "lastname": "M" } } } });
+        let h = history_lines(&v);
+        assert_eq!(h.iter().map(|l| l.what.as_str()).collect::<Vec<_>>(), vec!["ha aggiunto il tag «vip»", "stato: new → open", "ha creato il ticket"]);
+        assert_eq!(h[0].who, "Edo M");
+
+        let m = text_modules_of(&json!([
+            { "id": 2, "name": "saluti", "keywords": "ciao", "content": "<p>Buongiorno</p>" },
+            { "id": 1, "name": "Attesa", "content": "x", "active": false }
+        ]));
+        assert_eq!((m.len(), m[0].text.as_str()), (1, "Buongiorno"));
+
+        let all = json!({ "form_meta": { "dependencies": { "group_id": { "1": {}, "4": {}, "": {} } } }, "assets": { "Group": { "1": { "name": "Assistenza" } } } });
+        let mut g = groups_allowed(&all);
+        g.sort_by_key(|o| o.id);
+        assert_eq!(g.iter().map(|o| (o.id, o.name.as_str())).collect::<Vec<_>>(), vec![(1, "Assistenza"), (4, "")]);
+        assert_eq!(number(Some(&json!("15"))), Some(15.0));
+        assert_eq!(number(Some(&json!(2.5))), Some(2.5));
+    }
+
+    #[test]
+    fn search_rows_like_overview_rows() {
+        let data = json!({
+            "tickets": [9],
+            "assets": { "Ticket": { "9": { "number": "31009", "title": "Rete", "state_id": 2, "customer_id": 8, "group_id": 1, "escalation_at": "2020-01-01T00:00:00Z" } },
+                        "User": { "8": { "firstname": "Anna", "lastname": "Bianchi" } }, "Group": { "1": { "name": "Assistenza" } } }
+        });
+        let st = vec![Opt { id: 2, name: "aperto".into(), kind: "open".into() }];
+        let r = rows(&data, "https://h.it", &st, &[]);
+        assert_eq!((r[0].customer.as_str(), r[0].who.as_str(), r[0].group.as_str(), r[0].escalation_at.as_str()), ("Anna Bianchi", "Anna Bianchi", "Assistenza", "2020-01-01T00:00:00Z"));
     }
 
     #[test]
