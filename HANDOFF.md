@@ -1,6 +1,6 @@
 # Handoff — EasyIsland
 
-_7 dicembre 2026. **1.0.62** in `main` (tag `v1.0.62`): fogli Excel, più lavori insieme, programmi di Windows con trascinamento, rotella e mouse e tastiera veri, RDM e Ticket ordinati con colonne da allargare. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
+_9 dicembre 2026. **1.0.63** in `main` (tag `v1.0.63`): chat «Libera» con copia della cartella e «⟲ File» anche per i comandi, costo e tempo della conversazione, contesto alleggerito dal motore interno, scorciatoie zitte nei giochi, README/guida/sito per il Launcher. Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
 
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
