@@ -2761,19 +2761,42 @@ export function buildPrompt(
         engineMenu.append(h("button", { class: `engine-item${id === sEngine ? " on" : ""}`, text: label, onclick: () => done(id) }));
       }
       engineMenu.append(h("div", { class: "engine-note", text: t("Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.") }));
-      const now = effortOf(State.chat);
-      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }));
-      for (const [id, label, hint] of efforts()) {
-        engineMenu.append(h("button", { class: `engine-item${id === now ? " on" : ""}`, title: hint, text: id ? label : t("Predefinito del modello"), onclick: () => pickEffort(id) }));
-      }
+      const effortBox = h("div", { class: "engine-models" });
       const modelBox = h("div", { class: "engine-models" });
-      engineMenu.append(h("div", { class: "engine-head", text: t("Modello") }), modelBox);
+      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }), effortBox, h("div", { class: "engine-head", text: t("Modello") }), modelBox);
+      const plainEfforts = () => {
+        const now = effortOf(State.chat);
+        for (const [id, label, hint] of efforts()) {
+          effortBox.append(h("button", { class: `engine-item${id === now ? " on" : ""}`, title: hint, text: id ? label : t("Predefinito del modello"), onclick: () => pickEffort(id) }));
+        }
+      };
       modelBox.append(h("button", { class: `engine-item${sModel ? "" : " on"}`, text: t("Predefinito del motore"), onclick: () => done(sEngine) }));
       void Promise.resolve(Bridge.chatModels("server", sEngine)).then((l) => {
-        for (const m of l ?? []) {
-          modelBox.append(h("button", { class: `engine-item${m.id === sModel ? " on" : ""}`, text: m.id, onclick: () => done(`${sEngine}:${m.id}`) }));
+        const ids = (l ?? []).map((m) => m.id);
+        if (sEngine !== "antigravity") {
+          plainEfforts();
+          for (const id of ids) modelBox.append(h("button", { class: `engine-item${id === sModel ? " on" : ""}`, text: id, onclick: () => done(`${sEngine}:${id}`) }));
+          return;
         }
-      }).catch(() => {});
+        // Antigravity, as on this PC: the effort is in the model's name
+        // (`…-high`, agy refuses `--effort` with it): each model once, its efforts apart.
+        const groups = agyGroups(ids);
+        const [base, effort] = splitAgy(sModel);
+        const group = groups.get(base);
+        if (group && group.efforts.length) {
+          for (const [id, label, hint] of efforts().filter(([id]) => group.efforts.includes(id))) {
+            effortBox.append(h("button", { class: `engine-item${id === effort ? " on" : ""}`, title: hint, text: label, onclick: () => done(`antigravity:${base}-${id}`) }));
+          }
+        } else {
+          plainEfforts();
+        }
+        for (const [b, g] of groups) {
+          modelBox.append(h("button", {
+            class: `engine-item${sModel && b === base ? " on" : ""}`, text: g.label,
+            onclick: () => done(`antigravity:${agySlug(b, g.efforts, effort || effortOf(State.chat))}`),
+          }));
+        }
+      }).catch(() => plainEfforts());
     }
     // Antigravity: effort and model as Claude's. Its models carry the effort in
     // their name (`gemini-4-hydrogen-high`): the menu shows each model once and
