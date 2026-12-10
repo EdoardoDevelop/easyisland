@@ -30,6 +30,7 @@ import { withFuzzy } from "../core/fuzzy";
 import { contextTips, helpGroups, memoryTips, pageKind, tipsKey, tipsText, type Tip } from "./chat-tips";
 import { locale, t, tn } from "../core/i18n";
 import { frameFor, winOf } from "../core/motion";
+import { answerChatCard, chatCard } from "../island/moments";
 
 let nextId = 1;
 
@@ -798,6 +799,17 @@ export function buildPrompt(
       askRow.append(job);
     }
     askRow.append(b(t("Consenti"), "primary", "allow"));
+  }
+  /** A question of a site in the Anteprima (or another card with buttons) while the chat is open. */
+  function fillCard(m: NonNullable<ReturnType<typeof chatCard>>) {
+    askEl.classList.remove("is-question");
+    askTitle.textContent = m.title;
+    askPlan.textContent = m.text;
+    showOnly(askPlan);
+    const [first, ...rest] = m.buttons;
+    const b = (label: string, kind: string) =>
+      h("button", { class: `btn ${kind}`, onclick: () => answerChatCard(m.id, label) }, h("span", { text: label }));
+    askRow.replaceChildren(...rest.map((x) => b(x, "secondary")), ...(first ? [b(first, "primary")] : []));
   }
   /** Antigravity's plan (a turn in «Piano»): «Procedi» leaves the mode and asks it to carry it out. */
   function fillAgyPlan(c: ChatSessionState) {
@@ -4410,6 +4422,17 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
         if (askKey !== key) {
           askKey = key;
           fillAsk(req);
+        }
+        if (log.lastChild !== askEl) {
+          log.append(askEl);
+          toBottom();
+        }
+      } else if (chatCard()) {
+        const card = chatCard()!;
+        const key = `card|${card.id}`;
+        if (askKey !== key) {
+          askKey = key;
+          fillCard(card);
         }
         if (log.lastChild !== askEl) {
           log.append(askEl);

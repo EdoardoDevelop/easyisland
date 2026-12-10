@@ -6008,7 +6008,6 @@
   "{site} (Anteprima): «{m}»": "{site} (Preview): «{m}»",
   "OK": "OK",
   "[Scheda {tab}: la pagina ha mostrato un avviso, chiuso con OK: «{m}»]": "[Tab {tab}: the page showed an alert, closed with OK: «{m}»]",
-  "[Scheda {tab}: la pagina chiede conferma: «{m}». La scelta è dell'utente, nella card dell'isola (OK / Annulla): aspetta e poi guarda di nuovo la pagina; non insistere.]": "[Tab {tab}: the page asks for confirmation: «{m}». The choice is the user's, on the island's card (OK / Cancel): wait, then look at the page again; do not insist.]",
   "[Scheda {tab}: alla domanda della pagina «{m}» l'utente ha risposto OK.]": "[Tab {tab}: to the page's question «{m}» the user answered OK.]",
   "[Scheda {tab}: alla domanda della pagina «{m}» l'utente ha risposto Annulla (o non ha risposto).]": "[Tab {tab}: to the page's question «{m}» the user answered Cancel (or did not answer).]",
   "Carica file nella pagina": "Upload files to the page",
@@ -7624,5 +7623,7 @@
   "Scrivi il nome del cliente": "Write the customer's name",
   "Email non valida": "Invalid email",
   "Zammad non ha restituito il cliente creato": "Zammad didn't return the created customer",
-  "Togli {n}": "Remove {n}"
+  "Togli {n}": "Remove {n}",
+  "[Scheda {tab}: la pagina chiede conferma: «{m}». La scelta è dell'utente, in una finestra sopra l'Anteprima con OK / Annulla, come in un browser. Non insistere e non riprovare: se ti serve la risposta per andare avanti, finisci qui la risposta dicendogli di scegliere.]": "[Tab {tab}: the page asks for confirmation: «{m}». The choice is the user's, in a window over the Anteprima with OK / Cancel, as in a browser. Don't insist or retry: if you need the answer to go on, end your reply here telling them to choose.]",
+  "{site} (Anteprima)": "{site} (Preview)"
 }
