@@ -33,7 +33,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 10/12 — Motore «Server» (agente su easymemory)
-- Edoardo: le funzioni che non richiedono Windows anche sul server, ognuno con il proprio account. In easymemory (ramo `claude/agente`, sulla VPS) contenitore `agente` con Claude Code e Codex, memoria personale intera via MCP, compiti pianificati, Telegram con il bot di ognuno, pagina Agente nel pannello. Qui il motore `server` (`server_agent.rs`, `docs/chat.md`, guida 09). Antigravity sul server aspetta il permesso per il suo script d'installazione.
+- Edoardo: le funzioni che non richiedono Windows anche sul server, ognuno con il proprio account. In easymemory (ramo `claude/agente`, sulla VPS) contenitore `agente` con Claude Code, Codex e Antigravity, memoria personale intera via MCP, compiti pianificati, Telegram con il bot di ognuno, servizi web e avvisi (tappa 2), pagina Agente nel pannello. Qui il motore `server` (`server_agent.rs`, `docs/chat.md`, guida 09). Manca la tappa 3: ponte server → PC con Consenti/Nega.
 ### 10/12 — Popup e conferme dei siti nell'Anteprima
 - Dalle chat del portatile (iDRAC): `window.open` senza misura diventava una scheda e la pagina riceveva `null`; la conferma «Are you sure…?» andava in una card dell'isola che aspettava dietro la chat e scadeva in Annulla. Ora `OPEN_AS_WINDOW` (tutti i riquadri) dà una misura e apre una finestra vera; conferme in una finestra di Windows sopra l'Anteprima (`site_box`, Annulla predefinito); domande con la chat aperta sopra il suo campo. Build di prova sul portatile, non ancora provata sull'iDRAC. `docs/chat.md`, guida 10.
 ### 9/12 — Scheda Zammad come un helpdesk

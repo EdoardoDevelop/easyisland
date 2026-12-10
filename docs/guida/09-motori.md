@@ -46,10 +46,12 @@ Installi la CLI con `irm https://antigravity.google/cli/install.ps1 | iex`, poi 
 Come con Claude, dal menu del motore scegli il **modello** (quelli del tuo account Antigravity) e l'**impegno** per quella conversazione, separati come per Claude: ogni modello compare una volta sola e sotto **Impegno** trovi solo i livelli che quel modello ha (l'impegno è separato da quello di Claude); il pulsante della modalità passa da **Manuale** ad **Accetta modifiche**, **Piano** e **Automatica** (come la sua modalità Turbo: nessuna domanda sui comandi; per ora la modalità automatica di Antigravity è spenta, quindi servono i suoi hook, Impostazioni → Agenti di codice → Antigravity). In **Piano** Antigravity prepara il piano e te lo mostra in una card: **Procedi** per farlo lavorare, **Continua a pianificare** per cambiarlo.
 
 ## Server (easymemory)
-Se EasyIsland è collegato a easymemory (Impostazioni → Condivisione), la chat può mandare le domande all'**agente sul server del gruppo**: lavora con il **tuo** account (Claude Code o Codex, collegati una volta nel pannello di easymemory → **Agente**), legge tutta la tua memoria personale e quella condivisa e cerca sul web. Non vede i file e i programmi del PC: gli allegati di testo piccoli li riceve nella domanda, gli altri no.
+Se EasyIsland è collegato a easymemory (Impostazioni → Condivisione), la chat può mandare le domande all'**agente sul server del gruppo**: lavora con il **tuo** account (Claude Code, Codex o Antigravity, collegati una volta nel pannello di easymemory → **Agente**), legge tutta la tua memoria personale e quella condivisa e cerca sul web. Non vede i file e i programmi del PC: gli allegati di testo piccoli li riceve nella domanda, gli altri no.
 
 Nel pannello, pagina **Agente**, trovi le stesse conversazioni e in più:
 - **Compiti**: istruzioni che l'agente esegue da solo a un'ora fissa o ogni tot ore, anche a PC spento; li crei lì o chiedendoli in chat («ogni lunedì alle 8 controlla…»).
+- **Servizi**: le API che usi (ticket, monitoraggio, automazioni), con la loro chiave cifrata sul server. L'agente li legge quando glielo chiedi; scrive solo se per quel servizio hai acceso «Permetti scritture», e non elimina mai.
+- **Avvisi**: un servizio controllato ogni tot minuti; quando il valore che scegli cambia ti arriva un messaggio su Telegram, oppure l'agente legge la novità e fa quello che gli hai scritto («avvisami quando arriva un ticket nuovo e dimmi se è urgente»).
 - **Telegram**: un bot tuo, solo per il server (lo crei con @BotFather), che risponde dal telefono e ti manda i risultati dei compiti. Non è il bot di EasyIsland sul PC, che resta com'è.
 
 ## Modello sul PC

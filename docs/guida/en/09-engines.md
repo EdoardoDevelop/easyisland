@@ -46,10 +46,12 @@ Install the CLI with `irm https://antigravity.google/cli/install.ps1 | iex`, the
 As with Claude, the engine menu picks the **model** (those of your Antigravity account) and the **effort** for that conversation, apart as for Claude: each model is listed once and **Effort** shows only the levels that model has (the effort is separate from Claude's); the mode button goes from **Manual** to **Accept edits**, **Plan** and **Automatic** (like its Turbo mode: no questions about commands; for now Antigravity's own automatic mode is off, so this needs its hooks, Settings → Coding agents → Antigravity). In **Plan** Antigravity prepares the plan and shows it in a card: **Go ahead** to let it work, **Keep planning** to change it.
 
 ## Server (easymemory)
-If EasyIsland is linked to easymemory (Settings → Sharing), the chat can send questions to the **agent on the group's server**: it works with **your** account (Claude Code or Codex, linked once in the easymemory panel → **Agent**), reads all your personal memory and the shared one, and searches the web. It does not see the PC's files and programs: small text attachments come with the question, the others do not.
+If EasyIsland is linked to easymemory (Settings → Sharing), the chat can send questions to the **agent on the group's server**: it works with **your** account (Claude Code, Codex or Antigravity, linked once in the easymemory panel → **Agent**), reads all your personal memory and the shared one, and searches the web. It does not see the PC's files and programs: small text attachments come with the question, the others do not.
 
 In the panel, page **Agent**, you find the same conversations and also:
 - **Tasks**: instructions the agent runs by itself at a fixed time or every few hours, also with the PC off; you create them there or by asking in chat ("every Monday at 8 check…").
+- **Services**: the APIs you use (tickets, monitoring, automations), with their key encrypted on the server. The agent reads them when you ask; it writes only where you turned on "Allow writes" for that service, and never deletes.
+- **Alerts**: a service checked every few minutes; when the value you pick changes you get a Telegram message, or the agent reads the news and does what you wrote ("tell me when a new ticket arrives and whether it is urgent").
 - **Telegram**: a bot of your own, for the server only (made with @BotFather), that answers from the phone and sends you the tasks' results. It is not EasyIsland's bot on the PC, which stays as it is.
 
 ## Model on this PC

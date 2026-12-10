@@ -281,7 +281,7 @@ Ricette insegnate dall'utente, mai nel codice né nel repo: `%APPDATA%\…\porta
 - **Server riavviato da solo** se cambiano `*.json` in `%USERPROFILE%\.config\opencode` o l'ambiente (`fingerprint`); le sessioni restano.
 
 ## Server come motore (`server_agent.rs`)
-- 10/12/2026, Edoardo: le funzioni che non richiedono Windows anche su easymemory, ognuno con il proprio account. Il motore `server` manda il turno all'API `agente` di easymemory (repository easymemory, `src/agente.rs`): Claude Code (o Codex) con l'account della persona, memoria personale intera e condivisa via MCP, web; niente comandi lì.
+- 10/12/2026, Edoardo: le funzioni che non richiedono Windows anche su easymemory, ognuno con il proprio account. Il motore `server` manda il turno all'API `agente` di easymemory (repository easymemory, `src/agente.rs`): Claude Code, Codex o Antigravity con l'account della persona, memoria personale intera e condivisa via MCP, web, servizi web della persona (sola lettura di serie) e avvisi; niente comandi lì.
 - Conversazione sul server; il suo id sta in `cli_session` della chat. `POST /agente/conversazioni` (origine `easyisland`) o `…/{id}/turno`, poi lunghe attese `?dopo=<versione>` (al massimo due richieste al secondo) con il testo in arrivo per `on_text`; 404 = conversazione tolta, se ne apre una nuova. Ferma = `…/ferma` quando il turno della chat cade (`StopOnDrop`).
 - Allegati: file di testo fino a 200 KB dentro la domanda, gli altri solo nominati; finestre come testo.
 - Pronto (`telegram::engines`) se il PC è collegato a un gruppo; l'account si controlla sul server (409 `senza_account` → frase che rimanda al pannello). Nessun modello qui (`chat_models` vuoto).
