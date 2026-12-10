@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 8/12 — README, guida e sito per il Launcher
+- Il Launcher è di serie: README, guida (it/en) e homepage parlano di un'app in una finestra che aspetta nell'area di notifica; l'isola è una modalità (README «Modalità Isola e aspetto», guida 04 «La finestra e l'isola», 05 «Aspetto e modalità Isola»). Schermate in cornice da finestra (`screenshots.mjs` `win`), `og.png` nuova, descrizioni di installer e meta. `docs/sviluppo.md`.
 ### 7/12 — RDM e Ticket più ordinati
 - Icone dei tipi senza riquadro, righe più spaziate, accento nel blu del logo di RDM (`#146ef5`). Ticket come RDM: viste nel binario, righe con il titolo intero. Bordi delle colonne trascinabili solo in larghezza con `colgrip.ts` (comune), larghezze in `localStorage`. `docs/integrazioni.md`.
 ### 6/12 — Fogli Excel nella chat
