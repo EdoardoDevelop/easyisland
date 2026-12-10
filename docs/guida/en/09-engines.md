@@ -52,6 +52,8 @@ In the panel, page **Agent**, you find the same conversations and also:
 - **Tasks**: instructions the agent runs by itself at a fixed time or every few hours, also with the PC off; you create them there or by asking in chat ("every Monday at 8 check…").
 - **Services**: the APIs you use (tickets, monitoring, automations), with their key encrypted on the server. The agent reads them when you ask; it writes only where you turned on "Allow writes" for that service, and never deletes.
 - **Alerts**: a service checked every few minutes; when the value you pick changes you get a Telegram message, or the agent reads the news and does what you wrote ("tell me when a new ticket arrives and whether it is urgent").
+- **Your PC**: when needed, the agent can ask to use an EasyIsland tool on your PC while it is on (PC status, programs, documents, quick actions…). The island shows **Agent on the server** with **Allow** and **Deny**: nothing happens without the click. For reads only you can pick **Allow reads for an hour**.
+- **Commands on the server**: with Claude Code the agent can run commands in the conversation's folder on the server, each only after your yes (in the panel, in the island or answering "yes" on Telegram).
 - **Telegram**: a bot of your own, for the server only (made with @BotFather), that answers from the phone and sends you the tasks' results. It is not EasyIsland's bot on the PC, which stays as it is.
 
 ## Model on this PC

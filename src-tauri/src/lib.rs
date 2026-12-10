@@ -139,6 +139,7 @@ mod easymemory_condivisa;
 mod easymemory_catalogo;
 mod easymemory_schede;
 mod easymemory_file;
+mod easymemory_ponte;
 mod i18n;
 mod webview_profile;
 mod recap;

@@ -285,6 +285,8 @@ Ricette insegnate dall'utente, mai nel codice né nel repo: `%APPDATA%\…\porta
 - Conversazione sul server; il suo id sta in `cli_session` della chat. `POST /agente/conversazioni` (origine `easyisland`) o `…/{id}/turno`, poi lunghe attese `?dopo=<versione>` (al massimo due richieste al secondo) con il testo in arrivo per `on_text`; 404 = conversazione tolta, se ne apre una nuova. Ferma = `…/ferma` quando il turno della chat cade (`StopOnDrop`).
 - Allegati: file di testo fino a 200 KB dentro la domanda, gli altri solo nominati; finestre come testo.
 - Pronto (`telegram::engines`) se il PC è collegato a un gruppo; l'account si controlla sul server (409 `senza_account` → frase che rimanda al pannello). Nessun modello qui (`chat_models` vuoto).
+- Ponte (`easymemory_ponte.rs`, evento `pc_richiesta`): l'agente del server chiede uno strumento di questo PC; il primo PC acceso della persona lo prende, card «Agente sul server» Consenti/Nega sempre (anche in «Automatica»), poi `agent::call` con i suoi divieti; mai `remote_*`, `parallel_work`, `consult_engines`, `chat_start`, `dvc_show`, `preview_login`, `easymemory_send_file`, `write_clipboard`. «Consenti le letture per un'ora»: solo strumenti in sola lettura, in memoria. `pc_strumenti` = elenco senza card.
+- Comandi sul server (Bash di Claude Code): `in_corso.permesso` nella conversazione → card nell'isola, risposta `…/permesso`.
 - Compiti e Telegram del server stanno nel pannello di easymemory (pagina Agente), separati dai Compiti e dal bot di questo PC.
 
 ## Antigravity come motore (`antigravity.rs`)

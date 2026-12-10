@@ -52,6 +52,8 @@ Nel pannello, pagina **Agente**, trovi le stesse conversazioni e in più:
 - **Compiti**: istruzioni che l'agente esegue da solo a un'ora fissa o ogni tot ore, anche a PC spento; li crei lì o chiedendoli in chat («ogni lunedì alle 8 controlla…»).
 - **Servizi**: le API che usi (ticket, monitoraggio, automazioni), con la loro chiave cifrata sul server. L'agente li legge quando glielo chiedi; scrive solo se per quel servizio hai acceso «Permetti scritture», e non elimina mai.
 - **Avvisi**: un servizio controllato ogni tot minuti; quando il valore che scegli cambia ti arriva un messaggio su Telegram, oppure l'agente legge la novità e fa quello che gli hai scritto («avvisami quando arriva un ticket nuovo e dimmi se è urgente»).
+- **Il tuo PC**: quando serve, l'agente può chiedere di usare uno strumento di EasyIsland sul tuo PC acceso (stato del PC, programmi, documenti, azioni rapide…). Nell'isola compare **Agente sul server** con **Consenti** e **Nega**: senza il clic non succede niente. Per le sole letture puoi scegliere **Consenti le letture per un'ora**.
+- **Comandi sul server**: con Claude Code l'agente può eseguire comandi nella cartella della conversazione sul server, ognuno solo dopo il tuo sì (nel pannello, nell'isola o rispondendo «sì» su Telegram).
 - **Telegram**: un bot tuo, solo per il server (lo crei con @BotFather), che risponde dal telefono e ti manda i risultati dei compiti. Non è il bot di EasyIsland sul PC, che resta com'è.
 
 ## Modello sul PC

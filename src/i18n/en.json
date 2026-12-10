@@ -7638,5 +7638,9 @@
   "Sul server manca il tuo account: apri il pannello di easymemory → Agente e collegalo (claude setup-token).": "Your account is missing on the server: open the easymemory panel → Agent and link it (claude setup-token).",
   "L'agente non è acceso sul server di easymemory.": "The agent is not running on the easymemory server.",
   "La conversazione è stata tolta dal server.": "The conversation was removed from the server.",
-  "Il server non risponde più: {e}": "The server no longer answers: {e}"
+  "Il server non risponde più: {e}": "The server no longer answers: {e}",
+  "L'agente sul server vuole usare «{tool}» su questo PC.\n{why}\n\n{args}": "The agent on the server wants to use “{tool}” on this PC.\n{why}\n\n{args}",
+  "Consenti le letture per un'ora": "Allow reads for an hour",
+  "Agente sul server": "Agent on the server",
+  "Comando sul server:\n{command}\n{why}": "Command on the server:\n{command}\n{why}"
 }

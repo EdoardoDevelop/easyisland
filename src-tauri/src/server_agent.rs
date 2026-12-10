@@ -92,6 +92,7 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_t
     let mut guard = StopOnDrop { srv: srv.clone(), conv: conv.clone(), done: false };
     let mut version = 0u64;
     let mut failures = 0;
+    let mut asked: Vec<String> = Vec::new();
     loop {
         let path = format!("/agente/conversazioni/{conv}?dopo={version}");
         let v = match easymemory::call(&srv, reqwest::Method::GET, &path, None, 40).await {
@@ -119,6 +120,16 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_t
                 if !t.is_empty() {
                     on_text(t);
                 }
+                // A command on the server waits for the yes: Consenti / Nega in the island.
+                if let Some(p) = live.get("permesso").filter(|x| !x.is_null()) {
+                    let id = p.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                    if !id.is_empty() && !asked.contains(&id) {
+                        asked.push(id.clone());
+                        let yes = ask_command(p).await;
+                        let body = json!({ "id": id, "consenti": yes });
+                        let _ = easymemory::call(&srv, reqwest::Method::POST, &format!("/agente/conversazioni/{conv}/permesso"), Some(&body), 20).await;
+                    }
+                }
             }
             None => {
                 if let Some((text, error)) = last_answer(&v) {
@@ -134,6 +145,19 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_t
         // Not more than about two requests a second while text streams in.
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
+}
+
+/// The island's card for a command of the agent on the server.
+async fn ask_command(p: &Value) -> bool {
+    let Some(app) = easymemory::app() else { return false };
+    let command: String = p.get("comando").and_then(Value::as_str).unwrap_or_default().chars().take(800).collect();
+    let why = p.get("descrizione").and_then(Value::as_str).unwrap_or_default();
+    let text = tf("Comando sul server:\n{command}\n{why}", &[("command", &command), ("why", &why)]);
+    let allow = t("Consenti").to_string();
+    matches!(
+        crate::moments::ask_card(app, t("Agente sul server"), &text, "info", vec![allow.clone(), t("Nega").into()], std::time::Duration::from_secs(400)).await,
+        Some(crate::moments::CardAnswer::Chose(c)) if c == allow
+    )
 }
 
 async fn new_conversation(srv: &Server, chat: &Chat, text: &str) -> Result<String, easymemory::ApiError> {

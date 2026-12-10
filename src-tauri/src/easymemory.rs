@@ -167,6 +167,11 @@ pub(crate) fn app() -> Option<&'static AppHandle> {
     APP.get()
 }
 
+/// This PC's link id, "" when not linked.
+pub(crate) fn link_id() -> String {
+    STATUS.lock().unwrap().link.id.clone()
+}
+
 /// This person's id in the group, "" when not linked.
 pub(crate) fn person_id() -> String {
     STATUS.lock().unwrap().person.id.clone()
@@ -691,6 +696,8 @@ async fn on_event(srv: &Server, ev: &Value) {
                 tauri::async_runtime::spawn(crate::easymemory_file::pull(app.clone()));
             }
         }
+        // The agent on the server asks to use a tool here (easymemory_ponte.rs).
+        "pc_richiesta" => crate::easymemory_ponte::on_request(ev),
         "file_preso" | "file_tolto" => {
             if let Some(app) = APP.get() {
                 let _ = app.emit("easymemory-file", json!({ "state": "elenco" }));
