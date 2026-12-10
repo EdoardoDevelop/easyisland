@@ -2667,6 +2667,7 @@ export function buildPrompt(
 
   /** Claude Code with its login, asked once per run (it starts a process). */
   let cliReady: Promise<boolean> | null = null;
+  let serverReady: Promise<boolean> | null = null;
 
   /** Engines worth offering: the default and the one in use, then only the configured ones. */
   async function readyEngines(): Promise<typeof CHAT_ENGINES> {
@@ -2677,6 +2678,12 @@ export function buildPrompt(
       if (e.id === "subscription") {
         cliReady ??= Bridge.claudeCliStatus().then((st) => !!st?.found && !!st.loggedIn);
         if (await cliReady) out.push(e);
+        continue;
+      }
+      // «Server»: ready when this PC is linked to easymemory (its model is the account's).
+      if (e.id === "server") {
+        serverReady ??= Promise.resolve(Bridge.enginesReady()).then((l) => !!l?.find(([i]) => i === "server")?.[2]).catch(() => false);
+        if (await serverReady) out.push(e);
         continue;
       }
       const hasModel = e.id === "api" || !!s.engineModels?.[e.id];
