@@ -15,6 +15,7 @@ mod preview_page;
 mod winapps;
 mod pdf;
 mod antigravity;
+mod server_agent;
 mod agent;
 mod memory_learn;
 mod memory_meaning;
@@ -1944,7 +1945,7 @@ pub(crate) async fn relay_ask(app: &AppHandle, question: &str, engine: Option<St
 
 /// The engines `chiedi --motore` takes (the chat's ids).
 fn relay_engines() -> &'static [&'static str] {
-    &["subscription", "api", "opencode", "antigravity", "openrouter", "openai", "gemini", "ollama", "lmstudio", "local", ONLY_EASY]
+    &["subscription", "api", "opencode", "antigravity", "server", "openrouter", "openai", "gemini", "ollama", "lmstudio", "local", ONLY_EASY]
 }
 
 /// «Solo EasyIsland» (15 Nov 2026): the chat's «engine» that is none, picked in
@@ -2498,6 +2499,8 @@ pub(crate) async fn chat_turn(
             let dir = terminal.clone().or_else(|| work.clone());
             antigravity::send(chat, &other_model, query, context, dir.as_deref(), on_text, telegram, auto).await
         }
+        // «Server»: the agent on the group's easymemory (server_agent.rs), with its own tools there.
+        (_, "server") => server_agent::send(chat, query, context, on_text).await,
         (Some(folder), _) => claude_cli::send_kept(chat, &cli_model, &mcp, agent, query, context, Some(folder), auto, on_text, telegram, None).await,
         (None, "api") => {
             let tools = agent.then_some(claude::Tools { app, telegram });
@@ -3752,6 +3755,10 @@ async fn chat_models(engine: String, url: Option<String>) -> Result<Vec<openai::
     }
     if engine == "antigravity" {
         return antigravity::models().await;
+    }
+    // «Server»: the model is the one of the person's account on easymemory.
+    if engine == "server" {
+        return Ok(Vec::new());
     }
     openai::models(&engine, url.as_deref()).await
 }

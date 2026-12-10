@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 8/12 — Scorciatoie zitte nei giochi
+- Con un'app a schermo intero davanti (gioco, video, presentazione) `hotkeys.rs` libera tutte le scorciatoie: Ctrl+Spazio apriva la ricerca durante il gioco. Controllo al cambio di finestra e ogni 2 s; «Anche a schermo intero» in Impostazioni → Azioni rapide → Scorciatoie da tastiera le tiene. `docs/architettura.md`, guida 15.
 ### 8/12 — README, guida e sito per il Launcher
 - Il Launcher è di serie: README, guida (it/en) e homepage parlano di un'app in una finestra che aspetta nell'area di notifica; l'isola è una modalità (README «Modalità Isola e aspetto», guida 04 «La finestra e l'isola», 05 «Aspetto e modalità Isola»). Schermate in cornice da finestra (`screenshots.mjs` `win`), `og.png` nuova, descrizioni di installer e meta. `docs/sviluppo.md`.
 ### 7/12 — RDM e Ticket più ordinati

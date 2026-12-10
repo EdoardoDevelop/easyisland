@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 10/12 — Motore «Server» (agente su easymemory)
+- Edoardo: le funzioni che non richiedono Windows anche sul server, ognuno con il proprio account. In easymemory (ramo `claude/agente`, sulla VPS) contenitore `agente` con Claude Code e Codex, memoria personale intera via MCP, compiti pianificati, Telegram con il bot di ognuno, pagina Agente nel pannello. Qui il motore `server` (`server_agent.rs`, `docs/chat.md`, guida 09). Antigravity sul server aspetta il permesso per il suo script d'installazione.
 ### 10/12 — Popup e conferme dei siti nell'Anteprima
 - Dalle chat del portatile (iDRAC): `window.open` senza misura diventava una scheda e la pagina riceveva `null`; la conferma «Are you sure…?» andava in una card dell'isola che aspettava dietro la chat e scadeva in Annulla. Ora `OPEN_AS_WINDOW` (tutti i riquadri) dà una misura e apre una finestra vera; conferme in una finestra di Windows sopra l'Anteprima (`site_box`, Annulla predefinito); domande con la chat aperta sopra il suo campo. Build di prova sul portatile, non ancora provata sull'iDRAC. `docs/chat.md`, guida 10.
 ### 9/12 — Scheda Zammad come un helpdesk
@@ -41,5 +43,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Messaggio scritto mentre gira un comando lungo: riga «non ancora letto» con «Ferma e rispondi»; Ferma rimanda subito i messaggi non letti invece di perderli (`steer_waiting`, `takeBackUnread`).
 ### 9/12 — Chat «Libera», costo della conversazione, contesto gestito dal modello
 - «Libera» (`libera.rs`) dopo Automatica: comandi e file nella cartella senza card; copia della cartella prima del primo comando di ogni domanda (`checkpoints::before_command`), «⟲ File» rimette anche ciò che hanno fatto i comandi; chiedono sempre pubblicare, inviare, sistema, fuori dalla cartella. Claude Code in `default` con decisione in `control_answer`/`allowed_now`. Accanto all'anello costo e tempo della conversazione; `forget_context` nel terminale interno. Nuova regola in CLAUDE.md: annullare dopo, non chiedere prima. Non provato con un motore vero. `docs/chat.md`, guida 01 e 11.
-### 8/12 — Scorciatoie zitte nei giochi
-- Con un'app a schermo intero davanti (gioco, video, presentazione) `hotkeys.rs` libera tutte le scorciatoie: Ctrl+Spazio apriva la ricerca durante il gioco. Controllo al cambio di finestra e ogni 2 s; «Anche a schermo intero» in Impostazioni → Azioni rapide → Scorciatoie da tastiera le tiene. `docs/architettura.md`, guida 15.

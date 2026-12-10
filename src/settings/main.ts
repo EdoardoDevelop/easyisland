@@ -731,6 +731,7 @@ function chatSections(hasKey: boolean): HTMLElement[] {
     if (readyList.find(([i]) => i === id)?.[2]) return [true, t("Pronto")];
     if (e?.key && !((await Bridge.secretPresent(e.key)) ?? false)) return [false, t("Manca la chiave")];
     if (id === "antigravity") return [false, t("Non installato")];
+    if (id === "server") return [false, t("Collega easymemory")];
     if (!settings.engineModels?.[id]?.trim()) return [false, t("Manca il modello")];
     return [false, t("Non installato")];
   }
@@ -742,7 +743,7 @@ function chatSections(hasKey: boolean): HTMLElement[] {
     const m = settings.engineModels?.[id]?.trim();
     if (id === "local" && m) return [(m.split(/[\\/]/).pop() ?? m).replace(/\.gguf$/i, ""), true];
     if (m) return [m, true];
-    return [id === "antigravity" ? t("quello del tuo account") : t("nessun modello"), false];
+    return [id === "antigravity" || id === "server" ? t("quello del tuo account") : t("nessun modello"), false];
   }
 
   function makeCard(e: (typeof CHAT_ENGINES)[number], state: [boolean, string]): HTMLElement {
@@ -1157,6 +1158,7 @@ const ENGINE_FACTS: Record<string, { pay: string; tags: [string, "yes" | "dim"][
   subscription: { pay: t("Abbonamento Pro/Max"), tags: [[t("Strumenti"), "yes"], [t("Web"), "yes"], [t("MCP"), "yes"]] },
   api: { pay: t("A consumo"), tags: [[t("Strumenti"), "yes"], [t("Web"), "yes"]] },
   opencode: { pay: t("Gratis o tuo fornitore"), tags: [[t("Strumenti"), "yes"], [t("Web"), "yes"], [t("Comandi e file"), "yes"]] },
+  server: { pay: t("Il tuo abbonamento, sul server"), tags: [[t("Memoria"), "yes"], [t("Web"), "yes"], [t("A PC spento"), "yes"]] },
   antigravity: { pay: t("Account Google"), tags: [[t("Strumenti"), "yes"], [t("Web"), "yes"], [t("Comandi e file"), "yes"]] },
   openrouter: { pay: t("A consumo / gratis"), tags: [[t("Solo chat"), "dim"]] },
   openai: { pay: t("A consumo"), tags: [[t("Solo chat"), "dim"]] },

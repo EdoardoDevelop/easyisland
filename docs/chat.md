@@ -280,6 +280,13 @@ Ricette insegnate dall'utente, mai nel codice né nel repo: `%APPDATA%\…\porta
 - Trait `Ask` per i test. Dal vivo: `cargo test --lib opencode::tests::live -- --ignored`.
 - **Server riavviato da solo** se cambiano `*.json` in `%USERPROFILE%\.config\opencode` o l'ambiente (`fingerprint`); le sessioni restano.
 
+## Server come motore (`server_agent.rs`)
+- 10/12/2026, Edoardo: le funzioni che non richiedono Windows anche su easymemory, ognuno con il proprio account. Il motore `server` manda il turno all'API `agente` di easymemory (repository easymemory, `src/agente.rs`): Claude Code (o Codex) con l'account della persona, memoria personale intera e condivisa via MCP, web; niente comandi lì.
+- Conversazione sul server; il suo id sta in `cli_session` della chat. `POST /agente/conversazioni` (origine `easyisland`) o `…/{id}/turno`, poi lunghe attese `?dopo=<versione>` (al massimo due richieste al secondo) con il testo in arrivo per `on_text`; 404 = conversazione tolta, se ne apre una nuova. Ferma = `…/ferma` quando il turno della chat cade (`StopOnDrop`).
+- Allegati: file di testo fino a 200 KB dentro la domanda, gli altri solo nominati; finestre come testo.
+- Pronto (`telegram::engines`) se il PC è collegato a un gruppo; l'account si controlla sul server (409 `senza_account` → frase che rimanda al pannello). Nessun modello qui (`chat_models` vuoto).
+- Compiti e Telegram del server stanno nel pannello di easymemory (pagina Agente), separati dai Compiti e dal bot di questo PC.
+
 ## Antigravity come motore (`antigravity.rs`)
 - `agy -p … --output-format stream-json [--model] [--conversation <id>]`, un processo per turno; conversazione dall'id del `result` (`cli_session`). `step_update` dà testo (`agent_response`, `text_delta`) e passi (`tool`, `DONE`). Provato con agy 1.4.2: campi dentro un oggetto col nome dell'evento; domanda come `--print=…` dopo le opzioni; strumento negato = `state: ERROR`, `result.denied_actions`.
 - Strumenti di EasyIsland solo se aggiunti ai suoi MCP: Impostazioni → Chat → Antigravity → «Strumenti di EasyIsland in Antigravity» (`mcp_agy_status`/`mcp_agy_apply`): copia datata di `~/.gemini/config/mcp_config.json`, poi `agy mcp add easyisland <easyisland-hook.exe> mcp` dopo «Conferma» (vale per CLI, IDE, app). In chat `EASYISLAND_AGY_CHAT`, niente `show_card`.

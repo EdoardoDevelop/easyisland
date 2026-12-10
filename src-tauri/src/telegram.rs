@@ -830,6 +830,8 @@ pub(crate) fn engines(app: &AppHandle) -> Vec<(&'static str, String, bool)> {
         ("api", t("Claude (chiave API)").to_string(), crate::secrets::get("anthropic-api-key").is_some()),
         ("opencode", "opencode".to_string(), crate::opencode::find_exe().is_some() && has_model("opencode")),
         ("antigravity", "Antigravity".to_string(), crate::antigravity::find_exe().is_some()),
+        // The agent on easymemory (server_agent.rs): linked to a group is enough here; the account is checked there.
+        ("server", t("Server (easymemory)").to_string(), crate::easymemory::connected().is_some()),
     ];
     for e in crate::openai::ENGINES {
         if let Some(p) = crate::openai::provider(e) {
