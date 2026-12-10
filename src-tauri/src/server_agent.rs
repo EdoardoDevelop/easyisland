@@ -69,7 +69,37 @@ fn last_answer(v: &Value) -> Option<(String, Option<String>)> {
     })
 }
 
-pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_text: &(dyn Fn(&str) + Sync)) -> Result<ChatReply, String> {
+/// The server's engines (easymemory agente.rs MOTORI).
+pub const ENGINES: &[(&str, &str)] = &[("claude", "Claude Code"), ("codex", "Codex"), ("antigravity", "Antigravity")];
+
+/// The chat's pick for the server: "engine" or "engine:model" (`claude:opus`).
+pub fn split_pick(picked: Option<&str>) -> (&'static str, String) {
+    let p = picked.unwrap_or("").trim();
+    let (e, m) = p.split_once(':').unwrap_or((p, ""));
+    let engine = ENGINES.iter().find(|x| x.0 == e).map_or("claude", |x| x.0);
+    (engine, m.to_string())
+}
+
+/// The models the server offers for one of its engines (`/agente/modelli`).
+pub async fn models(engine: &str) -> Result<Vec<crate::openai::ModelOption>, String> {
+    let srv = easymemory::connected().ok_or_else(|| t("Il motore «Server» usa easymemory: collega prima EasyIsland al gruppo (Impostazioni → Condivisione).").to_string())?;
+    let v = easymemory::call(&srv, reqwest::Method::GET, &format!("/agente/modelli/{}", split_pick(Some(engine)).0), None, 40).await.map_err(|e| e.text)?;
+    Ok(v.get("modelli").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|m| m.get("id").and_then(Value::as_str)).map(|id| crate::openai::ModelOption { id: id.to_string(), price: None, cost: None }).collect())
+}
+
+pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, auto: bool, picked: Option<&str>, on_text: &(dyn Fn(&str) + Sync)) -> Result<ChatReply, String> {
+    let (engine, model) = split_pick(picked);
+    let effort = chat.effort().filter(|e| ["low", "medium", "high", "xhigh", "max"].contains(&e.as_str())).unwrap_or_default();
+    // The chat's mode, in the server's words (easymemory agente.rs MODALITA).
+    let mode = if auto {
+        "automatica"
+    } else {
+        match chat.mode().as_deref() {
+            Some("acceptEdits") => "accetta",
+            Some("plan") => "piano",
+            _ => "manuale",
+        }
+    };
     let srv = easymemory::connected().ok_or_else(|| t("Il motore «Server» usa easymemory: collega prima EasyIsland al gruppo (Impostazioni → Condivisione).").to_string())?;
     let text = prompt(&query, context.as_ref());
     let start = |e: easymemory::ApiError| match e.body.get("codice").and_then(Value::as_str) {
@@ -77,17 +107,23 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_t
         Some("agente_assente") => t("L'agente non è acceso sul server di easymemory.").to_string(),
         _ => e.text,
     };
-    let conv = match chat.cli_session() {
+    // The conversation on the server is of one engine: "engine:id"; another engine picked = a new one.
+    let session = chat.cli_session().and_then(|s| {
+        let (e, id) = s.split_once(':').unwrap_or(("claude", s.as_str()));
+        (e == engine).then(|| id.to_string())
+    });
+    let choices = json!({ "modalita": mode, "modello": model, "impegno": effort });
+    let conv = match session {
         Some(id) => {
-            let r = easymemory::call(&srv, reqwest::Method::POST, &format!("/agente/conversazioni/{id}/turno"), Some(&json!({ "testo": text })), 30).await;
+            let r = easymemory::call(&srv, reqwest::Method::POST, &format!("/agente/conversazioni/{id}/turno"), Some(&json!({ "testo": text, "modalita": mode, "modello": model, "impegno": effort })), 30).await;
             match r {
                 Ok(_) => id,
                 // The conversation was deleted on the server: a new one.
-                Err(e) if e.status == 404 => new_conversation(&srv, chat, &text).await.map_err(start)?,
+                Err(e) if e.status == 404 => new_conversation(&srv, chat, &text, engine, &choices).await.map_err(start)?,
                 Err(e) => return Err(start(e)),
             }
         }
-        None => new_conversation(&srv, chat, &text).await.map_err(start)?,
+        None => new_conversation(&srv, chat, &text, engine, &choices).await.map_err(start)?,
     };
     let mut guard = StopOnDrop { srv: srv.clone(), conv: conv.clone(), done: false };
     let mut version = 0u64;
@@ -147,22 +183,33 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, on_t
     }
 }
 
-/// The island's card for a command of the agent on the server.
+/// The island's card for what the agent on the server waits for: a command,
+/// a change to a file, a tool, or the plan of «Piano» (Procedi / Continua a pianificare).
 async fn ask_command(p: &Value) -> bool {
     let Some(app) = easymemory::app() else { return false };
-    let command: String = p.get("comando").and_then(Value::as_str).unwrap_or_default().chars().take(800).collect();
+    let what: String = p.get("comando").and_then(Value::as_str).unwrap_or_default().chars().take(1500).collect();
     let why = p.get("descrizione").and_then(Value::as_str).unwrap_or_default();
-    let text = tf("Comando sul server:\n{command}\n{why}", &[("command", &command), ("why", &why)]);
-    let allow = t("Consenti").to_string();
+    let kind = p.get("tipo").and_then(Value::as_str).unwrap_or("comando");
+    let (title, text, yes, no) = match kind {
+        "piano" => (t("Il piano dell'agente sul server"), what.clone(), t("Procedi"), t("Continua a pianificare")),
+        "modifica" => (t("Agente sul server"), tf("Modifica sul server:\n{what}\n{why}", &[("what", &what), ("why", &why)]), t("Consenti"), t("Nega")),
+        "strumento" => (t("Agente sul server"), tf("Strumento sul server:\n{what}", &[("what", &what)]), t("Consenti"), t("Nega")),
+        _ => (t("Agente sul server"), tf("Comando sul server:\n{command}\n{why}", &[("command", &what), ("why", &why)]), t("Consenti"), t("Nega")),
+    };
+    let yes = yes.to_string();
     matches!(
-        crate::moments::ask_card(app, t("Agente sul server"), &text, "info", vec![allow.clone(), t("Nega").into()], std::time::Duration::from_secs(400)).await,
-        Some(crate::moments::CardAnswer::Chose(c)) if c == allow
+        crate::moments::ask_card(app, title, &text, "info", vec![yes.clone(), no.into()], std::time::Duration::from_secs(400)).await,
+        Some(crate::moments::CardAnswer::Chose(c)) if c == yes
     )
 }
 
-async fn new_conversation(srv: &Server, chat: &Chat, text: &str) -> Result<String, easymemory::ApiError> {
-    let v = easymemory::call(srv, reqwest::Method::POST, "/agente/conversazioni", Some(&json!({ "motore": "claude", "testo": text, "origine": "easyisland" })), 30).await?;
+async fn new_conversation(srv: &Server, chat: &Chat, text: &str, engine: &str, choices: &Value) -> Result<String, easymemory::ApiError> {
+    let mut body = json!({ "motore": engine, "testo": text, "origine": "easyisland" });
+    if let (Some(b), Some(c)) = (body.as_object_mut(), choices.as_object()) {
+        b.extend(c.clone());
+    }
+    let v = easymemory::call(srv, reqwest::Method::POST, "/agente/conversazioni", Some(&body), 30).await?;
     let id = v.get("id").and_then(Value::as_str).unwrap_or("").to_string();
-    chat.set_cli_session(Some(id.clone()));
+    chat.set_cli_session(Some(format!("{engine}:{id}")));
     Ok(id)
 }

@@ -7642,5 +7642,12 @@
   "L'agente sul server vuole usare «{tool}» su questo PC.\n{why}\n\n{args}": "The agent on the server wants to use “{tool}” on this PC.\n{why}\n\n{args}",
   "Consenti le letture per un'ora": "Allow reads for an hour",
   "Agente sul server": "Agent on the server",
-  "Comando sul server:\n{command}\n{why}": "Command on the server:\n{command}\n{why}"
+  "Comando sul server:\n{command}\n{why}": "Command on the server:\n{command}\n{why}",
+  "Motore sul server": "Engine on the server",
+  "Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.": "With your account linked in the easymemory panel. Changing it opens a new conversation on the server.",
+  "Impegno": "Effort",
+  "Predefinito del motore": "Engine default",
+  "Il piano dell'agente sul server": "The server agent's plan",
+  "Modifica sul server:\n{what}\n{why}": "Change on the server:\n{what}\n{why}",
+  "Strumento sul server:\n{what}": "Tool on the server:\n{what}"
 }

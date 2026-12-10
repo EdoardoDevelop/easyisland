@@ -2423,8 +2423,9 @@ pub(crate) async fn chat_turn(
     } else {
         query
     };
-    // "Automatica" (the chat's switch): only with Modalità terminale.
-    let auto = auto && terminal.is_some();
+    // "Automatica" (the chat's switch): only with Modalità terminale, or for
+    // the «Server» engine, whose modes act on the server (server_agent.rs).
+    let auto = auto && (terminal.is_some() || engine == "server");
     if auto {
         log::line(format!("chat: turno in automatica ({engine})"));
     }
@@ -2501,7 +2502,7 @@ pub(crate) async fn chat_turn(
             antigravity::send(chat, &other_model, query, context, dir.as_deref(), on_text, telegram, auto).await
         }
         // «Server»: the agent on the group's easymemory (server_agent.rs), with its own tools there.
-        (_, "server") => server_agent::send(chat, query, context, on_text).await,
+        (_, "server") => server_agent::send(chat, query, context, auto, picked.as_deref(), on_text).await,
         (Some(folder), _) => claude_cli::send_kept(chat, &cli_model, &mcp, agent, query, context, Some(folder), auto, on_text, telegram, None).await,
         (None, "api") => {
             let tools = agent.then_some(claude::Tools { app, telegram });
@@ -3757,9 +3758,9 @@ async fn chat_models(engine: String, url: Option<String>) -> Result<Vec<openai::
     if engine == "antigravity" {
         return antigravity::models().await;
     }
-    // «Server»: the model is the one of the person's account on easymemory.
+    // «Server»: `url` carries the server's engine (claude, codex, antigravity); its models from easymemory.
     if engine == "server" {
-        return Ok(Vec::new());
+        return server_agent::models(url.as_deref().unwrap_or("claude")).await;
     }
     openai::models(&engine, url.as_deref()).await
 }

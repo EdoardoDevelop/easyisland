@@ -1472,7 +1472,7 @@ export function buildPrompt(
           return { text: r.text, log: null, context: null };
         })
         : await Bridge.chatSend(c.sid, asked, context, sent, c.auto && State.settings.chatTerminal === true, c.folder, c.team, engine === "antigravity" ? (c.agyEffort ?? State.settings.agyEffort ?? "") : c.effort ?? (State.settings.cliEffort || null),
-          State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "subscription" ? c.model : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
+          State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "server" ? c.model : engine === "subscription" ? claudeModel(c.model) : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
       if (reply.log) c.logId = reply.log;
       // «Piano» ends when its plan is approved, as in Claude Desktop.
       if (!session && "mode" in reply && !c.auto) c.mode = (reply as { mode?: string }).mode ?? "";
@@ -2743,6 +2743,31 @@ export function buildPrompt(
       }
       engineMenu.append(h("div", { class: "engine-note", text: t("Per questa conversazione: Claude continua la stessa sessione con il modello scelto.") }));
     }
+    // «Server» (easymemory): the engine there, its effort and model, as Claude's
+    // menu. The pick is "engine" or "engine:model" (server_agent.rs `split_pick`).
+    if (State.chatEngine === "server" && !State.chat.onlyEasy) {
+      const pick = State.chat.model ?? "";
+      const [sEngine, sModel] = pick.includes(":") ? pick.split(/:(.*)/s, 2) : [pick || "claude", ""];
+      const done = (v: string) => { State.chat.model = v; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); };
+      engineMenu.append(h("div", { class: "engine-head", text: t("Motore sul server") }));
+      for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"]] as [string, string][]) {
+        engineMenu.append(h("button", { class: `engine-item${id === sEngine ? " on" : ""}`, text: label, onclick: () => done(id) }));
+      }
+      engineMenu.append(h("div", { class: "engine-note", text: t("Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.") }));
+      const now = effortOf(State.chat);
+      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }));
+      for (const [id, label, hint] of efforts()) {
+        engineMenu.append(h("button", { class: `engine-item${id === now ? " on" : ""}`, title: hint, text: id ? label : t("Predefinito del modello"), onclick: () => pickEffort(id) }));
+      }
+      const modelBox = h("div", { class: "engine-models" });
+      engineMenu.append(h("div", { class: "engine-head", text: t("Modello") }), modelBox);
+      modelBox.append(h("button", { class: `engine-item${sModel ? "" : " on"}`, text: t("Predefinito del motore"), onclick: () => done(sEngine) }));
+      void Promise.resolve(Bridge.chatModels("server", sEngine)).then((l) => {
+        for (const m of l ?? []) {
+          modelBox.append(h("button", { class: `engine-item${m.id === sModel ? " on" : ""}`, text: m.id, onclick: () => done(`${sEngine}:${m.id}`) }));
+        }
+      }).catch(() => {});
+    }
     // Antigravity: effort and model as Claude's. Its models carry the effort in
     // their name (`gemini-4-hydrogen-high`): the menu shows each model once and
     // its efforts apart, and the pair becomes the slug again.
@@ -2825,7 +2850,7 @@ export function buildPrompt(
 
   /** Engines with Claude Code's modes and effort: Claude Code and Antigravity. */
   function hasModes(engine: string): boolean {
-    return engine === "subscription" || engine === "antigravity";
+    return engine === "subscription" || engine === "antigravity" || engine === "server";
   }
 
   function efforts(): [string, string, string][] {
@@ -2837,6 +2862,11 @@ export function buildPrompt(
       ["xhigh", t("Molto alto"), t("Per i lavori lunghi e difficili")],
       ["max", t("Massimo"), t("Il più lento e costoso")],
     ];
+  }
+
+  /** A model picked for Claude Code, never the «Server» pick (`codex:…`, an engine name) left in the same chat. */
+  function claudeModel(m: string | null | undefined): string | null {
+    return m && !m.includes(":") && !["claude", "codex", "antigravity"].includes(m) ? m : null;
   }
 
   /** The chat's effort for that engine: Antigravity has its own, apart from Claude Code's. */
@@ -3548,7 +3578,7 @@ export function buildPrompt(
     const c = State.chat;
     // Then «Libera» (libera.rs), not for Antigravity: it decides by itself in its Turbo.
     const engine = engineOf(c);
-    const tail = engine === "antigravity" ? ["auto"] : ["auto", "free"];
+    const tail = engine === "antigravity" || engine === "server" ? ["auto"] : ["auto", "free"];
     const order = hasModes(engine) ? ["", "acceptEdits", "plan", ...tail] : ["", ...tail];
     const now = c.auto ? (c.free && tail.includes("free") ? "free" : "auto") : (order.includes(c.mode) ? c.mode : "");
     const next = order[(order.indexOf(now) + 1) % order.length];
@@ -4301,7 +4331,8 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
         : t("Collega la chat a {n}, il PC aperto in Accesso remoto", { n: remote.name || remote.host || "" }));
       el.querySelector(".chat-card")?.classList.toggle("remote", !!remote.linked && !asked);
       // "Automatica": only with Modalità terminale, never on a session copy.
-      const terminal = State.settings.chatTerminal === true && !asked;
+      // The «Server» engine (easymemory) always has its modes: they act on the server.
+      const terminal = (State.settings.chatTerminal === true || engineOf(State.chat) === "server") && !asked;
       const auto = terminal && State.chatAuto;
       const free = auto && !!State.chat.free && State.chatEngine !== "antigravity";
       autoBtn.style.display = terminal ? "" : "none";
