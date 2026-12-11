@@ -1,6 +1,6 @@
 # Handoff — EasyIsland
 
-_11 dicembre 2026. **1.0.66** in `main` (tag `v1.0.66`): motore «Server» (agente su easymemory, ponte verso il PC, modalità/impegno/modello), riquadro Contesto sull'anello senza costo, conferme e popup dei siti nell'Anteprima; dalla 1.0.65 scheda Zammad come un helpdesk e ticket letti dalla chat; dalla 1.0.63 chat «Libera» con copia della cartella e «⟲ File». Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/schede-mappa`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
+_11 dicembre 2026. **1.0.67** in `main` (tag `v1.0.67`): memoria di easymemory come connettore di Claude e ricerca per significato sul server, Chrome del PC che dice subito perché non si collega; dalla 1.0.66 motore «Server» (agente su easymemory, ponte verso il PC, modalità/impegno/modello), riquadro Contesto sull'anello senza costo, conferme e popup dei siti nell'Anteprima; dalla 1.0.65 scheda Zammad come un helpdesk e ticket letti dalla chat; dalla 1.0.63 chat «Libera» con copia della cartella e «⟲ File». Lavoro sul ramo `claude/easymemory` (worktree `EasyIsland_memoria`), `main` nel worktree `EasyIsland_2`. Server **easymemory** in repo a parte (`WORK/easymemory`, ramo `claude/agente`, contratto `docs/api.md`), pubblicato sulla VPS. **Dock e Top bar accantonate** (ramo `claude/dock`). `claude/modello-integrato` da riprendere per l'LLM interno. Repo pubblico `EdoardoDevelop/easyisland`._
 
 Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). Le prove dal vivo le fa Edoardo usando l'app e segnala solo ciò che non va: qui non si elencano.
 
@@ -8,7 +8,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 - [ ] **Agente personale** (priorità alta): memoria per cliente e proattività (`docs/idee.md` → Agente personale).
 - [ ] **Modello sul PC:** prima domanda in Modalità terminale a ~4.000 token sulla 840M, obiettivo 2.500 (note della memoria davanti; `docs/chat.md` → Modello sul PC).
 - [ ] **Smistatore,** tappa 3 (`docs/idee.md`).
-- [ ] **Ricerca per significato nel pannello di easymemory** (30/11): casella «Cerca» in alto che interroga memoria condivisa, schede e catalogo, utile dal telefono. Potion portato da `meaning_local.rs` (Rust, senza librerie), modello copiato da questo PC in `dati/` (niente rete dal server, fuori dall'immagine Docker); indicizzare solo ciò che è condiviso.
+- [ ] **Casella «Cerca» nel pannello di easymemory** (30/11): memoria condivisa, schede e catalogo, utile dal telefono. Potion c'è già sul server (`significato.rs`, usato da `memoria_cerca`): manca la pagina.
 - [ ] **Notizie:** riassunti del motore e argomenti cambiati dalla chat (`docs/idee.md` → Notizie).
 - [ ] **Widget della barra:** Wi-Fi, Bluetooth, temperature (`docs/idee.md`).
 - [ ] **opencode:** card per `question` anche nella chat, controllo di Ollama/LM Studio nel menu dei motori (`docs/idee.md`).
@@ -32,6 +32,9 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 11/12 — easymemory: Potion e connettore per Claude; Chrome del PC
+- Edoardo: un collaboratore senza EasyIsland usa easymemory da Claude; la ricerca sul server anche per significato. In easymemory (ramo `claude/agente`, sulla VPS): `significato.rs` (il modello di `meaning_local.rs` portato in Rust, file copiati da questo PC in `dati/significato/`) in `memoria_cerca`; `connettore.rs`, server MCP `/easymemory/mcp` con OAuth 2.1 e consenso con l'accesso personale, gettone come collegamento «Claude»; nginx gira `/.well-known/oauth-` a easymemory. Dettagli nel README di easymemory.
+- Chrome del PC (portatile): se la pagina di approvazione dell'estensione 0.7.0 si chiude, l'errore arriva subito con il motivo invece di aspettare 2 minuti (`chrome.rs`, `docs/chat.md`).
 ### 11/12 — Riquadro Contesto nella chat
 - Edoardo: come il riquadro Contesto di Claude Desktop. Clic sull'anello → uso sulla soglia di compattazione, barra e voci (messaggi, strumenti, MCP, prompt, skill, memoria), «Compatta ora». Claude Code risponde a `get_context_usage` sul canale di controllo, senza token; OpenRouter, Ollama, LM Studio e Modello sul PC: stima dell'ultima richiesta. Tolto il costo accanto all'anello. `docs/chat.md`, guida 08 e 11.
 ### 10/12 — Motore «Server» (agente su easymemory)
@@ -41,5 +44,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Dalle chat del portatile (iDRAC): `window.open` senza misura diventava una scheda e la pagina riceveva `null`; la conferma «Are you sure…?» andava in una card dell'isola che aspettava dietro la chat e scadeva in Annulla. Ora `OPEN_AS_WINDOW` (tutti i riquadri) dà una misura e apre una finestra vera; conferme in una finestra di Windows sopra l'Anteprima (`site_box`, Annulla predefinito); domande con la chat aperta sopra il suo campo. Build di prova sul portatile, non ancora provata sull'iDRAC. `docs/chat.md`, guida 10.
 ### 9/12 — Scheda Zammad come un helpdesk
 - Rifatta a due pagine (Edoardo: «quasi inadoperabile»): elenco con ricerca e viste a sinistra, ticket con conversazione, risposta (nota, email con A/Cc/Oggetto e conferma, telefonata, risposte pronte, allegati, minuti) e colonna con stato, priorità, gruppo, responsabile, cliente, tag, simili, cronologia, unisci; «Nuovo ticket» con cliente cercato o creato. Nuovi comandi in `zammad.rs`, tolti `zammad_set` e `zammad_reply`. Non provata contro un Zammad vero. `docs/integrazioni.md`, guida 18.
-### 9/12 — Chat «Libera», costo della conversazione, contesto gestito dal modello
-- «Libera» (`libera.rs`) dopo Automatica: comandi e file nella cartella senza card; copia della cartella prima del primo comando di ogni domanda (`checkpoints::before_command`), «⟲ File» rimette anche ciò che hanno fatto i comandi; chiedono sempre pubblicare, inviare, sistema, fuori dalla cartella. Claude Code in `default` con decisione in `control_answer`/`allowed_now`. Accanto all'anello costo e tempo della conversazione; `forget_context` nel terminale interno. Nuova regola in CLAUDE.md: annullare dopo, non chiedere prima. Non provato con un motore vero. `docs/chat.md`, guida 01 e 11.
