@@ -653,6 +653,15 @@ pub fn is_open(app: &AppHandle) -> bool {
     app.get_webview(UI).is_some()
 }
 
+/// The window the Anteprima is drawn in (its own, or the island's when
+/// docked), as a raw handle: the owner of a site's question (preview_page.rs).
+pub fn shown_hwnd(app: &AppHandle) -> Option<isize> {
+    if !is_open(app) {
+        return None;
+    }
+    host(app)?.hwnd().ok().map(|h| h.0 as isize)
+}
+
 /// Docked: the page lives in the island's window, as the panel on its right.
 fn docked_now(app: &AppHandle) -> bool {
     is_open(app) && app.get_window(LABEL).is_none()
@@ -1142,8 +1151,9 @@ fn make_web(app: &AppHandle, win: &tauri::Window, tab: &Tab, bounds: (f64, f64, 
                 emit_tabs(app);
             }
         })
-        // A link with target=_blank opens in a new tab; a real popup
-        // (window.open with a size, or blank) gets a window of its own.
+        // A link with target=_blank opens in a new tab; window.open gets a
+        // window of its own (OPEN_AS_WINDOW gives it a size).
+        .initialization_script_for_all_frames(OPEN_AS_WINDOW)
         .on_new_window(|url, features| new_window(url, features));
     if let Some(dir) = crate::webview_dir() {
         b = b.data_directory(dir);
@@ -1168,6 +1178,28 @@ const POPUP: &str = "anteprima-popup-";
 /// Popups open at once: a page that calls window.open in a loop gets no more
 /// (review of 16 Nov 2026); a sign-in needs one or two.
 const MAX_POPUPS: usize = 5;
+
+/// In every frame of a tab or popup: `window.open` without a size gets one, so
+/// it is a popup window (`is_popup`) and the page has its window and
+/// `window.opener`, as in a browser. Before (10 Dec 2026, on the laptop, an
+/// iDRAC) it became a tab: the page got `null`, as with popups blocked.
+/// `_self`, `_parent`, `_top` stay where they are; links are not touched.
+const OPEN_AS_WINDOW: &str = r#"(() => {
+  const open = window.open;
+  if (typeof open !== "function" || open.__ei) return;
+  const wrapped = function (url, name, features) {
+    const n = typeof name === "string" ? name.toLowerCase() : "";
+    let f = typeof features === "string" ? features : "";
+    if (n !== "_self" && n !== "_parent" && n !== "_top" && !/(^|,)\s*(width|height|innerwidth|innerheight)\s*=/i.test(f)) {
+      const w = Math.round(Math.min(1280, (screen.availWidth || 1280) * 0.8));
+      const h = Math.round(Math.min(900, (screen.availHeight || 900) * 0.8));
+      f = (f ? f + "," : "") + "width=" + w + ",height=" + h;
+    }
+    return open.call(this, url, name, f);
+  };
+  wrapped.__ei = true;
+  window.open = wrapped;
+})();"#;
 
 /// Popup or tab: a popup is what a page opens with `window.open` giving a
 /// size (sign-in with Google/Microsoft, payment pages, "open in a window") or
@@ -1227,6 +1259,7 @@ fn make_popup(app: &AppHandle, url: &tauri::Url, features: tauri::webview::NewWi
         .window_features(features)
         .disable_drag_drop_handler()
         .on_navigation(|u| matches!(u.scheme(), "http" | "https" | "about" | "data" | "blob"))
+        .initialization_script_for_all_frames(OPEN_AS_WINDOW)
         .on_new_window(|url, features| new_window(url, features))
         .on_document_title_changed(|w, title| {
             let title: String = title.trim().chars().take(120).collect();

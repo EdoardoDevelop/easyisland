@@ -129,7 +129,7 @@ Chiedono sempre, anche in Libera: pubblicare o inviare (`git push`, pubblicare p
 
 **Le modalità di Claude Code**, come in Claude Desktop: con Claude Code lo stesso pulsante passa, a ogni clic, fra **Manuale** (ogni azione chiede Consenti / Nega), **Accetta modifiche** (le modifiche ai file vanno da sole, i comandi chiedono), **Piano** (Claude legge e prepara un piano senza cambiare niente; lo approvi dalla card e poi lavora, e la chat torna a Consenti / Nega), **Automatica** e **Libera**.
 
-**Quanto costa la conversazione.** Accanto all'anello del contesto, sotto il campo, la chat mostra il tempo di lavoro del motore e, quando il motore lo dice (Claude Code), il costo; con il mouse sopra vedi anche le risposte e i token letti e scritti. Con un abbonamento il costo è una stima: non lo paghi a parte.
+**Quanto lavora la conversazione.** Accanto all'anello del contesto, sotto il campo, la chat mostra il tempo di lavoro del motore; con il mouse sopra vedi anche le risposte e i token letti e scritti.
 
 **Il contesto lo gestisce il motore.** Con il Modello sul PC, OpenRouter, Ollama e LM Studio il motore può alleggerire da solo la conversazione: toglie le uscite lunghe che non gli servono più e riassume gli scambi vecchi. Lo vedi come passo «🧹 Contesto alleggerito».
 

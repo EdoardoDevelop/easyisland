@@ -4,7 +4,7 @@
 import { h, svg, clear, clipMark, tip } from "./dom";
 import { ICONS } from "./icons";
 import { ICON_PLAY_MS, clipIcon, lensIcon, planeIcon, playIcon } from "./anim-icons";
-import { Bridge, onEvent, type ChatContext, type ChatSummary, type PathInfo } from "../core/bridge";
+import { Bridge, onEvent, type ChatContext, type ChatSummary, type ContextUsage, type PathInfo } from "../core/bridge";
 import { Sound } from "../core/sound";
 import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type TeamRow, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
 import { shareButton } from "../memory/share";
@@ -30,6 +30,7 @@ import { withFuzzy } from "../core/fuzzy";
 import { contextTips, helpGroups, memoryTips, pageKind, tipsKey, tipsText, type Tip } from "./chat-tips";
 import { locale, t, tn } from "../core/i18n";
 import { frameFor, winOf } from "../core/motion";
+import { answerChatCard, chatCard } from "../island/moments";
 
 let nextId = 1;
 
@@ -799,6 +800,17 @@ export function buildPrompt(
     }
     askRow.append(b(t("Consenti"), "primary", "allow"));
   }
+  /** A question of a site in the Anteprima (or another card with buttons) while the chat is open. */
+  function fillCard(m: NonNullable<ReturnType<typeof chatCard>>) {
+    askEl.classList.remove("is-question");
+    askTitle.textContent = m.title;
+    askPlan.textContent = m.text;
+    showOnly(askPlan);
+    const [first, ...rest] = m.buttons;
+    const b = (label: string, kind: string) =>
+      h("button", { class: `btn ${kind}`, onclick: () => answerChatCard(m.id, label) }, h("span", { text: label }));
+    askRow.replaceChildren(...rest.map((x) => b(x, "secondary")), ...(first ? [b(first, "primary")] : []));
+  }
   /** Antigravity's plan (a turn in «Piano»): «Procedi» leaves the mode and asks it to carry it out. */
   function fillAgyPlan(c: ChatSessionState) {
     askEl.classList.remove("is-question");
@@ -851,15 +863,121 @@ export function buildPrompt(
   // Two rows: the text on the whole width, under it what goes with the message.
   const contextPct = h("span", { class: "ctx-pct" });
   const contextMeter = h("span", { class: "ctx-meter" }, h("span", { class: "ctx-ring" }), contextPct);
-  // The conversation so far: cost (when the engine says) and time at work; tokens on hover.
+  // The conversation so far: time at work; tokens on hover.
   const convTotals = h("span", { class: "ctx-totals" });
-  // A heavy conversation: a click compacts it (as «/compatta»).
-  contextMeter.addEventListener("click", () => {
+  // A click on the ring: what fills the context, part by part (Claude Code's own
+  // count, an estimate for the engines EasyIsland talks to), and «Compatta ora».
+  const ctxPanel = h("div", { class: "ctx-panel" });
+  ctxPanel.style.display = "none";
+  let ctxUsage: ContextUsage | null = null;
+  let ctxLoading = false;
+  let ctxAsked = 0;
+  let ctxWasSending = false;
+  let ctxSid = "";
+  const CTX_NAMES: Record<string, string> = {
+    messages: t("Messaggi"),
+    system_tools: t("Strumenti di sistema"),
+    mcp_tools: t("Strumenti MCP"),
+    system_prompt: t("Prompt di sistema"),
+    skills: t("Skill"),
+    mcp_instructions: t("Istruzioni dei server MCP"),
+    memory_files: t("File di memoria"),
+    custom_agents: t("Agenti"),
+  };
+  const CTX_COLORS = ["#4f8ff7", "#e8743b", "#19a979", "#e0a526", "#9c6ade", "#d95f9a", "#8a8f98", "#5fb3c4"];
+  const kTok = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 })}M` : n >= 1000 ? `${(n / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })}k` : String(n);
+  function closeCtxPanel(): void {
+    ctxPanel.style.display = "none";
+  }
+  function loadCtxUsage(): void {
     const c = State.chat;
-    if ((c.context?.[0] ?? 0) < HEAVY_CONTEXT) return;
-    flash("");
-    if (c.sending) c.queue.push("/compatta");
-    else void submit("/compatta", c);
+    const ask = ++ctxAsked;
+    ctxLoading = true;
+    drawCtxPanel();
+    void Promise.resolve(Bridge.chatContextUsage(c.sid, engineOf(c))).catch(() => null).then((u) => {
+      if (ask !== ctxAsked) return;
+      ctxUsage = u ?? null;
+      ctxLoading = false;
+      drawCtxPanel();
+    });
+  }
+  /** As tall as the room above the field, inside what clips the chat (the small island). */
+  function fitCtxPanel(): void {
+    let box: HTMLElement | null = composer.parentElement;
+    while (box && getComputedStyle(box).overflow === "visible") box = box.parentElement;
+    const top = box ? box.getBoundingClientRect().top : 0;
+    const room = composer.getBoundingClientRect().top - top - 12;
+    ctxPanel.style.maxHeight = `${Math.max(140, Math.min(420, room))}px`;
+  }
+  function drawCtxPanel(): void {
+    if (ctxPanel.style.display === "none") return;
+    const c = State.chat;
+    const [ringUsed, ringSize] = c.context ?? [0, 0];
+    const u = ctxUsage;
+    const used = u?.used || ringUsed;
+    const win = u && !u.estimated ? u.window : ringSize;
+    // As Claude Desktop: the share of where it compacts by itself, when that comes first.
+    const of = u?.compactAt && (!win || u.compactAt < win) ? u.compactAt : win;
+    const share = of ? Math.min(100, (used / of) * 100) : 0;
+    const pct = (n: number) => `${(of ? (n / of) * 100 : 0).toLocaleString(locale(), { maximumFractionDigits: 1 })}%`;
+    const parts = (u?.parts ?? []).filter((p) => p.kind === "used" && p.tokens > 0).sort((a, b) => b.tokens - a.tokens);
+    const deferred = (u?.parts ?? []).filter((p) => p.kind === "deferred").reduce((a, p) => a + p.tokens, 0);
+    const color = (i: number) => CTX_COLORS[i % CTX_COLORS.length];
+    const bar = h("div", { class: "ctx-panel-bar" });
+    if (parts.length && of) {
+      parts.forEach((p, i) => bar.append(h("span", { style: `width:${Math.max(0.6, (p.tokens / of) * 100)}%;background:${color(i)}` })));
+    } else if (of) {
+      bar.append(h("span", { style: `width:${share}%;background:${CTX_COLORS[0]}` }));
+    }
+    const rows = parts.map((p, i) => h(
+      "div",
+      { class: "ctx-panel-row" },
+      h("span", { class: "ctx-panel-dot", style: `background:${color(i)}` }),
+      h("span", { class: "ctx-panel-name", text: CTX_NAMES[p.id] ?? p.name ?? p.id }),
+      h("span", { class: "ctx-panel-num ctx-panel-tok", text: kTok(p.tokens) }),
+      ...(of ? [h("span", { class: "ctx-panel-num ctx-panel-pct", text: pct(p.tokens) })] : []),
+    ));
+    const notes: string[] = [];
+    if (ctxLoading && !u) notes.push(t("Chiedo al motore cosa occupa il contesto…"));
+    else if (!u && engineOf(c) === "subscription") notes.push(t("La suddivisione arriva con il prossimo messaggio: Claude Code non è aperto per questa conversazione."));
+    else if (!u) notes.push(t("Questo motore dice solo il totale, non come si divide."));
+    if (u?.estimated) notes.push(t("Stima di EasyIsland dai caratteri dell'ultima richiesta: il servizio non dice come si divide il conto."));
+    if (u?.compactAt && !u.estimated) notes.push(t("Si compatta da solo a {n} token (finestra del modello: {w}).", { n: kTok(u.compactAt), w: kTok(u.window) }));
+    if (deferred) notes.push(t("Strumenti caricati solo quando servono: {n} token, fuori dal conto finché non li usa.", { n: kTok(deferred) }));
+    const compact = h("button", { class: "ctx-panel-act", text: t("Compatta ora"), title: t("Riassume la conversazione per alleggerire il contesto (come /compatta)") }) as HTMLButtonElement;
+    compact.disabled = !c.history.length;
+    compact.addEventListener("click", () => {
+      closeCtxPanel();
+      flash("");
+      if (c.sending) c.queue.push("/compatta");
+      else void submit("/compatta", c);
+    });
+    ctxPanel.replaceChildren(
+      h("div", { class: "ctx-panel-title", text: t("Contesto") }),
+      h(
+        "div",
+        { class: "ctx-panel-head" },
+        h("b", { text: of ? t("Utilizzo pari a {p}%", { p: Math.round(share) }) : t("Circa {n} token", { n: kTok(used) }) }),
+        ...(of ? [h("span", { class: "ctx-panel-num", text: `${kTok(used)} / ${kTok(of)}` })] : []),
+      ),
+      ...(of ? [bar] : []),
+      ...(rows.length ? [h("div", { class: "ctx-panel-rows" }, ...rows)] : []),
+      ...notes.map((n) => h("p", { class: "ctx-panel-note", text: n })),
+      h("div", { class: "ctx-panel-foot" }, compact),
+    );
+    fitCtxPanel();
+  }
+  contextMeter.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (ctxPanel.style.display !== "none") {
+      closeCtxPanel();
+      return;
+    }
+    engineMenu.style.display = "none";
+    ctxPanel.style.display = "";
+    ctxSid = State.chat.sid;
+    ctxUsage = null;
+    loadCtxUsage();
   });
   function drawTotals(): void {
     const answers = State.chat.history.filter((m) => m.role === "assistant" && (m.usage || m.ms));
@@ -868,13 +986,10 @@ export function buildPrompt(
     const sum = (f: (m: ChatMessage) => number) => answers.reduce((a, m) => a + f(m), 0);
     const read = sum((m) => m.usage?.read ?? 0);
     const out = sum((m) => m.usage?.out ?? 0);
-    const priced = answers.some((m) => m.usage?.cost != null);
-    const cost = sum((m) => m.usage?.cost ?? 0);
     const ms = sum((m) => m.ms ?? 0);
     const mins = ms / 60_000;
     const time = mins >= 1 ? t("{n} min", { n: Math.round(mins) }) : t("{n} s", { n: Math.max(1, Math.round(ms / 1000)) });
-    const money = priced ? cost.toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", maximumFractionDigits: cost < 1 ? 3 : 2 }) : "";
-    const text = money ? `${money} · ${time}` : time;
+    const text = time;
     if (convTotals.textContent !== text) convTotals.textContent = text;
     const big = (n: number) => n.toLocaleString(locale());
     const lines = [
@@ -882,7 +997,6 @@ export function buildPrompt(
       t("Tempo di lavoro del motore: {t}", { t: time }),
     ];
     if (read || out) lines.push(t("Token letti {r}, scritti {o}", { r: big(read), o: big(out) }));
-    if (money) lines.push(t("Costo: {c} (stima del motore; con un abbonamento non lo paghi a parte)", { c: money }));
     convTotals.title = lines.join("\n");
   }
   const slashQuickBtn = h("button", { class: "auto-btn tool-quick", text: "/", title: t("Comandi (/)") }) as HTMLButtonElement;
@@ -913,7 +1027,7 @@ export function buildPrompt(
   );
   const tools = h("div", { class: "chat-tools" }, slashQuickBtn, atQuickBtn, fresh, remoteBtn, teamBtn, clip, mic, send);
   const bar = h("div", { class: "chat-bar" }, h("div", { class: "chat-glow" }), field, tools);
-  const composer = h("div", { class: "chat-composer" }, ctxBar, bar, engineMenu);
+  const composer = h("div", { class: "chat-composer" }, ctxBar, bar, engineMenu, ctxPanel);
   // "/" in the field: the commands, over the field.
   const slashMenu = h("div", { class: "slash-menu" });
   slashMenu.style.display = "none";
@@ -1460,7 +1574,7 @@ export function buildPrompt(
           return { text: r.text, log: null, context: null };
         })
         : await Bridge.chatSend(c.sid, asked, context, sent, c.auto && State.settings.chatTerminal === true, c.folder, c.team, engine === "antigravity" ? (c.agyEffort ?? State.settings.agyEffort ?? "") : c.effort ?? (State.settings.cliEffort || null),
-          State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "subscription" ? c.model : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
+          State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "server" ? c.model : engine === "subscription" ? claudeModel(c.model) : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
       if (reply.log) c.logId = reply.log;
       // «Piano» ends when its plan is approved, as in Claude Desktop.
       if (!session && "mode" in reply && !c.auto) c.mode = (reply as { mode?: string }).mode ?? "";
@@ -1474,7 +1588,7 @@ export function buildPrompt(
       const lightens = engine === "subscription" && State.settings.chatLight !== false;
       if ((c.context?.[0] ?? 0) >= HEAVY_CONTEXT && !c.heavyWarned && !lightens && c === State.chat) {
         c.heavyWarned = true;
-        flash(t("La conversazione pesa {n} token e ogni passo li rilegge tutti: clic sull'indicatore del contesto (o /compatta) per riassumerla, o «Nuovo» se cambi argomento.", { n: Math.round((c.context?.[0] ?? 0) / 1000) + "k" }), true);
+        flash(t("La conversazione pesa {n} token e ogni passo li rilegge tutti: clic sull'indicatore del contesto e «Compatta ora» (o /compatta) per riassumerla, o «Nuovo» se cambi argomento.", { n: Math.round((c.context?.[0] ?? 0) / 1000) + "k" }), true);
       }
       const usage = (reply as { usage?: TurnUsage | null }).usage ?? undefined;
       const direct = (reply as { direct?: boolean }).direct === true;
@@ -2655,6 +2769,7 @@ export function buildPrompt(
 
   /** Claude Code with its login, asked once per run (it starts a process). */
   let cliReady: Promise<boolean> | null = null;
+  let serverReady: Promise<boolean> | null = null;
 
   /** Engines worth offering: the default and the one in use, then only the configured ones. */
   async function readyEngines(): Promise<typeof CHAT_ENGINES> {
@@ -2665,6 +2780,12 @@ export function buildPrompt(
       if (e.id === "subscription") {
         cliReady ??= Bridge.claudeCliStatus().then((st) => !!st?.found && !!st.loggedIn);
         if (await cliReady) out.push(e);
+        continue;
+      }
+      // «Server»: ready when this PC is linked to easymemory (its model is the account's).
+      if (e.id === "server") {
+        serverReady ??= Promise.resolve(Bridge.enginesReady()).then((l) => !!l?.find(([i]) => i === "server")?.[2]).catch(() => false);
+        if (await serverReady) out.push(e);
         continue;
       }
       const hasModel = e.id === "api" || !!s.engineModels?.[e.id];
@@ -2730,6 +2851,54 @@ export function buildPrompt(
         }));
       }
       engineMenu.append(h("div", { class: "engine-note", text: t("Per questa conversazione: Claude continua la stessa sessione con il modello scelto.") }));
+    }
+    // «Server» (easymemory): the engine there, its effort and model, as Claude's
+    // menu. The pick is "engine" or "engine:model" (server_agent.rs `split_pick`).
+    if (State.chatEngine === "server" && !State.chat.onlyEasy) {
+      const pick = State.chat.model ?? "";
+      const [sEngine, sModel] = pick.includes(":") ? pick.split(/:(.*)/s, 2) : [pick || "claude", ""];
+      const done = (v: string) => { State.chat.model = v; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); };
+      engineMenu.append(h("div", { class: "engine-head", text: t("Motore sul server") }));
+      for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"]] as [string, string][]) {
+        engineMenu.append(h("button", { class: `engine-item${id === sEngine ? " on" : ""}`, text: label, onclick: () => done(id) }));
+      }
+      engineMenu.append(h("div", { class: "engine-note", text: t("Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.") }));
+      const effortBox = h("div", { class: "engine-models" });
+      const modelBox = h("div", { class: "engine-models" });
+      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }), effortBox, h("div", { class: "engine-head", text: t("Modello") }), modelBox);
+      const plainEfforts = () => {
+        const now = effortOf(State.chat);
+        for (const [id, label, hint] of efforts()) {
+          effortBox.append(h("button", { class: `engine-item${id === now ? " on" : ""}`, title: hint, text: id ? label : t("Predefinito del modello"), onclick: () => pickEffort(id) }));
+        }
+      };
+      modelBox.append(h("button", { class: `engine-item${sModel ? "" : " on"}`, text: t("Predefinito del motore"), onclick: () => done(sEngine) }));
+      void Promise.resolve(Bridge.chatModels("server", sEngine)).then((l) => {
+        const ids = (l ?? []).map((m) => m.id);
+        if (sEngine !== "antigravity") {
+          plainEfforts();
+          for (const id of ids) modelBox.append(h("button", { class: `engine-item${id === sModel ? " on" : ""}`, text: id, onclick: () => done(`${sEngine}:${id}`) }));
+          return;
+        }
+        // Antigravity, as on this PC: the effort is in the model's name
+        // (`…-high`, agy refuses `--effort` with it): each model once, its efforts apart.
+        const groups = agyGroups(ids);
+        const [base, effort] = splitAgy(sModel);
+        const group = groups.get(base);
+        if (group && group.efforts.length) {
+          for (const [id, label, hint] of efforts().filter(([id]) => group.efforts.includes(id))) {
+            effortBox.append(h("button", { class: `engine-item${id === effort ? " on" : ""}`, title: hint, text: label, onclick: () => done(`antigravity:${base}-${id}`) }));
+          }
+        } else {
+          plainEfforts();
+        }
+        for (const [b, g] of groups) {
+          modelBox.append(h("button", {
+            class: `engine-item${sModel && b === base ? " on" : ""}`, text: g.label,
+            onclick: () => done(`antigravity:${agySlug(b, g.efforts, effort || effortOf(State.chat))}`),
+          }));
+        }
+      }).catch(() => plainEfforts());
     }
     // Antigravity: effort and model as Claude's. Its models carry the effort in
     // their name (`gemini-4-hydrogen-high`): the menu shows each model once and
@@ -2813,7 +2982,7 @@ export function buildPrompt(
 
   /** Engines with Claude Code's modes and effort: Claude Code and Antigravity. */
   function hasModes(engine: string): boolean {
-    return engine === "subscription" || engine === "antigravity";
+    return engine === "subscription" || engine === "antigravity" || engine === "server";
   }
 
   function efforts(): [string, string, string][] {
@@ -2825,6 +2994,11 @@ export function buildPrompt(
       ["xhigh", t("Molto alto"), t("Per i lavori lunghi e difficili")],
       ["max", t("Massimo"), t("Il più lento e costoso")],
     ];
+  }
+
+  /** A model picked for Claude Code, never the «Server» pick (`codex:…`, an engine name) left in the same chat. */
+  function claudeModel(m: string | null | undefined): string | null {
+    return m && !m.includes(":") && !["claude", "codex", "antigravity"].includes(m) ? m : null;
   }
 
   /** The chat's effort for that engine: Antigravity has its own, apart from Claude Code's. */
@@ -3536,7 +3710,7 @@ export function buildPrompt(
     const c = State.chat;
     // Then «Libera» (libera.rs), not for Antigravity: it decides by itself in its Turbo.
     const engine = engineOf(c);
-    const tail = engine === "antigravity" ? ["auto"] : ["auto", "free"];
+    const tail = engine === "antigravity" || engine === "server" ? ["auto"] : ["auto", "free"];
     const order = hasModes(engine) ? ["", "acceptEdits", "plan", ...tail] : ["", ...tail];
     const now = c.auto ? (c.free && tail.includes("free") ? "free" : "auto") : (order.includes(c.mode) ? c.mode : "");
     const next = order[(order.indexOf(now) + 1) % order.length];
@@ -3551,6 +3725,7 @@ export function buildPrompt(
   document.addEventListener("pointerdown", (e) => {
     const target = e.target as Node;
     if (engineMenu.style.display !== "none" && !composer.contains(target)) engineMenu.style.display = "none";
+    if (ctxPanel.style.display !== "none" && !ctxPanel.contains(target) && !contextMeter.contains(target)) closeCtxPanel();
     if (moreMenu.style.display !== "none" && !moreMenu.contains(target) && !moreBtn.contains(target)) closeMoreMenu();
   });
   // The chat put something in the memory (easymemory_condivisa.rs saved): under the answer of the
@@ -4186,6 +4361,8 @@ export function buildPrompt(
       const [ctxUsed, ctxSize] = State.chat.context ?? [0, 0];
       const ctxShare = ctxSize ? Math.min(100, Math.round(ctxUsed / ctxSize * 100)) : 0;
       contextMeter.style.display = ctxUsed ? "" : "none";
+      // Another conversation, or one emptied: the panel spoke of the old one.
+      if (ctxPanel.style.display !== "none" && (!ctxUsed || State.chat.sid !== ctxSid)) closeCtxPanel();
       const heavy = ctxUsed >= HEAVY_CONTEXT;
       contextMeter.classList.toggle("full", ctxShare >= 80 || heavy);
       contextMeter.classList.toggle("heavy", heavy);
@@ -4195,9 +4372,12 @@ export function buildPrompt(
       contextMeter.title = ctxSize
         ? t("Contesto: {used} di {size} token", { used: ctxUsed.toLocaleString(locale()), size: ctxSize.toLocaleString(locale()) })
         : t("Contesto: {used} token", { used: ctxUsed.toLocaleString(locale()) });
-      if (heavy) contextMeter.title += `
-${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.")}`;
+      contextMeter.title += `
+${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riempie e compattarlo.") : t("Clic per vedere cosa lo riempie.")}`;
       drawTotals();
+      // The panel open: fresh numbers when a turn ends.
+      if (ctxPanel.style.display !== "none" && ctxWasSending && !State.chat.sending) loadCtxUsage();
+      ctxWasSending = State.chat.sending;
       const folderLabel = ownFolder ? folderName(ownFolder) : t("Progetto…");
       const folderKey = `${folderLabel}|${branch}`;
       if (folderBtn.dataset.label !== folderKey) {
@@ -4289,7 +4469,8 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
         : t("Collega la chat a {n}, il PC aperto in Accesso remoto", { n: remote.name || remote.host || "" }));
       el.querySelector(".chat-card")?.classList.toggle("remote", !!remote.linked && !asked);
       // "Automatica": only with Modalità terminale, never on a session copy.
-      const terminal = State.settings.chatTerminal === true && !asked;
+      // The «Server» engine (easymemory) always has its modes: they act on the server.
+      const terminal = (State.settings.chatTerminal === true || engineOf(State.chat) === "server") && !asked;
       const auto = terminal && State.chatAuto;
       const free = auto && !!State.chat.free && State.chatEngine !== "antigravity";
       autoBtn.style.display = terminal ? "" : "none";
@@ -4410,6 +4591,17 @@ ${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.
         if (askKey !== key) {
           askKey = key;
           fillAsk(req);
+        }
+        if (log.lastChild !== askEl) {
+          log.append(askEl);
+          toBottom();
+        }
+      } else if (chatCard()) {
+        const card = chatCard()!;
+        const key = `card|${card.id}`;
+        if (askKey !== key) {
+          askKey = key;
+          fillCard(card);
         }
         if (log.lastChild !== askEl) {
           log.append(askEl);

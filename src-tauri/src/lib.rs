@@ -15,6 +15,7 @@ mod preview_page;
 mod winapps;
 mod pdf;
 mod antigravity;
+mod server_agent;
 mod agent;
 mod memory_learn;
 mod memory_meaning;
@@ -138,6 +139,7 @@ mod easymemory_condivisa;
 mod easymemory_catalogo;
 mod easymemory_schede;
 mod easymemory_file;
+mod easymemory_ponte;
 mod i18n;
 mod webview_profile;
 mod recap;
@@ -1944,7 +1946,7 @@ pub(crate) async fn relay_ask(app: &AppHandle, question: &str, engine: Option<St
 
 /// The engines `chiedi --motore` takes (the chat's ids).
 fn relay_engines() -> &'static [&'static str] {
-    &["subscription", "api", "opencode", "antigravity", "openrouter", "openai", "gemini", "ollama", "lmstudio", "local", ONLY_EASY]
+    &["subscription", "api", "opencode", "antigravity", "server", "openrouter", "openai", "gemini", "ollama", "lmstudio", "local", ONLY_EASY]
 }
 
 /// «Solo EasyIsland» (15 Nov 2026): the chat's «engine» that is none, picked in
@@ -2421,8 +2423,9 @@ pub(crate) async fn chat_turn(
     } else {
         query
     };
-    // "Automatica" (the chat's switch): only with Modalità terminale.
-    let auto = auto && terminal.is_some();
+    // "Automatica" (the chat's switch): only with Modalità terminale, or for
+    // the «Server» engine, whose modes act on the server (server_agent.rs).
+    let auto = auto && (terminal.is_some() || engine == "server");
     if auto {
         log::line(format!("chat: turno in automatica ({engine})"));
     }
@@ -2498,6 +2501,8 @@ pub(crate) async fn chat_turn(
             let dir = terminal.clone().or_else(|| work.clone());
             antigravity::send(chat, &other_model, query, context, dir.as_deref(), on_text, telegram, auto).await
         }
+        // «Server»: the agent on the group's easymemory (server_agent.rs), with its own tools there.
+        (_, "server") => server_agent::send(chat, query, context, auto, picked.as_deref(), on_text).await,
         (Some(folder), _) => claude_cli::send_kept(chat, &cli_model, &mcp, agent, query, context, Some(folder), auto, on_text, telegram, None).await,
         (None, "api") => {
             let tools = agent.then_some(claude::Tools { app, telegram });
@@ -3753,6 +3758,10 @@ async fn chat_models(engine: String, url: Option<String>) -> Result<Vec<openai::
     if engine == "antigravity" {
         return antigravity::models().await;
     }
+    // «Server»: `url` carries the server's engine (claude, codex, antigravity); its models from easymemory.
+    if engine == "server" {
+        return server_agent::models(url.as_deref().unwrap_or("claude")).await;
+    }
     openai::models(&engine, url.as_deref()).await
 }
 
@@ -4493,6 +4502,20 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
         chat_log::steered(&chat, &text);
     }
     Ok(ok)
+}
+
+/// What fills the conversation's context, for the panel on the chat's ring:
+/// Claude Code's own parts (claude_cli::context_usage), an estimate of the
+/// last request for the engines EasyIsland talks to directly, else None.
+#[tauri::command]
+async fn chat_context_usage(chats: State<'_, Chats>, sid: String, engine: String) -> Result<Option<serde_json::Value>, String> {
+    let Some(chat) = chats.find(&sid) else { return Ok(None) };
+    let id = std::sync::Arc::as_ptr(&chat) as usize;
+    Ok(match engine.as_str() {
+        "subscription" => claude_cli::context_usage(id).await,
+        e if local_agent::ENGINES.contains(&e) || openai::ENGINES.contains(&e) => engine_usage::parts(id),
+        _ => None,
+    })
 }
 
 /// Messages written into the turn and not read yet (claude_cli::steer_waiting).
@@ -6612,6 +6635,7 @@ pub fn run() {
             chat_pull_request,
             chat_steer,
             chat_steer_waiting,
+            chat_context_usage,
             chat_worktree,
             chat_files_since,
             chat_files_restore,

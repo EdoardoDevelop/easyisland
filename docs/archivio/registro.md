@@ -2,6 +2,13 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 9/12 — Ticket di Zammad nella chat
+- Dalle chat del portatile: la chat non vedeva i ticket chiusi del cliente (solo `list_status`, poi Zammad nell'Anteprima che chiede l'accesso). Ora `ticket_search` (per cliente: tutti i suoi ticket; o ricerca) e `ticket_read` in sola lettura; «Prepara»/«Consiglio IA» allegano anche gli altri ticket dello stesso cliente. Installer: la DLL del menu di Esplora file in uso si sposta (1.0.64).
+- Messaggio scritto mentre gira un comando lungo: riga «non ancora letto» con «Ferma e rispondi»; Ferma rimanda subito i messaggi non letti invece di perderli (`steer_waiting`, `takeBackUnread`).
+### 8/12 — Scorciatoie zitte nei giochi
+- Con un'app a schermo intero davanti (gioco, video, presentazione) `hotkeys.rs` libera tutte le scorciatoie: Ctrl+Spazio apriva la ricerca durante il gioco. Controllo al cambio di finestra e ogni 2 s; «Anche a schermo intero» in Impostazioni → Azioni rapide → Scorciatoie da tastiera le tiene. `docs/architettura.md`, guida 15.
+### 8/12 — README, guida e sito per il Launcher
+- Il Launcher è di serie: README, guida (it/en) e homepage parlano di un'app in una finestra che aspetta nell'area di notifica; l'isola è una modalità (README «Modalità Isola e aspetto», guida 04 «La finestra e l'isola», 05 «Aspetto e modalità Isola»). Schermate in cornice da finestra (`screenshots.mjs` `win`), `og.png` nuova, descrizioni di installer e meta. `docs/sviluppo.md`.
 ### 7/12 — RDM e Ticket più ordinati
 - Icone dei tipi senza riquadro, righe più spaziate, accento nel blu del logo di RDM (`#146ef5`). Ticket come RDM: viste nel binario, righe con il titolo intero. Bordi delle colonne trascinabili solo in larghezza con `colgrip.ts` (comune), larghezze in `localStorage`. `docs/integrazioni.md`.
 ### 6/12 — Fogli Excel nella chat

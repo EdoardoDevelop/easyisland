@@ -54,7 +54,7 @@ The chat **does not open the Preview by itself**: when it is closed, the pages i
 
 It clicks like a person: when the button is covered by something (a cookie notice, a window), hidden or disabled, the click is not made and the chat knows what covers it. It also reads the parts of a page that come from another site (a map, a payment form, a panel inside the page).
 
-When a site asks for a confirmation (“Delete?”, “Leave the page?”), the question reaches you as a card in EasyIsland with **OK** and **Cancel**: you decide, never the chat; with no answer in two minutes it is Cancel. The site's plain alerts are closed with OK and the chat reads them.
+When a site asks for a confirmation (“Delete?”, “Leave the page?”), it appears as in a browser, in a window over the Anteprima with **OK** and **Cancel**: you decide, never the chat. With the Anteprima closed, or when the site asks you to type a value, the question comes as a card (above the chat's field, if it is open); with no answer in two minutes it is Cancel. The site's plain alerts are closed with OK and the chat reads them.
 
 It can put **files** in a page's “Choose file” field (from the Tray or files you name): it asks every time, even with Always, and never touches key and password files. Sending them is still a click on the page's button.
 

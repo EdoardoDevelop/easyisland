@@ -54,7 +54,7 @@ La chat **non apre l'Anteprima da sola**: se è chiusa, le pagine che le servono
 
 Clicca come una persona: se il pulsante è coperto da qualcosa (un avviso dei cookie, una finestra), nascosto o disattivato, il clic non parte e la chat sa cosa lo copre. Legge anche le parti della pagina che vengono da un altro sito (una mappa, un modulo di pagamento, un pannello dentro la pagina).
 
-Se un sito chiede una conferma («Eliminare?», «Lasciare la pagina?»), la domanda arriva a te come card in EasyIsland con **OK** e **Annulla**: decidi tu, mai la chat; senza risposta in due minuti vale Annulla. Gli avvisi semplici del sito si chiudono con OK e la chat li legge.
+Se un sito chiede una conferma («Eliminare?», «Lasciare la pagina?»), compare come in un browser, in una finestra sopra l'Anteprima con **OK** e **Annulla**: decidi tu, mai la chat. Con l'Anteprima chiusa, o se il sito chiede di scrivere un valore, la domanda arriva come card (sopra il campo della chat, se è aperta); senza risposta in due minuti vale Annulla. Gli avvisi semplici del sito si chiudono con OK e la chat li legge.
 
 Può mettere **file** in un campo «Scegli file» della pagina (dal Vassoio o file che le indichi): chiede conferma ogni volta, anche con Sempre, e non tocca mai i file di chiavi e password. Inviarli resta un clic sul pulsante della pagina.
 

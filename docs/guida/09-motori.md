@@ -11,6 +11,7 @@ In **Impostazioni → Chat e motori AI** ogni motore ha la sua **card**: se è p
 | **Chiave API Anthropic** | A consumo | Sì | Ricerca web e strumenti di EasyIsland |
 | **opencode** | Gratuito (Zen) o del fornitore | Sì | Modelli gratuiti, locali o dei fornitori collegati, con comandi e file |
 | **Antigravity** (Google) | Il tuo account Google | Sì | Con i suoi strumenti |
+| **Server (easymemory)** | Il tuo abbonamento, sul server del gruppo | No: quelli del server (memoria, web) | Funziona anche a PC spento, con compiti e Telegram |
 | **OpenRouter** | A consumo | Con la modalità terminale (interna) | Una chiave per centinaia di modelli |
 | **OpenAI** | A consumo | Con la modalità terminale | |
 | **Gemini** (Google AI Studio) | A consumo / gratuito | Con la modalità terminale | |
@@ -43,6 +44,18 @@ Serve **opencode 2** sul PC. EasyIsland avvia un server privato di opencode solo
 Installi la CLI con `irm https://antigravity.google/cli/install.ps1 | iex`, poi scrivi `agy` e accedi con Google. Con gli hook di Antigravity installati, i suoi comandi chiedono Consenti / Nega in EasyIsland.
 
 Come con Claude, dal menu del motore scegli il **modello** (quelli del tuo account Antigravity) e l'**impegno** per quella conversazione, separati come per Claude: ogni modello compare una volta sola e sotto **Impegno** trovi solo i livelli che quel modello ha (l'impegno è separato da quello di Claude); il pulsante della modalità passa da **Manuale** ad **Accetta modifiche**, **Piano** e **Automatica** (come la sua modalità Turbo: nessuna domanda sui comandi; per ora la modalità automatica di Antigravity è spenta, quindi servono i suoi hook, Impostazioni → Agenti di codice → Antigravity). In **Piano** Antigravity prepara il piano e te lo mostra in una card: **Procedi** per farlo lavorare, **Continua a pianificare** per cambiarlo.
+
+## Server (easymemory)
+Se EasyIsland è collegato a easymemory (Impostazioni → Condivisione), la chat può mandare le domande all'**agente sul server del gruppo**: lavora con il **tuo** account (Claude Code, Codex o Antigravity, collegati una volta nel pannello di easymemory → **Agente**), legge tutta la tua memoria personale e quella condivisa e cerca sul web. Non vede i file e i programmi del PC: gli allegati di testo piccoli li riceve nella domanda, gli altri no.
+
+Nel pannello, pagina **Agente**, trovi le stesse conversazioni e in più:
+- **Compiti**: istruzioni che l'agente esegue da solo a un'ora fissa o ogni tot ore, anche a PC spento; li crei lì o chiedendoli in chat («ogni lunedì alle 8 controlla…»).
+- **Servizi**: le API che usi (ticket, monitoraggio, automazioni), con la loro chiave cifrata sul server. L'agente li legge quando glielo chiedi; scrive solo se per quel servizio hai acceso «Permetti scritture», e non elimina mai.
+- **Avvisi**: un servizio controllato ogni tot minuti; quando il valore che scegli cambia ti arriva un messaggio su Telegram, oppure l'agente legge la novità e fa quello che gli hai scritto («avvisami quando arriva un ticket nuovo e dimmi se è urgente»).
+- **Il tuo PC**: quando serve, l'agente può chiedere di usare uno strumento di EasyIsland sul tuo PC acceso (stato del PC, programmi, documenti, azioni rapide…). Nell'isola compare **Agente sul server** con **Consenti** e **Nega**: senza il clic non succede niente. Per le sole letture puoi scegliere **Consenti le letture per un'ora**.
+- **Modalità, impegno e modello**: come nella chat del PC. Il pulsante della modalità (Manuale, Accetta modifiche, Piano, Automatica) e il menu del motore (motore del server, impegno, modello) valgono anche qui e nel pannello. In **Piano** l'agente prepara il piano e aspetta **Procedi**.
+- **Comandi sul server**: con Claude Code l'agente può eseguire comandi nella cartella della conversazione sul server, ognuno solo dopo il tuo sì (nel pannello, nell'isola o rispondendo «sì» su Telegram).
+- **Telegram**: un bot tuo, solo per il server (lo crei con @BotFather), che risponde dal telefono e ti manda i risultati dei compiti. Non è il bot di EasyIsland sul PC, che resta com'è.
 
 ## Modello sul PC
 Un modello di intelligenza artificiale che gira **dentro EasyIsland**, senza programmi da installare e senza che niente esca dal PC. Nella card **Modello sul PC**:

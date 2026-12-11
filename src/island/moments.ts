@@ -129,7 +129,10 @@ export function handleMoment(host: MomentHost, raw: unknown) {
   if (raw && typeof raw === "object" && (raw as { kind?: unknown }).kind === "card-expired") {
     // Claude Code stopped waiting: its card goes away if it is still up.
     const id = str((raw as { id?: unknown }).id, 40);
-    if (pending?.m.kind === "card" && pending.m.id === id) pending = null;
+    if (pending?.m.kind === "card" && pending.m.id === id) {
+      pending = null;
+      State.notify();
+    }
     if (id && waitingCard() === id) {
       State.moment = null;
       host.holdOpen(false);
@@ -159,20 +162,59 @@ export function handleMoment(host: MomentHost, raw: unknown) {
   }
   if (!free()) {
     void Bridge.log(`moment ${m.kind}: waiting, the island is busy (${State.mode} ${State.view})`);
+    // A question waiting keeps its place: a proposal does not push it out.
+    if (pending && asks(pending.m) && !asks(m)) {
+      void Bridge.log(`moment ${m.kind}: dropped, a question is waiting`);
+      return;
+    }
     // Only the latest waits: an older card of Claude Code gets its answer now.
     if (pending?.m.kind === "card") answerCard(pending.m.id, null, "replaced");
     pending = { m, until: Date.now() + WAIT_MS };
     if (retry === null) retry = window.setTimeout(() => tryPending(host), RETRY_MS);
+    // A question (a site's confirm in the Anteprima, a card with buttons) with the
+    // chat open: asked above its field, never left to expire as «Annulla»
+    // (10 Dec 2026, on the laptop: an iDRAC's confirm was cancelled twice unseen).
+    if (inChat()) {
+      Sound.play(m.kind === "card" && m.level === "error" ? "error" : "question");
+      void Bridge.log(`moment ${m.kind}: asked in the chat`);
+      State.notify();
+    }
     return;
   }
   show(host, m);
+}
+
+/** A card that needs an answer (its buttons). */
+function asks(m: Moment): boolean {
+  return m.kind === "card" && m.buttons.length > 0;
+}
+
+/** The chat on screen: a waiting question goes above its field. */
+function inChat(): boolean {
+  return State.mode === "expanded" && State.view === "prompt";
+}
+
+/** The question waiting while the chat is open, to ask there (views/chat.ts). */
+export function chatCard(): Extract<Moment, { kind: "card" }> | null {
+  const m = pending?.m;
+  return m && m.kind === "card" && asks(m) && inChat() ? m : null;
+}
+
+/** Its answer, from the chat. */
+export function answerChatCard(id: string, choice: string) {
+  if (pending?.m.kind !== "card" || pending.m.id !== id) return;
+  pending = null;
+  answerCard(id, choice);
+  Sound.play("blip");
+  State.notify();
 }
 
 function tryPending(host: MomentHost) {
   retry = null;
   const p = pending;
   if (!p) return;
-  if (!allowed(p.m) || Date.now() > p.until) {
+  // The card's own wait (Rust, card-expired) ends a question, not ours.
+  if (!allowed(p.m) || (Date.now() > p.until && !asks(p.m))) {
     pending = null;
     void Bridge.log(`moment ${p.m.kind}: dropped, the island stayed busy`);
     if (p.m.kind === "card") answerCard(p.m.id, null, "hidden");

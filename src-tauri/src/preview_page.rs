@@ -269,8 +269,20 @@ async fn ask(app: AppHandle, d: Dialog) {
     let message = if d.kind == "leave" && d.message.trim().is_empty() { t("Le modifiche non salvate si perdono.").to_string() } else { d.message.clone() };
     let text = tf("{site} (Anteprima): «{m}»", &[("site", &d.site), ("m", &message)]);
     let (ok, no) = (t("OK").to_string(), t("Annulla").to_string());
-    let answer = crate::moments::ask_card(&app, title, &text, "warn", vec![ok.clone(), no], ASK_FOR).await;
-    let yes = matches!(answer, Some(crate::moments::CardAnswer::Chose(ref c)) if *c == ok);
+    // As a browser does: Windows' own box over the Anteprima, with the site's
+    // words (10 Dec 2026, on the laptop: an iDRAC's «Are you sure…?» went to a
+    // card that waited behind the open chat and ended as Annulla, unseen).
+    // A prompt needs a field: the card. The Anteprima closed: the card too.
+    let owner = if d.kind == "prompt" { None } else { crate::preview::shown_hwnd(&app) };
+    let yes = if let Some(owner) = owner {
+        let caption = tf("{site} (Anteprima)", &[("site", &d.site)]).to_string();
+        let body = if d.kind == "leave" { format!("{}\n\n{}", title, message) } else { message.clone() };
+        let leave = d.kind == "leave";
+        tauri::async_runtime::spawn_blocking(move || site_box(owner, &caption, &body, leave)).await.unwrap_or(false)
+    } else {
+        let answer = crate::moments::ask_card(&app, title, &text, "warn", vec![ok.clone(), no], ASK_FOR).await;
+        matches!(answer, Some(crate::moments::CardAnswer::Chose(ref c)) if *c == ok)
+    };
     crate::log::line(format!("anteprima: domanda del sito ({}) {} ({})", d.kind, if yes { "OK" } else { "Annulla" }, d.site));
     {
         let mut all = DIALOGS.lock().unwrap_or_else(|e| e.into_inner());
@@ -296,6 +308,16 @@ async fn ask(app: AppHandle, d: Dialog) {
     });
 }
 
+/// The site's question in Windows' box, modal to the Anteprima's window: true on OK.
+fn site_box(owner: isize, caption: &str, body: &str, leave: bool) -> bool {
+    use windows::core::HSTRING as H;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDOK, MB_DEFBUTTON2, MB_ICONQUESTION, MB_ICONWARNING, MB_OKCANCEL, MB_SETFOREGROUND};
+    let icon = if leave { MB_ICONWARNING } else { MB_ICONQUESTION };
+    let answer = unsafe { MessageBoxW(Some(HWND(owner as *mut _)), &H::from(body), &H::from(caption), MB_OKCANCEL | icon | MB_DEFBUTTON2 | MB_SETFOREGROUND) };
+    answer == IDOK
+}
+
 /// A question of the tab's page still waiting for the user.
 pub fn waiting(id: u32) -> Option<Dialog> {
     DIALOGS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|d| d.tab == id && d.answer.is_none()).cloned()
@@ -319,7 +341,7 @@ pub fn describe(d: &Dialog) -> String {
     let args: [(&str, &dyn std::fmt::Display); 2] = [("tab", &tab), ("m", &d.message)];
     match (d.kind, d.answer) {
         ("alert", _) => tf("[Scheda {tab}: la pagina ha mostrato un avviso, chiuso con OK: «{m}»]", &args),
-        (_, None) => tf("[Scheda {tab}: la pagina chiede conferma: «{m}». La scelta è dell'utente, nella card dell'isola (OK / Annulla): aspetta e poi guarda di nuovo la pagina; non insistere.]", &args),
+        (_, None) => tf("[Scheda {tab}: la pagina chiede conferma: «{m}». La scelta è dell'utente, in una finestra sopra l'Anteprima con OK / Annulla, come in un browser. Non insistere e non riprovare: se ti serve la risposta per andare avanti, finisci qui la risposta dicendogli di scegliere.]", &args),
         (_, Some(true)) => tf("[Scheda {tab}: alla domanda della pagina «{m}» l'utente ha risposto OK.]", &args),
         (_, Some(false)) => tf("[Scheda {tab}: alla domanda della pagina «{m}» l'utente ha risposto Annulla (o non ha risposto).]", &args),
     }

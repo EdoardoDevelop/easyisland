@@ -129,7 +129,7 @@ Always asked, also in Free: publishing or sending (`git push`, publishing packag
 
 **Claude Code's modes**, as in Claude Desktop: with Claude Code the same button goes, at each click, through **Manual** (every action asks Allow / Deny), **Accept edits** (file edits go by themselves, commands ask), **Plan** (Claude reads and prepares a plan without changing anything; you approve it on the card and then it works, and the chat goes back to Allow / Deny), **Automatic** and **Free**.
 
-**What the conversation costs.** Next to the context ring, under the field, the chat shows the engine's working time and, when the engine says (Claude Code), the cost; with the mouse over it you also see the answers and the tokens read and written. With a subscription the cost is an estimate: you don't pay it separately.
+**How long the conversation worked.** Next to the context ring, under the field, the chat shows the engine's working time; with the mouse over it you also see the answers and the tokens read and written.
 
 **The engine manages its context.** With the Model on this PC, OpenRouter, Ollama and LM Studio the engine can lighten the conversation by itself: it drops long outputs it no longer needs and summarizes old exchanges. You see it as a "🧹 Context lightened" step.
 

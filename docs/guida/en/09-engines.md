@@ -11,6 +11,7 @@ In **Settings → Chat and AI engines** every engine has its own **card**: wheth
 | **Anthropic API key** | Pay as you go | Yes | Web search and EasyIsland's tools |
 | **opencode** | Free (Zen) or the provider's | Yes | Free, local or connected providers' models, with commands and files |
 | **Antigravity** (Google) | Your Google account | Yes | With its own tools |
+| **Server (easymemory)** | Your subscription, on the group's server | No: the server's (memory, web) | Works with the PC off too, with tasks and Telegram |
 | **OpenRouter** | Pay as you go | With terminal mode (internal) | One key for hundreds of models |
 | **OpenAI** | Pay as you go | With terminal mode | |
 | **Gemini** (Google AI Studio) | Pay as you go / free | With terminal mode | |
@@ -43,6 +44,18 @@ You need **opencode 2** on the PC. EasyIsland starts a private opencode server o
 Install the CLI with `irm https://antigravity.google/cli/install.ps1 | iex`, then type `agy` and sign in with Google. With Antigravity's hooks installed, its commands ask Allow / Deny in EasyIsland.
 
 As with Claude, the engine menu picks the **model** (those of your Antigravity account) and the **effort** for that conversation, apart as for Claude: each model is listed once and **Effort** shows only the levels that model has (the effort is separate from Claude's); the mode button goes from **Manual** to **Accept edits**, **Plan** and **Automatic** (like its Turbo mode: no questions about commands; for now Antigravity's own automatic mode is off, so this needs its hooks, Settings → Coding agents → Antigravity). In **Plan** Antigravity prepares the plan and shows it in a card: **Go ahead** to let it work, **Keep planning** to change it.
+
+## Server (easymemory)
+If EasyIsland is linked to easymemory (Settings → Sharing), the chat can send questions to the **agent on the group's server**: it works with **your** account (Claude Code, Codex or Antigravity, linked once in the easymemory panel → **Agent**), reads all your personal memory and the shared one, and searches the web. It does not see the PC's files and programs: small text attachments come with the question, the others do not.
+
+In the panel, page **Agent**, you find the same conversations and also:
+- **Tasks**: instructions the agent runs by itself at a fixed time or every few hours, also with the PC off; you create them there or by asking in chat ("every Monday at 8 check…").
+- **Services**: the APIs you use (tickets, monitoring, automations), with their key encrypted on the server. The agent reads them when you ask; it writes only where you turned on "Allow writes" for that service, and never deletes.
+- **Alerts**: a service checked every few minutes; when the value you pick changes you get a Telegram message, or the agent reads the news and does what you wrote ("tell me when a new ticket arrives and whether it is urgent").
+- **Your PC**: when needed, the agent can ask to use an EasyIsland tool on your PC while it is on (PC status, programs, documents, quick actions…). The island shows **Agent on the server** with **Allow** and **Deny**: nothing happens without the click. For reads only you can pick **Allow reads for an hour**.
+- **Mode, effort and model**: as in the PC's chat. The mode button (Manual, Accept edits, Plan, Automatic) and the engine menu (engine on the server, effort, model) work here and in the panel too. In **Plan** the agent prepares the plan and waits for **Proceed**.
+- **Commands on the server**: with Claude Code the agent can run commands in the conversation's folder on the server, each only after your yes (in the panel, in the island or answering "yes" on Telegram).
+- **Telegram**: a bot of your own, for the server only (made with @BotFather), that answers from the phone and sends you the tasks' results. It is not EasyIsland's bot on the PC, which stays as it is.
 
 ## Model on this PC
 An AI model that runs **inside EasyIsland**, with nothing to install and nothing leaving the PC. In the **Model on this PC** card:

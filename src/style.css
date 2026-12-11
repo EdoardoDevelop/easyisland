@@ -2509,6 +2509,27 @@ html[data-scheme="light"] .md-run { color: #15803d; background: rgba(21, 128, 61
 .ctx-meter.full { color: #f5a524; }
 .ctx-meter.heavy { cursor: pointer; }
 .ctx-meter.heavy:hover { color: #ffc24d; }
+.ctx-meter { cursor: pointer; }
+.ctx-meter:not(.full):hover { color: var(--ink-2); }
+/* A click on the ring: what fills the context, part by part. */
+.ctx-panel { position: absolute; right: 0; bottom: 100%; z-index: 6; width: min(320px, 100%); margin-bottom: 6px; padding: 12px 14px 10px; border-radius: 10px; background: #1c1d22; border: 1px solid var(--hairline); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); color: var(--ink-2); font: 400 calc(12px + var(--fs-up, 0px)) var(--font); max-height: min(420px, 70vh); overflow-y: auto; }
+.ctx-panel-title { color: var(--dim-2); font-size: calc(11px + var(--fs-up, 0px)); margin-bottom: 6px; }
+.ctx-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ctx-panel-head b { font-weight: 600; font-size: calc(13.5px + var(--fs-up, 0px)); color: var(--ink); }
+.ctx-panel-num { font-variant-numeric: tabular-nums; color: var(--dim-2); white-space: nowrap; }
+.ctx-panel-bar { display: flex; gap: 2px; height: 6px; margin: 8px 0 10px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.ctx-panel-bar span { display: block; height: 100%; min-width: 3px; }
+.ctx-panel-rows { display: flex; flex-direction: column; gap: 5px; }
+.ctx-panel-row { display: grid; grid-template-columns: 10px 1fr auto 46px; align-items: center; gap: 8px; }
+.ctx-panel-tok { color: var(--ink-2); }
+.ctx-panel-pct { text-align: right; }
+.ctx-panel-dot { width: 9px; height: 9px; border-radius: 2px; }
+.ctx-panel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-panel-note { margin: 8px 0 0; color: var(--dim-2); font-size: calc(11px + var(--fs-up, 0px)); line-height: 1.4; }
+.ctx-panel-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.ctx-panel-act { padding: 4px 10px; border-radius: 7px; border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.06); color: var(--ink-2); font: 500 calc(11.5px + var(--fs-up, 0px)) var(--font); cursor: pointer; }
+.ctx-panel-act:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+.ctx-panel-act:disabled { opacity: 0.45; cursor: default; }
 .ctx-totals { flex: 0 0 auto; color: var(--dim-2); font-size: calc(10.5px + var(--fs-up, 0px)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chat-composer .engine-menu { top: auto; right: auto; bottom: 100%; left: 0; margin-bottom: 6px; max-height: min(340px, 60vh); }
 /* In the narrow island the row never wraps: the modes keep only their icon. */
