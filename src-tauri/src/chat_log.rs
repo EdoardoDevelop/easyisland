@@ -32,11 +32,14 @@ const MAX_PREAMBLE_CHARS: usize = 24_000;
 const LIGHT_PREAMBLE_CHARS: usize = 16_000;
 
 /// One line of the conversation, as the chat shows it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Line {
     /// "user" or "assistant".
     pub role: String,
     pub content: String,
+    /// The files attached to a question (paths): its photos are shown in it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -172,8 +175,8 @@ impl Store {
                 last.content = reply.into();
             }
         } else {
-            c.lines.push(Line { role: "user".into(), content: query.into() });
-            c.lines.push(Line { role: "assistant".into(), content: reply.into() });
+            c.lines.push(Line { role: "user".into(), content: query.into(), ..Default::default() });
+            c.lines.push(Line { role: "assistant".into(), content: reply.into(), ..Default::default() });
         }
         c.pending = false;
         c.messages = messages;
@@ -377,6 +380,20 @@ pub fn begin(chat: &Chat, engine: &str, query: &str, prefix: &str) {
     }
 }
 
+/// The files attached to the question `begin` just wrote.
+pub fn set_files(chat: &Chat, files: Vec<String>) {
+    if files.is_empty() {
+        return;
+    }
+    let Some(id) = chat.log_id() else { return };
+    with_store(|s| {
+        let Some(c) = s.list.iter_mut().find(|c| c.id == id) else { return };
+        let Some(q) = c.lines.iter_mut().rev().find(|l| l.role == "user") else { return };
+        q.files = files;
+        s.save();
+    });
+}
+
 /// The answer so far, while the turn goes on (every few seconds): what is
 /// kept if EasyIsland closes before the end.
 pub fn partial(chat: &Chat, text: &str) {
@@ -418,7 +435,7 @@ pub fn later(chat: &Chat, reply: &str) {
     let now = now();
     with_store(|s| {
         let Some(c) = s.list.iter_mut().find(|c| c.id == id) else { return };
-        c.lines.push(Line { role: "assistant".into(), content: reply.to_string() });
+        c.lines.push(Line { role: "assistant".into(), content: reply.to_string(), ..Default::default() });
         c.updated = now;
         s.save();
     });
@@ -473,7 +490,7 @@ pub fn append(chat: &Chat, engine: &str, lines: &[Line]) {
             c.engine = engine.into();
         }
         c.updated = now;
-        c.lines.push(Line { role: "assistant".into(), content: t("↗ Conversazione proseguita in Claude Desktop").to_string() });
+        c.lines.push(Line { role: "assistant".into(), content: t("↗ Conversazione proseguita in Claude Desktop").to_string(), ..Default::default() });
         c.lines.extend(lines.iter().cloned());
         s.list.insert(0, c);
         s.save();
@@ -691,7 +708,7 @@ pub fn import(session: &str) -> Result<String, String> {
     }
     let (lines, folder) = crate::desktop::whole(session).ok_or_else(|| t("Il file della sessione di Claude Code non si trova.").to_string())?;
     let first = lines.iter().find(|l| l.role == "user").map(|l| l.content.clone()).unwrap_or_default();
-    let lines: Vec<Line> = lines.into_iter().map(|l| Line { role: l.role, content: crate::redact::redact(&l.content) }).collect();
+    let lines: Vec<Line> = lines.into_iter().map(|l| Line { role: l.role, content: crate::redact::redact(&l.content), ..Default::default() }).collect();
     let id = new_id();
     let now = now();
     with_store(|s| {
@@ -896,7 +913,7 @@ mod tests {
 
     #[test]
     fn preamble_keeps_the_end_of_a_long_conversation() {
-        let lines: Vec<Line> = (0..2000).map(|i| Line { role: "user".into(), content: format!("messaggio {i}") }).collect();
+        let lines: Vec<Line> = (0..2000).map(|i| Line { role: "user".into(), content: format!("messaggio {i}"), ..Default::default() }).collect();
         let p = preamble(&lines);
         assert!(p.contains("messaggio 1999"));
         assert!(!p.contains("messaggio 0\n"));

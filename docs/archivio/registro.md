@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 9/12 — Scheda Zammad come un helpdesk
+- Rifatta a due pagine (Edoardo: «quasi inadoperabile»): elenco con ricerca e viste a sinistra, ticket con conversazione, risposta (nota, email con A/Cc/Oggetto e conferma, telefonata, risposte pronte, allegati, minuti) e colonna con stato, priorità, gruppo, responsabile, cliente, tag, simili, cronologia, unisci; «Nuovo ticket» con cliente cercato o creato. Nuovi comandi in `zammad.rs`, tolti `zammad_set` e `zammad_reply`. Non provata contro un Zammad vero. `docs/integrazioni.md`, guida 18.
+
 ### 9/12 — Chat «Libera», costo della conversazione, contesto gestito dal modello
 - «Libera» (`libera.rs`) dopo Automatica: comandi e file nella cartella senza card; copia della cartella prima del primo comando di ogni domanda (`checkpoints::before_command`), «⟲ File» rimette anche ciò che hanno fatto i comandi; chiedono sempre pubblicare, inviare, sistema, fuori dalla cartella. Claude Code in `default` con decisione in `control_answer`/`allowed_now`. Accanto all'anello costo e tempo della conversazione; `forget_context` nel terminale interno. Nuova regola in CLAUDE.md: annullare dopo, non chiedere prima. Non provato con un motore vero. `docs/chat.md`, guida 01 e 11.
 ### 9/12 — Ticket di Zammad nella chat

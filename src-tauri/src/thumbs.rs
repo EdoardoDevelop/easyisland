@@ -19,6 +19,8 @@ use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingN
 const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "heic", "ico", "jfif"];
 /// Side of the preview, px (two tiles' worth on a high-DPI screen).
 const SIDE: i32 = 128;
+/// Side of a photo in a question of the chat, px.
+const PICTURE_SIDE: i32 = 480;
 const CACHE_MAX: usize = 300;
 
 static CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
@@ -30,17 +32,26 @@ pub fn is_picture(path: &str) -> bool {
 
 /// The preview of `path`, or None (not a picture, unreadable).
 pub fn thumb(path: &str) -> Option<String> {
+    sized(path, SIDE)
+}
+
+/// A photo of a question as the chat shows it: larger than a tile's preview.
+pub fn picture(path: &str) -> Option<String> {
+    sized(path, PICTURE_SIDE)
+}
+
+fn sized(path: &str, side: i32) -> Option<String> {
     if !is_picture(path) {
         return None;
     }
     let meta = std::fs::metadata(path).ok()?;
     let stamp = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-    let key = format!("{path}|{stamp}|{}", meta.len());
+    let key = format!("{path}|{stamp}|{}|{side}", meta.len());
     if let Some(hit) = CACHE.lock().unwrap().as_ref().and_then(|c| c.get(&key)) {
         return Some(hit.clone());
     }
-    let img = shell_image(path, SIDE, true)?;
-    let png = clipimage::encode_png(&clipimage::thumbnail(&img, SIDE as u32)).ok()?;
+    let img = shell_image(path, side, true)?;
+    let png = clipimage::encode_png(&clipimage::thumbnail(&img, side as u32)).ok()?;
     let url = clipimage::data_url(&png);
     let mut cache = CACHE.lock().unwrap();
     let map = cache.get_or_insert_with(HashMap::new);

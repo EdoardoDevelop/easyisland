@@ -595,6 +595,8 @@ export interface ChatMessage {
   part?: boolean;
   /** A file added to this question (pasted or dropped during the conversation). */
   file?: string;
+  /** The paths of the files attached to this question: its photos are shown in it (chat_log.rs Line.files). */
+  files?: string[];
   /** What the turn cost (Claude Code): shown small under the answer. */
   usage?: TurnUsage;
   /** How long the engine worked on this answer, in ms (the conversation's totals by the context ring). */
@@ -620,7 +622,7 @@ export interface ChatAlt {
   /** The line of the question (chat.ts `lines`): the lines before it are the same in every version. */
   at: number;
   /** Each version, its lines from `at` on; the one on screen is refreshed when the chat leaves it. */
-  versions: { role: "user" | "assistant"; content: string }[][];
+  versions: { role: "user" | "assistant"; content: string; files?: string[] }[][];
   /** The version on screen. */
   shown: number;
 }

@@ -775,6 +775,12 @@ async fn file_thumb(path: String) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || thumbs::thumb(&path)).await.ok().flatten()
 }
 
+/// A photo of a question in the chat, as a data URL (thumbs.rs).
+#[tauri::command]
+async fn chat_picture(path: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || thumbs::picture(&path)).await.ok().flatten()
+}
+
 /// A quick action's automatic icon: the program's (thumbs.rs).
 #[tauri::command]
 async fn program_icon(target: String) -> Option<String> {
@@ -2440,6 +2446,13 @@ pub(crate) async fn chat_turn(
     let lines_before = chat_log::line_count(chat);
     if keep {
         chat_log::begin(chat, &engine, &asked, prefix);
+        // The files attached to the question: its photos are seen again when it is reopened.
+        let files: Vec<String> = match context.as_ref() {
+            Some(ChatContext::Files { files }) => files.iter().map(|f| f.path.clone()).collect(),
+            Some(ChatContext::File { path, .. }) => vec![path.clone()],
+            _ => Vec::new(),
+        };
+        chat_log::set_files(chat, files);
     }
     // «⟲ File»: in Modalità terminale each turn is a checkpoint of the files it changes.
     if terminal.is_some() && matches!(channel, Channel::Island | Channel::Telegram) {
@@ -6566,6 +6579,7 @@ pub fn run() {
             island_to_front,
             minimize_island,
             file_thumb,
+            chat_picture,
             collect_load,
             memory_link,
             collect_save,

@@ -14,6 +14,15 @@ import type { Island } from "../src/island/island";
 import { State, newChatSession, type AppMenuLine, type ChatSessionState, type CustomField } from "../src/core/state";
 import { Bridge, type ClientCard } from "../src/core/bridge";
 import { demoGraph } from "../src/memory/demo";
+
+/** ?foto=N (1–4): the first question of ?ricca with N photos (the 4th no longer on disk). */
+function demoPhotos(): { file?: string; files?: string[] } {
+  const n = Math.min(4, Number(new URLSearchParams(location.search).get("foto") ?? 0) || 0);
+  if (!n) return {};
+  const all = ["C:\\Users\\demo\\Desktop\\quadro-rack.jpg", "C:\\Users\\demo\\Desktop\\schermata-proxmox.png", "C:\\Users\\demo\\Desktop\\etichetta.jpg", "C:\\Users\\demo\\Desktop\\mancante.jpg", "C:\\Users\\demo\\Desktop\\note.txt"];
+  const files = [...all.slice(0, n), all[4]];
+  return { files };
+}
 import { handleHook } from "../src/island/hooks";
 import { handleIntegration, handleWidget } from "../src/island/integrations";
 import { Recap } from "../src/island/recap";
@@ -415,7 +424,7 @@ export async function runScene(island: Island, scene: string) {
         State.chatSideOpen = false;
       } else if (new URLSearchParams(location.search).has("ricca")) {
         State.chatHistory = [
-          { id: 1, role: "user", content: "come cambiare ip di proxmox da shell da 192.168.0.248 a 192.168.10.20 e riepilogami gli indirizzi Imec per RDM?" },
+          { id: 1, role: "user", content: "come cambiare ip di proxmox da shell da 192.168.0.248 a 192.168.10.20 e riepilogami gli indirizzi Imec per RDM?", ...demoPhotos() },
           { id: 2, role: "assistant", engine: "subscription", content: [
             "## 1. Cambio IP Proxmox da shell",
             "",
