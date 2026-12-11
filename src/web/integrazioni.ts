@@ -10,9 +10,9 @@ import "../style.css";
 import "../style-light.css";
 import "./integrazioni.css";
 import { State, type AgentTask, type Custom } from "../core/state";
-import { customCard } from "../views/custom";
+import { customCard, pageFor, recordTitle } from "../views/custom";
 import { h, clear } from "../views/dom";
-import { api, catalogueOf, definitions, WebError } from "./bridge";
+import { api, Bridge, catalogueOf, definitions, WebError } from "./bridge";
 import pageBridge from "../../src-tauri/src/custom_page_bridge.js?raw";
 import pageUi from "../../src-tauri/src/custom_page_ui.css?raw";
 
@@ -58,10 +58,34 @@ function taskOf(c: Custom): AgentTask {
   return { id: `custom:${c.id}`, name: c.name, color: c.color, state: "idle", stepIndex: 0, steps: [], source: "integration" } as unknown as AgentTask;
 }
 
+/** `#<id>/documento/<scheda>`: the document of a record (the agent on the server gives this link). */
+const DOC = /^([a-z0-9-]+)\/documento\/([a-z0-9-]+)$/.exec(decodeURIComponent(location.hash.slice(1)));
+
+/**
+ * The document of one record, made as the card's «Documento» makes it (same
+ * template, pictures and look as on the PC), in place of the page, with a
+ * button to print or save it as PDF.
+ */
+async function documento(id: string, record: string) {
+  const c = definitions.get(id);
+  if (!c) throw new WebError("Integrazione non trovata nel catalogo del gruppo.");
+  const r = ((await Bridge.customRecords(id)) ?? []).find((x) => x.id === record);
+  if (!r) throw new WebError("Questa scheda non c'è più (o non è condivisa con il gruppo).");
+  const name = `${c.name} ${recordTitle(c, r)}`.trim();
+  const html = await pageFor(c, r.values, null, name);
+  const bar = `<div id="ei-stampa" style="position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;gap:8px;font:600 14px system-ui,sans-serif">
+<button onclick="print()" style="border:0;border-radius:10px;background:#cc785c;color:#fff;padding:11px 18px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer">Stampa o salva PDF</button></div>
+<style>@media print{#ei-stampa{display:none!important}}</style>`;
+  document.open();
+  document.write(html.replace(/<\/body>/i, `${bar}</body>`).replace(/<head>/i, '<head><meta name="viewport" content="width=device-width,initial-scale=1">'));
+  document.close();
+  document.title = name;
+}
+
 async function start() {
   let list: WebList;
   try {
-    list = await api<WebList>("GET", "/web/integrazioni");
+    list = await api<WebList>("GET", `/web/integrazioni${DOC ? `?con=${encodeURIComponent(DOC[1])}` : ""}`);
   } catch (e) {
     root.append(h("div", { class: "web-vuoto", text: e instanceof WebError ? e.message : String(e) }));
     return;
@@ -74,6 +98,14 @@ async function start() {
     if (k) catalogueOf.set(c.id, k);
   }
   State.customs = all;
+  if (DOC) {
+    try {
+      await documento(DOC[1], DOC[2]);
+    } catch (e) {
+      root.append(h("div", { class: "web-vuoto", text: e instanceof Error ? e.message : String(e) }));
+    }
+    return;
+  }
 
   const menu = h("nav", { class: "web-menu", "aria-label": "Integrazioni" });
   // Inside the panel its menu chooses (a submenu under «Integrazioni», with #id): no chips here.
