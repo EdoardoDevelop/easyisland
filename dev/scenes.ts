@@ -675,6 +675,29 @@ export async function runScene(island: Island, scene: string) {
         // &context=<percent>: the context meter under the field.
         const full = new URLSearchParams(location.search).get("context");
         if (full) State.chat.context = [Math.round(2000 * Number(full)), 200000];
+        // The panel on the ring: Claude Code's parts (as `get_context_usage` gives them; &stima: the estimate).
+        if (full) {
+          const used = Math.round(2000 * Number(full));
+          const estimate = new URLSearchParams(location.search).has("stima");
+          Bridge.chatContextUsage = async () => estimate
+            ? { parts: [{ id: "system_prompt", name: "", tokens: 3100, kind: "used" }, { id: "system_tools", name: "", tokens: 9800, kind: "used" }, { id: "messages", name: "", tokens: Math.max(0, used - 12900), kind: "used" }], used, window: 0, compactAt: 0, estimated: true }
+            : {
+                parts: [
+                  { id: "system_prompt", name: "System prompt", tokens: 9500, kind: "used" },
+                  { id: "system_tools", name: "System tools", tokens: 18600, kind: "used" },
+                  { id: "mcp_tools", name: "MCP tools", tokens: 12500, kind: "used" },
+                  { id: "mcp_instructions", name: "MCP server instructions", tokens: 5900, kind: "used" },
+                  { id: "skills", name: "Skills", tokens: 6500, kind: "used" },
+                  { id: "memory_files", name: "Memory files", tokens: 5800, kind: "used" },
+                  { id: "messages", name: "Messages", tokens: Math.max(0, used - 58800), kind: "used" },
+                  { id: "mcp_tools_deferred", name: "MCP tools (deferred)", tokens: 110000, kind: "deferred" },
+                  { id: "free_space", name: "Free space", tokens: 900000, kind: "free" },
+                ],
+                used,
+                window: 1000000,
+                compactAt: 400000,
+              };
+        }
         // &project: a project with its branch on «Progetto…».
         if (new URLSearchParams(location.search).has("project")) {
           State.chat.folder = "C:\\Progetti\\easyisland";

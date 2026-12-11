@@ -438,6 +438,13 @@ html[data-chat-look="cards"] .chat-card :is(.engine-menu, .slash-menu) {
   box-shadow: var(--cc-shadow);
 }
 html[data-chat-look="cards"] .chat-card .chat-composer .engine-menu { margin-bottom: var(--cc-s2); }
+html[data-chat-look="cards"] .chat-card .ctx-panel { border-radius: var(--cc-r-item); background: var(--cc-menu); border: 1px solid var(--cc-bar-line); box-shadow: var(--cc-shadow); color: var(--cc-reply); font-size: var(--cc-t-ui); }
+html[data-chat-look="cards"] .chat-card .ctx-panel-head b { color: var(--cc-ink); }
+html[data-chat-look="cards"] .chat-card :is(.ctx-panel-title, .ctx-panel-num, .ctx-panel-note) { color: var(--cc-dim); }
+html[data-chat-look="cards"] .chat-card .ctx-panel .ctx-panel-tok { color: var(--cc-reply); }
+html[data-chat-look="cards"] .chat-card .ctx-panel-bar { background: var(--cc-soft); }
+html[data-chat-look="cards"] .chat-card .ctx-panel-act { border-color: var(--cc-bar-line); background: var(--cc-soft); color: var(--cc-reply); }
+html[data-chat-look="cards"] .chat-card .ctx-panel-act:hover:not(:disabled) { background: var(--cc-hover); color: var(--cc-ink); }
 /* Its group names as written, not in capitals, and its notes small and dim. */
 html[data-chat-look="cards"] .chat-card .engine-head {
   padding: var(--cc-s3) 10px var(--cc-s1);

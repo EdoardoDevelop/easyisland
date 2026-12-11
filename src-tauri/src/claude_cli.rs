@@ -1627,6 +1627,109 @@ pub async fn steer(chat: usize, text: &str) -> bool {
     ok
 }
 
+// ── The context's parts: Claude Code's own breakdown ───────────────────────────
+// The chat's context panel (a click on the ring) shows what fills the context
+// as Claude Desktop does: Claude Code answers `get_context_usage` on its
+// control channel with the parts (prompt, tools, MCP, skills, memory,
+// messages), the window and where it compacts by itself. No call to the
+// model, no tokens (tried with 2.1.341 on 11 Dec 2026). Only a kept process
+// has the channel: in a turn (or with work in the background) its reader
+// passes the answer here; idle, the process is taken aside for the moment.
+
+static CTX_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+/// The answers that came, by request id (`ctx-N`), until their asker takes them.
+static CTX_ANSWERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Value>>> = std::sync::LazyLock::new(Default::default);
+
+fn keep_context_usage(_chat: usize, v: &Value) {
+    let Some(r) = v.get("response") else { return };
+    let Some(id) = r.get("request_id").and_then(Value::as_str).filter(|i| i.starts_with("ctx-")) else { return };
+    let answer = if r.get("subtype").and_then(Value::as_str) == Some("success") { r.get("response").cloned().unwrap_or(Value::Null) } else { Value::Null };
+    let mut all = CTX_ANSWERS.lock().unwrap();
+    // Answers nobody took (an asker that gave up) do not pile up.
+    if all.len() > 20 {
+        all.clear();
+    }
+    all.insert(id.to_string(), answer);
+}
+
+/// Only what the panel shows: the parts with their tokens, the total, the
+/// window and where it compacts. The grid of squares stays behind.
+fn slim_context_usage(v: &Value) -> Option<Value> {
+    let parts: Vec<Value> = v
+        .get("categories")?
+        .as_array()?
+        .iter()
+        .filter_map(|c| {
+            Some(serde_json::json!({
+                "id": c.get("id")?.as_str()?,
+                "name": c.get("name").and_then(Value::as_str).unwrap_or_default(),
+                "tokens": c.get("tokens").and_then(Value::as_u64).unwrap_or(0),
+                "kind": c.get("kind").and_then(Value::as_str).unwrap_or("used"),
+            }))
+        })
+        .collect();
+    let n = |k: &str| v.get(k).and_then(Value::as_u64).unwrap_or(0);
+    Some(serde_json::json!({
+        "parts": parts,
+        "used": n("totalTokens"),
+        "window": n("maxTokens"),
+        "compactAt": n("autoWindowAhead"),
+    }))
+}
+
+/// What fills the context of `chat`'s Claude Code, from Claude Code itself;
+/// None without a kept process (a new conversation, or one never sent).
+pub async fn context_usage(chat: usize) -> Option<Value> {
+    let id = format!("ctx-{}", CTX_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    let line = serde_json::json!({ "type": "control_request", "request_id": id, "request": { "subtype": "get_context_usage", "detail": "summary" } }).to_string();
+    let limit = Duration::from_secs(5);
+    let taken = |id: &str| CTX_ANSWERS.lock().unwrap().remove(id);
+    // A turn or background work reads its stdout: ask, the reader brings the answer.
+    if let Some(stdin) = stdin_of(chat) {
+        {
+            let mut w = stdin.lock().await;
+            if w.write_all(format!("{line}\n").as_bytes()).await.is_err() || w.flush().await.is_err() {
+                return None;
+            }
+        }
+        let until = std::time::Instant::now() + limit;
+        while std::time::Instant::now() < until {
+            if let Some(v) = taken(&id) {
+                return slim_context_usage(&v);
+            }
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        return None;
+    }
+    // Idle: the process is taken aside, asked, and put back.
+    let mut live = {
+        let mut all = LIVE.lock().unwrap();
+        let i = all.iter().position(|l| l.chat == chat)?;
+        all.remove(i)
+    };
+    let mut answer = None;
+    let sent = {
+        let mut w = live.stdin.lock().await;
+        w.write_all(format!("{line}\n").as_bytes()).await.is_ok() && w.flush().await.is_ok()
+    };
+    if sent {
+        let deadline = tokio::time::Instant::now() + limit;
+        while let Ok(Ok(Some(l))) = tokio::time::timeout_at(deadline, live.lines.next_line()).await {
+            if l.trim_start().starts_with("{\"type\":\"control_") {
+                on_control(chat, &l);
+                if let Some(v) = taken(&id) {
+                    answer = slim_context_usage(&v);
+                    break;
+                }
+            }
+        }
+    }
+    if sent {
+        put_live(live);
+    }
+    answer
+}
+
 // ── Questions and plans: Claude Code's control channel ────────────────────────
 // In `-p` Claude Code drops the tools that wait for the user (AskUserQuestion,
 // ExitPlanMode) unless the host answers them on its control channel
@@ -1714,6 +1817,10 @@ fn on_control(chat: usize, line: &str) {
             crate::pipe::release(app, &card);
         }
         BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, r)| !(*c == chat && r == id));
+        return;
+    }
+    if kind == "control_response" {
+        keep_context_usage(chat, &v);
         return;
     }
     if kind != "control_request" {

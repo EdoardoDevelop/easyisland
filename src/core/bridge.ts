@@ -638,6 +638,8 @@ export const Bridge = {
   /** Written while Claude Code answers: into the turn in progress (false: queue it). */
   chatSteer: (sid: string, text: string) => call<boolean>("chat_steer", { sid, text }),
   chatSteerWaiting: async (sid: string) => (await call<number>("chat_steer_waiting", { sid })) ?? 0,
+  /** What fills a conversation's context (Claude Code's parts, or an estimate); null when unknown. */
+  chatContextUsage: (sid: string, engine: string) => call<ContextUsage | null>("chat_context_usage", { sid, engine }),
   /** «⟲ File»: what going back to the question after `at` lines would restore ([path, deleted]). */
   chatFilesSince: (sid: string, at: number) => call<[string, boolean][]>("chat_files_since", { sid, at }),
   chatFilesRestore: (sid: string, at: number) => callOrThrow<number>("chat_files_restore", { sid, at }),
@@ -1984,3 +1986,15 @@ export interface FlowRun {
 export interface ArtifactFound { path: string; name: string; place: string; kind: "html" | "jsx"; title: string; size: number; modified: number }
 /** What an artifact loads and what EasyIsland adapts (artifacts.rs `analyse`). */
 export interface ArtifactAnalysis { kind: "html" | "jsx"; title: string; size: number; libraries: string[]; network: string[]; adapted: string[]; missing: string[] }
+
+/** The chat's context panel: the parts with their tokens (claude_cli::context_usage, engine_usage::parts). */
+export interface ContextUsage {
+  parts: { id: string; name: string; tokens: number; kind: string }[];
+  used: number;
+  /** The model's window; 0 when unknown. */
+  window: number;
+  /** Where Claude Code compacts by itself; 0 when unknown. */
+  compactAt: number;
+  /** Counted by EasyIsland from the characters it sent. */
+  estimated?: boolean;
+}

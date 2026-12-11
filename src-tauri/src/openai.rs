@@ -264,6 +264,9 @@ pub async fn send(
         body["stream_options"] = json!({ "include_usage": true });
     }
     let sent: usize = messages.iter().map(|m| m.to_string().len()).sum();
+    // The context panel's estimate, and the ring under the chat (size unknown here).
+    crate::engine_usage::remember_parts(chat as *const Chat as usize, &messages, &[]);
+    chat.set_context(crate::engine_usage::estimate(sent), 0);
 
     let result = stream_turn_usage(engine, &base, &body, on_text).await;
     drop(lease);

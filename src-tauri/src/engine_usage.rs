@@ -156,6 +156,36 @@ pub fn estimate(chars: usize) -> u64 {
     (chars as u64).div_ceil(4)
 }
 
+/// What the last request of a conversation to an engine EasyIsland talks to
+/// directly (OpenRouter, Ollama, LM Studio, the model on this PC) carried, by
+/// part: the chat's context panel. Estimated from the characters (`estimate`),
+/// the services do not split their count.
+static PARTS: std::sync::LazyLock<Mutex<std::collections::HashMap<usize, Value>>> = std::sync::LazyLock::new(Default::default);
+
+/// `messages`: the request's messages, the first the instructions; `tools`: the tools' definitions.
+pub fn remember_parts(chat: usize, messages: &[Value], tools: &[Value]) {
+    let len = |v: &Value| v.to_string().len();
+    let system = messages.first().map(len).unwrap_or(0);
+    let rest: usize = messages.iter().skip(1).map(len).sum();
+    let tools: usize = tools.iter().map(len).sum();
+    let parts = json!([
+        { "id": "system_prompt", "tokens": estimate(system), "kind": "used" },
+        { "id": "system_tools", "tokens": estimate(tools), "kind": "used" },
+        { "id": "messages", "tokens": estimate(rest), "kind": "used" },
+    ]);
+    let used = estimate(system) + estimate(tools) + estimate(rest);
+    PARTS.lock().unwrap().insert(chat, json!({ "parts": parts, "used": used, "window": 0, "compactAt": 0, "estimated": true }));
+}
+
+pub fn parts(chat: usize) -> Option<Value> {
+    PARTS.lock().unwrap().get(&chat).cloned()
+}
+
+/// A new conversation: the old request no longer says anything.
+pub fn forget_parts(chat: usize) {
+    PARTS.lock().unwrap().remove(&chat);
+}
+
 #[derive(Default, Clone, Debug, PartialEq)]
 struct Sum {
     tokens: u64,

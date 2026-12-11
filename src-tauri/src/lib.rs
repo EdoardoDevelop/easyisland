@@ -4504,6 +4504,20 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
     Ok(ok)
 }
 
+/// What fills the conversation's context, for the panel on the chat's ring:
+/// Claude Code's own parts (claude_cli::context_usage), an estimate of the
+/// last request for the engines EasyIsland talks to directly, else None.
+#[tauri::command]
+async fn chat_context_usage(chats: State<'_, Chats>, sid: String, engine: String) -> Result<Option<serde_json::Value>, String> {
+    let Some(chat) = chats.find(&sid) else { return Ok(None) };
+    let id = std::sync::Arc::as_ptr(&chat) as usize;
+    Ok(match engine.as_str() {
+        "subscription" => claude_cli::context_usage(id).await,
+        e if local_agent::ENGINES.contains(&e) || openai::ENGINES.contains(&e) => engine_usage::parts(id),
+        _ => None,
+    })
+}
+
 /// Messages written into the turn and not read yet (claude_cli::steer_waiting).
 #[tauri::command]
 fn chat_steer_waiting(chats: State<'_, Chats>, sid: String) -> usize {
@@ -6621,6 +6635,7 @@ pub fn run() {
             chat_pull_request,
             chat_steer,
             chat_steer_waiting,
+            chat_context_usage,
             chat_worktree,
             chat_files_since,
             chat_files_restore,

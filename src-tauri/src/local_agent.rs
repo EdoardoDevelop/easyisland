@@ -50,6 +50,7 @@ static ALWAYS: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
 /// Clears per-conversation «Sempre» approvals when a conversation closes or resets.
 pub fn forget(chat: usize) {
     ALWAYS.lock().unwrap().retain(|(c, _)| *c != chat);
+    crate::engine_usage::forget_parts(chat);
 }
 
 fn has_always(chat: usize, key: &str) -> bool {
@@ -238,6 +239,7 @@ where
         // The model on this PC, slow here (17 Nov 2026 on the laptop: 103 s to
         // the first text): after 30 s with nothing, a line says so; it goes on.
         let v = {
+            crate::engine_usage::remember_parts(chat_ptr, &messages, &tools);
             let mut call = std::pin::pin!(post_completion(&client, base, key, name, &mut messages, &tools, wire_model));
             match tokio::time::timeout(SLOW_AFTER, &mut call).await {
                 Ok(r) => r?,

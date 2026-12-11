@@ -4,7 +4,7 @@
 import { h, svg, clear, clipMark, tip } from "./dom";
 import { ICONS } from "./icons";
 import { ICON_PLAY_MS, clipIcon, lensIcon, planeIcon, playIcon } from "./anim-icons";
-import { Bridge, onEvent, type ChatContext, type ChatSummary, type PathInfo } from "../core/bridge";
+import { Bridge, onEvent, type ChatContext, type ChatSummary, type ContextUsage, type PathInfo } from "../core/bridge";
 import { Sound } from "../core/sound";
 import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type TeamRow, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
 import { shareButton } from "../memory/share";
@@ -863,15 +863,121 @@ export function buildPrompt(
   // Two rows: the text on the whole width, under it what goes with the message.
   const contextPct = h("span", { class: "ctx-pct" });
   const contextMeter = h("span", { class: "ctx-meter" }, h("span", { class: "ctx-ring" }), contextPct);
-  // The conversation so far: cost (when the engine says) and time at work; tokens on hover.
+  // The conversation so far: time at work; tokens on hover.
   const convTotals = h("span", { class: "ctx-totals" });
-  // A heavy conversation: a click compacts it (as «/compatta»).
-  contextMeter.addEventListener("click", () => {
+  // A click on the ring: what fills the context, part by part (Claude Code's own
+  // count, an estimate for the engines EasyIsland talks to), and «Compatta ora».
+  const ctxPanel = h("div", { class: "ctx-panel" });
+  ctxPanel.style.display = "none";
+  let ctxUsage: ContextUsage | null = null;
+  let ctxLoading = false;
+  let ctxAsked = 0;
+  let ctxWasSending = false;
+  let ctxSid = "";
+  const CTX_NAMES: Record<string, string> = {
+    messages: t("Messaggi"),
+    system_tools: t("Strumenti di sistema"),
+    mcp_tools: t("Strumenti MCP"),
+    system_prompt: t("Prompt di sistema"),
+    skills: t("Skill"),
+    mcp_instructions: t("Istruzioni dei server MCP"),
+    memory_files: t("File di memoria"),
+    custom_agents: t("Agenti"),
+  };
+  const CTX_COLORS = ["#4f8ff7", "#e8743b", "#19a979", "#e0a526", "#9c6ade", "#d95f9a", "#8a8f98", "#5fb3c4"];
+  const kTok = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 })}M` : n >= 1000 ? `${(n / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })}k` : String(n);
+  function closeCtxPanel(): void {
+    ctxPanel.style.display = "none";
+  }
+  function loadCtxUsage(): void {
     const c = State.chat;
-    if ((c.context?.[0] ?? 0) < HEAVY_CONTEXT) return;
-    flash("");
-    if (c.sending) c.queue.push("/compatta");
-    else void submit("/compatta", c);
+    const ask = ++ctxAsked;
+    ctxLoading = true;
+    drawCtxPanel();
+    void Promise.resolve(Bridge.chatContextUsage(c.sid, engineOf(c))).catch(() => null).then((u) => {
+      if (ask !== ctxAsked) return;
+      ctxUsage = u ?? null;
+      ctxLoading = false;
+      drawCtxPanel();
+    });
+  }
+  /** As tall as the room above the field, inside what clips the chat (the small island). */
+  function fitCtxPanel(): void {
+    let box: HTMLElement | null = composer.parentElement;
+    while (box && getComputedStyle(box).overflow === "visible") box = box.parentElement;
+    const top = box ? box.getBoundingClientRect().top : 0;
+    const room = composer.getBoundingClientRect().top - top - 12;
+    ctxPanel.style.maxHeight = `${Math.max(140, Math.min(420, room))}px`;
+  }
+  function drawCtxPanel(): void {
+    if (ctxPanel.style.display === "none") return;
+    const c = State.chat;
+    const [ringUsed, ringSize] = c.context ?? [0, 0];
+    const u = ctxUsage;
+    const used = u?.used || ringUsed;
+    const win = u && !u.estimated ? u.window : ringSize;
+    // As Claude Desktop: the share of where it compacts by itself, when that comes first.
+    const of = u?.compactAt && (!win || u.compactAt < win) ? u.compactAt : win;
+    const share = of ? Math.min(100, (used / of) * 100) : 0;
+    const pct = (n: number) => `${(of ? (n / of) * 100 : 0).toLocaleString(locale(), { maximumFractionDigits: 1 })}%`;
+    const parts = (u?.parts ?? []).filter((p) => p.kind === "used" && p.tokens > 0).sort((a, b) => b.tokens - a.tokens);
+    const deferred = (u?.parts ?? []).filter((p) => p.kind === "deferred").reduce((a, p) => a + p.tokens, 0);
+    const color = (i: number) => CTX_COLORS[i % CTX_COLORS.length];
+    const bar = h("div", { class: "ctx-panel-bar" });
+    if (parts.length && of) {
+      parts.forEach((p, i) => bar.append(h("span", { style: `width:${Math.max(0.6, (p.tokens / of) * 100)}%;background:${color(i)}` })));
+    } else if (of) {
+      bar.append(h("span", { style: `width:${share}%;background:${CTX_COLORS[0]}` }));
+    }
+    const rows = parts.map((p, i) => h(
+      "div",
+      { class: "ctx-panel-row" },
+      h("span", { class: "ctx-panel-dot", style: `background:${color(i)}` }),
+      h("span", { class: "ctx-panel-name", text: CTX_NAMES[p.id] ?? p.name ?? p.id }),
+      h("span", { class: "ctx-panel-num ctx-panel-tok", text: kTok(p.tokens) }),
+      ...(of ? [h("span", { class: "ctx-panel-num ctx-panel-pct", text: pct(p.tokens) })] : []),
+    ));
+    const notes: string[] = [];
+    if (ctxLoading && !u) notes.push(t("Chiedo al motore cosa occupa il contesto…"));
+    else if (!u && engineOf(c) === "subscription") notes.push(t("La suddivisione arriva con il prossimo messaggio: Claude Code non è aperto per questa conversazione."));
+    else if (!u) notes.push(t("Questo motore dice solo il totale, non come si divide."));
+    if (u?.estimated) notes.push(t("Stima di EasyIsland dai caratteri dell'ultima richiesta: il servizio non dice come si divide il conto."));
+    if (u?.compactAt && !u.estimated) notes.push(t("Si compatta da solo a {n} token (finestra del modello: {w}).", { n: kTok(u.compactAt), w: kTok(u.window) }));
+    if (deferred) notes.push(t("Strumenti caricati solo quando servono: {n} token, fuori dal conto finché non li usa.", { n: kTok(deferred) }));
+    const compact = h("button", { class: "ctx-panel-act", text: t("Compatta ora"), title: t("Riassume la conversazione per alleggerire il contesto (come /compatta)") }) as HTMLButtonElement;
+    compact.disabled = !c.history.length;
+    compact.addEventListener("click", () => {
+      closeCtxPanel();
+      flash("");
+      if (c.sending) c.queue.push("/compatta");
+      else void submit("/compatta", c);
+    });
+    ctxPanel.replaceChildren(
+      h("div", { class: "ctx-panel-title", text: t("Contesto") }),
+      h(
+        "div",
+        { class: "ctx-panel-head" },
+        h("b", { text: of ? t("Utilizzo pari a {p}%", { p: Math.round(share) }) : t("Circa {n} token", { n: kTok(used) }) }),
+        ...(of ? [h("span", { class: "ctx-panel-num", text: `${kTok(used)} / ${kTok(of)}` })] : []),
+      ),
+      ...(of ? [bar] : []),
+      ...(rows.length ? [h("div", { class: "ctx-panel-rows" }, ...rows)] : []),
+      ...notes.map((n) => h("p", { class: "ctx-panel-note", text: n })),
+      h("div", { class: "ctx-panel-foot" }, compact),
+    );
+    fitCtxPanel();
+  }
+  contextMeter.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (ctxPanel.style.display !== "none") {
+      closeCtxPanel();
+      return;
+    }
+    engineMenu.style.display = "none";
+    ctxPanel.style.display = "";
+    ctxSid = State.chat.sid;
+    ctxUsage = null;
+    loadCtxUsage();
   });
   function drawTotals(): void {
     const answers = State.chat.history.filter((m) => m.role === "assistant" && (m.usage || m.ms));
@@ -880,13 +986,10 @@ export function buildPrompt(
     const sum = (f: (m: ChatMessage) => number) => answers.reduce((a, m) => a + f(m), 0);
     const read = sum((m) => m.usage?.read ?? 0);
     const out = sum((m) => m.usage?.out ?? 0);
-    const priced = answers.some((m) => m.usage?.cost != null);
-    const cost = sum((m) => m.usage?.cost ?? 0);
     const ms = sum((m) => m.ms ?? 0);
     const mins = ms / 60_000;
     const time = mins >= 1 ? t("{n} min", { n: Math.round(mins) }) : t("{n} s", { n: Math.max(1, Math.round(ms / 1000)) });
-    const money = priced ? cost.toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", maximumFractionDigits: cost < 1 ? 3 : 2 }) : "";
-    const text = money ? `${money} · ${time}` : time;
+    const text = time;
     if (convTotals.textContent !== text) convTotals.textContent = text;
     const big = (n: number) => n.toLocaleString(locale());
     const lines = [
@@ -894,7 +997,6 @@ export function buildPrompt(
       t("Tempo di lavoro del motore: {t}", { t: time }),
     ];
     if (read || out) lines.push(t("Token letti {r}, scritti {o}", { r: big(read), o: big(out) }));
-    if (money) lines.push(t("Costo: {c} (stima del motore; con un abbonamento non lo paghi a parte)", { c: money }));
     convTotals.title = lines.join("\n");
   }
   const slashQuickBtn = h("button", { class: "auto-btn tool-quick", text: "/", title: t("Comandi (/)") }) as HTMLButtonElement;
@@ -925,7 +1027,7 @@ export function buildPrompt(
   );
   const tools = h("div", { class: "chat-tools" }, slashQuickBtn, atQuickBtn, fresh, remoteBtn, teamBtn, clip, mic, send);
   const bar = h("div", { class: "chat-bar" }, h("div", { class: "chat-glow" }), field, tools);
-  const composer = h("div", { class: "chat-composer" }, ctxBar, bar, engineMenu);
+  const composer = h("div", { class: "chat-composer" }, ctxBar, bar, engineMenu, ctxPanel);
   // "/" in the field: the commands, over the field.
   const slashMenu = h("div", { class: "slash-menu" });
   slashMenu.style.display = "none";
@@ -1486,7 +1588,7 @@ export function buildPrompt(
       const lightens = engine === "subscription" && State.settings.chatLight !== false;
       if ((c.context?.[0] ?? 0) >= HEAVY_CONTEXT && !c.heavyWarned && !lightens && c === State.chat) {
         c.heavyWarned = true;
-        flash(t("La conversazione pesa {n} token e ogni passo li rilegge tutti: clic sull'indicatore del contesto (o /compatta) per riassumerla, o «Nuovo» se cambi argomento.", { n: Math.round((c.context?.[0] ?? 0) / 1000) + "k" }), true);
+        flash(t("La conversazione pesa {n} token e ogni passo li rilegge tutti: clic sull'indicatore del contesto e «Compatta ora» (o /compatta) per riassumerla, o «Nuovo» se cambi argomento.", { n: Math.round((c.context?.[0] ?? 0) / 1000) + "k" }), true);
       }
       const usage = (reply as { usage?: TurnUsage | null }).usage ?? undefined;
       const direct = (reply as { direct?: boolean }).direct === true;
@@ -3623,6 +3725,7 @@ export function buildPrompt(
   document.addEventListener("pointerdown", (e) => {
     const target = e.target as Node;
     if (engineMenu.style.display !== "none" && !composer.contains(target)) engineMenu.style.display = "none";
+    if (ctxPanel.style.display !== "none" && !ctxPanel.contains(target) && !contextMeter.contains(target)) closeCtxPanel();
     if (moreMenu.style.display !== "none" && !moreMenu.contains(target) && !moreBtn.contains(target)) closeMoreMenu();
   });
   // The chat put something in the memory (easymemory_condivisa.rs saved): under the answer of the
@@ -4258,6 +4361,8 @@ export function buildPrompt(
       const [ctxUsed, ctxSize] = State.chat.context ?? [0, 0];
       const ctxShare = ctxSize ? Math.min(100, Math.round(ctxUsed / ctxSize * 100)) : 0;
       contextMeter.style.display = ctxUsed ? "" : "none";
+      // Another conversation, or one emptied: the panel spoke of the old one.
+      if (ctxPanel.style.display !== "none" && (!ctxUsed || State.chat.sid !== ctxSid)) closeCtxPanel();
       const heavy = ctxUsed >= HEAVY_CONTEXT;
       contextMeter.classList.toggle("full", ctxShare >= 80 || heavy);
       contextMeter.classList.toggle("heavy", heavy);
@@ -4267,9 +4372,12 @@ export function buildPrompt(
       contextMeter.title = ctxSize
         ? t("Contesto: {used} di {size} token", { used: ctxUsed.toLocaleString(locale()), size: ctxSize.toLocaleString(locale()) })
         : t("Contesto: {used} token", { used: ctxUsed.toLocaleString(locale()) });
-      if (heavy) contextMeter.title += `
-${t("Ogni passo rilegge tutto il contesto: clic per compattare la conversazione.")}`;
+      contextMeter.title += `
+${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riempie e compattarlo.") : t("Clic per vedere cosa lo riempie.")}`;
       drawTotals();
+      // The panel open: fresh numbers when a turn ends.
+      if (ctxPanel.style.display !== "none" && ctxWasSending && !State.chat.sending) loadCtxUsage();
+      ctxWasSending = State.chat.sending;
       const folderLabel = ownFolder ? folderName(ownFolder) : t("Progetto…");
       const folderKey = `${folderLabel}|${branch}`;
       if (folderBtn.dataset.label !== folderKey) {
