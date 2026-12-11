@@ -16,10 +16,52 @@ use crate::i18n::{t, tf};
 
 const MAX_FILE: u64 = 200_000;
 
+/// Photos of the server's chat (easymemory agente.rs `foto_valide`): how many and how big.
+const MAX_PHOTOS: usize = 6;
+const MAX_PHOTO: u64 = 5 * 1024 * 1024;
+
+/// An attached photo the server takes: JPEG, PNG, GIF or WebP by their first
+/// bytes, 5 MB at most (only the start of the file is read).
+fn sendable(path: &str) -> bool {
+    use std::io::Read;
+    if !crate::thumbs::is_picture(path) || std::fs::metadata(path).map_or(true, |m| m.len() > MAX_PHOTO) {
+        return false;
+    }
+    let mut head = [0u8; 12];
+    if std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_err() {
+        return false;
+    }
+    head.starts_with(&[0xFF, 0xD8, 0xFF])
+        || head.starts_with(&[0x89, b'P', b'N', b'G'])
+        || head.starts_with(b"GIF8")
+        || (&head[..4] == b"RIFF" && &head[8..12] == b"WEBP")
+}
+
+/// Its name and its bytes in base64, for the question's `foto`.
+fn photo_of(name: &str, path: &str) -> Option<Value> {
+    sendable(path).then(|| std::fs::read(path).ok()).flatten().map(|bytes| json!({ "nome": name, "dati": crate::claude::base64_for(&bytes) }))
+}
+
+/// The attached photos that go to the server with the question.
+fn photos(context: Option<&ChatContext>) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (part, _) in crate::claude::parts(context) {
+        if let ChatContext::File { name, path } = part {
+            if out.len() < MAX_PHOTOS {
+                out.extend(photo_of(&name, &path));
+            }
+        }
+    }
+    out
+}
+
 fn prompt(query: &str, context: Option<&ChatContext>) -> String {
     let mut out = String::new();
+    let mut sent = 0;
     for (part, _) in crate::claude::parts(context) {
         match part {
+            // A photo goes as a photo (`photos`): the engine on the server opens it.
+            ChatContext::File { path, .. } if sent < MAX_PHOTOS && sendable(&path) => sent += 1,
             ChatContext::File { name, path } => {
                 let p = Path::new(&path);
                 let small = std::fs::metadata(p).map(|m| m.is_file() && m.len() <= MAX_FILE).unwrap_or(false);
@@ -102,6 +144,7 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, auto
     };
     let srv = easymemory::connected().ok_or_else(|| t("Il motore «Server» usa easymemory: collega prima EasyIsland al gruppo (Impostazioni → Condivisione).").to_string())?;
     let text = prompt(&query, context.as_ref());
+    let foto = photos(context.as_ref());
     let start = |e: easymemory::ApiError| match e.body.get("codice").and_then(Value::as_str) {
         Some("senza_account") => t("Sul server manca il tuo account: apri il pannello di easymemory → Agente e collegalo (claude setup-token).").to_string(),
         Some("agente_assente") => t("L'agente non è acceso sul server di easymemory.").to_string(),
@@ -115,15 +158,15 @@ pub async fn send(chat: &Chat, query: String, context: Option<ChatContext>, auto
     let choices = json!({ "modalita": mode, "modello": model, "impegno": effort });
     let conv = match session {
         Some(id) => {
-            let r = easymemory::call(&srv, reqwest::Method::POST, &format!("/agente/conversazioni/{id}/turno"), Some(&json!({ "testo": text, "modalita": mode, "modello": model, "impegno": effort })), 30).await;
+            let r = easymemory::call(&srv, reqwest::Method::POST, &format!("/agente/conversazioni/{id}/turno"), Some(&json!({ "testo": text, "foto": foto, "modalita": mode, "modello": model, "impegno": effort })), 60).await;
             match r {
                 Ok(_) => id,
                 // The conversation was deleted on the server: a new one.
-                Err(e) if e.status == 404 => new_conversation(&srv, chat, &text, engine, &choices).await.map_err(start)?,
+                Err(e) if e.status == 404 => new_conversation(&srv, chat, &text, &foto, engine, &choices).await.map_err(start)?,
                 Err(e) => return Err(start(e)),
             }
         }
-        None => new_conversation(&srv, chat, &text, engine, &choices).await.map_err(start)?,
+        None => new_conversation(&srv, chat, &text, &foto, engine, &choices).await.map_err(start)?,
     };
     let mut guard = StopOnDrop { srv: srv.clone(), conv: conv.clone(), done: false };
     let mut version = 0u64;
@@ -203,12 +246,12 @@ async fn ask_command(p: &Value) -> bool {
     )
 }
 
-async fn new_conversation(srv: &Server, chat: &Chat, text: &str, engine: &str, choices: &Value) -> Result<String, easymemory::ApiError> {
-    let mut body = json!({ "motore": engine, "testo": text, "origine": "easyisland" });
+async fn new_conversation(srv: &Server, chat: &Chat, text: &str, foto: &[Value], engine: &str, choices: &Value) -> Result<String, easymemory::ApiError> {
+    let mut body = json!({ "motore": engine, "testo": text, "foto": foto, "origine": "easyisland" });
     if let (Some(b), Some(c)) = (body.as_object_mut(), choices.as_object()) {
         b.extend(c.clone());
     }
-    let v = easymemory::call(srv, reqwest::Method::POST, "/agente/conversazioni", Some(&body), 30).await?;
+    let v = easymemory::call(srv, reqwest::Method::POST, "/agente/conversazioni", Some(&body), 60).await?;
     let id = v.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     chat.set_cli_session(Some(format!("{engine}:{id}")));
     Ok(id)
