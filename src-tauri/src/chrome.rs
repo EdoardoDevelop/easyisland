@@ -52,6 +52,8 @@ pub struct Link {
     attached: Mutex<HashSet<i64>>,
     ready: Mutex<Option<oneshot::Sender<()>>>,
     closed: std::sync::atomic::AtomicBool,
+    /// Why the extension closed the link (its close frame's reason), if it said.
+    why: Mutex<Option<String>>,
 }
 
 static LINK: Mutex<Option<Arc<Link>>> = Mutex::new(None);
@@ -336,6 +338,7 @@ async fn serve(listener: TcpListener, path: &str) -> Result<Arc<Link>, String> {
         attached: Mutex::new(HashSet::new()),
         ready: Mutex::new(Some(ready_tx)),
         closed: std::sync::atomic::AtomicBool::new(false),
+        why: Mutex::new(None),
     });
     let (mut rd, mut wr) = stream.into_split();
     // Writer: one frame at a time; a pong for each ping goes the same way.
@@ -354,7 +357,14 @@ async fn serve(listener: TcpListener, path: &str) -> Result<Arc<Link>, String> {
         loop {
             let Ok((fin, opcode, data)) = read_frame(&mut rd).await else { break };
             match opcode {
-                8 => break,
+                8 => {
+                    // Code (2 bytes) and reason: the extension says why, e.g. «User closed the connect page».
+                    let reason = String::from_utf8_lossy(data.get(2..).unwrap_or_default()).trim().to_string();
+                    if !reason.is_empty() {
+                        *reader.why.lock().unwrap_or_else(|e| e.into_inner()) = Some(reason);
+                    }
+                    break;
+                }
                 9 => {
                     let _ = pong_tx.send(frame(10, &data));
                     continue;
@@ -375,13 +385,21 @@ async fn serve(listener: TcpListener, path: &str) -> Result<Arc<Link>, String> {
         }
         close(&reader);
     });
-    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(l.clone());
     match tokio::time::timeout(APPROVAL, ready_rx).await {
         Ok(Ok(())) => {
+            // The link others use only once it is ready (a half-open one is not «connected»).
+            *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(l.clone());
             crate::log::line(format!("chrome: collegato, {} schede date", l.tabs.lock().map(|t| t.len()).unwrap_or(0)));
             Ok(l)
         }
-        _ => {
+        // Closed before it was ready (extension 0.7.0, 11 Dec 2026: the approval
+        // page closed, or a tab it could not give): said at once, with its reason,
+        // not after two minutes of waiting.
+        Ok(Err(_)) => {
+            let why = l.why.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            Err(closed_early(why.as_deref()))
+        }
+        Err(_) => {
             close(&l);
             Err(t("L'estensione di Chrome si è collegata ma non ha finito di prepararsi.").into())
         }
@@ -395,7 +413,23 @@ fn close(l: &Link) {
     for (_, tx) in l.pending.lock().unwrap_or_else(|e| e.into_inner()).drain() {
         let _ = tx.send(Err(t("Chrome si è scollegato.").into()));
     }
-    crate::log::line("chrome: scollegato");
+    // A connection still waiting to be ready stops waiting.
+    drop(l.ready.lock().unwrap_or_else(|e| e.into_inner()).take());
+    match l.why.lock().unwrap_or_else(|e| e.into_inner()).as_deref() {
+        Some(why) => crate::log::line(format!("chrome: scollegato ({why})")),
+        None => crate::log::line("chrome: scollegato"),
+    }
+}
+
+/// The extension closed the link before it was ready: what to tell the user.
+fn closed_early(why: Option<&str>) -> String {
+    match why {
+        Some(w) if w.contains("closed the connect page") => {
+            t("La pagina di approvazione in Chrome è stata chiusa prima di scegliere una scheda. Riprova e premi il pulsante per collegare, oppure salva il codice dell'estensione così non serve approvare (Impostazioni → Chat → Strumenti e lavoro → Chrome del PC).").to_string()
+        }
+        Some(w) => tf("L'estensione di Chrome ha chiuso il collegamento: «{why}». Riprova; se si ripete, salva il codice dell'estensione così non serve la pagina di approvazione.", &[("why", &w)]),
+        None => t("L'estensione di Chrome ha chiuso il collegamento prima di essere pronta. Riprova; se si ripete, salva il codice dell'estensione così non serve la pagina di approvazione.").to_string(),
+    }
 }
 
 fn on_message(l: &Link, v: Value) {
@@ -635,6 +669,40 @@ mod tests {
         });
     }
 
+    /// The extension closing at once (its approval page closed): an answer
+    /// at once with its reason, not two minutes of waiting.
+    #[test]
+    fn closed_before_ready_says_why() {
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let path = "/extension/chiusa".to_string();
+            let ext = async move {
+                let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+                let req = format!("GET /extension/chiusa HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: chrome-extension://{EXTENSION_ID}\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+                s.write_all(req.as_bytes()).await.unwrap();
+                let mut head = Vec::new();
+                let mut b = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && s.read_exact(&mut b).await.is_ok() {
+                    head.push(b[0]);
+                }
+                let mut payload = 1000u16.to_be_bytes().to_vec();
+                payload.extend_from_slice(b"User closed the connect page");
+                let mask = [1u8, 2, 3, 4];
+                let mut f = vec![0x88u8, 0x80 | payload.len() as u8];
+                f.extend_from_slice(&mask);
+                f.extend(payload.iter().enumerate().map(|(i, x)| x ^ mask[i % 4]));
+                s.write_all(&f).await.unwrap();
+                tokio::time::sleep(Duration::from_millis(300)).await;
+            };
+            tokio::spawn(ext);
+            let out = tokio::time::timeout(Duration::from_secs(5), serve(listener, &path)).await.expect("answer at once");
+            let e = out.err().expect("not connected");
+            assert!(e.contains("approvazione"), "{e}");
+        });
+    }
+
     #[test]
     fn answers_and_events() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -646,6 +714,7 @@ mod tests {
             attached: Mutex::new(HashSet::new()),
             ready: Mutex::new(None),
             closed: std::sync::atomic::AtomicBool::new(false),
+            why: Mutex::new(None),
         };
         on_message(&l, json!({ "method": "chrome.tabs.onCreated", "params": [{ "id": 7, "url": "https://a.it/", "title": "A", "index": 0, "windowId": 1, "active": true, "pinned": false }] }));
         assert!(l.tabs.lock().unwrap().contains_key(&7));
