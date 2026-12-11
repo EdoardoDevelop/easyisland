@@ -85,10 +85,10 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.67** — la tua memoria come **connettore di Claude** dal pannello di easymemory, anche senza EasyIsland; **ricerca per significato** anche sul server; Chrome del PC dice subito perché non si è collegato.
 - **1.0.66** — motore **«Server»**: la chat con l'agente sul server di easymemory, con il tuo account e la tua memoria, anche a PC spento; **riquadro Contesto** sull'anello con cosa occupa il contesto e «Compatta ora»; conferme dei siti e nuove finestre nell'Anteprima come in un browser.
 - **1.0.65** — **scheda Zammad** rifatta come un helpdesk: ricerca e viste, risposta completa (nota, email, telefonata, risposte pronte, allegati, minuti), proprietà salvate insieme, tag, cronologia, unisci e **nuovo ticket**; ticket letti dalla chat, anche chiusi.
 - **1.0.64** — aggiornamento che non si ferma più sulla DLL del menu del clic destro.
-- **1.0.63** — chat **«Libera»** con la copia della cartella e «⟲ File» anche per i comandi; **costo e tempo** della conversazione; contesto alleggerito dal motore; **scorciatoie zitte nei giochi**.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).
 
 ---
