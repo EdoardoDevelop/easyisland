@@ -252,7 +252,7 @@ pub fn mcp_desktop_apply(install: bool) -> Result<String, String> {
         String::new()
     };
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    crate::kept::save(&path, text.as_bytes()).map_err(|e| e.to_string())?;
     crate::log::line(format!("server MCP in Claude Desktop: {}", if install { "aggiunto" } else { "tolto" }));
     Ok(backup)
 }

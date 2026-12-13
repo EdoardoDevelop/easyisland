@@ -755,11 +755,7 @@ pub fn clash_keep_apart(impronta: &str) -> Result<(), String> {
     if !list.iter().any(|x| x == impronta) {
         list.push(impronta.to_string());
     }
-    let file = apart_file();
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(&file, serde_json::to_string_pretty(&list).unwrap_or_default()).map_err(|e| e.to_string())
+    crate::kept::save(&apart_file(), serde_json::to_string_pretty(&list).unwrap_or_default().as_bytes()).map_err(|e| e.to_string())
 }
 
 /// «Salva nella mia pagina»: the unified text in this PC's page of that title,
@@ -1235,7 +1231,7 @@ async fn take_theirs(srv: &Server, e: &Entry, by: &str) {
         None => {
             let who = by.replace(['/', '\\', ':'], "-");
             let aside = crate::memory::dir().join("pagine").join(format!("{} (da {who}).md", m.fonte));
-            if std::fs::write(&aside, &theirs).is_err() {
+            if crate::kept::save(&aside, theirs.as_bytes()).is_err() {
                 return;
             }
             crate::easymemory::tell(&tf("{who} ha corretto «{title}» negli stessi punti che hai cambiato tu: scegli nella finestra Memoria.", &[("who", &by), ("title", &m.titolo)]));
@@ -1300,7 +1296,7 @@ pub async fn group_save(row: &str, testo: &str) -> Result<(), String> {
     let v = easymemory::call(&srv, reqwest::Method::PUT, &format!("/condivisa/{}", easymemory::query(&e.id)), Some(&body), 30).await.map_err(|x| x.text)?;
     let versione = v.get("versione").and_then(Value::as_i64).unwrap_or(now + 1);
     if let Some(dir) = person_dir(&e.autore.id) {
-        let _ = std::fs::write(dir.join(&e.file), &clean);
+        let _ = crate::kept::save(&dir.join(&e.file), clean.as_bytes());
     }
     if let Some(x) = c.voci.get_mut(&e.id) {
         x.versione = versione;
