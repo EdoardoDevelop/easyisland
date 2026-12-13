@@ -531,6 +531,18 @@ pub async fn panel(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The panel straight on conversation `conv` of the Agente (signed in, as `panel`).
+pub async fn panel_at(app: &AppHandle, conv: &str) -> Result<(), String> {
+    let srv = need(app)?;
+    let v = call(&srv, reqwest::Method::POST, "/pannello/accesso", None, 20).await.map_err(|e| e.text)?;
+    let url = v.get("url").and_then(Value::as_str).unwrap_or_default();
+    if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") && !url.starts_with("http://localhost") {
+        return Err(t("easymemory non ha dato l'indirizzo del pannello.").into());
+    }
+    crate::open_url_now(&format!("{url}&a={}", query(conv)));
+    Ok(())
+}
+
 fn forget_link() {
     let _ = crate::secrets::clear(TOKEN_KEY);
     restart();

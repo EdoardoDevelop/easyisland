@@ -1173,6 +1173,10 @@ export const Bridge = {
   easymemoryUnlink: (id: string) => callOrThrow<void>("easymemory_unlink", { id }),
   easymemoryRemovePerson: (id: string) => callOrThrow<void>("easymemory_remove_person", { id }),
   easymemoryPanel: () => callOrThrow<void>("easymemory_panel"),
+  /** The panel of easymemory on a conversation of its Agente. */
+  easymemoryPanelAt: (conv: string) => callOrThrow<void>("easymemory_panel_at", { conv }),
+  /** «Continua sul server»: the conversation goes on on easymemory's agent (server_agent.rs import). */
+  chatToServer: (sid: string) => callOrThrow<{ id: string; conv: string }>("chat_to_server", { sid }),
   easymemorySharePreview: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share_preview", { kind, key }),
   easymemoryShare: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share", { kind, key }),
   easymemorySharePlan: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPlan>("easymemory_share_plan", { kind, key }),

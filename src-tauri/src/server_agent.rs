@@ -203,6 +203,49 @@ async fn ask_command(p: &Value) -> bool {
     )
 }
 
+/// Claude Code's session file sent along when it is at most this big (the
+/// server takes requests up to 22 MB, base64 included).
+const MAX_SESSION: u64 = 15 * 1024 * 1024;
+
+/// «Continua sul server» (13/12/2026, Edoardo: a session begun in EasyIsland
+/// goes on on easymemory): the conversation `log_id` of the history goes to the
+/// agent on the server, with its messages (shown in the panel), its story as
+/// text and, for Claude Code, its session file, so the server resumes it with
+/// all the context. A copy on the «Server» engine joins the history and goes on
+/// there; the original stays. (new history id, conversation id on the server)
+pub async fn import(log_id: &str) -> Result<(String, String), String> {
+    let (engine, title, lines, session) = crate::chat_log::for_server(log_id).ok_or_else(|| t("Questa conversazione non c'è più.").to_string())?;
+    if engine == "server" {
+        return Err(t("Questa conversazione è già sul server.").into());
+    }
+    if lines.is_empty() {
+        return Err(t("La conversazione è ancora vuota.").into());
+    }
+    let srv = easymemory::connected().ok_or_else(|| t("Il motore «Server» usa easymemory: collega prima EasyIsland al gruppo (Impostazioni → Condivisione).").to_string())?;
+    let keep = lines.len().saturating_sub(400);
+    let messages: Vec<Value> = lines
+        .iter()
+        .skip(keep)
+        .map(|l| json!({ "ruolo": if l.role == "user" { "persona" } else { "agente" }, "testo": l.content }))
+        .collect();
+    let mut body = json!({ "motore": "claude", "titolo": title, "messaggi": messages, "contesto": crate::chat_log::story(&lines) });
+    // Claude Code's own session: tools, files read and all, not only the text.
+    if engine == "subscription" && !session.is_empty() {
+        let file = crate::desktop::session_file(&session).filter(|f| std::fs::metadata(f).is_ok_and(|m| m.len() <= MAX_SESSION));
+        if let Some(bytes) = file.and_then(|f| std::fs::read(f).ok()) {
+            body["sessione"] = json!({ "id": session, "dati": crate::custom_page_api::b64(&bytes) });
+        }
+    }
+    let v = easymemory::call(&srv, reqwest::Method::POST, "/agente/conversazioni/importa", Some(&body), 90).await.map_err(|e| match e.status {
+        404 => t("Il server di easymemory non ha ancora «Continua sul server»: va aggiornato.").to_string(),
+        _ => e.text,
+    })?;
+    let conv = v.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or_else(|| t("Il server non ha dato la conversazione.").to_string())?.to_string();
+    crate::log::line(format!("chat: conversazione continuata sul server ({conv}, sessione {})", if v["sessione"] == true { "ripresa" } else { "come testo" }));
+    let copy = crate::chat_log::server_copy(log_id, &format!("claude:{conv}")).ok_or_else(|| t("Questa conversazione non c'è più.").to_string())?;
+    Ok((copy, conv))
+}
+
 async fn new_conversation(srv: &Server, chat: &Chat, text: &str, engine: &str, choices: &Value) -> Result<String, easymemory::ApiError> {
     let mut body = json!({ "motore": engine, "testo": text, "origine": "easyisland" });
     if let (Some(b), Some(c)) = (body.as_object_mut(), choices.as_object()) {

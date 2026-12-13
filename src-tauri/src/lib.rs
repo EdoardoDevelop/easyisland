@@ -2671,6 +2671,30 @@ async fn easymemory_panel(app: AppHandle) -> Result<(), String> {
     easymemory::panel(&app).await
 }
 
+/// The panel of easymemory on a conversation of its Agente.
+#[tauri::command]
+async fn easymemory_panel_at(app: AppHandle, conv: String) -> Result<(), String> {
+    easymemory::panel_at(&app, &conv).await
+}
+
+/// «Continua sul server» (server_agent.rs `import`): what the chat opens next.
+#[derive(serde::Serialize)]
+struct ToServer {
+    /// The copy on the «Server» engine in the history.
+    id: String,
+    /// The conversation on easymemory.
+    conv: String,
+}
+
+/// The chat's conversation goes on on the agent of easymemory.
+#[tauri::command]
+async fn chat_to_server(chats: State<'_, Chats>, sid: String) -> Result<ToServer, String> {
+    let chat = chats.get(&sid)?;
+    let id = chat.log_id().ok_or_else(|| t("La conversazione è ancora vuota.").to_string())?;
+    let (id, conv) = server_agent::import(&id).await?;
+    Ok(ToServer { id, conv })
+}
+
 /// The memory window's «Condividi»: what would go up (easymemory_condivisa.rs).
 #[tauri::command]
 fn easymemory_share_preview(kind: String, key: String) -> Result<easymemory_condivisa::Preview, String> {
@@ -6965,6 +6989,8 @@ pub fn run() {
             easymemory_unlink,
             easymemory_remove_person,
             easymemory_panel,
+            easymemory_panel_at,
+            chat_to_server,
             easymemory_restart,
             easymemory_catalog_own,
             easymemory_catalog_publish_preview,

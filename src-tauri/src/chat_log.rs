@@ -251,10 +251,11 @@ pub fn record(chat: &Chat, engine: &str, query: &str, reply: &str, prefix: &str)
     }
     let now = now();
     let folder = chat.folder().unwrap_or_default();
-    let session = if engine == "subscription" { chat.cli_session().unwrap_or_default() } else { String::new() };
+    // «Server» too: its conversation on easymemory ("engine:id"), taken up again when reopened.
+    let session = if engine == "subscription" || engine == "server" { chat.cli_session().unwrap_or_default() } else { String::new() };
     let size = chat.peek_context().map_or(0, |(_, size)| size);
     // Where the session is now, once the answer is there (not for the question just sent).
-    let mark = (!session.is_empty() && reply != unfinished().as_str()).then(|| crate::desktop::last_answer_uuid(&session)).flatten();
+    let mark = (engine == "subscription" && !session.is_empty() && reply != unfinished().as_str()).then(|| crate::desktop::last_answer_uuid(&session)).flatten();
     with_store(|s| {
         s.record(&id, engine, query, reply, messages, now);
         if let Some(c) = s.list.iter_mut().find(|c| c.id == id) {
@@ -610,6 +611,12 @@ pub fn open(chat: &Chat, id: &str, key: &str) -> Result<Opened, String> {
         let context = crate::desktop::last_context(&c.session).map(|used| (used, c.context_size));
         return Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context, alts: c.alts, updated: c.updated });
     }
+    // «Server»: the conversation lives on easymemory with its story, it goes on there.
+    if c.engine == "server" && !c.session.is_empty() {
+        chat.restore(key, Vec::new(), Some(c.id.clone()), None);
+        chat.set_cli_session(Some(c.session.clone()));
+        return Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context: None, alts: c.alts, updated: c.updated });
+    }
     let preamble = if resends(&c.engine) && !c.messages.is_empty() { None } else { Some(preamble(&c.lines)) };
     chat.restore(key, c.messages, Some(c.id), preamble);
     Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context: None, alts: c.alts, updated: c.updated })
@@ -723,6 +730,60 @@ pub fn folders() -> Vec<String> {
         }
     });
     seen.into_iter().filter(|f| std::path::Path::new(f).is_dir()).take(8).collect()
+}
+
+/// What «Continua sul server» takes of a conversation: engine, title, lines,
+/// Claude Code's session (empty for the other engines).
+pub fn for_server(id: &str) -> Option<(String, String, Vec<Line>, String)> {
+    with_store(|s| s.list.iter().find(|c| c.id == id).map(|c| (c.engine.clone(), c.title.clone(), c.lines.clone(), c.session.clone())))
+}
+
+/// The story of a conversation as text, for an engine that starts from it.
+pub fn story(lines: &[Line]) -> String {
+    let mut text = String::new();
+    for l in lines {
+        let who = if l.role == "user" { t("Utente") } else { t("Assistente") };
+        text.push_str(&format!("{who}: {}\n\n", l.content.trim()));
+    }
+    let count = text.chars().count();
+    if count > MAX_PREAMBLE_CHARS * 4 {
+        text = format!("…{}", text.chars().skip(count - MAX_PREAMBLE_CHARS * 4).collect::<String>());
+    }
+    text
+}
+
+/// «Continua sul server»: a copy of conversation `id` on the «Server» engine,
+/// on top of the list, going on in `session` ("claude:<id on easymemory>").
+/// The original stays as it was. Its id.
+pub fn server_copy(id: &str, session: &str) -> Option<String> {
+    let new = new_id();
+    let now = now();
+    with_store(|s| {
+        let c = s.list.iter().find(|c| c.id == id)?.clone();
+        let copy = Conversation {
+            id: new.clone(),
+            title: c.title,
+            engine: "server".into(),
+            pinned: false,
+            created: now,
+            updated: now,
+            lines: c.lines,
+            folder: c.folder,
+            session: session.to_string(),
+            ..Default::default()
+        };
+        s.list.insert(0, copy);
+        while s.list.len() > MAX_CONVERSATIONS {
+            match s.list.iter().rposition(|c| !c.pinned) {
+                Some(i) => {
+                    s.list.remove(i);
+                }
+                None => break,
+            }
+        }
+        s.save();
+        Some(new.clone())
+    })
 }
 
 pub fn engine_of(id: &str) -> Option<String> {

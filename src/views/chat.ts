@@ -2816,6 +2816,15 @@ export function buildPrompt(
       text: `📒 ${t("Solo EasyIsland, senza motore")}`,
       onclick: () => pickOnlyEasy(),
     }));
+    // «Continua sul server»: this conversation goes on on easymemory's agent, story and all.
+    if (State.chat.history.length && State.chat.logId && State.chatEngine !== "server" && !State.chat.sending && list.some((e) => e.id === "server")) {
+      engineMenu.append(h("button", {
+        class: "engine-item",
+        title: t("La conversazione continua sull'agente di easymemory, con tutto quello che è stato detto (per Claude Code anche la sua sessione): da qui con il motore Server, dal pannello o dal telefono, anche a PC spento. Questa resta com'è."),
+        text: `☁ ${t("Continua sul server")}`,
+        onclick: () => void toServer(),
+      }));
+    }
     engineMenu.append(h("div", { class: "engine-note", text: t("Vale per questa chat. Predefinito, chiavi e modelli: Impostazioni → Chat") }));
     // Claude Code: how much it reasons (`--effort`), for this chat and the next ones.
     if (State.chatEngine === "subscription" && !State.chat.onlyEasy) {
@@ -3098,6 +3107,25 @@ export function buildPrompt(
     if (State.chatHistory.length) startOver();
     State.chatEngineOverride = id === State.settings.chatEngine ? null : id;
     State.notify();
+  }
+
+  /** «Continua sul server»: a copy on the «Server» engine opens next to this one. */
+  async function toServer() {
+    engineMenu.style.display = "none";
+    if (State.chat.sending) return;
+    flash(`☁ ${t("Porto la conversazione sul server…")}`, true);
+    try {
+      const got = await Bridge.chatToServer(State.chat.sid);
+      await reopen(got.id);
+      flash(`☁ ${t("Continua qui con il motore Server, o dal pannello di easymemory, anche dal telefono.")} `, true);
+      hintRow.append(h("button", {
+        class: "chat-hint-link", text: t("Apri nel pannello"),
+        onclick: () => void Bridge.easymemoryPanelAt(got.conv).catch((e) => flash(String(e))),
+      }));
+      window.setTimeout(() => flash(""), 12000);
+    } catch (e) {
+      flash(String(e), true);
+    }
   }
 
   /** «Solo EasyIsland» for this conversation: it goes on, with no engine from now. */

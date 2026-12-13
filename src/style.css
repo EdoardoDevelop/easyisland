@@ -1839,6 +1839,15 @@ html[data-scheme="light"] .chat-term-find { border-color: rgba(0, 0, 0, 0.15); b
 .chat-recent-when { flex: none; font-size: calc(11px + var(--fs-up, 0px)); color: var(--dim-3); font-variant-numeric: tabular-nums; }
 
 /* A line over the field: editing a question, a note saved, an error. */
+.chat-hint-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--own-accent, #d97757);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .chat-hint {
   padding: 3px 10px;
   font: 400 calc(11px + var(--fs-up, 0px)) var(--font);

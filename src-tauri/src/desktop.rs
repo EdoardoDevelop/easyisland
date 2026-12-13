@@ -35,7 +35,7 @@ pub struct Mark {
 }
 
 /// `<id>.jsonl` in one of Claude Code's project folders.
-fn session_file(id: &str) -> Option<PathBuf> {
+pub(crate) fn session_file(id: &str) -> Option<PathBuf> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;
     }

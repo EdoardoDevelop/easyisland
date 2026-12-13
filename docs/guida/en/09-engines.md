@@ -48,6 +48,8 @@ As with Claude, the engine menu picks the **model** (those of your Antigravity a
 ## Server (easymemory)
 If EasyIsland is linked to easymemory (Settings → Sharing), the chat can send questions to the **agent on the group's server**: it works with **your** account (Claude Code, Codex or Antigravity, linked once in the easymemory panel → **Agent**), reads all your personal memory and the shared one, and searches the web. It does not see the PC's files and programs: small text attachments come with the question, the others do not.
 
+**Continue on the server**: a conversation begun with another engine (Claude Code on the PC, for instance) moves to the server's agent from the engine menu → **☁ Continue on the server**. A copy opens on the Server engine, starting from everything said so far; with Claude Code the server resumes its session, files read and steps included. You go on from there, from the panel (**Open in the panel**) or from your phone, even with the PC off; the original stays as it was. The server does not see the PC's files.
+
 In the panel, page **Agent**, you find the same conversations and also:
 - **Tasks**: instructions the agent runs by itself at a fixed time or every few hours, also with the PC off; you create them there or by asking in chat ("every Monday at 8 check…").
 - **Services**: the APIs you use (tickets, monitoring, automations), with their key encrypted on the server. The agent reads them when you ask; it writes only where you turned on "Allow writes" for that service, and never deletes.
