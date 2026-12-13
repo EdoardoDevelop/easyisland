@@ -120,9 +120,8 @@ fn save_index(key: &str, b: &Book) {
         return;
     }
     let dir = root().join(key);
-    let _ = std::fs::create_dir_all(&dir);
     if let Ok(json) = serde_json::to_vec(&b.turns) {
-        let _ = std::fs::write(dir.join("indice.json"), json);
+        let _ = crate::kept::save(&dir.join("indice.json"), &json);
     }
 }
 

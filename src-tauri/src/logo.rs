@@ -23,8 +23,7 @@ pub fn save(data: &str) -> Result<(), String> {
     if bytes.len() > MAX_BYTES || !bytes.starts_with(PNG_MAGIC) {
         return Err(t("Serve un'immagine PNG di pochi MB").to_string());
     }
-    std::fs::create_dir_all(config_dir()).map_err(|e| e.to_string())?;
-    std::fs::write(path(), bytes).map_err(|e| e.to_string())
+    crate::kept::save(&path(), &bytes).map_err(|e| e.to_string())
 }
 
 pub fn load() -> Option<String> {

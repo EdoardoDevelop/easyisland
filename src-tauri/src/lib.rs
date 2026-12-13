@@ -118,6 +118,7 @@ mod screenshot;
 mod session_reply;
 mod secrets;
 mod settings;
+mod kept;
 mod teams;
 mod custom;
 mod island_layout;

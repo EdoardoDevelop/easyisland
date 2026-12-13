@@ -369,8 +369,7 @@ pub(crate) fn save_cursors(url: &str, change: impl FnOnce(&mut Cursors)) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let temp = file.with_extension("tmp");
-    if std::fs::write(&temp, all.to_string()).and_then(|()| std::fs::rename(&temp, &file)).is_err() {
+    if crate::kept::save(&file, all.to_string().as_bytes()).is_err() {
         log::line("easymemory: cursori non salvati");
     }
 }

@@ -299,11 +299,7 @@ fn says_nothing_new(new: &str, old: &str) -> bool {
 }
 
 pub(crate) fn write_whole(path: &std::path::Path, text: &str) -> Result<(), String> {
-    let temp = path.with_extension(format!("md.tmp-{}", std::process::id()));
-    std::fs::write(&temp, text).and_then(|()| std::fs::rename(&temp, path)).map_err(|e| {
-        let _ = std::fs::remove_file(&temp);
-        e.to_string()
-    })?;
+    crate::kept::save(path, text.as_bytes()).map_err(|e| e.to_string())?;
     // To the person's other PCs (easymemory_personale.rs; a no-op when not linked).
     crate::easymemory_personale::nudge();
     Ok(())

@@ -32,6 +32,9 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 13/12 — File salvati tutti o niente, schermo intero a eventi, misura dei consumi
+- `kept.rs`: un solo punto per scrivere i file di stato (temporaneo, `sync_all`, rinomina) e leggere i JSON mettendo da parte come `.bad` quelli illeggibili e senza mai sovrascrivere quelli tenuti aperti da un altro programma. `docs/architettura.md` → Robustezza.
+- Isola sopra lo schermo intero: controllo subito al cambio della finestra davanti o a una riduzione (hook di `context.rs`), il giro di 2 s resta come rete. `scripts/consumi.ps1`: memoria e CPU per scenario in `docs/consumi.md` (prima prova, 1.0.67 con la chat aperta: ~1,36 GB di working set privato, CPU ~1,2 %). `docs/sviluppo.md`.
 ### 11/12 — easymemory: Potion e connettore per Claude; Chrome del PC
 - Edoardo: un collaboratore senza EasyIsland usa easymemory da Claude; la ricerca sul server anche per significato. In easymemory (ramo `claude/agente`, sulla VPS): `significato.rs` (il modello di `meaning_local.rs` portato in Rust, file copiati da questo PC in `dati/significato/`) in `memoria_cerca`; `connettore.rs`, server MCP `/easymemory/mcp` con OAuth 2.1 e consenso con l'accesso personale, gettone come collegamento «Claude»; nginx gira `/.well-known/oauth-` a easymemory. Dettagli nel README di easymemory.
 - Chrome del PC (portatile): se la pagina di approvazione dell'estensione 0.7.0 si chiude, l'errore arriva subito con il motivo invece di aspettare 2 minuti (`chrome.rs`, `docs/chat.md`).
@@ -42,5 +45,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Modalità (Manuale, Accetta modifiche, Piano con «Procedi», Automatica), impegno e modello anche per il «Server», nel menu della chat e nel pannello; motore del server scelto nel menu (`motore:modello`). Dettagli in `docs/chat.md` → Server come motore.
 ### 10/12 — Popup e conferme dei siti nell'Anteprima
 - Dalle chat del portatile (iDRAC): `window.open` senza misura diventava una scheda e la pagina riceveva `null`; la conferma «Are you sure…?» andava in una card dell'isola che aspettava dietro la chat e scadeva in Annulla. Ora `OPEN_AS_WINDOW` (tutti i riquadri) dà una misura e apre una finestra vera; conferme in una finestra di Windows sopra l'Anteprima (`site_box`, Annulla predefinito); domande con la chat aperta sopra il suo campo. Build di prova sul portatile, non ancora provata sull'iDRAC. `docs/chat.md`, guida 10.
-### 9/12 — Scheda Zammad come un helpdesk
-- Rifatta a due pagine (Edoardo: «quasi inadoperabile»): elenco con ricerca e viste a sinistra, ticket con conversazione, risposta (nota, email con A/Cc/Oggetto e conferma, telefonata, risposte pronte, allegati, minuti) e colonna con stato, priorità, gruppo, responsabile, cliente, tag, simili, cronologia, unisci; «Nuovo ticket» con cliente cercato o creato. Nuovi comandi in `zammad.rs`, tolti `zammad_set` e `zammad_reply`. Non provata contro un Zammad vero. `docs/integrazioni.md`, guida 18.

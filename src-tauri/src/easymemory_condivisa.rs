@@ -166,8 +166,7 @@ fn save_mine(srv: &Server, list: &[Mine]) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let temp = file.with_extension("tmp");
-    if std::fs::write(&temp, serde_json::to_string_pretty(&all).unwrap_or_default()).and_then(|()| std::fs::rename(&temp, &file)).is_err() {
+    if crate::kept::save(&file, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes()).is_err() {
         log::line("easymemory: elenco delle voci condivise non salvato");
     }
 }
@@ -1138,8 +1137,7 @@ fn load_copy(srv: &Server) -> Copy {
 
 fn save_copy(c: &Copy) {
     let _ = std::fs::create_dir_all(master_dir());
-    let temp = master_dir().join("voci.json.tmp");
-    if std::fs::write(&temp, serde_json::to_string_pretty(c).unwrap_or_default()).and_then(|()| std::fs::rename(&temp, copy_index())).is_err() {
+    if crate::kept::save(&copy_index(), serde_json::to_string_pretty(c).unwrap_or_default().as_bytes()).is_err() {
         log::line("easymemory: copia della memoria condivisa non salvata");
     }
 }
@@ -1160,8 +1158,7 @@ fn rebuild_notes(c: &Copy, person: &str) {
             lines.extend(t.lines().filter(|l| !l.trim().is_empty()).map(str::to_string));
         }
     }
-    let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("MEMORIA.md"), format!("# {}\n{}\n", t("Note condivise"), lines.join("\n")));
+    let _ = crate::kept::save(&dir.join("MEMORIA.md"), format!("# {}\n{}\n", t("Note condivise"), lines.join("\n")).as_bytes());
 }
 
 async fn pull(srv: &Server) -> Result<(), ApiError> {
@@ -1198,10 +1195,7 @@ async fn pull(srv: &Server) -> Result<(), ApiError> {
         let name = id_part(e.id.rsplit(':').next().unwrap_or(&e.id));
         e.file = if e.tipo == "nota" { format!("note/{name}.md") } else { format!("pagine/{name}.md") };
         let path = dir.join(&e.file);
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if std::fs::write(&path, text).is_err() {
+        if crate::kept::save(&path, text.as_bytes()).is_err() {
             log::line(format!("easymemory: {} non scritta nella copia", e.id));
             continue;
         }

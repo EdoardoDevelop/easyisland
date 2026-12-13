@@ -152,9 +152,8 @@ fn save_state(srv: &Server, st: &State) {
     let dir = state_dir(srv);
     let _ = std::fs::create_dir_all(&dir);
     let file = dir.join("stato.json");
-    let temp = dir.join("stato.json.tmp");
     let text = serde_json::to_string(st).unwrap_or_default();
-    if std::fs::write(&temp, text).and_then(|()| std::fs::rename(&temp, &file)).is_err() {
+    if crate::kept::save(&file, text.as_bytes()).is_err() {
         log::line("easymemory: stato della memoria personale non salvato");
     }
 }
@@ -168,11 +167,7 @@ fn read_base(srv: &Server, rel: &str) -> String {
 }
 
 fn save_base(srv: &Server, rel: &str, text: &str) {
-    let p = base_path(srv, rel);
-    if let Some(dir) = p.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(p, text);
+    let _ = crate::kept::save(&base_path(srv, rel), text.as_bytes());
 }
 
 fn drop_base(srv: &Server, rel: &str) {

@@ -1160,15 +1160,13 @@ fn today() -> (u16, u16, u16) {
 fn next_number(key: &str) -> String {
     let (year, _, _) = today();
     let path = numbers_file();
-    let mut all: serde_json::Map<String, Value> = std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    // A damaged file goes aside (.bad) instead of restarting the numbers over it.
+    let mut all: serde_json::Map<String, Value> = crate::kept::load_json(&path).unwrap_or_default();
     let k = key.to_lowercase();
     let last = all.get(&k).filter(|v| v.get("anno").and_then(Value::as_u64) == Some(year as u64)).and_then(|v| v.get("n")).and_then(Value::as_u64).unwrap_or(0);
     let n = last + 1;
     all.insert(k, serde_json::json!({ "anno": year, "n": n }));
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&path, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = crate::kept::save(&path, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
     format!("{n}/{year}")
 }
 

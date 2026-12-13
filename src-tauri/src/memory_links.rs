@@ -63,7 +63,8 @@ fn beside(dir: &Path) -> PathBuf {
 }
 
 fn read(path: &Path) -> Store {
-    std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    // Unreadable: aside as .bad, not overwritten by the next save (the user's verdicts).
+    crate::kept::load_json(path).unwrap_or_default()
 }
 
 /// The verdicts for the memory in `dir`, by note hash.
@@ -158,10 +159,7 @@ async fn judge_with(app: &AppHandle, engine: &str, source: &str) -> Result<Strin
 fn save(file: &Path, store: &mut Store) -> Result<(), String> {
     store.version = 1;
     let text = serde_json::to_string_pretty(store).map_err(|e| e.to_string())?;
-    if let Some(parent) = file.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(file, text).map_err(|e| tf("Non riesco a salvare i collegamenti: {e}", &[("e", &e)]))
+    crate::kept::save(file, text.as_bytes()).map_err(|e| tf("Non riesco a salvare i collegamenti: {e}", &[("e", &e)]))
 }
 
 /// Each note with its numbered candidates; the answer picks numbers.

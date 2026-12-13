@@ -28,8 +28,7 @@ pub fn save(json: &str) -> Result<(), String> {
         return Err(crate::i18n::t("La raccolta è troppo grande: passala alla chat e svuotala.").to_string());
     }
     serde_json::from_str::<serde_json::Value>(json).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(config_dir()).map_err(|e| e.to_string())?;
-    std::fs::write(path(), json).map_err(|e| e.to_string())
+    crate::kept::save(&path(), json.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Where the selection just read came from.

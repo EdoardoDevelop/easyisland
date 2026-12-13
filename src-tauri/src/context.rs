@@ -24,7 +24,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-    SetForegroundWindow, EVENT_SYSTEM_FOREGROUND, MSG, WINEVENT_OUTOFCONTEXT,
+    SetForegroundWindow, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, MSG,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
 };
 
 /// The last window in front that is not EasyIsland.
@@ -44,6 +45,7 @@ unsafe extern "system" fn on_foreground(
     if hwnd.0.is_null() {
         return;
     }
+    crate::island::wake_fullscreen_watch();
     crate::island::on_foreground_change(hwnd);
     crate::hotkeys::foreground_changed();
     let Some(path) = exe_path(hwnd) else { return };
@@ -64,6 +66,14 @@ unsafe extern "system" fn on_foreground(
     }
 }
 
+/// A window of another program was minimized or restored: the full-screen
+/// watch looks again now instead of at its next two-second round.
+unsafe extern "system" fn on_minimize(
+    _hook: HWINEVENTHOOK, _event: u32, _hwnd: HWND, _obj: i32, _child: i32, _thread: u32, _time: u32,
+) {
+    crate::island::wake_fullscreen_watch();
+}
+
 /// The app, for the events sent from the hook thread (fgwin.rs).
 pub(crate) fn app() -> Option<&'static tauri::AppHandle> {
     APP.get()
@@ -80,6 +90,11 @@ pub fn spawn(app: tauri::AppHandle) {
         }
         let _hook = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT,
+        );
+        // Rare events (a minimize or a restore), never one per mouse move.
+        let _minimize = SetWinEventHook(
+            EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, None, Some(on_minimize), 0, 0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         // The bar's title may have asked before this thread could take the message.
         if let Some(h) = target() {

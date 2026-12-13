@@ -129,7 +129,7 @@ fn take_over_bars(bars: &[HWND], file: &Path) -> bool {
     }
     if !file.exists() {
         let original = if autohide_enabled() { "1" } else { "0" };
-        let saved = file.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(file, original));
+        let saved = crate::kept::save(file, original.as_bytes());
         if let Err(err) = saved {
             // Never hide it without the way back.
             crate::log::line(format!("barra di Windows: stato non salvato, resta com'è: {err}"));

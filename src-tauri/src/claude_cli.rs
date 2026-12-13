@@ -1302,7 +1302,7 @@ fn remember_commands(line: &str) {
     let names: Vec<String> = list.iter().filter_map(Value::as_str).filter(|n| !n.starts_with('_') && !matches!(*n, "heapdump" | "color" | "clear")).map(str::to_string).collect();
     let mut known = COMMANDS.lock().unwrap();
     if known.as_ref() != Some(&names) {
-        let _ = std::fs::write(commands_file(), serde_json::to_vec(&names).unwrap_or_default());
+        let _ = crate::kept::save(&commands_file(), &serde_json::to_vec(&names).unwrap_or_default());
         *known = Some(names);
     }
 }
