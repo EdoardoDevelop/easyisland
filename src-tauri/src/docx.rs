@@ -1161,7 +1161,12 @@ fn next_number(key: &str) -> String {
     let (year, _, _) = today();
     let path = numbers_file();
     // A damaged file goes aside (.bad) instead of restarting the numbers over it.
-    let mut all: serde_json::Map<String, Value> = crate::kept::load_json(&path).unwrap_or_default();
+    let mut all: serde_json::Map<String, Value> = match crate::kept::read_json(&path) {
+        crate::kept::Read::Ok(v) => v,
+        // Held by another program: no number rather than one that starts again from 1.
+        crate::kept::Read::Busy => return format!("?/{year}"),
+        _ => Default::default(),
+    };
     let k = key.to_lowercase();
     let last = all.get(&k).filter(|v| v.get("anno").and_then(Value::as_u64) == Some(year as u64)).and_then(|v| v.get("n")).and_then(Value::as_u64).unwrap_or(0);
     let n = last + 1;
