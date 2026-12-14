@@ -1402,6 +1402,93 @@ input[type="range"]::-webkit-slider-thumb {
   background: rgba(167, 139, 250, 0.14);
 }
 
+/* Effort picker inside the engine menu: top mode pills + visual intensity grid. */
+.engine-menu:has(.effort-block) { min-width: 246px; }
+.effort-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 4px 2px;
+}
+.effort-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.effort-modes[data-count="1"] { grid-template-columns: 1fr; }
+.effort-levels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.effort-levels[data-count="5"] .effort-tile:nth-child(-n+3) { grid-column: span 2; }
+.effort-levels[data-count="5"] .effort-tile:nth-child(n+4) { grid-column: span 3; }
+.effort-levels[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.effort-levels[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.effort-levels[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.effort-levels[data-count="1"] { grid-template-columns: 1fr; }
+.effort-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink-2);
+  font: 500 calc(11px + var(--fs-up, 0px)) var(--font);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.effort-tile.effort-mode {
+  flex-direction: row;
+  gap: 5px;
+  padding: 6px 8px;
+  min-height: 28px;
+}
+.effort-tile.effort-lvl {
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 6px 6px;
+  min-height: 44px;
+}
+.effort-tile:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+}
+.effort-tile:focus-visible {
+  outline: 1.5px solid #c4b5fd;
+  outline-offset: -1px;
+}
+.effort-tile.on {
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.38);
+}
+.effort-lbl {
+  max-width: 100%;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.effort-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  opacity: 0.78;
+}
+.effort-tile.on .effort-ico { opacity: 1; }
+.effort-bars { display: block; flex: 0 0 auto; }
+.effort-bar { fill: currentColor; opacity: 0.2; }
+.effort-bar.on { opacity: 0.85; }
+.effort-tile.on .effort-bar.on { opacity: 1; }
+html[data-anim="spente"] .effort-tile,
+#island:not(.open) .effort-tile { transition: none; }
+
 /* The chat history: a clock next to the engine, the list under both. */
 .history-btn {
   flex: 0 0 auto;

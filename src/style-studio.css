@@ -378,3 +378,17 @@ html[data-ui="editorial"] .btn.primary {
   background: #ffffff;
   color: #090a0f;
 }
+
+/* Effort picker tiles in Studio looks: recessed keycaps in Titanium, crisp glass in Editorial. */
+html[data-ui="titanium"] .effort-tile {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--stroke);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+html[data-ui="titanium"] .effort-tile.on {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-ui="editorial"] .effort-tile {
+  border-radius: 7px;
+  border-color: var(--stroke);
+}

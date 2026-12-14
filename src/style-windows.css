@@ -220,6 +220,13 @@ html:not([data-ui="classic"]) .md-copy {
 }
 html:not([data-ui="classic"]) .engine-pick,
 html:not([data-ui="classic"]) .md-copy { border-radius: 4px; }
+html:not([data-ui="classic"]) .effort-tile { border-radius: 6px; }
+html:not([data-ui="classic"]) .effort-tile:focus-visible { outline-color: var(--accent); }
+html:not([data-ui="classic"]) .effort-tile.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
 html:not([data-ui="classic"]) .md-copy:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 html:not([data-ui="classic"]) .second-head,
 html:not([data-ui="classic"]) .clip-btn.on { color: var(--accent); }

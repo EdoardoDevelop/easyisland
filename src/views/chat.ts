@@ -2882,20 +2882,22 @@ export function buildPrompt(
     // Claude Code: how much it reasons (`--effort`), for this chat and the next ones.
     if (State.chatEngine === "subscription" && !State.chat.onlyEasy) {
       const now = effortOf(State.chat);
-      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno di Claude") }));
-      // «Automatico» (auto_effort.rs): only for this conversation, never remembered for the next ones.
-      engineMenu.append(h("button", {
-        class: `engine-item${now === "auto" ? " on" : ""}`,
-        title: t("A ogni messaggio EasyIsland sceglie l'impegno (basso, medio o alto) e accende i sotto-agenti quando il lavoro ha parti indipendenti. Solo per questa conversazione."),
-        text: t("Automatico"),
-        onclick: () => pickEffort("auto"),
-      }));
-      for (const [id, label, hint] of efforts()) {
-        engineMenu.append(h("button", {
-          class: `engine-item${id === now ? " on" : ""}`, title: hint, text: label,
-          onclick: () => pickEffort(id),
-        }));
-      }
+      engineMenu.append(
+        h("div", { class: "engine-head", text: t("Impegno di Claude") }),
+        effortGrid([
+          // «Automatico» (auto_effort.rs): only for this conversation, never remembered for the next ones.
+          {
+            id: "auto",
+            label: t("Automatico"),
+            hint: t("A ogni messaggio EasyIsland sceglie l'impegno (basso, medio o alto) e accende i sotto-agenti quando il lavoro ha parti indipendenti. Solo per questa conversazione."),
+            on: now === "auto",
+            pick: () => pickEffort("auto"),
+          },
+          ...efforts().map(([id, label, hint]) => ({
+            id, label, hint, on: id === now, pick: () => pickEffort(id),
+          })),
+        ]),
+      );
       engineMenu.append(h("div", { class: "engine-note", text: t("Più impegno: risposte più ragionate, ma più lente e più consumo. Vale da subito, anche a metà conversazione.") }));
       // The model for this conversation, as Claude Desktop's picker: the session goes on with it.
       const model = State.chat.model ?? "";
@@ -2937,9 +2939,9 @@ export function buildPrompt(
       engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }), effortBox, h("div", { class: "engine-head", text: t("Modello") }), modelBox);
       const plainEfforts = () => {
         const now = effortOf(State.chat);
-        for (const [id, label, hint] of efforts()) {
-          effortBox.append(h("button", { class: `engine-item${id === now ? " on" : ""}`, title: hint, text: id ? label : t("Predefinito del modello"), onclick: () => pickEffort(id) }));
-        }
+        effortBox.append(effortGrid(efforts().map(([id, label, hint]) => ({
+          id, label: id ? label : t("Predefinito del modello"), hint, on: id === now, pick: () => pickEffort(id),
+        }))));
       };
       modelBox.append(h("button", { class: `engine-item${sModel ? "" : " on"}`, text: t("Predefinito del motore"), onclick: () => done(sEngine) }));
       void Promise.resolve(Bridge.chatModels("server", sEngine)).then((l) => {
@@ -2955,9 +2957,11 @@ export function buildPrompt(
         const [base, effort] = splitAgy(sModel);
         const group = groups.get(base);
         if (group && group.efforts.length) {
-          for (const [id, label, hint] of efforts().filter(([id]) => group.efforts.includes(id))) {
-            effortBox.append(h("button", { class: `engine-item${id === effort ? " on" : ""}`, title: hint, text: label, onclick: () => done(`antigravity:${base}-${id}`) }));
-          }
+          effortBox.append(effortGrid(
+            efforts().filter(([id]) => group.efforts.includes(id)).map(([id, label, hint]) => ({
+              id, label, hint, on: id === effort, pick: () => done(`antigravity:${base}-${id}`),
+            })),
+          ));
         } else {
           plainEfforts();
         }
@@ -2991,21 +2995,19 @@ export function buildPrompt(
         const group = groups.get(base);
         // Effort: the ones of the model in use; with no model, agy's own `--effort`.
         if (group && group.efforts.length) {
-          for (const [id, label, hint] of efforts().filter(([id]) => group.efforts.includes(id))) {
-            effortBox.append(h("button", {
-              class: `engine-item${id === effort ? " on" : ""}`, title: hint, text: label,
-              onclick: () => { State.chat.agyEffort = id; State.settings.agyEffort = id; void Bridge.saveSettings(State.settings); done(`${base}-${id}`); },
-            }));
-          }
+          effortBox.append(effortGrid(
+            efforts().filter(([id]) => group.efforts.includes(id)).map(([id, label, hint]) => ({
+              id, label, hint, on: id === effort,
+              pick: () => { State.chat.agyEffort = id; State.settings.agyEffort = id; void Bridge.saveSettings(State.settings); done(`${base}-${id}`); },
+            })),
+          ));
         } else {
           // No model, a model without levels in its name, or no list: agy's own `--effort`.
           const now = effortOf(State.chat, "antigravity");
-          for (const [id, label, hint] of efforts()) {
-            effortBox.append(h("button", {
-              class: `engine-item${id === now ? " on" : ""}`, title: id ? hint : t("Quello del modello scelto"), text: id ? label : t("Predefinito del modello"),
-              onclick: () => pickEffort(id, "antigravity"),
-            }));
-          }
+          effortBox.append(effortGrid(efforts().map(([id, label, hint]) => ({
+            id, label: id ? label : t("Predefinito del modello"), hint: id ? hint : t("Quello del modello scelto"),
+            on: id === now, pick: () => pickEffort(id, "antigravity"),
+          }))));
         }
         // Model: each once; it keeps the effort picked, if it has it.
         modelBox.append(h("button", {
@@ -3052,6 +3054,76 @@ export function buildPrompt(
   /** Engines with Claude Code's modes and effort: Claude Code and Antigravity. */
   function hasModes(engine: string): boolean {
     return engine === "subscription" || engine === "antigravity" || engine === "server";
+  }
+
+  const EFFORT_LEVELS: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, max: 5 };
+
+  /** Five ascending bars indicating the reasoning intensity of an effort level. */
+  function effortBars(level: number): SVGSVGElement {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    el.setAttribute("class", "effort-bars");
+    el.setAttribute("viewBox", "0 0 20.4 12");
+    el.setAttribute("width", "22");
+    el.setAttribute("height", "13");
+    el.setAttribute("aria-hidden", "true");
+    const bars: [number, number, number][] = [
+      [1, 7.7, 3.5],
+      [5, 6.0, 5.2],
+      [9, 4.4, 6.8],
+      [13, 2.7, 8.5],
+      [17, 1.0, 10.2],
+    ];
+    bars.forEach(([x, y, height], i) => {
+      const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      r.setAttribute("x", String(x));
+      r.setAttribute("y", String(y));
+      r.setAttribute("width", "2.4");
+      r.setAttribute("height", String(height));
+      r.setAttribute("rx", "1");
+      r.setAttribute("class", i < level ? "effort-bar on" : "effort-bar");
+      el.append(r);
+    });
+    return el;
+  }
+
+  /** Visual grid for the effort picker: top modes (Automatico / Predefinito) + intensity tiles. */
+  function effortGrid(choices: { id: string; label: string; hint: string; on: boolean; pick: () => void }[]): HTMLElement {
+    const modes = choices.filter((c) => !EFFORT_LEVELS[c.id]);
+    const levels = choices.filter((c) => EFFORT_LEVELS[c.id]);
+    const wrap = h("div", { class: "effort-block" });
+    if (modes.length) {
+      const row = h("div", { class: "effort-modes", "data-count": String(modes.length) });
+      for (const c of modes) {
+        const compact = modes.length > 1 && c.id === "";
+        const text = compact ? t("Predefinito") : c.label;
+        const title = compact ? `${c.label} — ${c.hint}` : c.hint;
+        const ico = h("span", { class: "effort-ico" }, svg(c.id === "auto" ? ICONS.effortAuto : ICONS.sliders, 12));
+        row.append(h("button", {
+          type: "button",
+          class: `effort-tile effort-mode${c.on ? " on" : ""}`,
+          title,
+          "aria-pressed": c.on ? "true" : "false",
+          onclick: c.pick,
+        }, ico, h("span", { class: "effort-lbl", text })));
+      }
+      wrap.append(row);
+    }
+    if (levels.length) {
+      const grid = h("div", { class: "effort-levels", "data-count": String(levels.length) });
+      for (const c of levels) {
+        const level = EFFORT_LEVELS[c.id] ?? 1;
+        grid.append(h("button", {
+          type: "button",
+          class: `effort-tile effort-lvl${c.on ? " on" : ""}`,
+          "data-level": String(level),
+          title: c.hint,
+          "aria-pressed": c.on ? "true" : "false",
+          onclick: c.pick,
+        }, effortBars(level), h("span", { class: "effort-lbl", text: c.label })));
+      }
+      wrap.append(grid);
+    }
+    return wrap;
   }
 
   function efforts(): [string, string, string][] {

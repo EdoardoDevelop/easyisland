@@ -114,6 +114,21 @@ html[data-ui="carta"] .strip-btn.green {
   color: var(--on-accent);
 }
 
+html[data-ui="carta"] .effort-tile {
+  border-radius: 6px;
+  background: var(--carta-row);
+  border-color: var(--stroke);
+}
+html[data-ui="carta"] .effort-tile:hover {
+  background: var(--carta-row-hover);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--stroke));
+}
+html[data-ui="carta"] .effort-tile.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--carta-row));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--stroke));
+}
+
 html[data-ui="carta"] ::selection { background: rgba(217, 135, 107, 0.35); }
 
 /* ── Light ─────────────────────────────────────────────────────────────── */

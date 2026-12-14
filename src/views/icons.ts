@@ -139,6 +139,8 @@ export const ICONS = {
   help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.4 9.2a2.6 2.6 0 1 1 4.2 2c-.9.6-1.6 1.1-1.6 2.3M12 16.8h.01",
   calendar: "M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19V7a1.5 1.5 0 0 1 1.5-1.5zM8 3.5v3M16 3.5v3M3 9.5h18",
   clipboard: "M9 3.5h6v3H9zM9 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H15M8.5 11h7M8.5 14.5h5",
+  // four-point sparkle — «Automatico» in the chat's effort picker
+  effortAuto: "M10.5 3 12.2 8.8 18 10.5 12.2 12.2 10.5 18 8.8 12.2 3 10.5 8.8 8.8 10.5 3zm7.5 11.5.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z",
 } as const;
 
 /** Line glyphs (draw with a 1.6 stroke) for the integrations with no brand logo,

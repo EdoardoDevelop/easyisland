@@ -464,6 +464,34 @@ html[data-chat-look="cards"] .chat-card :is(.engine-item, .slash-item) {
 html[data-chat-look="cards"] .chat-card :is(.engine-item, .slash-item):hover { background: var(--cc-soft); color: var(--cc-ink); }
 html[data-chat-look="cards"] .chat-card .engine-item.on,
 html[data-chat-look="cards"]:not([data-ui="classic"]) .chat-card .engine-item.on { background: var(--cc-hover); color: var(--cc-ink); }
+html[data-chat-look="cards"] .chat-card .effort-block { padding: var(--cc-s1) 6px var(--cc-s1); gap: 6px; }
+html[data-chat-look="cards"] .chat-card .effort-tile {
+  border-radius: var(--cc-r-ctl);
+  border: 1px solid var(--cc-line);
+  background: var(--cc-soft);
+  color: var(--cc-reply);
+  font-size: var(--cc-t-small);
+  font-weight: 400;
+}
+html[data-chat-look="cards"] .chat-card .effort-tile:hover {
+  background: var(--cc-hover);
+  border-color: var(--cc-bar-line);
+  color: var(--cc-ink);
+}
+html[data-chat-look="cards"] .chat-card .effort-tile.on,
+html[data-chat-look="cards"]:not([data-ui="classic"]) .chat-card .effort-tile.on {
+  background: color-mix(in srgb, var(--accent, #c4b5fd) 14%, var(--cc-soft));
+  border-color: color-mix(in srgb, var(--accent, #c4b5fd) 42%, var(--cc-bar-line));
+  color: var(--cc-ink);
+  font-weight: 500;
+}
+html[data-chat-look="cards"][data-scheme="light"] .chat-card .effort-tile.on,
+html[data-chat-look="cards"][data-scheme="light"]:not([data-ui="classic"]) .chat-card .effort-tile.on {
+  background: color-mix(in srgb, var(--accent, #6d28d9) 12%, var(--cc-soft));
+  border-color: color-mix(in srgb, var(--accent, #6d28d9) 38%, var(--cc-bar-line));
+}
+html[data-chat-look="cards"] .chat-card .effort-tile.on :is(.effort-bars, .effort-ico) { color: var(--accent, #c4b5fd); }
+html[data-chat-look="cards"][data-scheme="light"] .chat-card .effort-tile.on :is(.effort-bars, .effort-ico) { color: var(--accent, #6d28d9); }
 
 /* The terminal: a card of its own, above the field. */
 html[data-chat-look="cards"] .chat-card .chat-term {
