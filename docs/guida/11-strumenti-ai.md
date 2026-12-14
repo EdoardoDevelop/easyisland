@@ -111,7 +111,7 @@ Gli ordini brevi non passano dal motore: «apri Teams» (se è una tua azione ra
 
 Ogni comando compare **per intero** sulla card prima di partire.
 
-**Impegno di Claude.** Nel menu del motore (il pulsante «Claude (abbonamento) ▾» sotto il campo) scegli quanto ragiona Claude: da **Basso** (veloce ed economico) a **Massimo**. Vale subito, anche a metà conversazione, e resta per le chat successive; **Predefinito di Claude Code** usa il suo.
+**Impegno di Claude.** Nel menu del motore (il pulsante «Claude (abbonamento) ▾» sotto il campo) scegli quanto ragiona Claude: da **Basso** (veloce ed economico) a **Massimo**. Vale subito, anche a metà conversazione, e resta per le chat successive; **Predefinito di Claude Code** usa il suo. **Automatico** vale solo per quella conversazione: a ogni messaggio EasyIsland sceglie basso, medio o alto da cosa chiedi (una conferma come «procedi» tiene il livello di prima) e accende i sotto-agenti quando il lavoro ha parti indipendenti, per esempio più PC o più file; il pulsante mostra cosa ha scelto («automatico: alto»).
 
 **Lavori in background.** Per i lavori lunghi Claude può far lavorare più agenti insieme, o lasciare comandi in esecuzione. Sotto la conversazione compare **In background** con ogni lavoro: **✕** chiede di fermarne uno, **Ferma tutto** li ferma tutti. Intanto puoi continuare a scrivere. Quando finiscono, Claude scrive il risultato come in una risposta normale (vedi i passi mentre lavora) e EasyIsland ti avvisa, anche da chiusa.
 

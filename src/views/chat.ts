@@ -2883,6 +2883,13 @@ export function buildPrompt(
     if (State.chatEngine === "subscription" && !State.chat.onlyEasy) {
       const now = effortOf(State.chat);
       engineMenu.append(h("div", { class: "engine-head", text: t("Impegno di Claude") }));
+      // «Automatico» (auto_effort.rs): only for this conversation, never remembered for the next ones.
+      engineMenu.append(h("button", {
+        class: `engine-item${now === "auto" ? " on" : ""}`,
+        title: t("A ogni messaggio EasyIsland sceglie l'impegno (basso, medio o alto) e accende i sotto-agenti quando il lavoro ha parti indipendenti. Solo per questa conversazione."),
+        text: t("Automatico"),
+        onclick: () => pickEffort("auto"),
+      }));
       for (const [id, label, hint] of efforts()) {
         engineMenu.append(h("button", {
           class: `engine-item${id === now ? " on" : ""}`, title: hint, text: label,
@@ -3078,6 +3085,12 @@ export function buildPrompt(
       State.settings.agyEffort = id;
     } else {
       State.chat.effort = id;
+      State.chat.autoEffort = null;
+      // «Automatico» belongs to this conversation: the next ones keep the level picked before.
+      if (id === "auto") {
+        State.notify();
+        return;
+      }
       State.settings.cliEffort = id;
     }
     void Bridge.saveSettings(State.settings);
@@ -4150,6 +4163,13 @@ export function buildPrompt(
     if (c === State.chat) State.notify();
   });
   // A turn the engine started by itself (background work ended): at work like a turn, until its answer.
+  // «Automatico»: the level picked for the turn, beside the engine's name.
+  void onEvent<{ sid: string; effort: string; agents: boolean }>("chat-auto", (p) => {
+    const c = State.chats.find((x) => x.sid === p.sid);
+    if (!c) return;
+    c.autoEffort = p.effort;
+    State.notify();
+  });
   void onEvent<{ sid?: string; text: string | null }>("chat-working", (p) => {
     const c = State.chats.find((x) => x.sid === p.sid);
     if (!c || c.sending) return;
@@ -4521,7 +4541,10 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
         onHeightChange();
       }
 
-      const effort = hasModes(State.chatEngine) ? efforts().find(([id]) => id && id === effortOf(State.chat))?.[1] : undefined;
+      const picked = hasModes(State.chatEngine) ? effortOf(State.chat) : "";
+      const effort = picked === "auto"
+        ? `${t("Automatico")}${State.chat.autoEffort ? `: ${efforts().find(([id]) => id === State.chat.autoEffort)?.[1] ?? State.chat.autoEffort}` : ""}`
+        : hasModes(State.chatEngine) ? efforts().find(([id]) => id && id === picked)?.[1] : undefined;
       engineBtn.textContent = State.chat.onlyEasy
         ? `📒 ${t("Solo EasyIsland")} ▾`
         : `${engineLabel({ ...State.settings, chatEngine: State.chatEngine })}${effort ? ` · ${effort.toLowerCase()}` : ""} ▾`;

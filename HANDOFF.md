@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 14/12 — Impegno automatico della chat
+- Edoardo: impegno e sotto-agenti scelti da soli in base al lavoro, solo se impostato nella chat. «Automatico» nel menu «Impegno di Claude», per la conversazione: `auto_effort.rs` (regole, nessun motore), `docs/chat.md`, guida 11. Da vedere con l'uso se le regole scelgono bene.
 ### 14/12 — Chat del portatile «si blocca»
 - Edoardo: la chat del portatile si blocca quando deve attendere. Dal log e dalle trascrizioni: nessun blocco, Claude Code aspettava comandi PowerShell verso altri PC (skill di assistenza WinRM) da 2 a 8 minuti, senza segni di vita. Ora il passo in corso mostra da quanto dura (`typeline.ts` `timing`, `docs/chat.md`).
 - Screenshot del portatile: nella Panoramica in tema chiaro il passo in corso era una barra grigia con una macchia scura. Il tema chiaro generato riscriveva lo shorthand `background` e perdeva `background-clip: text` (e la misura delle caselle di caricamento). Corretto in `scripts/light-css.mjs` (`docs/architettura.md`).
@@ -42,6 +44,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Isola sopra lo schermo intero: controllo subito al cambio della finestra davanti o a una riduzione (hook di `context.rs`), il giro di 2 s resta come rete. `scripts/consumi.ps1`: memoria e CPU per scenario in `docs/consumi.md` (prima prova, 1.0.67 con la chat aperta: ~1,36 GB di working set privato, CPU ~1,2 %). `docs/sviluppo.md`.
 ### 11/12 — Foto nella chat (easymemory e isola)
 - Edoardo: «darmi la possibilità di mettere le foto nella chat», nella chat dell'agente di easymemory. Lì (ramo `claude/agente`): 📎, incolla, trascina, fino a 6, rimpicciolite nel browser, tenute nel database cifrato (`agente_foto`), scritte dal contenitore in `foto/` della conversazione e indicate al motore; il motore «Server» di EasyIsland le manda anche lui (`server_agent.rs`). Nell'isola: Le foto allegate (📎, Ctrl+V, trascinate) ora si vedono come foto nel messaggio inviato, griglia o una grande; clic = Anteprima. Restano riaprendo la conversazione: percorsi in `chat_log::Line.files`, immagine 480 px da `chat_picture` (`thumbs::picture`). Doc in `docs/chat.md` (Allegati) e guida 08.
-### 11/12 — easymemory: Potion e connettore per Claude; Chrome del PC
-- Edoardo: un collaboratore senza EasyIsland usa easymemory da Claude; la ricerca sul server anche per significato. In easymemory (ramo `claude/agente`, sulla VPS): `significato.rs` (il modello di `meaning_local.rs` portato in Rust, file copiati da questo PC in `dati/significato/`) in `memoria_cerca`; `connettore.rs`, server MCP `/easymemory/mcp` con OAuth 2.1 e consenso con l'accesso personale, gettone come collegamento «Claude»; nginx gira `/.well-known/oauth-` a easymemory. Dettagli nel README di easymemory.
-- Chrome del PC (portatile): se la pagina di approvazione dell'estensione 0.7.0 si chiude, l'errore arriva subito con il motivo invece di aspettare 2 minuti (`chrome.rs`, `docs/chat.md`).

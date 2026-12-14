@@ -2415,7 +2415,8 @@ async fn send_mode(
             cmd.args(["--resume-session-at", at, "--fork-session"]);
         }
         // The effort picked in the chat (a change starts another process on the same session).
-        if let Some(e) = chat.effort() {
+        // «auto» is turned into a level in chat_send; one left over never reaches Claude Code.
+        if let Some(e) = chat.effort().filter(|e| e != crate::auto_effort::AUTO) {
             cmd.arg("--effort").arg(e);
         }
         // The work folder (workdir.rs): readable with Read outside terminal mode too.
