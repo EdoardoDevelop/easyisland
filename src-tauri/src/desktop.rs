@@ -184,7 +184,7 @@ fn turns_after(lines: &[Value], mark: &Mark) -> Vec<Line> {
                 last.content.push_str("\n\n");
                 last.content.push_str(&text);
             }
-            _ => out.push(Line { role: role.into(), content: text }),
+            _ => out.push(Line { role: role.into(), content: text, ..Default::default() }),
         }
     }
     out
@@ -278,7 +278,7 @@ pub fn whole(id: &str) -> Option<(Vec<Line>, String)> {
                 last.content.push_str("\n\n");
                 last.content.push_str(&text);
             }
-            _ => out.push(Line { role: role.into(), content: text }),
+            _ => out.push(Line { role: role.into(), content: text, ..Default::default() }),
         }
     }
     Some((out, folder))
@@ -356,8 +356,8 @@ mod tests {
         ];
         let got = turns_after(&lines, &mark("b"));
         assert_eq!(got, vec![
-            Line { role: "user".into(), content: "Domanda in Desktop".into() },
-            Line { role: "assistant".into(), content: "Uno\n\nDue".into() },
+            Line { role: "user".into(), content: "Domanda in Desktop".into(), ..Default::default() },
+            Line { role: "assistant".into(), content: "Uno\n\nDue".into(), ..Default::default() },
         ]);
         assert_eq!(last_of(&lines).1.map(|l| l.0).as_deref(), Some("i"));
     }
@@ -369,7 +369,7 @@ mod tests {
             json!({"type": "user", "uuid": "y", "timestamp": "2026-10-31T11:00:00Z", "message": {"content": "nuova"}}),
         ];
         let got = turns_after(&lines, &mark("gone"));
-        assert_eq!(got, vec![Line { role: "user".into(), content: "nuova".into() }]);
+        assert_eq!(got, vec![Line { role: "user".into(), content: "nuova".into(), ..Default::default() }]);
     }
 
     /// `cargo test --lib desktop::tests::live_outside -- --ignored --nocapture`

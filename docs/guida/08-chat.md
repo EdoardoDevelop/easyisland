@@ -45,6 +45,8 @@
 
 Gli allegati compaiono **dentro il campo**, sopra il testo: 📄 un file, 📁 una cartella, 📋 un testo copiato; ✕ toglie quello che non serve. Ne puoi mettere più di uno (fino a 20) e partono tutti con la domanda. Di una cartella il motore riceve il percorso e l'elenco dei file che contiene; Claude Code e opencode possono anche aprirli.
 
+Le **foto** allegate (png, jpg, webp, gif…) compaiono come foto nel messaggio inviato, anche quando riapri la conversazione; un clic la apre nell'Anteprima. Se il file non c'è più resta il nome.
+
 Le immagini vanno ai modelli che le leggono, i file di testo nel messaggio, i PDF a Claude.
 
 ### File e cartelle nelle risposte

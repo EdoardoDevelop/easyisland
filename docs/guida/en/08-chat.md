@@ -45,6 +45,8 @@
 
 Attachments appear **inside the field**, above the text: 📄 a file, 📁 a folder, 📋 copied text; ✕ removes one you don't need. You can add more than one (up to 20) and they all go with the question. For a folder the engine gets its path and the list of files inside; Claude Code and opencode can also open them.
 
+Attached **photos** (png, jpg, webp, gif…) show as photos in the sent message, also when you reopen the conversation; a click opens one in the Preview. If the file is gone, its name stays.
+
 Images go to models that can read them, text files into the message, PDFs to Claude.
 
 ### Files and folders in the replies
