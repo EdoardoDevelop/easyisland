@@ -2855,35 +2855,31 @@ export function buildPrompt(
     }
     const list = await readyEngines();
     clear(engineMenu);
-    for (const e of list) {
-      const label = engineLabel({ ...State.settings, chatEngine: e.id }) + (e.id === State.settings.chatEngine ? t(" (predefinito)") : "");
-      engineMenu.append(h("button", {
-        class: `engine-item${e.id === State.chatEngine && !State.chat.onlyEasy ? " on" : ""}`, title: e.hint, text: label,
-        onclick: () => pickEngine(e.id),
-      }));
-    }
-    // «Solo EasyIsland»: no engine, for zero tokens and to teach it with 👍 / 👎.
-    engineMenu.append(h("button", {
-      class: `engine-item${State.chat.onlyEasy ? " on" : ""}`,
-      title: t("Nessun motore: risponde solo EasyIsland, dalla memoria, con le ricette e i comandi; se non sa, mostra le righe più vicine e «Chiedi al motore». Zero token"),
-      text: `📒 ${t("Solo EasyIsland, senza motore")}`,
-      onclick: () => pickOnlyEasy(),
+    const close = () => { engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); };
+    // Engine: tiles, the default one marked under its name.
+    const engineTiles: MenuTile[] = list.map((e) => ({
+      label: engineLabel({ ...State.settings, chatEngine: e.id }),
+      sub: e.id === State.settings.chatEngine ? t("predefinito") : undefined,
+      hint: e.hint, on: e.id === State.chatEngine && !State.chat.onlyEasy, pick: () => pickEngine(e.id),
     }));
+    // «Solo EasyIsland»: no engine, for zero tokens and to teach it with 👍 / 👎.
+    engineTiles.push({
+      label: t("Solo EasyIsland"), sub: t("senza motore"), on: State.chat.onlyEasy, pick: () => pickOnlyEasy(),
+      hint: t("Nessun motore: risponde solo EasyIsland, dalla memoria, con le ricette e i comandi; se non sa, mostra le righe più vicine e «Chiedi al motore». Zero token"),
+    });
     // «Continua sul server»: this conversation goes on on easymemory's agent, story and all.
     if (State.chat.history.length && State.chat.logId && State.chatEngine !== "server" && !State.chat.sending && list.some((e) => e.id === "server")) {
-      engineMenu.append(h("button", {
-        class: "engine-item",
-        title: t("La conversazione continua sull'agente di easymemory, con tutto quello che è stato detto (per Claude Code anche la sua sessione): da qui con il motore Server, dal pannello o dal telefono, anche a PC spento. Questa resta com'è."),
-        text: `☁ ${t("Continua sul server")}`,
-        onclick: () => void toServer(),
-      }));
+      engineTiles.push({
+        label: `☁ ${t("Continua sul server")}`, on: false, pick: () => void toServer(),
+        hint: t("La conversazione continua sull'agente di easymemory, con tutto quello che è stato detto (per Claude Code anche la sua sessione): da qui con il motore Server, dal pannello o dal telefono, anche a PC spento. Questa resta com'è."),
+      });
     }
-    engineMenu.append(h("div", { class: "engine-note", text: t("Vale per questa chat. Predefinito, chiavi e modelli: Impostazioni → Chat") }));
+    engineMenu.append(menuHead(t("Motore"), t("Vale per questa chat. Predefinito, chiavi e modelli: Impostazioni → Chat")), menuTiles(engineTiles, 2));
     // Claude Code: how much it reasons (`--effort`), for this chat and the next ones.
     if (State.chatEngine === "subscription" && !State.chat.onlyEasy) {
       const now = effortOf(State.chat);
       engineMenu.append(
-        h("div", { class: "engine-head", text: t("Impegno di Claude") }),
+        menuHead(t("Impegno di Claude"), t("Più impegno: risposte più ragionate, ma più lente e più consumo. Vale da subito, anche a metà conversazione.")),
         effortGrid([
           // «Automatico» (auto_effort.rs): only for this conversation, never remembered for the next ones.
           {
@@ -2898,30 +2894,21 @@ export function buildPrompt(
           })),
         ]),
       );
-      engineMenu.append(h("div", { class: "engine-note", text: t("Più impegno: risposte più ragionate, ma più lente e più consumo. Vale da subito, anche a metà conversazione.") }));
       // The model for this conversation, as Claude Desktop's picker: the session goes on with it.
       const model = State.chat.model ?? "";
-      engineMenu.append(h("div", { class: "engine-head", text: t("Modello di Claude") }));
-      for (const [id, label] of [["", t("Quello delle Impostazioni")], ["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]] as [string, string][]) {
-        engineMenu.append(h("button", {
-          class: `engine-item${id === model ? " on" : ""}`, text: label,
-          onclick: () => { State.chat.model = id || null; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); },
-        }));
-      }
-      engineMenu.append(h("button", {
-        class: `engine-item${State.chat.fast ? " on" : ""}`, title: t("Risposte più rapide con lo stesso modello; costa di più e richiede l'uso extra sull'account Claude"),
-        text: `${State.chat.fast ? "✓ " : ""}${t("Fast mode")}`,
-        onclick: () => { State.chat.fast = !State.chat.fast; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); },
-      }));
+      engineMenu.append(
+        menuHead(t("Modello di Claude"), t("Per questa conversazione: Claude continua la stessa sessione con il modello scelto.")),
+        menuTiles(([["", t("Predefinito")], ["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]] as [string, string][]).map(([id, label]) => ({
+          label, hint: id ? undefined : t("Quello delle Impostazioni"), on: id === model,
+          pick: () => { State.chat.model = id || null; close(); },
+        })), 5),
+      );
+      const switches = [menuSwitch(t("Fast mode"), t("Risposte più rapide con lo stesso modello; costa di più e richiede l'uso extra sull'account Claude"), State.chat.fast, () => { State.chat.fast = !State.chat.fast; close(); })];
       // Sub-agents (Claude Code's Agent tool): off unless turned on here, they start each from zero tokens.
       if (State.settings.chatTerminal === true) {
-        engineMenu.append(h("button", {
-          class: `engine-item${State.chat.agents ? " on" : ""}`, title: t("Claude può affidare pezzi del lavoro a sotto-agenti in parallelo; ognuno riparte da capo e consuma molti token in più"),
-          text: `${State.chat.agents ? "✓ " : ""}${t("Sotto-agenti")}`,
-          onclick: () => { State.chat.agents = !State.chat.agents; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); },
-        }));
+        switches.push(menuSwitch(t("Sotto-agenti"), t("Claude può affidare pezzi del lavoro a sotto-agenti in parallelo; ognuno riparte da capo e consuma molti token in più"), State.chat.agents, () => { State.chat.agents = !State.chat.agents; close(); }));
       }
-      engineMenu.append(h("div", { class: "engine-note", text: t("Per questa conversazione: Claude continua la stessa sessione con il modello scelto.") }));
+      engineMenu.append(menuHead(t("Opzioni")), h("div", { class: "menu-switches" }, ...switches));
     }
     // «Server» (easymemory): the engine there, its effort and model, as Claude's
     // menu. The pick is "engine" or "engine:model" (server_agent.rs `split_pick`).
@@ -2929,26 +2916,25 @@ export function buildPrompt(
       const pick = State.chat.model ?? "";
       const [sEngine, sModel] = pick.includes(":") ? pick.split(/:(.*)/s, 2) : [pick || "claude", ""];
       const done = (v: string) => { State.chat.model = v; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); };
-      engineMenu.append(h("div", { class: "engine-head", text: t("Motore sul server") }));
-      for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"]] as [string, string][]) {
-        engineMenu.append(h("button", { class: `engine-item${id === sEngine ? " on" : ""}`, text: label, onclick: () => done(id) }));
-      }
-      engineMenu.append(h("div", { class: "engine-note", text: t("Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.") }));
+      engineMenu.append(
+        menuHead(t("Motore sul server"), t("Con il tuo account collegato nel pannello di easymemory. Cambiarlo apre una conversazione nuova sul server.")),
+        menuTiles(([["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"]] as [string, string][]).map(([id, label]) => ({ label, on: id === sEngine, pick: () => done(id) })), 3),
+      );
       const effortBox = h("div", { class: "engine-models" });
-      const modelBox = h("div", { class: "engine-models" });
-      engineMenu.append(h("div", { class: "engine-head", text: t("Impegno") }), effortBox, h("div", { class: "engine-head", text: t("Modello") }), modelBox);
+      const modelBox = h("div", { class: "menu-tiles", style: "--cols: 2" });
+      engineMenu.append(menuHead(t("Impegno")), effortBox, menuHead(t("Modello")), modelBox);
       const plainEfforts = () => {
         const now = effortOf(State.chat);
         effortBox.append(effortGrid(efforts().map(([id, label, hint]) => ({
           id, label: id ? label : t("Predefinito del modello"), hint, on: id === now, pick: () => pickEffort(id),
         }))));
       };
-      modelBox.append(h("button", { class: `engine-item${sModel ? "" : " on"}`, text: t("Predefinito del motore"), onclick: () => done(sEngine) }));
+      modelBox.append(menuTile({ label: t("Predefinito del motore"), on: !sModel, pick: () => done(sEngine) }));
       void Promise.resolve(Bridge.chatModels("server", sEngine)).then((l) => {
         const ids = (l ?? []).map((m) => m.id);
         if (sEngine !== "antigravity") {
           plainEfforts();
-          for (const id of ids) modelBox.append(h("button", { class: `engine-item${id === sModel ? " on" : ""}`, text: id, onclick: () => done(`${sEngine}:${id}`) }));
+          for (const id of ids) modelBox.append(menuTile({ label: id, hint: id, on: id === sModel, pick: () => done(`${sEngine}:${id}`) }));
           return;
         }
         // Antigravity, as on this PC: the effort is in the model's name
@@ -2966,10 +2952,7 @@ export function buildPrompt(
           plainEfforts();
         }
         for (const [b, g] of groups) {
-          modelBox.append(h("button", {
-            class: `engine-item${sModel && b === base ? " on" : ""}`, text: g.label,
-            onclick: () => done(`antigravity:${agySlug(b, g.efforts, effort || effortOf(State.chat))}`),
-          }));
+          modelBox.append(menuTile({ label: g.label, hint: g.label, on: !!sModel && b === base, pick: () => done(`antigravity:${agySlug(b, g.efforts, effort || effortOf(State.chat))}`) }));
         }
       }).catch(() => plainEfforts());
     }
@@ -2978,12 +2961,10 @@ export function buildPrompt(
     // its efforts apart, and the pair becomes the slug again.
     if (State.chatEngine === "antigravity" && !State.chat.onlyEasy) {
       const effortBox = h("div", { class: "engine-models" });
-      const modelBox = h("div", { class: "engine-models" });
+      const modelBox = h("div", { class: "menu-tiles", style: "--cols: 2" });
       engineMenu.append(
-        h("div", { class: "engine-head", text: t("Impegno di Antigravity") }), effortBox,
-        h("div", { class: "engine-note", text: t("Più impegno: risposte più ragionate, ma più lente e più consumo. Solo per Antigravity, separato da quello di Claude.") }),
-        h("div", { class: "engine-head", text: t("Modello di Antigravity") }), modelBox,
-        h("div", { class: "engine-note", text: t("Per questa conversazione: Antigravity continua la stessa conversazione con il modello scelto.") }),
+        menuHead(t("Impegno di Antigravity"), t("Più impegno: risposte più ragionate, ma più lente e più consumo. Solo per Antigravity, separato da quello di Claude.")), effortBox,
+        menuHead(t("Modello di Antigravity"), t("Per questa conversazione: Antigravity continua la stessa conversazione con il modello scelto.")), modelBox,
       );
       const done = (model: string | null) => { State.chat.agyModel = model; engineMenu.style.display = "none"; Sound.play("blip"); State.notify(); input.focus(); };
       agyModels ??= Promise.resolve(Bridge.chatModels("antigravity", null)).then((l) => (l ?? []).map((m) => m.id)).catch(() => { agyModels = null; return []; });
@@ -3010,16 +2991,11 @@ export function buildPrompt(
           }))));
         }
         // Model: each once; it keeps the effort picked, if it has it.
-        modelBox.append(h("button", {
-          class: `engine-item${chosen ? "" : " on"}`, text: t("Quello delle Impostazioni"), onclick: () => done(null),
-        }));
+        modelBox.append(menuTile({ label: t("Predefinito"), hint: t("Quello delle Impostazioni"), on: !chosen, pick: () => done(null) }));
         for (const [b, g] of groups) {
-          modelBox.append(h("button", {
-            class: `engine-item${chosen && b === base ? " on" : ""}`, text: g.label,
-            onclick: () => done(agySlug(b, g.efforts, effort || State.settings.agyEffort || "")),
-          }));
+          modelBox.append(menuTile({ label: g.label, hint: g.label, on: !!chosen && b === base, pick: () => done(agySlug(b, g.efforts, effort || State.settings.agyEffort || "")) }));
         }
-        if (!groups.size) modelBox.append(h("div", { class: "engine-note", text: t("Elenco dei modelli non disponibile: controlla che agy sia installato e con il login.") }));
+        if (!groups.size) modelBox.after(h("div", { class: "engine-note", text: t("Elenco dei modelli non disponibile: controlla che agy sia installato e con il login.") }));
       });
     }
     engineMenu.style.display = "";
@@ -3054,6 +3030,31 @@ export function buildPrompt(
   /** Engines with Claude Code's modes and effort: Claude Code and Antigravity. */
   function hasModes(engine: string): boolean {
     return engine === "subscription" || engine === "antigravity" || engine === "server";
+  }
+
+  /** A tile of the engine menu (engines, models): a name, maybe a word under it. */
+  interface MenuTile { label: string; sub?: string; hint?: string; on: boolean; pick: () => void }
+
+  function menuTile(c: MenuTile): HTMLElement {
+    return h("button", {
+      type: "button", class: `effort-tile menu-tile${c.on ? " on" : ""}`, title: c.hint ?? "", "aria-pressed": c.on ? "true" : "false", onclick: c.pick,
+    }, h("span", { class: "effort-lbl", text: c.label }), ...(c.sub ? [h("span", { class: "menu-sub", text: c.sub })] : []));
+  }
+
+  /** Tiles in a grid of `cols` columns. */
+  function menuTiles(items: MenuTile[], cols: number): HTMLElement {
+    return h("div", { class: "menu-tiles", style: `--cols: ${cols}` }, ...items.map(menuTile));
+  }
+
+  /** A section's name; what it does on hover (the notes under each section made the menu long). */
+  function menuHead(text: string, hint?: string): HTMLElement {
+    return h("div", { class: `engine-head${hint ? " has-hint" : ""}`, text, title: hint ?? "" });
+  }
+
+  /** An on/off option as a switch, its explanation on hover. */
+  function menuSwitch(label: string, hint: string, on: boolean, toggle: () => void): HTMLElement {
+    return h("button", { type: "button", class: `menu-switch${on ? " on" : ""}`, role: "switch", "aria-checked": on ? "true" : "false", title: hint, onclick: toggle },
+      h("span", { class: "menu-switch-lbl", text: label }), h("span", { class: "menu-switch-track" }, h("span", { class: "menu-switch-knob" })));
   }
 
   const EFFORT_LEVELS: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, max: 5 };

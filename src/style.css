@@ -1489,6 +1489,80 @@ input[type="range"]::-webkit-slider-thumb {
 html[data-anim="spente"] .effort-tile,
 #island:not(.open) .effort-tile { transition: none; }
 
+/* The rest of the engine menu in the same tiles (engines, models) and switches (options). */
+.engine-menu:has(.menu-tiles) { min-width: 268px; padding: 4px 4px 6px; }
+.chat-composer .engine-menu:has(.menu-tiles),
+.chat-bar .engine-menu:has(.menu-tiles) { max-height: min(460px, 72vh); }
+.engine-menu > .engine-head:first-child { border-top: 0; margin-top: 0; }
+.engine-head.has-hint { cursor: help; }
+.menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px 4px 2px;
+}
+.effort-tile.menu-tile {
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  min-height: 30px;
+}
+/* The models' row: «Predefinito» is the long one. */
+.menu-tiles[style*="--cols: 5"] { grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); }
+.menu-tiles[style*="--cols: 5"] .menu-tile { padding: 6px 3px; }
+.menu-sub {
+  font: 400 calc(9.5px + var(--fs-up, 0px)) var(--font);
+  color: var(--dim-2);
+  line-height: 1.1;
+}
+.effort-tile.on .menu-sub { color: inherit; opacity: 0.75; }
+.menu-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 0;
+}
+.menu-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 6px 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 calc(12px + var(--fs-up, 0px)) var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-switch:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+.menu-switch:focus-visible { outline: 1.5px solid #c4b5fd; outline-offset: -1px; }
+.menu-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.15s ease;
+}
+.menu-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e6e7ea;
+  transition: transform 0.15s ease;
+}
+.menu-switch.on .menu-switch-track { background: #8b5cf6; }
+.menu-switch.on .menu-switch-knob { transform: translateX(12px); background: #fff; }
+html[data-anim="spente"] :is(.menu-switch-track, .menu-switch-knob),
+#island:not(.open) :is(.menu-switch-track, .menu-switch-knob) { transition: none; }
+
 /* The chat history: a clock next to the engine, the list under both. */
 .history-btn {
   flex: 0 0 auto;

@@ -221,6 +221,9 @@ html:not([data-ui="classic"]) .md-copy {
 html:not([data-ui="classic"]) .engine-pick,
 html:not([data-ui="classic"]) .md-copy { border-radius: 4px; }
 html:not([data-ui="classic"]) .effort-tile { border-radius: 6px; }
+html:not([data-ui="classic"]) .menu-switch.on .menu-switch-track { background: var(--accent); }
+html:not([data-ui="classic"]) .menu-switch.on .menu-switch-knob { background: var(--on-accent, #fff); }
+html:not([data-ui="classic"]) .menu-switch:focus-visible { outline-color: var(--accent); }
 html:not([data-ui="classic"]) .effort-tile:focus-visible { outline-color: var(--accent); }
 html:not([data-ui="classic"]) .effort-tile.on {
   color: var(--accent);

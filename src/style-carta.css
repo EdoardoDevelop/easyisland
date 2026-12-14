@@ -123,6 +123,9 @@ html[data-ui="carta"] .effort-tile:hover {
   background: var(--carta-row-hover);
   border-color: color-mix(in srgb, var(--accent) 30%, var(--stroke));
 }
+html[data-ui="carta"] .menu-switch-track { background: var(--stroke); }
+html[data-ui="carta"] .menu-switch:hover { background: var(--carta-row-hover); }
+html[data-ui="carta"] .menu-switch.on .menu-switch-track { background: var(--accent); }
 html[data-ui="carta"] .effort-tile.on {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, var(--carta-row));
