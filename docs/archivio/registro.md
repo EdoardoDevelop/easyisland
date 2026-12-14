@@ -2,6 +2,11 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 11/12 — Riquadro Contesto nella chat
+- Edoardo: come il riquadro Contesto di Claude Desktop. Clic sull'anello → uso sulla soglia di compattazione, barra e voci (messaggi, strumenti, MCP, prompt, skill, memoria), «Compatta ora». Claude Code risponde a `get_context_usage` sul canale di controllo, senza token; OpenRouter, Ollama, LM Studio e Modello sul PC: stima dell'ultima richiesta. Tolto il costo accanto all'anello. `docs/chat.md`, guida 08 e 11.
+### 10/12 — Motore «Server» (agente su easymemory)
+- Edoardo: le funzioni che non richiedono Windows anche sul server, ognuno con il proprio account. In easymemory (ramo `claude/agente`, sulla VPS) contenitore `agente` con Claude Code, Codex e Antigravity, memoria personale intera via MCP, compiti pianificati, Telegram con il bot di ognuno, servizi web e avvisi (tappa 2), pagina Agente nel pannello. Qui il motore `server` (`server_agent.rs`, `docs/chat.md`, guida 09). Tappa 3: ponte server → PC (`easymemory_ponte.rs`, Consenti/Nega sempre) e comandi sul server con il sì della persona; nel contenitore un utente per persona.
+- Modalità (Manuale, Accetta modifiche, Piano con «Procedi», Automatica), impegno e modello anche per il «Server», nel menu della chat e nel pannello; motore del server scelto nel menu (`motore:modello`). Dettagli in `docs/chat.md` → Server come motore.
 ### 10/12 — Popup e conferme dei siti nell'Anteprima
 - Dalle chat del portatile (iDRAC): `window.open` senza misura diventava una scheda e la pagina riceveva `null`; la conferma «Are you sure…?» andava in una card dell'isola che aspettava dietro la chat e scadeva in Annulla. Ora `OPEN_AS_WINDOW` (tutti i riquadri) dà una misura e apre una finestra vera; conferme in una finestra di Windows sopra l'Anteprima (`site_box`, Annulla predefinito); domande con la chat aperta sopra il suo campo. Build di prova sul portatile, non ancora provata sull'iDRAC. `docs/chat.md`, guida 10.
 ### 9/12 — Scheda Zammad come un helpdesk

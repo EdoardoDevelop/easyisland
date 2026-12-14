@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 14/12 — Chat del portatile «si blocca»
+- Edoardo: la chat del portatile si blocca quando deve attendere. Dal log e dalle trascrizioni: nessun blocco, Claude Code aspettava comandi PowerShell verso altri PC (skill di assistenza WinRM) da 2 a 8 minuti, senza segni di vita. Ora il passo in corso mostra da quanto dura (`typeline.ts` `timing`, `docs/chat.md`).
 ### 13/12 — Continua sul server
 - Edoardo: una sessione cominciata in EasyIsland si continua su easymemory. Menu del motore → «☁ Continua sul server»: conversazione importata sull'agente (messaggi nel pannello, storia, per Claude Code anche la sessione `.jsonl` ripresa con `--resume`), copia con il motore Server nella cronologia, «Apri nel pannello». Le conversazioni del Server riaperte dalla cronologia ora continuano sul server. Serve easymemory aggiornato (`/agente/conversazioni/importa`). `docs/chat.md` → Server come motore.
 ### 13/12 — File salvati tutti o niente, schermo intero a eventi, misura dei consumi
@@ -42,8 +44,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 11/12 — easymemory: Potion e connettore per Claude; Chrome del PC
 - Edoardo: un collaboratore senza EasyIsland usa easymemory da Claude; la ricerca sul server anche per significato. In easymemory (ramo `claude/agente`, sulla VPS): `significato.rs` (il modello di `meaning_local.rs` portato in Rust, file copiati da questo PC in `dati/significato/`) in `memoria_cerca`; `connettore.rs`, server MCP `/easymemory/mcp` con OAuth 2.1 e consenso con l'accesso personale, gettone come collegamento «Claude»; nginx gira `/.well-known/oauth-` a easymemory. Dettagli nel README di easymemory.
 - Chrome del PC (portatile): se la pagina di approvazione dell'estensione 0.7.0 si chiude, l'errore arriva subito con il motivo invece di aspettare 2 minuti (`chrome.rs`, `docs/chat.md`).
-### 11/12 — Riquadro Contesto nella chat
-- Edoardo: come il riquadro Contesto di Claude Desktop. Clic sull'anello → uso sulla soglia di compattazione, barra e voci (messaggi, strumenti, MCP, prompt, skill, memoria), «Compatta ora». Claude Code risponde a `get_context_usage` sul canale di controllo, senza token; OpenRouter, Ollama, LM Studio e Modello sul PC: stima dell'ultima richiesta. Tolto il costo accanto all'anello. `docs/chat.md`, guida 08 e 11.
-### 10/12 — Motore «Server» (agente su easymemory)
-- Edoardo: le funzioni che non richiedono Windows anche sul server, ognuno con il proprio account. In easymemory (ramo `claude/agente`, sulla VPS) contenitore `agente` con Claude Code, Codex e Antigravity, memoria personale intera via MCP, compiti pianificati, Telegram con il bot di ognuno, servizi web e avvisi (tappa 2), pagina Agente nel pannello. Qui il motore `server` (`server_agent.rs`, `docs/chat.md`, guida 09). Tappa 3: ponte server → PC (`easymemory_ponte.rs`, Consenti/Nega sempre) e comandi sul server con il sì della persona; nel contenitore un utente per persona.
-- Modalità (Manuale, Accetta modifiche, Piano con «Procedi», Automatica), impegno e modello anche per il «Server», nel menu della chat e nel pannello; motore del server scelto nel menu (`motore:modello`). Dettagli in `docs/chat.md` → Server come motore.

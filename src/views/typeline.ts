@@ -174,7 +174,11 @@ export class TypeLine {
   /** The kind of the step in progress, its icon in a turning ring (26 Nov 2026: «cosa sta facendo, con le icone»). */
   private ico = h("span", { class: "type-ico" });
   private icoFor: string | null | undefined = undefined;
-  readonly el = h("div", { class: "type-line" }, this.ico, this.text, h("span", { class: "type-caret" }));
+  /** How long the step on screen has been running: a long command looks alive (14 Dec 2026, Edoardo's «si blocca»). */
+  private time = h("span", { class: "type-time" });
+  private since = 0;
+  private clock = 0;
+  readonly el = h("div", { class: "type-line" }, this.ico, this.text, h("span", { class: "type-caret" }), this.time);
   /** By code point: a step's emoji must not be cut in two. */
   private shown: string[] = [];
   /** The text being written; null = the waiting phrases. */
@@ -214,6 +218,7 @@ export class TypeLine {
   reset() {
     window.clearTimeout(this.timer);
     this.timer = 0;
+    this.timing(false);
     this.target = null;
     this.next = undefined;
     this.held = false;
@@ -251,6 +256,28 @@ export class TypeLine {
     this.target = this.next!;
     this.next = undefined;
     this.held = false;
+    this.timing(!!this.target && !this.target.startsWith("💭"));
+  }
+
+  /** The step's clock: from a new step, shown after a few seconds, once a second while the island shows it. */
+  private timing(on: boolean) {
+    this.since = on ? Date.now() : 0;
+    this.time.textContent = "";
+    if (!on) {
+      window.clearInterval(this.clock);
+      this.clock = 0;
+      return;
+    }
+    this.clock ||= window.setInterval(() => {
+      if (!this.el.isConnected || !this.since) {
+        this.timing(false);
+        return;
+      }
+      if (!this.visible()) return;
+      const s = Math.floor((Date.now() - this.since) / 1000);
+      const text = s < 5 ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      if (this.time.textContent !== text) this.time.textContent = text;
+    }, 1000);
   }
 
   private step() {
