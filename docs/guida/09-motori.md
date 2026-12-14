@@ -48,6 +48,8 @@ Come con Claude, dal menu del motore scegli il **modello** (quelli del tuo accou
 ## Server (easymemory)
 Se EasyIsland è collegato a easymemory (Impostazioni → Condivisione), la chat può mandare le domande all'**agente sul server del gruppo**: lavora con il **tuo** account (Claude Code, Codex o Antigravity, collegati una volta nel pannello di easymemory → **Agente**), legge tutta la tua memoria personale e quella condivisa e cerca sul web. Non vede i file e i programmi del PC: gli allegati di testo piccoli li riceve nella domanda, gli altri no.
 
+**Continua sul server**: una conversazione cominciata con un altro motore (per esempio Claude Code sul PC) passa all'agente del server dal menu del motore → **☁ Continua sul server**. Si apre una copia con il motore Server che parte da tutto quello che è stato detto; con Claude Code il server riprende la sua sessione, con file letti e passi compresi. La continui da lì, dal pannello (**Apri nel pannello**) o dal telefono, anche a PC spento; l'originale resta com'era. I file del PC il server non li vede.
+
 Nel pannello, pagina **Agente**, trovi le stesse conversazioni e in più:
 - **Compiti**: istruzioni che l'agente esegue da solo a un'ora fissa o ogni tot ore, anche a PC spento; li crei lì o chiedendoli in chat («ogni lunedì alle 8 controlla…»).
 - **Servizi**: le API che usi (ticket, monitoraggio, automazioni), con la loro chiave cifrata sul server. L'agente li legge quando glielo chiedi; scrive solo se per quel servizio hai acceso «Permetti scritture», e non elimina mai.

@@ -326,12 +326,12 @@ fn store_path() -> std::path::PathBuf {
 }
 
 fn load() -> Store {
-    std::fs::read_to_string(store_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    crate::kept::load_json(&store_path()).unwrap_or_default()
 }
 
 fn save(s: &Store) {
     if let Ok(text) = serde_json::to_string(s) {
-        let _ = std::fs::write(store_path(), text);
+        let _ = crate::kept::save(&store_path(), text.as_bytes());
     }
 }
 

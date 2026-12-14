@@ -32,11 +32,14 @@ const MAX_PREAMBLE_CHARS: usize = 24_000;
 const LIGHT_PREAMBLE_CHARS: usize = 16_000;
 
 /// One line of the conversation, as the chat shows it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Line {
     /// "user" or "assistant".
     pub role: String,
     pub content: String,
+    /// The files attached to a question (paths): its photos are shown in it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -134,10 +137,7 @@ impl Store {
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let temp = self.path.with_extension(format!("json.tmp-{}", std::process::id()));
-        let done = std::fs::write(&temp, &json).and_then(|()| std::fs::rename(&temp, &self.path));
-        if let Err(err) = done {
-            let _ = std::fs::remove_file(&temp);
+        if let Err(err) = crate::kept::save(&self.path, &json) {
             #[cfg(not(test))]
             crate::log::line(format!("chat history: could not save: {err}"));
             #[cfg(test)]
@@ -172,8 +172,8 @@ impl Store {
                 last.content = reply.into();
             }
         } else {
-            c.lines.push(Line { role: "user".into(), content: query.into() });
-            c.lines.push(Line { role: "assistant".into(), content: reply.into() });
+            c.lines.push(Line { role: "user".into(), content: query.into(), ..Default::default() });
+            c.lines.push(Line { role: "assistant".into(), content: reply.into(), ..Default::default() });
         }
         c.pending = false;
         c.messages = messages;
@@ -254,10 +254,11 @@ pub fn record(chat: &Chat, engine: &str, query: &str, reply: &str, prefix: &str)
     }
     let now = now();
     let folder = chat.folder().unwrap_or_default();
-    let session = if engine == "subscription" { chat.cli_session().unwrap_or_default() } else { String::new() };
+    // «Server» too: its conversation on easymemory ("engine:id"), taken up again when reopened.
+    let session = if engine == "subscription" || engine == "server" { chat.cli_session().unwrap_or_default() } else { String::new() };
     let size = chat.peek_context().map_or(0, |(_, size)| size);
     // Where the session is now, once the answer is there (not for the question just sent).
-    let mark = (!session.is_empty() && reply != unfinished().as_str()).then(|| crate::desktop::last_answer_uuid(&session)).flatten();
+    let mark = (engine == "subscription" && !session.is_empty() && reply != unfinished().as_str()).then(|| crate::desktop::last_answer_uuid(&session)).flatten();
     with_store(|s| {
         s.record(&id, engine, query, reply, messages, now);
         if let Some(c) = s.list.iter_mut().find(|c| c.id == id) {
@@ -377,6 +378,20 @@ pub fn begin(chat: &Chat, engine: &str, query: &str, prefix: &str) {
     }
 }
 
+/// The files attached to the question `begin` just wrote.
+pub fn set_files(chat: &Chat, files: Vec<String>) {
+    if files.is_empty() {
+        return;
+    }
+    let Some(id) = chat.log_id() else { return };
+    with_store(|s| {
+        let Some(c) = s.list.iter_mut().find(|c| c.id == id) else { return };
+        let Some(q) = c.lines.iter_mut().rev().find(|l| l.role == "user") else { return };
+        q.files = files;
+        s.save();
+    });
+}
+
 /// The answer so far, while the turn goes on (every few seconds): what is
 /// kept if EasyIsland closes before the end.
 pub fn partial(chat: &Chat, text: &str) {
@@ -418,7 +433,7 @@ pub fn later(chat: &Chat, reply: &str) {
     let now = now();
     with_store(|s| {
         let Some(c) = s.list.iter_mut().find(|c| c.id == id) else { return };
-        c.lines.push(Line { role: "assistant".into(), content: reply.to_string() });
+        c.lines.push(Line { role: "assistant".into(), content: reply.to_string(), ..Default::default() });
         c.updated = now;
         s.save();
     });
@@ -473,7 +488,7 @@ pub fn append(chat: &Chat, engine: &str, lines: &[Line]) {
             c.engine = engine.into();
         }
         c.updated = now;
-        c.lines.push(Line { role: "assistant".into(), content: t("↗ Conversazione proseguita in Claude Desktop").to_string() });
+        c.lines.push(Line { role: "assistant".into(), content: t("↗ Conversazione proseguita in Claude Desktop").to_string(), ..Default::default() });
         c.lines.extend(lines.iter().cloned());
         s.list.insert(0, c);
         s.save();
@@ -613,6 +628,12 @@ pub fn open(chat: &Chat, id: &str, key: &str) -> Result<Opened, String> {
         let context = crate::desktop::last_context(&c.session).map(|used| (used, c.context_size));
         return Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context, alts: c.alts, updated: c.updated });
     }
+    // «Server»: the conversation lives on easymemory with its story, it goes on there.
+    if c.engine == "server" && !c.session.is_empty() {
+        chat.restore(key, Vec::new(), Some(c.id.clone()), None);
+        chat.set_cli_session(Some(c.session.clone()));
+        return Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context: None, alts: c.alts, updated: c.updated });
+    }
     let preamble = if resends(&c.engine) && !c.messages.is_empty() { None } else { Some(preamble(&c.lines)) };
     chat.restore(key, c.messages, Some(c.id), preamble);
     Ok(Opened { engine: c.engine, lines: c.lines, folder: c.folder, context: None, alts: c.alts, updated: c.updated })
@@ -691,7 +712,7 @@ pub fn import(session: &str) -> Result<String, String> {
     }
     let (lines, folder) = crate::desktop::whole(session).ok_or_else(|| t("Il file della sessione di Claude Code non si trova.").to_string())?;
     let first = lines.iter().find(|l| l.role == "user").map(|l| l.content.clone()).unwrap_or_default();
-    let lines: Vec<Line> = lines.into_iter().map(|l| Line { role: l.role, content: crate::redact::redact(&l.content) }).collect();
+    let lines: Vec<Line> = lines.into_iter().map(|l| Line { role: l.role, content: crate::redact::redact(&l.content), ..Default::default() }).collect();
     let id = new_id();
     let now = now();
     with_store(|s| {
@@ -726,6 +747,60 @@ pub fn folders() -> Vec<String> {
         }
     });
     seen.into_iter().filter(|f| std::path::Path::new(f).is_dir()).take(8).collect()
+}
+
+/// What «Continua sul server» takes of a conversation: engine, title, lines,
+/// Claude Code's session (empty for the other engines).
+pub fn for_server(id: &str) -> Option<(String, String, Vec<Line>, String)> {
+    with_store(|s| s.list.iter().find(|c| c.id == id).map(|c| (c.engine.clone(), c.title.clone(), c.lines.clone(), c.session.clone())))
+}
+
+/// The story of a conversation as text, for an engine that starts from it.
+pub fn story(lines: &[Line]) -> String {
+    let mut text = String::new();
+    for l in lines {
+        let who = if l.role == "user" { t("Utente") } else { t("Assistente") };
+        text.push_str(&format!("{who}: {}\n\n", l.content.trim()));
+    }
+    let count = text.chars().count();
+    if count > MAX_PREAMBLE_CHARS * 4 {
+        text = format!("…{}", text.chars().skip(count - MAX_PREAMBLE_CHARS * 4).collect::<String>());
+    }
+    text
+}
+
+/// «Continua sul server»: a copy of conversation `id` on the «Server» engine,
+/// on top of the list, going on in `session` ("claude:<id on easymemory>").
+/// The original stays as it was. Its id.
+pub fn server_copy(id: &str, session: &str) -> Option<String> {
+    let new = new_id();
+    let now = now();
+    with_store(|s| {
+        let c = s.list.iter().find(|c| c.id == id)?.clone();
+        let copy = Conversation {
+            id: new.clone(),
+            title: c.title,
+            engine: "server".into(),
+            pinned: false,
+            created: now,
+            updated: now,
+            lines: c.lines,
+            folder: c.folder,
+            session: session.to_string(),
+            ..Default::default()
+        };
+        s.list.insert(0, copy);
+        while s.list.len() > MAX_CONVERSATIONS {
+            match s.list.iter().rposition(|c| !c.pinned) {
+                Some(i) => {
+                    s.list.remove(i);
+                }
+                None => break,
+            }
+        }
+        s.save();
+        Some(new.clone())
+    })
 }
 
 pub fn engine_of(id: &str) -> Option<String> {
@@ -896,7 +971,7 @@ mod tests {
 
     #[test]
     fn preamble_keeps_the_end_of_a_long_conversation() {
-        let lines: Vec<Line> = (0..2000).map(|i| Line { role: "user".into(), content: format!("messaggio {i}") }).collect();
+        let lines: Vec<Line> = (0..2000).map(|i| Line { role: "user".into(), content: format!("messaggio {i}"), ..Default::default() }).collect();
         let p = preamble(&lines);
         assert!(p.contains("messaggio 1999"));
         assert!(!p.contains("messaggio 0\n"));

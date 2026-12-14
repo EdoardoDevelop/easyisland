@@ -267,10 +267,7 @@ impl Recap {
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let temp = self.path.with_extension(format!("json.tmp-{}", std::process::id()));
-        let done = std::fs::write(&temp, &json).and_then(|()| std::fs::rename(&temp, &self.path));
-        if let Err(err) = done {
-            let _ = std::fs::remove_file(&temp);
+        if let Err(err) = crate::kept::save(&self.path, &json) {
             #[cfg(not(test))]
             crate::log::line(format!("recap: could not save the history: {err}"));
             #[cfg(test)]

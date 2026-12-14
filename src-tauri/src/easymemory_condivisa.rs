@@ -166,8 +166,7 @@ fn save_mine(srv: &Server, list: &[Mine]) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let temp = file.with_extension("tmp");
-    if std::fs::write(&temp, serde_json::to_string_pretty(&all).unwrap_or_default()).and_then(|()| std::fs::rename(&temp, &file)).is_err() {
+    if crate::kept::save(&file, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes()).is_err() {
         log::line("easymemory: elenco delle voci condivise non salvato");
     }
 }
@@ -756,11 +755,7 @@ pub fn clash_keep_apart(impronta: &str) -> Result<(), String> {
     if !list.iter().any(|x| x == impronta) {
         list.push(impronta.to_string());
     }
-    let file = apart_file();
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(&file, serde_json::to_string_pretty(&list).unwrap_or_default()).map_err(|e| e.to_string())
+    crate::kept::save(&apart_file(), serde_json::to_string_pretty(&list).unwrap_or_default().as_bytes()).map_err(|e| e.to_string())
 }
 
 /// «Salva nella mia pagina»: the unified text in this PC's page of that title,
@@ -1138,8 +1133,7 @@ fn load_copy(srv: &Server) -> Copy {
 
 fn save_copy(c: &Copy) {
     let _ = std::fs::create_dir_all(master_dir());
-    let temp = master_dir().join("voci.json.tmp");
-    if std::fs::write(&temp, serde_json::to_string_pretty(c).unwrap_or_default()).and_then(|()| std::fs::rename(&temp, copy_index())).is_err() {
+    if crate::kept::save(&copy_index(), serde_json::to_string_pretty(c).unwrap_or_default().as_bytes()).is_err() {
         log::line("easymemory: copia della memoria condivisa non salvata");
     }
 }
@@ -1160,8 +1154,7 @@ fn rebuild_notes(c: &Copy, person: &str) {
             lines.extend(t.lines().filter(|l| !l.trim().is_empty()).map(str::to_string));
         }
     }
-    let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("MEMORIA.md"), format!("# {}\n{}\n", t("Note condivise"), lines.join("\n")));
+    let _ = crate::kept::save(&dir.join("MEMORIA.md"), format!("# {}\n{}\n", t("Note condivise"), lines.join("\n")).as_bytes());
 }
 
 async fn pull(srv: &Server) -> Result<(), ApiError> {
@@ -1198,10 +1191,7 @@ async fn pull(srv: &Server) -> Result<(), ApiError> {
         let name = id_part(e.id.rsplit(':').next().unwrap_or(&e.id));
         e.file = if e.tipo == "nota" { format!("note/{name}.md") } else { format!("pagine/{name}.md") };
         let path = dir.join(&e.file);
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if std::fs::write(&path, text).is_err() {
+        if crate::kept::save(&path, text.as_bytes()).is_err() {
             log::line(format!("easymemory: {} non scritta nella copia", e.id));
             continue;
         }
@@ -1241,7 +1231,7 @@ async fn take_theirs(srv: &Server, e: &Entry, by: &str) {
         None => {
             let who = by.replace(['/', '\\', ':'], "-");
             let aside = crate::memory::dir().join("pagine").join(format!("{} (da {who}).md", m.fonte));
-            if std::fs::write(&aside, &theirs).is_err() {
+            if crate::kept::save(&aside, theirs.as_bytes()).is_err() {
                 return;
             }
             crate::easymemory::tell(&tf("{who} ha corretto «{title}» negli stessi punti che hai cambiato tu: scegli nella finestra Memoria.", &[("who", &by), ("title", &m.titolo)]));
@@ -1306,7 +1296,7 @@ pub async fn group_save(row: &str, testo: &str) -> Result<(), String> {
     let v = easymemory::call(&srv, reqwest::Method::PUT, &format!("/condivisa/{}", easymemory::query(&e.id)), Some(&body), 30).await.map_err(|x| x.text)?;
     let versione = v.get("versione").and_then(Value::as_i64).unwrap_or(now + 1);
     if let Some(dir) = person_dir(&e.autore.id) {
-        let _ = std::fs::write(dir.join(&e.file), &clean);
+        let _ = crate::kept::save(&dir.join(&e.file), clean.as_bytes());
     }
     if let Some(x) = c.voci.get_mut(&e.id) {
         x.versione = versione;

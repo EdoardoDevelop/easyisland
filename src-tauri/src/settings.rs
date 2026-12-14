@@ -1587,23 +1587,9 @@ fn backup_path() -> PathBuf {
 /// or a power cut in the middle used to leave a truncated file behind, and a
 /// truncated settings.json was read as "no settings": every action, automation,
 /// widget and setting went back to the defaults and was then saved over.
+/// Now one place for every data file (kept.rs).
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let name = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
-    let temp = path.with_file_name(format!("{name}.{}-{n}.tmp", std::process::id()));
-    let written = (|| {
-        let mut f = std::fs::File::create(&temp)?;
-        f.write_all(bytes)?;
-        f.sync_all()
-    })()
-    .and_then(|()| std::fs::rename(&temp, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
-    written
+    crate::kept::save(path, bytes)
 }
 
 /// A settings file: None when there is none, Err when it is there but unreadable.

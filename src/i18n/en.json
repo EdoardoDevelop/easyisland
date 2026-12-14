@@ -7670,5 +7670,16 @@
   "Clic per vedere cosa lo riempie.": "Click to see what fills it.",
   "La pagina di approvazione in Chrome è stata chiusa prima di scegliere una scheda. Riprova e premi il pulsante per collegare, oppure salva il codice dell'estensione così non serve approvare (Impostazioni → Chat → Strumenti e lavoro → Chrome del PC).": "The approval page in Chrome was closed before a tab was chosen. Try again and press the button to connect, or save the extension's code so no approval is needed (Settings → Chat → Tools and work → This PC's Chrome).",
   "L'estensione di Chrome ha chiuso il collegamento: «{why}». Riprova; se si ripete, salva il codice dell'estensione così non serve la pagina di approvazione.": "The Chrome extension closed the connection: “{why}”. Try again; if it happens again, save the extension's code so the approval page is not needed.",
-  "L'estensione di Chrome ha chiuso il collegamento prima di essere pronta. Riprova; se si ripete, salva il codice dell'estensione così non serve la pagina di approvazione.": "The Chrome extension closed the connection before it was ready. Try again; if it happens again, save the extension's code so the approval page is not needed."
+  "L'estensione di Chrome ha chiuso il collegamento prima di essere pronta. Riprova; se si ripete, salva il codice dell'estensione così non serve la pagina di approvazione.": "The Chrome extension closed the connection before it was ready. Try again; if it happens again, save the extension's code so the approval page is not needed.",
+  "La conversazione continua sull'agente di easymemory, con tutto quello che è stato detto (per Claude Code anche la sua sessione): da qui con il motore Server, dal pannello o dal telefono, anche a PC spento. Questa resta com'è.": "The conversation goes on with easymemory's agent, with everything said so far (for Claude Code its session too): from here with the Server engine, from the panel or from your phone, even with the PC off. This one stays as it is.",
+  "Continua sul server": "Continue on the server",
+  "Porto la conversazione sul server…": "Moving the conversation to the server…",
+  "Continua qui con il motore Server, o dal pannello di easymemory, anche dal telefono.": "Go on here with the Server engine, or from the easymemory panel, even from your phone.",
+  "Apri nel pannello": "Open in the panel",
+  "La conversazione è ancora vuota.": "The conversation is still empty.",
+  "Questa conversazione è già sul server.": "This conversation is already on the server.",
+  "Il server di easymemory non ha ancora «Continua sul server»: va aggiornato.": "The easymemory server does not have «Continue on the server» yet: it needs updating.",
+  "Il server non ha dato la conversazione.": "The server did not return the conversation.",
+  "Clic: apri la foto": "Click: open the photo",
+  "La foto non c'è più: {name}": "The photo is no longer there: {name}"
 }

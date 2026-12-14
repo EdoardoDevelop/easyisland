@@ -646,10 +646,7 @@ pub fn write_for(install: bool, fingerprint: &str, target: Target) -> Result<Str
     if install && target == Target::Claude && !statusline_is_ours(&current) {
         if let Some(own) = current.get("statusLine").filter(|s| s.is_object()) {
             let saved = previous_statusline_path();
-            if let Some(dir) = saved.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            std::fs::write(&saved, pretty(own)).map_err(|e| tf("salvataggio della status line non riuscito: {e}", &[("e", &e)]))?;
+            crate::kept::save(&saved, pretty(own).as_bytes()).map_err(|e| tf("salvataggio della status line non riuscito: {e}", &[("e", &e)]))?;
         }
     }
     let previous = previous_statusline();

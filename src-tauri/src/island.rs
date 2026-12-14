@@ -626,8 +626,36 @@ pub fn work_area(app: &AppHandle, settings: &Settings) -> Option<((i32, i32, u32
     Some((island_area(&m, settings), m.scale_factor()))
 }
 
-/// Every two seconds: is a full-screen app in front? Cheap (one shell call),
-/// and it only runs while the user has asked for quiet in full screen.
+/// Set by the foreground and minimize hooks (context.rs): look again now.
+static FULLSCREEN_WAKE: Mutex<bool> = Mutex::new(false);
+static FULLSCREEN_CV: Condvar = Condvar::new();
+
+/// Another window came to the front or was minimized/restored: the full-screen
+/// watch looks at once instead of up to two seconds later. Cheap, from a hook.
+pub fn wake_fullscreen_watch() {
+    if let Ok(mut w) = FULLSCREEN_WAKE.lock() {
+        *w = true;
+        FULLSCREEN_CV.notify_one();
+    }
+}
+
+/// Waits for a wake or `max`; true when woken.
+fn wait_fullscreen_wake(max: Duration) -> bool {
+    let Ok(g) = FULLSCREEN_WAKE.lock() else {
+        std::thread::sleep(max);
+        return false;
+    };
+    match FULLSCREEN_CV.wait_timeout_while(g, max, |woken| !*woken) {
+        Ok((mut g, _)) => std::mem::replace(&mut *g, false),
+        Err(_) => false,
+    }
+}
+
+/// Is a full-screen app in front? Looked at when the window in front changes or
+/// one is minimized/restored (hooks in context.rs, after a short settle: a game
+/// or a video takes the whole screen a moment after it comes forward), and every
+/// two seconds as a safety net for what sends no event (F11 in the same window).
+/// Cheap (one shell call).
 pub fn spawn_fullscreen_watch(app: AppHandle, gate: Arc<PollGate>) {
     // The Launcher is an ordinary window: a full-screen app simply covers it.
     if launcher() {
@@ -638,7 +666,13 @@ pub fn spawn_fullscreen_watch(app: AppHandle, gate: Arc<PollGate>) {
         QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(2));
+        if wait_fullscreen_wake(Duration::from_secs(2)) {
+            // Let the window settle into full screen; the events of a burst are one look.
+            std::thread::sleep(Duration::from_millis(250));
+            if let Ok(mut w) = FULLSCREEN_WAKE.lock() {
+                *w = false;
+            }
+        }
         // Resting over the taskbar the cursor poll is parked: keep the icon in front from here.
         let over = app
             .try_state::<crate::Shared>()

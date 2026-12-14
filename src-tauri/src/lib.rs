@@ -118,6 +118,7 @@ mod screenshot;
 mod session_reply;
 mod secrets;
 mod settings;
+mod kept;
 mod teams;
 mod custom;
 mod island_layout;
@@ -773,6 +774,12 @@ fn focus_window(app: AppHandle, focused: bool) {
 #[tauri::command]
 async fn file_thumb(path: String) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || thumbs::thumb(&path)).await.ok().flatten()
+}
+
+/// A photo of a question in the chat, as a data URL (thumbs.rs).
+#[tauri::command]
+async fn chat_picture(path: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || thumbs::picture(&path)).await.ok().flatten()
 }
 
 /// A quick action's automatic icon: the program's (thumbs.rs).
@@ -2440,6 +2447,13 @@ pub(crate) async fn chat_turn(
     let lines_before = chat_log::line_count(chat);
     if keep {
         chat_log::begin(chat, &engine, &asked, prefix);
+        // The files attached to the question: its photos are seen again when it is reopened.
+        let files: Vec<String> = match context.as_ref() {
+            Some(ChatContext::Files { files }) => files.iter().map(|f| f.path.clone()).collect(),
+            Some(ChatContext::File { path, .. }) => vec![path.clone()],
+            _ => Vec::new(),
+        };
+        chat_log::set_files(chat, files);
     }
     // «⟲ File»: in Modalità terminale each turn is a checkpoint of the files it changes.
     if terminal.is_some() && matches!(channel, Channel::Island | Channel::Telegram) {
@@ -2668,6 +2682,30 @@ async fn easymemory_remove_person(app: AppHandle, id: String) -> Result<(), Stri
 #[tauri::command]
 async fn easymemory_panel(app: AppHandle) -> Result<(), String> {
     easymemory::panel(&app).await
+}
+
+/// The panel of easymemory on a conversation of its Agente.
+#[tauri::command]
+async fn easymemory_panel_at(app: AppHandle, conv: String) -> Result<(), String> {
+    easymemory::panel_at(&app, &conv).await
+}
+
+/// «Continua sul server» (server_agent.rs `import`): what the chat opens next.
+#[derive(serde::Serialize)]
+struct ToServer {
+    /// The copy on the «Server» engine in the history.
+    id: String,
+    /// The conversation on easymemory.
+    conv: String,
+}
+
+/// The chat's conversation goes on on the agent of easymemory.
+#[tauri::command]
+async fn chat_to_server(chats: State<'_, Chats>, sid: String) -> Result<ToServer, String> {
+    let chat = chats.get(&sid)?;
+    let id = chat.log_id().ok_or_else(|| t("La conversazione è ancora vuota.").to_string())?;
+    let (id, conv) = server_agent::import(&id).await?;
+    Ok(ToServer { id, conv })
 }
 
 /// The memory window's «Condividi»: what would go up (easymemory_condivisa.rs).
@@ -6566,6 +6604,7 @@ pub fn run() {
             island_to_front,
             minimize_island,
             file_thumb,
+            chat_picture,
             collect_load,
             memory_link,
             collect_save,
@@ -6964,6 +7003,8 @@ pub fn run() {
             easymemory_unlink,
             easymemory_remove_person,
             easymemory_panel,
+            easymemory_panel_at,
+            chat_to_server,
             easymemory_restart,
             easymemory_catalog_own,
             easymemory_catalog_publish_preview,

@@ -965,7 +965,7 @@ pub fn check_set_fine(lines: &[String]) -> Result<String, String> {
     for l in &fine {
         text.push_str(&format!("- {l}\n"));
     }
-    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    crate::kept::save(&path, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(tf("Segnate come a posto: {n}.", &[("n", &added.to_string())]))
 }
 

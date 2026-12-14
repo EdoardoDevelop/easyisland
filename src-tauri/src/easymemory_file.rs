@@ -207,10 +207,7 @@ fn asked(url: &str) -> HashSet<String> {
 fn mark_asked(url: &str, id: &str) {
     let mut s = asked(url);
     s.insert(id.to_string());
-    if let Some(dir) = seen_file(url).parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(seen_file(url), serde_json::to_string(&s).unwrap_or_default());
+    let _ = crate::kept::save(&seen_file(url), serde_json::to_string(&s).unwrap_or_default().as_bytes());
 }
 
 /// Reads the list and takes what is for this PC (event "file", link up).

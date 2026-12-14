@@ -167,6 +167,6 @@ pub fn remember(app: &AppHandle, name: &str) {
         serde_json::to_string_pretty(m).ok()
     });
     if let Some(text) = text {
-        let _ = std::fs::write(file(), text);
+        let _ = crate::kept::save(&file(), text.as_bytes());
     }
 }

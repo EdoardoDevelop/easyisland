@@ -254,6 +254,17 @@ export interface SkillPick {
   replace?: boolean;
 }
 
+/** In the browser (npm run dev, ?foto): a drawn stand-in for a photo, its colour from the name. */
+function demoPicture(path: string): string | null {
+  if (/mancante/i.test(path)) return null;
+  let hue = 0;
+  for (const ch of path) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  const wide = /panorama|schermata/i.test(path);
+  const [w, hh] = wide ? [480, 270] : [360, 480];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},55%,55%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},45%,25%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.7}" cy="${hh * 0.3}" r="${hh * 0.12}" fill="rgba(255,255,255,.55)"/><path d="M0 ${hh} L${w * 0.35} ${hh * 0.55} L${w * 0.6} ${hh * 0.8} L${w * 0.8} ${hh * 0.6} L${w} ${hh} Z" fill="rgba(0,0,0,.35)"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
   if (!IS_TAURI) return null;
   try {
@@ -433,6 +444,7 @@ export const Bridge = {
   /** Where the selection just read came from: app, title and, from a browser, the page. */
   collectSource: (text: string) => call<{ exe: string; title: string; url: string }>("collect_source", { text }),
   fileThumb: (path: string) => call<string | null>("file_thumb", { path }),
+  chatPicture: (path: string) => IS_TAURI ? call<string | null>("chat_picture", { path }) : Promise.resolve(demoPicture(path)),
   /** A quick action's automatic icon (thumbs.rs): the program's, or the site's favicon. */
   programIcon: (target: string) => call<string | null>("program_icon", { target }),
   siteIcon: (url: string) => call<string | null>("site_icon", { url }),
@@ -608,7 +620,7 @@ export const Bridge = {
     callOrThrow<{ text: string; fork: string | null }>("session_ask", { session, fork, cwd, question }),
   /** The chat history (chat_log.rs): list, reopen in place of the current conversation, delete. */
   chatHistoryList: () => call<ChatSummary[]>("chat_history_list"),
-  chatHistoryOpen: (sid: string, id: string) => callOrThrow<{ engine: string; folder: string; lines: { role: "user" | "assistant"; content: string }[]; context: [number, number] | null; alts?: ChatAlt[]; updated?: number }>("chat_history_open", { sid, id }),
+  chatHistoryOpen: (sid: string, id: string) => callOrThrow<{ engine: string; folder: string; lines: { role: "user" | "assistant"; content: string; files?: string[] }[]; context: [number, number] | null; alts?: ChatAlt[]; updated?: number }>("chat_history_open", { sid, id }),
   /** Three lines on where a conversation was, by its engine (lib.rs chat_recap). */
   chatRecap: (engine: string, lines: { role: string; content: string }[]) => callOrThrow<string>("chat_recap", { engine, lines }),
   /** The versions of the questions changed with «Modifica», saved with the conversation. */
@@ -1173,6 +1185,10 @@ export const Bridge = {
   easymemoryUnlink: (id: string) => callOrThrow<void>("easymemory_unlink", { id }),
   easymemoryRemovePerson: (id: string) => callOrThrow<void>("easymemory_remove_person", { id }),
   easymemoryPanel: () => callOrThrow<void>("easymemory_panel"),
+  /** The panel of easymemory on a conversation of its Agente. */
+  easymemoryPanelAt: (conv: string) => callOrThrow<void>("easymemory_panel_at", { conv }),
+  /** «Continua sul server»: the conversation goes on on easymemory's agent (server_agent.rs import). */
+  chatToServer: (sid: string) => callOrThrow<{ id: string; conv: string }>("chat_to_server", { sid }),
   easymemorySharePreview: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share_preview", { kind, key }),
   easymemoryShare: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPreview>("easymemory_share", { kind, key }),
   easymemorySharePlan: (kind: "pagina" | "nota", key: string) => callOrThrow<EasymemoryPlan>("easymemory_share_plan", { kind, key }),

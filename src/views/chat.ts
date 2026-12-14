@@ -277,6 +277,49 @@ function usageMark(u: TurnUsage): HTMLElement {
   return h("span", { class: "msg-usage", title: lines.join("\n"), text });
 }
 
+const PICTURE_EXT = /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|jfif)$/i;
+function isPicture(path: string): boolean {
+  return PICTURE_EXT.test(path);
+}
+function fileName(path: string): string {
+  return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
+}
+/** Photos already loaded, by path: a bubble drawn again does not ask Windows again. */
+const pictureCache = new Map<string, string | null>();
+
+/** The photos of a question: clic = in the Anteprima (or their program). A photo no longer there shows its name. */
+function pictureStrip(paths: string[]): HTMLElement {
+  const strip = h("div", { class: `bubble-pics${paths.length === 1 ? " one" : ""}` });
+  for (const p of paths) {
+    const name = fileName(p);
+    const cell = h("button", { class: "bubble-pic", title: `${name}\n${t("Clic: apri la foto")}`, "aria-label": name }) as HTMLButtonElement;
+    cell.addEventListener("click", (e) => {
+      e.stopPropagation();
+      chatPathAction(p, canPreview(p) && State.settings.chatPreview !== false ? "preview" : "open");
+    });
+    const show = (src: string | null) => {
+      if (src) cell.replaceChildren(h("img", { src, alt: name, draggable: "false" }));
+      else {
+        cell.classList.add("gone");
+        cell.disabled = true;
+        cell.title = t("La foto non c'è più: {name}", { name: p });
+        cell.replaceChildren(h("span", { text: name }));
+      }
+    };
+    const known = pictureCache.get(p);
+    if (known !== undefined) show(known);
+    else {
+      void Bridge.chatPicture(p).then((src) => {
+        pictureCache.set(p, src);
+        if (pictureCache.size > 200) pictureCache.delete(pictureCache.keys().next().value as string);
+        show(src);
+      }).catch(() => show(null));
+    }
+    strip.append(cell);
+  }
+  return strip;
+}
+
 /** Messages just sent: their row comes in once with a short rise (chat-flow). */
 const entering = new WeakSet<ChatMessage>();
 
@@ -289,7 +332,13 @@ function bubble(message: ChatMessage, live = false): HTMLElement {
         h("div", { class: "bubble-quote", text: lead[0].trim().split("\n").map((l) => l.replace(/^>\s?/, "")).join("\n") }),
         message.content.slice(lead[0].length))
       : h("div", { class: "bubble", text: message.content });
-    if (message.file) b.prepend(h("div", { class: "bubble-file" }, clipMark(), message.file));
+    const pics = (message.files ?? []).filter(isPicture);
+    // Photos as photos; the other files by name (from the paths, for a reopened conversation).
+    const others = message.file
+      ? message.file.split(", ").filter((n) => !pics.some((p) => fileName(p) === n))
+      : (message.files ?? []).filter((p) => !isPicture(p)).map(fileName);
+    if (others.length) b.prepend(h("div", { class: "bubble-file" }, clipMark(), others.join(", ")));
+    if (pics.length) b.prepend(pictureStrip(pics));
     return h("div", { class: "chat-row user" }, b);
   }
   // Claude answers in markdown: rendered as DOM, never as HTML (core/markdown.ts).
@@ -1292,10 +1341,10 @@ export function buildPrompt(
 
   /** What the conversation was so far, as chat_log.rs keeps it. */
   /** Lines of the history (chat_log.rs) as messages: a turn's «↪» messages each a question again. */
-  function toMessages(ls: { role: "user" | "assistant"; content: string }[]): ChatMessage[] {
+  function toMessages(ls: { role: "user" | "assistant"; content: string; files?: string[] }[]): ChatMessage[] {
     return ls.flatMap((l): ChatMessage[] => l.role !== "user"
       ? [{ id: nextId++, role: l.role, content: l.content }]
-      : l.content.split("\n\n↪ ").map((content, i) => ({ id: nextId++, role: "user" as const, content, steered: i > 0 || undefined })));
+      : l.content.split("\n\n↪ ").map((content, i) => ({ id: nextId++, role: "user" as const, content, steered: i > 0 || undefined, files: i === 0 && l.files?.length ? l.files : undefined })));
   }
 
   /**
@@ -1335,7 +1384,7 @@ export function buildPrompt(
   function lines(list: ChatMessage[]) {
     // A message taken into a turn joins its question («↪», chat_log::steered),
     // and the reply before it joins the rest of the answer.
-    const out: { role: ChatMessage["role"]; content: string }[] = [];
+    const out: { role: ChatMessage["role"]; content: string; files?: string[] }[] = [];
     let part = "";
     for (const m of list) {
       const last = out[out.length - 1];
@@ -1347,7 +1396,7 @@ export function buildPrompt(
           out.push({ role: "assistant", content: part.trim() });
           part = "";
         }
-        out.push({ role: m.role, content: m.role === "assistant" ? part + m.content : m.content });
+        out.push({ role: m.role, content: m.role === "assistant" ? part + m.content : m.content, ...(m.role === "user" && m.files?.length ? { files: m.files } : {}) });
         if (m.role === "assistant") part = "";
       }
     }
@@ -1522,7 +1571,11 @@ export function buildPrompt(
     c.attach = [];
     c.recap = null;
     const first = c.history.length === 0;
-    const mine: ChatMessage = { id: nextId++, role: "user", content: query, file: attach.length ? attach.map((a) => a.folder ? `${a.name}/` : a.name).join(", ") : undefined };
+    const mine: ChatMessage = {
+      id: nextId++, role: "user", content: query,
+      file: attach.length ? attach.map((a) => a.folder ? `${a.name}/` : a.name).join(", ") : undefined,
+      files: attach.length ? attach.filter((a) => !a.folder).map((a) => a.path) : undefined,
+    };
     entering.add(mine);
     c.history.push(mine);
     State.stateOverride = "thinking";
@@ -2816,6 +2869,15 @@ export function buildPrompt(
       text: `📒 ${t("Solo EasyIsland, senza motore")}`,
       onclick: () => pickOnlyEasy(),
     }));
+    // «Continua sul server»: this conversation goes on on easymemory's agent, story and all.
+    if (State.chat.history.length && State.chat.logId && State.chatEngine !== "server" && !State.chat.sending && list.some((e) => e.id === "server")) {
+      engineMenu.append(h("button", {
+        class: "engine-item",
+        title: t("La conversazione continua sull'agente di easymemory, con tutto quello che è stato detto (per Claude Code anche la sua sessione): da qui con il motore Server, dal pannello o dal telefono, anche a PC spento. Questa resta com'è."),
+        text: `☁ ${t("Continua sul server")}`,
+        onclick: () => void toServer(),
+      }));
+    }
     engineMenu.append(h("div", { class: "engine-note", text: t("Vale per questa chat. Predefinito, chiavi e modelli: Impostazioni → Chat") }));
     // Claude Code: how much it reasons (`--effort`), for this chat and the next ones.
     if (State.chatEngine === "subscription" && !State.chat.onlyEasy) {
@@ -3098,6 +3160,25 @@ export function buildPrompt(
     if (State.chatHistory.length) startOver();
     State.chatEngineOverride = id === State.settings.chatEngine ? null : id;
     State.notify();
+  }
+
+  /** «Continua sul server»: a copy on the «Server» engine opens next to this one. */
+  async function toServer() {
+    engineMenu.style.display = "none";
+    if (State.chat.sending) return;
+    flash(`☁ ${t("Porto la conversazione sul server…")}`, true);
+    try {
+      const got = await Bridge.chatToServer(State.chat.sid);
+      await reopen(got.id);
+      flash(`☁ ${t("Continua qui con il motore Server, o dal pannello di easymemory, anche dal telefono.")} `, true);
+      hintRow.append(h("button", {
+        class: "chat-hint-link", text: t("Apri nel pannello"),
+        onclick: () => void Bridge.easymemoryPanelAt(got.conv).catch((e) => flash(String(e))),
+      }));
+      window.setTimeout(() => flash(""), 12000);
+    } catch (e) {
+      flash(String(e), true);
+    }
   }
 
   /** «Solo EasyIsland» for this conversation: it goes on, with no engine from now. */

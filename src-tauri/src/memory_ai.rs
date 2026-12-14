@@ -123,7 +123,7 @@ pub async fn run(app: &AppHandle) -> Result<String, String> {
     let out = pass(app, &engine).await;
     RUNNING.store(false, Ordering::SeqCst);
     if out.is_ok() {
-        let _ = std::fs::write(stamp_file(), memory_changed_at().to_string());
+        let _ = crate::kept::save(&stamp_file(), memory_changed_at().to_string().as_bytes());
         use tauri::Emitter;
         let _ = app.emit_to(crate::MEMORY_LABEL, "memory-refresh", ());
     }
