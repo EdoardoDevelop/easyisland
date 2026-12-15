@@ -111,7 +111,7 @@ Short orders skip the engine: «apri Teams» (when it is one of your quick actio
 
 Every command appears **in full** on the card before it runs.
 
-**Claude's effort.** In the engine menu (the "Claude (subscription) ▾" button under the field) choose how much Claude reasons: from **Low** (fast and cheap) to **Max**. It applies at once, even mid-conversation, and stays for the next chats; **Claude Code's default** uses its own.
+**Claude's effort.** In the engine menu (the "Claude (subscription) ▾" button under the field) choose how much Claude reasons: from **Low** (fast and cheap) to **Max**. It applies at once, even mid-conversation, and stays for the next chats; **Claude Code's default** uses its own. **Automatic** applies to that conversation only: at each message EasyIsland picks low, medium or high from what you ask (a go-ahead like "proceed" keeps the level before) and turns on the sub-agents when the work has independent parts, such as several PCs or files; the button shows what it picked ("automatic: high").
 
 **Background work.** For long jobs Claude can have several agents work at once, or leave commands running. Under the conversation **In the background** lists each job: **✕** asks to stop one, **Stop all** stops them all. Meanwhile you can keep writing. When they end, Claude writes the result as in a normal reply (you see the steps while it works) and EasyIsland tells you, even when closed.
 

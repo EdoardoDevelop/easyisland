@@ -224,14 +224,25 @@ function lightRules(css) {
     const ds = decls(r.body);
     const onColour = paintsColour(ds);
     const changed = [];
+    // A `background` shorthand written again resets the rule's own background
+    // longhands after it (size, clip…): they are written again too, or a text
+    // shimmer (`background-clip: text`) became a bar (14 Dec 2026, laptop).
+    let reshorthand = false;
     for (const [p, v] of ds) {
+      if (reshorthand && /^(-webkit-)?background-(size|clip|position|repeat|origin|attachment)$/.test(p)) {
+        changed.push(`${p}: ${v}`);
+        continue;
+      }
       if (p === "color-scheme") {
         changed.push(`${p}: light`);
         continue;
       }
       if (!COLOR_PROPS.test(p)) continue;
       const lv = lightValue(p, v, onColour);
-      if (lv !== v) changed.push(`${p}: ${lv}`);
+      if (lv !== v) {
+        changed.push(`${p}: ${lv}`);
+        if (p === "background") reshorthand = true;
+      }
     }
     if (changed.length) res += `${scope(r.sel)} { ${changed.join("; ")} }\n`;
   }

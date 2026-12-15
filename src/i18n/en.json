@@ -7681,5 +7681,7 @@
   "Il server di easymemory non ha ancora «Continua sul server»: va aggiornato.": "The easymemory server does not have «Continue on the server» yet: it needs updating.",
   "Il server non ha dato la conversazione.": "The server did not return the conversation.",
   "Clic: apri la foto": "Click: open the photo",
-  "La foto non c'è più: {name}": "The photo is no longer there: {name}"
+  "La foto non c'è più: {name}": "The photo is no longer there: {name}",
+  "A ogni messaggio EasyIsland sceglie l'impegno (basso, medio o alto) e accende i sotto-agenti quando il lavoro ha parti indipendenti. Solo per questa conversazione.": "At each message EasyIsland picks the effort (low, medium or high) and turns on the sub-agents when the work has independent parts. Only for this conversation.",
+  "senza motore": "no engine"
 }

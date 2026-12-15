@@ -526,8 +526,10 @@ export interface ChatSessionState {
   assistant: ChatAssistant | null;
   /** The folder picked for it (Modalità terminale); null = the one of the settings. */
   folder: string | null;
-  /** Claude Code's effort for it; null = the one of the settings. */
+  /** Claude Code's effort for it; null = the one of the settings, "auto" = picked at each turn (auto_effort.rs). */
   effort: string | null;
+  /** With "auto": the level the last turn got. */
+  autoEffort?: string | null;
   /** Antigravity's effort for it, apart from Claude Code's; null = the one of the settings, "" = the model's own. */
   agyEffort?: string | null;
   /** Tokens in the engine's context after the last turn and its size (0 = unknown); null = it does not say. */

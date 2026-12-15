@@ -1,6 +1,7 @@
 // EasyIsland for Windows — app wiring and the commands the island calls.
 
 mod actions;
+mod auto_effort;
 mod barshadow;
 mod shell_menu;
 mod fgwin;
@@ -1817,6 +1818,25 @@ async fn chat_send(
     chat.set_folder(folder);
     chat.set_fast(fast == Some(true));
     chat.set_agents(agents == Some(true));
+    // «Automatico» picked in this chat's menu: the effort and the sub-agents by
+    // what the turn asks (auto_effort.rs); sub-agents turned on by hand stay on.
+    let effort = match effort {
+        Some(e) if e == auto_effort::AUTO => {
+            let files = match context.as_ref() {
+                Some(ChatContext::Files { files }) => files.len(),
+                Some(_) => 1,
+                None => 0,
+            };
+            let pick = auto_effort::for_chat(&sid, &query, files);
+            if pick.agents {
+                chat.set_agents(true);
+            }
+            log::line(format!("chat: impegno automatico {}{}", pick.effort, if pick.agents { ", con sotto-agenti" } else { "" }));
+            let _ = app.emit_to(island::WINDOW_LABEL, "chat-auto", serde_json::json!({ "sid": sid, "effort": pick.effort, "agents": chat.agents() }));
+            Some(pick.effort.to_string())
+        }
+        e => e,
+    };
     // «Libera» comes as the mode "free" with «Automatica» on (libera.rs).
     chat.set_free(auto == Some(true) && mode.as_deref() == Some("free"));
     // Piano, Accetta modifiche: Claude Code's permission mode for this conversation.
