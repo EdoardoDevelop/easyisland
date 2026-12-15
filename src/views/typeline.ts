@@ -13,15 +13,15 @@
 import { h, svg } from "./dom";
 import { ICONS } from "./icons";
 import { t } from "../core/i18n";
+import { nextPhrase } from "./waiting";
 
 const TYPE_MS = 65;
-const HOLD_MS = 1200;
+/** A waiting phrase, written, stays this long: the time to read it without hurry. */
+const HOLD_MS = 2600;
 /** The least a written step stays before the next one takes its place. */
 const READ_MS = 500;
 /** A long line goes in chunks, so that it takes about this many ticks. */
 const TICKS = 24;
-
-const waiting = () => [t("Sto pensando…"), t("Raccolgo le idee…"), t("Cerco le parole giuste…")];
 
 /**
  * The reasoning's last whole sentence, undefined when there is none. The stream
@@ -185,7 +185,9 @@ export class TypeLine {
   private target: string | null = null;
   /** What comes once `target` is written and read; undefined = nothing. Only the latest waits. */
   private next: string | null | undefined = undefined;
-  private phrase = 0;
+  /** The waiting phrase on screen, "" = the next one is to be drawn (waiting.ts), and since when it waits. */
+  private phrase = "";
+  private waitingSince = 0;
   /** `target` is written and had its time on screen. */
   private held = false;
   private timer = 0;
@@ -194,8 +196,11 @@ export class TypeLine {
   constructor(private visible: () => boolean, private onGrow: () => void) {}
 
   private get wanted(): string[] {
-    const list = waiting();
-    return Array.from(this.target ?? list[this.phrase % list.length]);
+    if (this.target == null && !this.phrase) {
+      this.waitingSince ||= Date.now();
+      this.phrase = nextPhrase(Date.now() - this.waitingSince);
+    }
+    return Array.from(this.target ?? this.phrase);
   }
 
   /**
@@ -222,7 +227,8 @@ export class TypeLine {
     this.target = null;
     this.next = undefined;
     this.held = false;
-    this.phrase = 0;
+    this.phrase = "";
+    this.waitingSince = 0;
     this.draw([]);
   }
 
@@ -254,6 +260,8 @@ export class TypeLine {
   /** The next text takes over. */
   private advance() {
     this.target = this.next!;
+    this.phrase = "";
+    this.waitingSince = 0;
     this.next = undefined;
     this.held = false;
     this.timing(!!this.target && !this.target.startsWith("💭"));
@@ -311,7 +319,7 @@ export class TypeLine {
       this.advance();
       this.step();
     } else if (this.target == null) {
-      this.phrase++;
+      this.phrase = "";
       this.held = false;
       this.draw([]);
       this.wait(TYPE_MS);

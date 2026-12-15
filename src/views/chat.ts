@@ -20,7 +20,7 @@ import { ChatTerm } from "./chat-terminal";
 import { docsPanel } from "./chat-docs";
 import { ReplyBlocks } from "./chat-live";
 import { chatFind } from "./chat-find";
-import { FreshText, Glide } from "./chat-flow";
+import { FreshText, Glide, keepPlace } from "./chat-flow";
 import { chatMap } from "./chat-map";
 import { quoteButton, quoted } from "./chat-quote";
 import { markable, markImage, type Attached } from "./chat-mark";
@@ -882,6 +882,10 @@ export function buildPrompt(
   }
   // Scrolled up to read: new text does not pull the view down; ↓ goes back.
   let stick = true;
+  // Where the log was at its last scroll, to tell going up from growing.
+  let lastTop = 0;
+  // The conversation the log shows: redrawn, it keeps its place (keepPlace).
+  let drawnSid = "";
   const jumpBtn = h("button", { class: "chat-jump", title: t("Vai in fondo") }, svg(ICONS.lineDown, 13, { stroke: 1.8 })) as HTMLButtonElement;
   jumpBtn.style.display = "none";
   // A reply arriving (OpenAI-compatible engines stream it, openai.rs).
@@ -4277,10 +4281,21 @@ export function buildPrompt(
   });
 
   log.addEventListener("scroll", () => {
+    const was = lastTop;
+    lastTop = log.scrollTop;
     if (glide.gliding) return;
-    stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    // Away from the bottom without having gone up: the conversation grew, it
+    // was not the user. Only going up stops following the reply.
+    if (stick && !near && log.scrollTop >= was - 1) {
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    stick = near;
     jumpBtn.style.display = stick ? "none" : "";
   });
+  // A photo of a message has its height only once loaded ("load" does not bubble).
+  log.addEventListener("load", () => { if (stick && !glide.gliding) log.scrollTop = log.scrollHeight; }, true);
   // A diagram drawn after its answer was laid (core/diagram.ts).
   log.addEventListener("md-grew", () => { if (stick) log.scrollTop = log.scrollHeight; });
   jumpBtn.addEventListener("click", () => {
@@ -4712,6 +4727,8 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       const count = State.chatHistory.length + (thinking ? 0.5 : 0) + (streamed ? 0.25 : 0) + (sending ? 0.125 : 0) + State.chats.indexOf(State.chat) * 1000;
       if (count !== renderedCount) {
         renderedCount = count;
+        const restore = drawnSid === State.chat.sid ? keepPlace(log) : null;
+        drawnSid = State.chat.sid;
         clear(log);
         streamEl = null;
         const list = State.chatHistory;
@@ -4737,6 +4754,8 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
           log.append(streamEl);
         }
         if (thinking) log.append(h("div", { class: "chat-row" }, typeLine.el), teamEl);
+        restore?.();
+        lastTop = log.scrollTop;
         toBottom();
         convMap.refresh();
       }

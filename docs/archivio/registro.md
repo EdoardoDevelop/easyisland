@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 11/12 — Foto nella chat (easymemory e isola)
+- Edoardo: «darmi la possibilità di mettere le foto nella chat», nella chat dell'agente di easymemory. Lì (ramo `claude/agente`): 📎, incolla, trascina, fino a 6, rimpicciolite nel browser, tenute nel database cifrato (`agente_foto`), scritte dal contenitore in `foto/` della conversazione e indicate al motore; il motore «Server» di EasyIsland le manda anche lui (`server_agent.rs`). Nell'isola: Le foto allegate (📎, Ctrl+V, trascinate) ora si vedono come foto nel messaggio inviato, griglia o una grande; clic = Anteprima. Restano riaprendo la conversazione: percorsi in `chat_log::Line.files`, immagine 480 px da `chat_picture` (`thumbs::picture`). Doc in `docs/chat.md` (Allegati) e guida 08.
 ### 11/12 — easymemory: Potion e connettore per Claude; Chrome del PC
 - Edoardo: un collaboratore senza EasyIsland usa easymemory da Claude; la ricerca sul server anche per significato. In easymemory (ramo `claude/agente`, sulla VPS): `significato.rs` (il modello di `meaning_local.rs` portato in Rust, file copiati da questo PC in `dati/significato/`) in `memoria_cerca`; `connettore.rs`, server MCP `/easymemory/mcp` con OAuth 2.1 e consenso con l'accesso personale, gettone come collegamento «Claude»; nginx gira `/.well-known/oauth-` a easymemory. Dettagli nel README di easymemory.
 - Chrome del PC (portatile): se la pagina di approvazione dell'estensione 0.7.0 si chiude, l'errore arriva subito con il motivo invece di aspettare 2 minuti (`chrome.rs`, `docs/chat.md`).

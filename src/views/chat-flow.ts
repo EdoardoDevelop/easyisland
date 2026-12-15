@@ -175,3 +175,32 @@ export class Glide {
     this.frameWin = null;
   }
 }
+
+/**
+ * Before the log is emptied and drawn again (a question sent, the first words,
+ * the end of a reply): the returned function puts the view back where it was.
+ * New rows off screen would start from the height guessed in style.css
+ * (content-visibility), so the log got shorter and the view jumped up: each
+ * takes the height of the row it replaces, then the row being read goes back
+ * to the same spot. Rows match by place: a reply keeps its own when it ends.
+ */
+export function keepPlace(log: HTMLElement): () => void {
+  const old = [...log.children] as HTMLElement[];
+  const heights = old.map((r) => r.getBoundingClientRect().height);
+  const top = log.getBoundingClientRect().top;
+  const at = old.findIndex((r) => r.getBoundingClientRect().bottom > top + 1);
+  const offset = at < 0 ? 0 : old[at].getBoundingClientRect().top - top;
+  const was = log.scrollTop;
+  return () => {
+    const rows = [...log.children] as HTMLElement[];
+    rows.forEach((r, i) => {
+      if (heights[i] > 0) r.style.containIntrinsicSize = `auto ${Math.round(heights[i])}px`;
+    });
+    log.scrollTop = was;
+    const row = at < 0 ? undefined : rows[at];
+    // Twice: rows coming on screen are measured for real, and may push it.
+    for (let n = 0; row && n < 2; n++) {
+      log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    }
+  };
+}
