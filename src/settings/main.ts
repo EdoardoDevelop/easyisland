@@ -10,7 +10,7 @@ import { LOGO_CHARACTER } from "../character/logo-anim";
 /** The animated logo's character id (logo-anim.ts). */
 const LOGO_ID = LOGO_CHARACTER.id;
 import { type DoneItem, type LocalModelStatus, type MemoryInfo, type MeaningLocalStatus, type SkillCandidate, type SkillPick, type SkillScan, Bridge, IS_TAURI, onEvent, type HookStatus, type ModelOption, type NotionPage, type NotionMapStatus } from "../core/bridge";
-import { type AgentTaskItem, type Custom, type Skill, type TaskState, barThickness, folderLook, folderValue, CHAT_ENGINES, DEFAULT_SETTINGS, type Reaction, type Automation, type ChatAssistant, type QuickAction, type IntegrationConfig, type NotionRef, type NotionView, type Settings, type Theme, type WidgetDef, type FixedBarLook, type NewsProposal, type NewsSettings } from "../core/state";
+import { type AgentTaskItem, type Custom, type Skill, type TaskState, barThickness, folderLook, folderValue, CHAT_ENGINES, USUAL_MATES, DEFAULT_SETTINGS, type Reaction, type Automation, type ChatAssistant, type QuickAction, type IntegrationConfig, type NotionRef, type NotionView, type Settings, type Theme, type WidgetDef, type FixedBarLook, type NewsProposal, type NewsSettings } from "../core/state";
 import { BAR_BG_PRESETS, barBgCss, parseBarBg } from "../core/barbg";
 
 import { h, clear, hasMark, svg, TAB_ICONS } from "../views/dom";
@@ -949,15 +949,14 @@ function terminalSections(): HTMLElement[] {
   // touched they are the usual ones (team.rs BY_ITSELF). Checkboxes sit inside
   // `.chat-team-picks` so `.row > label` does not force 132px onto each label.
   const picks = h("div", { class: "chat-team-picks" });
-  const USUAL = ["subscription", "antigravity", "opencode"];
   void Bridge.enginesReady().then((list) => {
     const all = list ?? CHAT_ENGINES.map((e): [string, string, boolean] => [e.id, e.name, true]);
     for (const [id, name, ok] of all) {
       const cb = h("input", { type: "checkbox" }) as HTMLInputElement;
-      cb.checked = (settings.chatMates ?? USUAL).includes(id);
+      cb.checked = (settings.chatMates ?? USUAL_MATES).includes(id);
       cb.disabled = !ok && !cb.checked;
       cb.addEventListener("change", () => {
-        const chosen = new Set(settings.chatMates ?? USUAL);
+        const chosen = new Set(settings.chatMates ?? USUAL_MATES);
         if (cb.checked) chosen.add(id); else chosen.delete(id);
         settings.chatMates = all.map(([i]) => i).filter((i) => chosen.has(i));
         void save();
@@ -1006,10 +1005,10 @@ function terminalSections(): HTMLElement[] {
   const teamSection = h("section", { "data-item": "multi-motore" },
     h("h2", {}, h("span", { text: t("Più motori") })),
     h("div", { class: "row" },
-      h("span", { class: "hint note", text: t("Motori che la chat può chiamare da sola quando una parte del lavoro la fa meglio un altro (tutti spenti = mai).") }),
+      h("span", { class: "hint note", text: t("Motori che lavorano insieme nella chat: quello della conversazione chiama gli altri da solo, e «+ Motore» mostra questi (tutti spenti = mai).") }),
       moreHint(
         t("Il motore chiamato lavora in un riquadro accanto, sotto i tuoi occhi."),
-        t("In Modalità terminale il motore della conversazione può far lavorare un altro motore di sua iniziativa: si apre un riquadro accanto, con la stessa cartella, e comandi e modifiche chiedono conferma come sempre. I motori a chiave API si pagano a consumo: accendili solo se lo vuoi. Con «+ Motore» nella chat ne aggiungi uno tu, quando vuoi, tra tutti quelli pronti."))),
+        t("In Modalità terminale il motore della conversazione può far lavorare un altro motore di sua iniziativa: si apre un riquadro accanto, con la stessa cartella, e comandi e modifiche chiedono conferma come sempre. I motori a chiave API si pagano a consumo: accendili solo se lo vuoi. Con «+ Motore» ne fai entrare uno tu, anche a lavoro iniziato: il primo gli affida la sua parte."))),
     picks);
 
   return [workspaceSection, chromeSection(), routingSection, teamSection];

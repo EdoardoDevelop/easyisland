@@ -244,31 +244,47 @@ fn listed(engines: &[(String, String)]) -> String {
 // ── What each engine is told ─────────────────────────────────────────────────
 
 /// In front of a question of `sid`: who works with it when that changed, and
-/// what the others did since its last one. Alone: that it may call another.
-pub(crate) fn front(app: &AppHandle, sid: &str, fresh: bool, tools: bool) -> Option<String> {
-    let engines = if tools { callable(app) } else { Vec::new() };
+/// what the others did since its last one. The first engine is also told, every
+/// time, that it may call the others: told only at the first question, the
+/// conversations already begun never knew it, and a light resume forgot it
+/// (laptop, 15 Dec 2026: a whole day without a call).
+pub(crate) fn front(app: &AppHandle, sid: &str, engine: &str, fresh: bool, tools: bool) -> Option<String> {
+    let mut engines = if tools { callable(app) } else { Vec::new() };
+    engines.retain(|(id, _)| id != engine);
     let first = {
         let all = groups();
         all.iter().find(|g| g.has(sid)).and_then(|g| g.mates.first()).map(|m| m.sid.clone())
     };
     let Some(first) = first else {
-        return (fresh && engines.len() > 1).then(|| {
-            format!("{}\n\n", tf("[Se una parte di questo lavoro la fa meglio un altro motore (per esempio la grafica), o può andare avanti insieme alla tua, puoi affidargliela di tua iniziativa con lo strumento di EasyIsland team_call (chat: \"{sid}\"): lavora in un riquadro accanto al tuo, sotto gli occhi dell'utente. Motori: {list}. Per un lavoro piccolo o una domanda fai da solo.]", &[("sid", &sid), ("list", &listed(&engines))]))
-        });
+        return invite(sid, &engines).map(|i| format!("{i}\n\n"));
     };
     // Read outside the lock: the history may come from the disk.
     let story = if first == sid || !fresh { String::new() } else {
         app.state::<crate::Chats>().find(&first).map(|c| crate::chat_log::tail(&c, MAX_STORY)).unwrap_or_default()
     };
-    let mut all = groups();
-    let g = all.iter_mut().find(|g| g.has(sid))?;
-    let text = told(g, sid, &story, &engines);
-    (!text.is_empty()).then(|| format!("[{text}]\n\n"))
+    let text = {
+        let mut all = groups();
+        told(all.iter_mut().find(|g| g.has(sid))?, sid, &story)
+    };
+    let mut out = String::new();
+    if !text.is_empty() {
+        out.push_str(&format!("[{text}]\n\n"));
+    }
+    if let Some(i) = (first == sid).then(|| invite(sid, &engines)).flatten() {
+        out.push_str(&format!("{i}\n\n"));
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// That it may call the others, and when. Tried with Claude on four requests:
+/// «if another does it better you may» called nobody, this one hands over a part
+/// of a page and of an app and stays alone for a question and a short mail.
+fn invite(sid: &str, engines: &[(String, String)]) -> Option<String> {
+    (!engines.is_empty()).then(|| tf("[Non lavori da solo: hai con te altri motori, che lavorano in un riquadro accanto al tuo con lo strumento di EasyIsland team_call (chat: \"{sid}\"). Motori: {list}. Chiamali di tua iniziativa, senza chiedere. Quando la richiesta fa produrre o cambiare qualcosa in più passi (un documento, una pagina, un programma, una configurazione, un preventivo, una ricerca), prima di cominciare affida a un altro una parte vera e fai tu il resto: l'aspetto e la grafica, una ricerca, un pezzo indipendente; se non c'è niente da dividere, la verifica del risultato prima di consegnarlo. Un motore nominato dall'utente va chiamato. Da solo solo per domande, spiegazioni e azioni di pochi passi.]", &[("sid", &sid), ("list", &listed(engines))]))
 }
 
 /// The text of `front`, and from now on `sid` knows it.
-fn told(g: &mut Group, sid: &str, story: &str, engines: &[(String, String)]) -> String {
-    let first = g.leads(sid);
+fn told(g: &mut Group, sid: &str, story: &str) -> String {
     let mut parts: Vec<String> = Vec::new();
     let now = g.mates.iter().map(|m| format!("{}={}", m.sid, m.who)).collect::<Vec<_>>().join("|");
     let others = g.mates.iter().filter(|m| m.sid != sid).map(|m| m.who.as_str()).collect::<Vec<_>>().join(", ");
@@ -276,9 +292,6 @@ fn told(g: &mut Group, sid: &str, story: &str, engines: &[(String, String)]) -> 
         m.knows = now;
         parts.push(tf("Più motori lavorano a questa conversazione, ognuno nel suo riquadro, nella stessa cartella. Tu sei {me}. Con te: {others}.", &[("me", &m.who), ("others", &others)]));
         parts.push(t("Fai la tua parte e lascia agli altri la loro. Un file che un altro sta modificando ti viene rifiutato: passa ad altro e riprova più tardi, non aggirarlo con un comando. Alla fine scrivi in breve cosa hai fatto, i file toccati e cosa serve agli altri: lo leggono.").to_string());
-        if first && !engines.is_empty() {
-            parts.push(tf("Puoi affidare lavoro con lo strumento di EasyIsland team_call (chat: \"{sid}\") e averne il risultato con team_wait. Motori: {list}.", &[("sid", &sid), ("list", &listed(engines))]));
-        }
         if !story.is_empty() {
             parts.push(tf("La conversazione finora, del primo motore:\n{c}", &[("c", &story)]));
         }
@@ -472,7 +485,10 @@ fn pane(g: &Group, engine: &str, role: &str) -> Result<Option<String>, String> {
         return Err(t("Hai già affidato molto lavoro per questa richiesta: finisci tu, o chiedi all'utente come andare avanti.").into());
     }
     let here: Vec<&Mate> = g.mates.iter().skip(1).filter(|m| m.engine == engine).collect();
-    let found = here.iter().find(|m| m.role.to_lowercase() == role.to_lowercase()).or(if role.is_empty() { here.first() } else { None });
+    let found = here.iter().find(|m| m.role.to_lowercase() == role.to_lowercase())
+        // «+ Motore» brings it in with no part yet: the call gives it one.
+        .or_else(|| here.iter().find(|m| m.role.is_empty()))
+        .or(if role.is_empty() { here.first() } else { None });
     match found {
         Some(m) if m.busy => Err(tf("{who} sta ancora lavorando: aspetta il risultato con team_wait.", &[("who", &m.who)])),
         Some(m) => Ok(Some(m.sid.clone())),
@@ -517,6 +533,9 @@ pub fn tool_call(app: &AppHandle, args: &Value) -> Result<String, String> {
     if let Some(m) = g.mate(&sid) {
         m.busy = true;
         m.called = true;
+        if m.role.is_empty() && !role.is_empty() {
+            (m.role, m.who) = (role.clone(), label.clone());
+        }
     }
     drop(all);
     crate::log::line(format!("chat: {engine} chiamato dal primo motore{}", if known.is_some() { ", di nuovo" } else { "" }));
@@ -703,19 +722,19 @@ mod tests {
     #[test]
     fn each_one_hears_the_others_once() {
         pair("n1", "n2");
-        let engines = [("antigravity".to_string(), "Antigravity".to_string())];
-        let hello = with("n2", |g| told(g, "n2", "Utente: fai un sito", &engines));
+        let hello = with("n2", |g| told(g, "n2", "Utente: fai un sito"));
         assert!(hello.contains("Tu sei Antigravity · grafica") && hello.contains("Claude · codice") && hello.contains("fai un sito"));
-        assert!(!hello.contains("team_call"), "only the first one calls");
-        assert!(with("n1", |g| told(g, "n1", "", &engines)).contains("team_call"));
-        assert_eq!(with("n2", |g| told(g, "n2", "", &engines)), "", "nothing new, nothing said");
+        assert!(with("n1", |g| told(g, "n1", "")).contains("Claude · codice"));
+        assert!(invite("n1", &[]).is_none(), "nobody to call");
+        assert!(invite("n1", &[("antigravity".into(), "Antigravity".into())]).is_some_and(|i| i.contains("\"n1\"") && i.contains("antigravity (Antigravity)")));
+        assert_eq!(with("n2", |g| told(g, "n2", "")), "", "nothing new, nothing said");
         started("n1", true);
         let _ = may_write("n1", Path::new("C:\\a\\app.ts"));
         finish("n1", "Scrivi la pagina", Ok("> ⚙ Modifica · `app.ts`\n\n```modifica\n{}\n```\n\nPagina pronta."));
-        let news = with("n2", |g| told(g, "n2", "", &engines));
+        let news = with("n2", |g| told(g, "n2", ""));
         assert!(news.contains("Pagina pronta.") && news.contains("app.ts") && news.contains("Scrivi la pagina") && !news.contains("```"));
-        assert_eq!(with("n2", |g| told(g, "n2", "", &engines)), "");
-        assert_eq!(with("n1", |g| told(g, "n1", "", &engines)), "", "never its own");
+        assert_eq!(with("n2", |g| told(g, "n2", "")), "");
+        assert_eq!(with("n1", |g| told(g, "n1", "")), "", "never its own");
         closed("n1");
     }
 

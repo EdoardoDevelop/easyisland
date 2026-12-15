@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 13/12 — Continua sul server
+- Edoardo: una sessione cominciata in EasyIsland si continua su easymemory. Menu del motore → «☁ Continua sul server»: conversazione importata sull'agente (messaggi nel pannello, storia, per Claude Code anche la sessione `.jsonl` ripresa con `--resume`), copia con il motore Server nella cronologia, «Apri nel pannello». Le conversazioni del Server riaperte dalla cronologia ora continuano sul server. Serve easymemory aggiornato (`/agente/conversazioni/importa`). `docs/chat.md` → Server come motore.
 ### 13/12 — File salvati tutti o niente, schermo intero a eventi, misura dei consumi
 - `kept.rs`: un solo punto per scrivere i file di stato (temporaneo, `sync_all`, rinomina) e leggere i JSON mettendo da parte come `.bad` quelli illeggibili e senza mai sovrascrivere quelli tenuti aperti da un altro programma. `docs/architettura.md` → Robustezza.
 - Isola sopra lo schermo intero: controllo subito al cambio della finestra davanti o a una riduzione (hook di `context.rs`), il giro di 2 s resta come rete. `scripts/consumi.ps1`: memoria e CPU per scenario in `docs/consumi.md` (prima prova, 1.0.67 con la chat aperta: ~1,36 GB di working set privato, CPU ~1,2 %). `docs/sviluppo.md`.

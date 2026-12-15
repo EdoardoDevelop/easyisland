@@ -32,6 +32,8 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 15/12 — La chat chiama davvero gli altri motori; «+ Motore» con un clic
+- Edoardo, un giorno di chat sul portatile: nessun altro motore mai chiamato, «+ Motore» chiede cosa fare e mostra motori non scelti. L'invito arrivava solo alla prima domanda di una conversazione nuova ed era facoltativo: ora a ogni domanda e con criteri precisi (`team::invite`), provato con Claude Code su quattro richieste (prima 0 chiamate, ora pagina e app sì, domanda e mail no). «+ Motore» (`mateMenu`): solo quelli scelti in Impostazioni, uno entra subito e il primo gli affida la sua parte. `docs/chat.md` → Più motori.
 ### 15/12 — Più motori nella stessa chat, in riquadri
 - Edoardo: Claude fa il codice, Antigravity la grafica, tutti e due in vista, aggiungibili a metà sessione, e il primo ne chiama un altro da solo. Al posto di «Multi motore»: `team.rs` riscritto, `chat-panes.ts`, strumenti `team_call` e `team_wait`, hook `PreToolUse` per un file alla volta. `docs/chat.md` → Più motori, `docs/decisioni.md`.
 - Provato con test e nell'anteprima, non ancora con i motori veri dentro l'app. I comandi della shell non sono fermati dal blocco dei file.
@@ -44,5 +46,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 14/12 — Chat del portatile «si blocca»
 - Edoardo: la chat del portatile si blocca quando deve attendere. Dal log e dalle trascrizioni: nessun blocco, Claude Code aspettava comandi PowerShell verso altri PC (skill di assistenza WinRM) da 2 a 8 minuti, senza segni di vita. Ora il passo in corso mostra da quanto dura (`typeline.ts` `timing`, `docs/chat.md`).
 - Screenshot del portatile: nella Panoramica in tema chiaro il passo in corso era una barra grigia con una macchia scura. Il tema chiaro generato riscriveva lo shorthand `background` e perdeva `background-clip: text` (e la misura delle caselle di caricamento). Corretto in `scripts/light-css.mjs` (`docs/architettura.md`).
-### 13/12 — Continua sul server
-- Edoardo: una sessione cominciata in EasyIsland si continua su easymemory. Menu del motore → «☁ Continua sul server»: conversazione importata sull'agente (messaggi nel pannello, storia, per Claude Code anche la sessione `.jsonl` ripresa con `--resume`), copia con il motore Server nella cronologia, «Apri nel pannello». Le conversazioni del Server riaperte dalla cronologia ora continuano sul server. Serve easymemory aggiornato (`/agente/conversazioni/importa`). `docs/chat.md` → Server come motore.

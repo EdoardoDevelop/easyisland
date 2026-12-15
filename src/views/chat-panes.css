@@ -131,8 +131,8 @@ html[data-anim="spente"] .pane-dot { animation: none; }
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
 }
-.mate-head { font: 600 calc(12px + var(--fs-up, 0px)) var(--font); color: var(--ink); }
-.mate-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.mate-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.mate-picks .engine-note { margin-right: 4px; padding: 0; }
 .mate-pick {
   height: 26px;
   padding: 0 10px;
@@ -143,23 +143,7 @@ html[data-anim="spente"] .pane-dot { animation: none; }
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .mate-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.mate-pick.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 16%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent); }
 .mate-pick:focus-visible { outline: 2px solid var(--win-accent, #4cc2ff); outline-offset: 1px; }
-.mate-role, .mate-task {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 9px;
-  border: 0;
-  border-radius: 8px;
-  resize: none;
-  font: 400 calc(12.5px + var(--fs-up, 0px))/1.45 var(--font);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-.mate-role:focus, .mate-task:focus { outline: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent); }
-.mate-role::placeholder, .mate-task::placeholder { color: var(--dim-2); }
-.mate-row { display: flex; justify-content: flex-end; gap: 8px; }
-.mate-row .btn:disabled { opacity: 0.45; }
 
 /* «A tutti»: not the amber of «Automatica». */
 .auto-btn.all-btn.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 20%, transparent); }
