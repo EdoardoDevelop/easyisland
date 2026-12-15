@@ -292,6 +292,45 @@ fn close_bg(app: &AppHandle, w: &tauri::Window) {
     }
 }
 
+/// The Anteprima opens: the hidden window's pages move into it, living, with
+/// what the chat did there (forms filled, sign-ins, steps of a portal). Loaded
+/// again from their address, all of that was lost (15 Dec 2026). One that
+/// cannot move is made again by `sync`, as before.
+fn bring_bg(app: &AppHandle, bg: &tauri::Window) {
+    {
+        let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(win) = host(app).filter(|w| w.label() != BG) else { return };
+        let ids: Vec<u32> = state().tabs.iter().map(|tb| tb.id).collect();
+        for id in ids {
+            let Some(w) = app.get_webview(&web_label(id)).filter(|w| w.window().label() == BG) else { continue };
+            // Out of sight until `sync` gives it its place.
+            let _ = w.hide();
+            if let Err(e) = w.reparent(&win) {
+                crate::log::line(format!("anteprima: pagina non spostata, si ricarica: {e}"));
+                let _ = w.close();
+                continue;
+            }
+            raise(&w);
+        }
+    }
+    let _ = bg.destroy();
+}
+
+/// Above the other pages of its window: one just moved there goes under the
+/// window's own page, there but not seen. And WebView2 told of its new window.
+fn raise(w: &Webview) {
+    let _ = w.with_webview(|pw| unsafe {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        let controller = pw.controller();
+        let mut container = Default::default();
+        if controller.ParentWindow(&mut container).is_ok() {
+            let _ = SetWindowPos(HWND(container.0), Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        let _ = controller.NotifyParentWindowPositionChanged();
+    });
+}
+
 /// The tab's page, made when it is not there (the Anteprima closed meanwhile,
 /// a hidden page gone unused, a tab never shown): in the Anteprima if open,
 /// else in the hidden window, and waited for until loaded (15 s at most).
@@ -352,6 +391,11 @@ tokio::task_local! {
 /// (a click of the user, Telegram, the shared opencode server).
 pub fn owner_now() -> String {
     CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty()).unwrap_or_else(|| state().scope.clone())
+}
+
+/// The conversation of the turn that is running here, if any.
+pub fn conv_now() -> Option<String> {
+    CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty())
 }
 
 /// The turn's conversation for an engine's process, so its MCP tools say it.
@@ -765,10 +809,6 @@ pub fn show(app: &AppHandle, focus: bool) -> Result<(), String> {
         }
         return Ok(());
     }
-    // The tabs the chat used while it was closed come here (loaded again).
-    if let Some(bg) = app.get_window(BG) {
-        close_bg(app, &bg);
-    }
     let mut ui = WebviewBuilder::new(UI, crate::page_url(app, "anteprima.html"))
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped on the page open in a tab (src/preview/main.ts, drop.rs).
@@ -812,6 +852,10 @@ pub fn show(app: &AppHandle, focus: bool) -> Result<(), String> {
     };
     // Dropped files reach the page as HTML5 drops; their paths come from here (drop.rs).
     crate::drop::install_on(app, &page, UI);
+    // The pages the chat used while it was closed come here as they are.
+    if let Some(bg) = app.get_window(BG) {
+        bring_bg(app, &bg);
+    }
     watch(app.clone());
     Ok(())
 }
@@ -2191,6 +2235,8 @@ pub fn touched_by(tool: &str, input: &Value) {
     }
     let path = ["file_path", "filePath", "path", "notebook_path"].iter().find_map(|k| input.get(*k).and_then(Value::as_str));
     if let Some(p) = path {
+        // Più motori (team.rs): the file is this engine's while it works on it.
+        let _ = crate::team::may_write_now(std::path::Path::new(p));
         touched(p);
     }
 }

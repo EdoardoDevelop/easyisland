@@ -181,6 +181,12 @@ engine review the last question and answer: one turn of its own, without EasyIsl
 tools, stoppable. Its text is shown as its own message and goes in front of the next
 question to the main engine. No automatic dialogue between engines.
 
+## Several engines in one conversation (`team.rs`, `chat-panes.ts`, 15 December 2026)
+"+ Engine" adds another engine in a pane of its own (up to 4): a whole conversation with its
+own steps, permissions and Stop, in the same folder, told what the others did. The file one is
+changing is refused to the others while it works (not shell commands). In Terminal mode the
+first engine may call another by itself (`team_call`, `team_wait`); which ones is a setting.
+
 ## Chat comfort and memory (`memory.rs`, 21 October 2026)
 - Conversations bar on the left (Ctrl+B), its right edge dragged to widen it; several conversations open at once, each with its own engine and Stop. **In a window** (`src/island/popout.ts`): the chat or an integration's card dragged out of the island, or its arrow button, becomes a normal window the island draws into (`window.open` of a blank page, `popout_window` in `lib.rs`); the docked Preview follows the chat there.
 - Multi-line field (Enter sends, Shift+Enter new line, the draft survives a restart), ↑ recalls the last question, Ctrl+V or a drop adds a file to a conversation going on, Copy / Edit / ↻ Regenerate under the messages (`chat_rewind`), `/` commands (also every quick action), history search and 📌, Markdown export to the Tray, per-profile Instructions, `/riprendi` on Telegram.

@@ -69,6 +69,11 @@ struct Conversation {
     marks: Vec<(usize, String)>,
     /// The versions of a question changed with «Modifica» (26 Nov 2026): ‹ 1/2 › in the chat.
     alts: Vec<Alt>,
+    /// Più motori (team.rs): the conversation this one is a pane of, and its role there.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    mate_of: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    role: String,
 }
 
 /// A question asked again with «Modifica»: every way the conversation went from it.
@@ -439,15 +444,25 @@ pub fn later(chat: &Chat, reply: &str) {
     });
 }
 
-/// The last answer as it ended up (team.rs: after the check).
-pub fn amend(chat: &Chat, reply: &str) {
-    let Some(id) = chat.log_id() else { return };
+/// `id` is a pane of the conversation `first` (team.rs): opened with it, out of the list.
+pub fn link(id: &str, first: &str, role: &str) {
     with_store(|s| {
-        let Some(c) = s.list.iter_mut().find(|c| c.id == id) else { return };
-        let Some(line) = c.lines.iter_mut().rev().find(|l| l.role == "assistant") else { return };
-        line.content = reply.to_string();
-        s.save();
+        let Some(c) = s.list.iter_mut().find(|c| c.id == id && c.id != first) else { return };
+        if c.mate_of != first || c.role != role {
+            c.mate_of = first.to_string();
+            c.role = role.to_string();
+            s.save();
+        }
     });
+}
+
+/// The panes of the conversation `id`: (id, engine, role), in the order they came.
+pub fn mates(id: &str) -> Vec<(String, String, String)> {
+    with_store(|s| {
+        let mut out: Vec<&Conversation> = s.list.iter().filter(|c| c.mate_of == id).collect();
+        out.sort_by_key(|c| c.created);
+        out.into_iter().map(|c| (c.id.clone(), c.engine.clone(), c.role.clone())).collect()
+    })
 }
 
 /// The end of the conversation, for an engine that has not seen it (team.rs).
@@ -499,10 +514,15 @@ fn summary(c: &Conversation) -> Summary {
     Summary { id: c.id.clone(), title: c.title.clone(), engine: c.engine.clone(), folder: c.folder.clone(), updated: c.updated, turns: c.lines.len() / 2, pinned: c.pinned }
 }
 
+/// The conversation a pane belongs to, itself when it is on its own.
+fn first_of<'a>(list: &'a [Conversation], c: &'a Conversation) -> &'a Conversation {
+    if c.mate_of.is_empty() { c } else { list.iter().find(|x| x.id == c.mate_of).unwrap_or(c) }
+}
+
 /// Pinned first, then most recent first.
 pub fn list() -> Vec<Summary> {
     with_store(|s| {
-        let mut out: Vec<Summary> = s.list.iter().map(summary).collect();
+        let mut out: Vec<Summary> = s.list.iter().filter(|c| first_of(&s.list, c).id == c.id).map(summary).collect();
         out.sort_by_key(|c| !c.pinned);
         out
     })
@@ -526,8 +546,10 @@ pub fn search(query: &str) -> Vec<Summary> {
                 }
                 words.iter().all(|w| text.contains(w.as_str()))
             })
-            .map(summary)
+            .map(|c| summary(first_of(&s.list, c)))
             .collect();
+        let mut seen = std::collections::HashSet::new();
+        out.retain(|c| seen.insert(c.id.clone()));
         out.sort_by_key(|c| !c.pinned);
         out
     })
@@ -809,7 +831,7 @@ pub fn engine_of(id: &str) -> Option<String> {
 
 pub fn delete(id: &str) {
     with_store(|s| {
-        s.list.retain(|c| c.id != id);
+        s.list.retain(|c| c.id != id && c.mate_of != id);
         s.save();
     });
 }

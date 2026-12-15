@@ -584,8 +584,8 @@ export const Bridge = {
   chatFolders: () => callOrThrow<string[]>("chat_folders"),
   chatBranch: (folder: string) => call<string>("chat_branch", { folder }),
   chatPickFolder: (start: string | null) => callOrThrow<string | null>("chat_pick_folder", { start }),
-  chatSend: (sid: string, query: string, context: ChatContext | null, engine: string | null = null, auto = false, folder: string | null = null, team = false, effort: string | null = null, mode = "", model: string | null = null, fast = false, agents = false) =>
-    callOrThrow<{ text: string; log: string | null; context: [number, number] | null; mode: string; note?: string | null; plan?: string | null; usage?: import("./state").TurnUsage | null; direct?: boolean; command?: import("./state").ChatCommand | null; meaning?: [string, number][]; memory?: string[] }>("chat_send", { sid, query, context, engine, auto, folder, team, effort, mode: mode || null, model, fast, agents }),
+  chatSend: (sid: string, query: string, context: ChatContext | null, engine: string | null = null, auto = false, folder: string | null = null, relay = false, effort: string | null = null, mode = "", model: string | null = null, fast = false, agents = false) =>
+    callOrThrow<{ text: string; log: string | null; context: [number, number] | null; mode: string; note?: string | null; plan?: string | null; usage?: import("./state").TurnUsage | null; direct?: boolean; command?: import("./state").ChatCommand | null; meaning?: [string, number][]; memory?: string[] }>("chat_send", { sid, query, context, engine, auto, folder, relay, effort, mode: mode || null, model, fast, agents }),
   /** Model ids an OpenAI-compatible engine offers (Impostazioni → Chat). */
   chatModels: (engine: string, url: string | null) => callOrThrow<ModelOption[]>("chat_models", { engine, url }),
   /** Impostazioni → Chat → Modello sul PC (local_model.rs): this PC, the catalog, the server. */
@@ -605,6 +605,10 @@ export const Bridge = {
   voiceModels: (service: string) => callOrThrow<ModelOption[]>("voice_models", { service }),
   /** "Ferma": ends the turn of that conversation (lib.rs chat_stop); chatSend then fails with "Interrotta.". */
   chatStop: (sid: string) => call<void>("chat_stop", { sid }),
+  /** The engines of a conversation, the first one first (team.rs); one alone = no panes any more. */
+  chatMates: (members: { sid: string; engine: string; role: string }[]) => call<void>("chat_mates", { members }),
+  /** The panes saved with a conversation: [id, engine, role]. */
+  chatHistoryMates: (id: string) => call<[string, string, string][]>("chat_history_mates", { id }),
   /** A conversation leaves the sidebar's open ones: its engine's process ends (the history keeps it). */
   chatClose: (sid: string) => call<void>("chat_close", { sid }),
   /** The open conversation a permission comes from, by its engine session. */

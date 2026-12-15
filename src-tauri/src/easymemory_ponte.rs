@@ -24,6 +24,8 @@ const BANNED: &[&str] = &[
     "remote_run",
     "remote_status",
     "parallel_work",
+    "team_call",
+    "team_wait",
     "consult_engines",
     "chat_start",
     "dvc_show",

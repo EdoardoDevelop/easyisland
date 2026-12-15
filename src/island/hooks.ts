@@ -29,6 +29,8 @@ interface HookPayload {
   hook_event_name?: string;
   request_id?: string;
   session_id?: string;
+  /** The conversation of the chat that asks (its sid). */
+  conv?: string;
   cwd?: string;
   message?: string;
   /** Notification: "idle_prompt" when Claude Code has been waiting for input for a minute. */
@@ -480,6 +482,7 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
   // EasyIsland's own reversible tool: "Sempre" means «don't ask again» (permits.rs).
   const ownTool = /^(?:mcp__easyisland__|easyisland_)(.+)$/.exec(raw)?.[1] ?? "";
   const permit = isReversible(ownTool) ? ownTool : undefined;
+  const conv = State.chats.some((c) => c.sid === payload.conv) ? payload.conv : undefined;
   State.pendingApproval = {
     requestId,
     sessionId: payload.session_id ?? "",
@@ -496,7 +499,8 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
     permit,
     deadline: at + DECISION_MS,
     // Which open conversation asks: the one working when only one is, then by its engine session.
-    chatSid: State.chats.filter((c) => c.sending).length === 1 ? State.chats.find((c) => c.sending)?.sid : undefined,
+    // Its hook or its turn says which (`conv`).
+    chatSid: conv ?? (State.chats.filter((c) => c.sending).length === 1 ? State.chats.find((c) => c.sending)?.sid : undefined),
   };
   // A change to the island's buttons and tabs: the island shows it while the card is up (island_layout.rs annotate).
   if ((ownTool === "island_layout_set" || ownTool === "island_layout_undo") && input._draft && typeof input._draft === "object") {
@@ -509,7 +513,7 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
   if (questions) Object.assign(State.pendingApproval, { questions, always: undefined, permit: undefined, deadline: undefined, command: t("Domanda") });
   else if (plan) Object.assign(State.pendingApproval, { plan, always: undefined, permit: undefined, deadline: undefined, command: t("Piano pronto: Consenti per iniziare a lavorarci") });
   const session = payload.session_id ?? "";
-  if (session) {
+  if (session && !conv) {
     void Bridge.chatSessionOf(session).then((sid) => {
       const req = State.pendingApproval;
       if (req?.requestId !== requestId) return;

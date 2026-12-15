@@ -621,7 +621,7 @@ export async function runScene(island: Island, scene: string) {
         State.chatSideOpen = false;
       }
       // ?pensa: a turn in progress, the line typing itself; =passo with a step, =testo with reply text only, =fine the turn over,
-      // =corsa steps and reasoning arriving faster than the line can write them, =squadra «Multi motore» at work, =squadra-fine its answer.
+      // =corsa steps and reasoning arriving faster than the line can write them, =squadra more engines in their panes, at work; =squadra-chiede one of them asks a permission; =squadra-tre three; =squadra-fine all done.
       const pensa = new URLSearchParams(location.search).get("pensa");
       if (pensa != null) {
         State.chatHistory = [{ id: 1, role: "user", content: "Perché il backup del NAS di Rossi è fallito stanotte?" }];
@@ -647,15 +647,29 @@ export async function runScene(island: Island, scene: string) {
         State.chat.streamed = pensa === "passo" ? "Guardo i log.\n\n> ⚙ Legge · `backup.log`\n\n> ⚙ Esegue · `Get-Content nas.log -Tail 50`"
           : pensa === "testo" ? "Il backup si è fermato alle 02:14." : "";
         if (pensa.startsWith("squadra")) {
-          State.settings.chatTeam = ["subscription", "gemini"];
-          State.chat.team = true;
-          State.chat.sending = pensa === "squadra";
-          State.chat.streamed = pensa === "squadra" ? "> ⚙ Legge · `backup.log`\n\n> ⚙ Affida una parte del lavoro a un altro motore" : "";
-          State.chat.teamRows = pensa === "squadra" ? [
-            { id: 1, engine: "Gemini", job: "Legge i log del NAS della settimana", status: "> ⚙ Legge · `nas-02.log`", state: "work" },
-            { id: 2, engine: "Ollama", job: "Cerca i dati del cliente nello storico", status: "", state: "done" },
-          ] : [];
-          if (pensa === "squadra-fine") State.chatHistory.push({ id: 2, role: "assistant", engine: "subscription", content: "> ⚙ Legge · `backup.log`\n\n> ⚙ Affida una parte del lavoro a un altro motore\n\nIl disco di destinazione era **pieno**: alle 02:14 restavano 3 GB.\n\n> ✓ Controllato" });
+          const done = pensa === "squadra-fine";
+          const lead = State.chat;
+          lead.role = "codice";
+          lead.folder = "C:\\Progetti\\gelateria";
+          lead.history = [{ id: 1, role: "user", content: "Crea l'app per gli ordini della gelateria: tu il codice, la grafica falla fare ad Antigravity" }];
+          lead.sending = !done;
+          lead.streamed = done ? "" : "Preparo la struttura dell'app e affido la grafica.\n\n> ⚙ Scrive · `server.ts`\n\n> ⚙ Affida una parte del lavoro a un altro motore\n\nIntanto scrivo gli ordini e il carrello.\n\n> ⚙ Modifica · `ordini.ts`";
+          if (done) lead.history.push({ id: 2, role: "assistant", engine: "subscription", content: "> ⚙ Scrive · `server.ts`\n\n> ⚙ Affida una parte del lavoro a un altro motore\n\nL'app è pronta: ordini e carrello in `ordini.ts`, la grafica di Antigravity è collegata e provata." });
+          const mate = (engine: "antigravity" | "opencode", role: string, task: string, streamed: string, reply: string) => {
+            const c = newChatSession();
+            Object.assign(c, { mateOf: lead.sid, role, engineOverride: engine, folder: lead.folder, sending: !done, streamed: done ? "" : streamed });
+            c.history = [{ id: 10, role: "user", content: task, from: "Claude · codice" }];
+            if (done) c.history.push({ id: 11, role: "assistant", engine, content: reply });
+            State.chats.push(c);
+            return c;
+          };
+          const art = mate("antigravity", "grafica", "Disegna la schermata degli ordini in `stile.css` e `index.html`: colori da gelateria, pulsanti grandi per il tablet al banco.",
+            "Parto dai colori: crema, pistacchio e amarena.\n\n> ⚙ Scrive · `stile.css`\n\nI gusti diventano schede grandi, due per riga sul tablet.\n\n> ⚙ Modifica · `index.html`",
+            "> ⚙ Scrive · `stile.css`\n\n> ⚙ Modifica · `index.html`\n\nGrafica fatta: schede grandi per i gusti, totale sempre in vista. File toccati: `stile.css`, `index.html`.");
+          if (pensa === "squadra-tre") mate("opencode", "test", "Prova gli ordini con più gusti e il resto.", "> ⚙ Esegue · `npm test`", "");
+          if (pensa === "squadra-chiede") {
+            State.pendingApproval = { requestId: "demo-mate", sessionId: "", tool: "Bash", command: "Bash · npm install sharp", source: "chat", chatSid: art.sid, deadline: Date.now() + 100_000 };
+          }
         }
         State.isPinned = true;
         island.alert("prompt");

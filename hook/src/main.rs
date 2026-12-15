@@ -37,6 +37,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_millis(300);
 const FIRE_AND_FORGET_BUDGET: Duration = Duration::from_secs(2);
 /// How long a permission prompt may stay on screen before the terminal takes over.
 const DECISION_BUDGET: Duration = Duration::from_secs(110);
+/// How long a change to a file waits to know if another engine is at it (team.rs).
+const HELD_BUDGET: Duration = Duration::from_secs(4);
 
 /// `ERROR_PIPE_BUSY` — every instance is serving someone else right now. This is
 /// the one error worth retrying: the server exists and a slot will free up.
@@ -157,6 +159,19 @@ fn main() {
     // Code's control channel (claude_cli.rs on_control), which asks after this
     // hook whatever it says. A card from here too would be the same question twice.
     if chat && event == "PermissionRequest" && chat_asks_elsewhere(&payload) {
+        std::process::exit(0);
+    }
+    // Più motori (team.rs): a file another engine of the conversation is changing is
+    // refused. The app not answering never holds the engine.
+    if chat && event == "PreToolUse" {
+        let (tx, rx) = mpsc::channel::<Option<String>>();
+        std::thread::spawn(move || {
+            let _ = tx.send(talk(&payload, true));
+        });
+        if let Some(why) = rx.recv_timeout(HELD_BUDGET).ok().flatten().as_deref().and_then(|a| a.strip_prefix("held ")) {
+            println!("{}", serde_json::json!({ "hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why } }));
+        }
         std::process::exit(0);
     }
     // EasyIsland's own chat with Antigravity (antigravity.rs): only its
@@ -602,6 +617,10 @@ fn read_event() -> Option<Event> {
     map.insert("hook_event_name".into(), serde_json::Value::String(event.clone()));
     if std::env::args().any(|a| a == "--chat") || std::env::var_os("EASYISLAND_AGY_CHAT").is_some() {
         map.insert("easyisland_chat".into(), serde_json::Value::Bool(true));
+        // Which conversation of the chat (preview.rs CONV).
+        if let Ok(c) = std::env::var("EASYISLAND_CONV") {
+            map.insert("conv".into(), serde_json::Value::String(c));
+        }
         // A chat turn from Telegram: the app asks there (telegram.rs).
         if let Ok(c) = std::env::var("EASYISLAND_CHANNEL") {
             if c == "telegram" {

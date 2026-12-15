@@ -1807,7 +1807,7 @@ async fn chat_send(
     engine: Option<String>,
     auto: Option<bool>,
     folder: Option<String>,
-    team: Option<bool>,
+    relay: Option<bool>,
     effort: Option<String>,
     mode: Option<String>,
     model: Option<String>,
@@ -1889,20 +1889,20 @@ async fn chat_send(
     if let Some(s) = chat.cli_session() {
         permits::end_job(&s);
     }
+    // Più motori (team.rs): `relay` = asked by another engine of the conversation, not by the user.
+    let asked = query.clone();
+    team::started(&sid, relay != Some(true));
     // The Anteprima's tabs this turn opens and uses are this conversation's (preview::CONV).
     let reply = preview::CONV
         .scope(sid.clone(), async {
-            if team == Some(true) {
-                team::run(&app, chat.clone(), &sid, query, context, engine, auto, &on_text).await
-            } else {
-                // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
-                chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await
-            }
+            // The model picked in the chat for Claude Code (as Claude Desktop's picker): the same session goes on with it.
+            chat_turn(&app, &chat, query, context, engine, model.filter(|m| !m.trim().is_empty()), auto, Channel::Island, &on_text).await
         })
         .await;
     if let Some(s) = chat.cli_session() {
         permits::end_job(&s);
     }
+    team::ended(&app, &sid, &asked, reply.as_ref().map(|r| r.text.as_str()).map_err(String::as_str));
     let reply = reply?;
     // The plan approved on its card: Claude Code works now, as in Claude Desktop the mode leaves «Piano».
     if chat.mode().as_deref() == Some("plan") && chat.cli_session().is_some_and(|s| permits::plan_approved(&s)) {
@@ -2054,15 +2054,12 @@ pub(crate) enum Channel {
     /// Another engine a task hands one piece of work to (tasks.rs task_delegate):
     /// like a task, but not in the history.
     Helper,
-    /// The lead of «Multi motore» going over its answer (team.rs): the island's
-    /// conversation, but what it is told is not what the user asked.
-    Revision,
 }
 
 impl Channel {
     fn slot(self) -> usize {
         match self {
-            Channel::Island | Channel::Revision => 0,
+            Channel::Island => 0,
             Channel::Telegram => 1,
             Channel::Task | Channel::Helper => 2,
         }
@@ -2097,7 +2094,7 @@ async fn until_stopped_at<T>(channel: Channel, turn: impl std::future::Future<Ou
 
 /// A turn of one of the island's conversations: its own «Ferma» (`Chat::stop`), the others go on.
 pub(crate) async fn until_stopped_in<T>(chat: &Chat, channel: Channel, turn: impl std::future::Future<Output = Result<T, String>>) -> Result<T, String> {
-    if matches!(channel, Channel::Island | Channel::Revision) { until_notified(&chat.stop, turn).await } else { until_stopped_at(channel, turn).await }
+    if channel == Channel::Island { until_notified(&chat.stop, turn).await } else { until_stopped_at(channel, turn).await }
 }
 
 pub(crate) async fn until_notified<T>(notify: &tokio::sync::Notify, turn: impl std::future::Future<Output = Result<T, String>>) -> Result<T, String> {
@@ -2131,6 +2128,7 @@ fn chat_stop(chats: State<'_, Chats>, sid: String) {
         c.stop.notify_waiters();
         preview::stop_waits();
         team::stop_parallel();
+        team::stopped(&sid);
         // Also what it left in the background (claude_cli::follow).
         claude_cli::stop_background(std::sync::Arc::as_ptr(&c) as usize);
     }
@@ -2141,12 +2139,25 @@ fn chat_stop(chats: State<'_, Chats>, sid: String) {
 fn chat_close(app: AppHandle, chats: State<'_, Chats>, sid: String) {
     // Its Anteprima tabs go with it, as in Claude Desktop.
     preview::forget_owner(&app, &sid);
+    team::closed(&sid);
     let Some(chat) = chats.0.lock().unwrap().remove(&sid) else { return };
     chat.stop.notify_waiters();
     checkpoints::forget(std::sync::Arc::as_ptr(&chat) as usize);
     local_agent::forget(std::sync::Arc::as_ptr(&chat) as usize);
     claude_cli::drop_live(&chat);
     opencode::forget(chat.cli_session());
+}
+
+/// The engines of a conversation, the first one first (team.rs).
+#[tauri::command]
+fn chat_mates(app: AppHandle, members: Vec<team::Member>) {
+    team::set_members(&app, members);
+}
+
+/// The panes saved with a conversation of the history: (id, engine, role).
+#[tauri::command]
+fn chat_history_mates(id: String) -> Vec<(String, String, String)> {
+    chat_log::mates(&id)
 }
 
 /// Which open conversation a permission comes from (its engine session), if any.
@@ -2221,11 +2232,11 @@ pub(crate) async fn chat_turn(
     }
     let reads = false;
     let picked = model.filter(|m| !m.trim().is_empty());
-    let own = if matches!(channel, Channel::Island | Channel::Revision | Channel::Helper) { own_folder(chat) } else { None };
+    let own = if matches!(channel, Channel::Island | Channel::Helper) { own_folder(chat) } else { None };
     // «/compatta» (or Claude Code's own «/compact»): the conversation goes on from a summary.
     let compact = is_compact(&query);
     // Prompts of ours, not the user's questions: nothing to learn from them.
-    let learns = !matches!(channel, Channel::Helper | Channel::Revision) && !compact;
+    let learns = channel != Channel::Helper && !compact;
     let read_only = chat.read_only();
     // A text-only helper (Chat::plain): no tools, no terminal, nothing in front.
     let plain = chat.is_plain();
@@ -2299,7 +2310,9 @@ pub(crate) async fn chat_turn(
     let own_compact = compact && claude_code && chat.cli_session().is_some();
     // Smistatore (router.rs): a question a recipe answers for sure gets its
     // read from EasyIsland, no engine, no tokens; asked again, the engine.
-    let direct_ok = learns && agent && !read_only && context.is_none() && matches!(channel, Channel::Island | Channel::Telegram) && !compact
+    // Never with other engines in the conversation: what they ask one another is work.
+    let mate = if channel == Channel::Island { preview::conv_now() } else { None };
+    let direct_ok = learns && agent && !read_only && context.is_none() && !mate.as_deref().is_some_and(team::in_group) && matches!(channel, Channel::Island | Channel::Telegram) && !compact
         && shared.settings.lock().unwrap().chat_direct;
     let mut refused = false;
     if direct_ok {
@@ -2405,6 +2418,12 @@ pub(crate) async fn chat_turn(
         Some(r) => format!("{r}{query}"),
         None => query,
     };
+    // Più motori (team.rs): who works with this one, and what they did meanwhile.
+    let mates = if compact || plain { None } else { mate.as_deref().and_then(|sid| team::front(app, sid, fresh, agent && has_tools && terminal.is_some())) };
+    let query = match &mates {
+        Some(m) => format!("{m}{query}"),
+        None => query,
+    };
     let query = match &preamble {
         Some(p) => format!("{p}{query}"),
         None => query,
@@ -2462,7 +2481,7 @@ pub(crate) async fn chat_turn(
     let first_text: std::sync::Mutex<Option<u128>> = std::sync::Mutex::new(None);
     // The history has the question at once, and the answer so far every few
     // seconds: nothing is lost if the turn never ends (chat_log::begin).
-    let keep = !matches!(channel, Channel::Helper | Channel::Revision) && shared.settings.lock().unwrap().chat_history;
+    let keep = channel != Channel::Helper && shared.settings.lock().unwrap().chat_history;
     let prefix = match channel { Channel::Telegram => "Telegram · ", Channel::Task => "Compito · ", _ => "" };
     let lines_before = chat_log::line_count(chat);
     if keep {
@@ -2553,7 +2572,7 @@ pub(crate) async fn chat_turn(
     let first = first_text.lock().unwrap().map_or_else(|| "-".to_string(), |ms| format!("{:.1} s", ms as f64 / 1000.0));
     log::line(format!(
         "chat: turno {engine}{} in {:.1} s (primo testo {first}){}{}",
-        match channel { Channel::Telegram => " da Telegram", Channel::Task => " di un compito", Channel::Helper => " di un aiutante", Channel::Revision => " di correzione", Channel::Island => "" },
+        match channel { Channel::Telegram => " da Telegram", Channel::Task => " di un compito", Channel::Helper => " di un aiutante", Channel::Island => "" },
         started.elapsed().as_secs_f64(),
         if reply.is_err() { ", non riuscito" } else { "" },
         recipe_hint.as_ref().map_or("", |_| ", con ricetta"),
@@ -2614,7 +2633,6 @@ fn channel_name(channel: Channel) -> &'static str {
         Channel::Telegram => "telegram",
         Channel::Task => "compito",
         Channel::Helper => "aiutante",
-        Channel::Revision => "correzione",
     }
 }
 
@@ -6652,6 +6670,8 @@ pub fn run() {
             log_line,
             chat_send,
             chat_stop,
+            chat_mates,
+            chat_history_mates,
             chat_close,
             chat_session_of,
             notion_map_status,

@@ -6,7 +6,7 @@ import { ICONS } from "./icons";
 import { ICON_PLAY_MS, clipIcon, lensIcon, planeIcon, playIcon } from "./anim-icons";
 import { Bridge, onEvent, type ChatContext, type ChatSummary, type ContextUsage, type PathInfo } from "../core/bridge";
 import { Sound } from "../core/sound";
-import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type TeamRow, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
+import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
 import { shareButton } from "../memory/share";
 import { calculate, formatResult, plainResult } from "../core/calc";
 import { renderMarkdown } from "../core/markdown";
@@ -20,9 +20,10 @@ import { ChatTerm } from "./chat-terminal";
 import { docsPanel } from "./chat-docs";
 import { ReplyBlocks } from "./chat-live";
 import { chatFind } from "./chat-find";
-import { FreshText, Glide } from "./chat-flow";
+import { FreshText, Glide, keepPlace } from "./chat-flow";
 import { chatMap } from "./chat-map";
 import { quoteButton, quoted } from "./chat-quote";
+import { ChatPanes, MAX_MATES, panesOf, leadOf, mateForm, paneName } from "./chat-panes";
 import { markable, markImage, type Attached } from "./chat-mark";
 import { recapCard, recapFor } from "./chat-recap";
 import * as Notices from "../notices/notices";
@@ -323,7 +324,7 @@ function pictureStrip(paths: string[]): HTMLElement {
 /** Messages just sent: their row comes in once with a short rise (chat-flow). */
 const entering = new WeakSet<ChatMessage>();
 
-function bubble(message: ChatMessage, live = false): HTMLElement {
+function bubble(message: ChatMessage, live = false, blocks = replyBlocks): HTMLElement {
   if (message.role === "user") {
     // «Chiedi su questo» (chat-quote.ts): the quoted lines on top, apart from the question.
     const lead = /^(?:>[^\n]*\n)+\n?/.exec(message.content);
@@ -339,7 +340,9 @@ function bubble(message: ChatMessage, live = false): HTMLElement {
       : (message.files ?? []).filter((p) => !isPicture(p)).map(fileName);
     if (others.length) b.prepend(h("div", { class: "bubble-file" }, clipMark(), others.join(", ")));
     if (pics.length) b.prepend(pictureStrip(pics));
-    return h("div", { class: "chat-row user" }, b);
+    // Asked by another engine of the conversation (chat-panes.ts), not by the user.
+    if (message.from) b.prepend(h("div", { class: "bubble-from", text: t("da {who}", { who: message.from }) }));
+    return h("div", { class: `chat-row user${message.from ? " relayed" : ""}` }, b);
   }
   // Claude answers in markdown: rendered as DOM, never as HTML (core/markdown.ts).
   if (message.reviewer) {
@@ -348,7 +351,7 @@ function bubble(message: ChatMessage, live = false): HTMLElement {
         h("div", { class: "second-head", text: `⇄ ${t("Seconda opinione · {e}", { e: message.reviewer })}` }),
         ...renderMarkdown(message.content, MD_HOOKS)));
   }
-  const reply = h("div", { class: "reply md" }, ...(live ? replyBlocks.live(message.content) : replyBlocks.done(message)));
+  const reply = h("div", { class: "reply md" }, ...(live ? blocks.live(message.content) : blocks.done(message)));
   // While it streams this runs many times a second: the finished reply checks them.
   if (!live) void checkPaths(reply);
   return h("div", { class: "chat-row" }, reply);
@@ -625,7 +628,11 @@ export function buildPrompt(
   // "Automatica" (Modalità terminale): this conversation goes on without
   // Consenti / Nega — Claude Code's auto mode, everything for opencode.
   const autoBtn = h("button", { class: "auto-btn" }, svg(ICONS.bolt, 12), h("span", { text: t("Automatica") })) as HTMLButtonElement;
-  const teamBtn = h("button", { class: "auto-btn team-btn" }, svg(ICONS.team, 12), h("span", { text: t("Multi motore") })) as HTMLButtonElement;
+  const teamBtn = h("button", { class: "auto-btn team-btn" }, svg(ICONS.team, 12), h("span", { text: t("+ Motore") })) as HTMLButtonElement;
+  // With more engines: what is written goes to the one on screen, or to all of them.
+  const allBtn = h("button", { class: "auto-btn all-btn", text: t("A tutti") }) as HTMLButtonElement;
+  allBtn.style.display = "none";
+  let toAll = false;
   // Accesso remoto (remote.ts): with a connection open, 🔌 links this chat to that PC.
   const remoteBtn = h("button", { class: "auto-btn remote-btn" }, h("span", { text: "🔌" }), h("span", { class: "remote-name" })) as HTMLButtonElement;
   tip(remoteBtn, t("Accesso remoto"));
@@ -882,6 +889,10 @@ export function buildPrompt(
   }
   // Scrolled up to read: new text does not pull the view down; ↓ goes back.
   let stick = true;
+  // Where the log was at its last scroll, to tell going up from growing.
+  let lastTop = 0;
+  // The conversation the log shows: redrawn, it keeps its place (keepPlace).
+  let drawnSid = "";
   const jumpBtn = h("button", { class: "chat-jump", title: t("Vai in fondo") }, svg(ICONS.lineDown, 13, { stroke: 1.8 })) as HTMLButtonElement;
   jumpBtn.style.display = "none";
   // A reply arriving (OpenAI-compatible engines stream it, openai.rs).
@@ -1071,10 +1082,10 @@ export function buildPrompt(
   const ctxBar = h(
     "div",
     { class: "chat-ctx-bar" },
-    h("div", { class: "chat-ctx-left" }, folderBtn, prBtn, engineBtn, autoBtn),
+    h("div", { class: "chat-ctx-left" }, folderBtn, prBtn, engineBtn, autoBtn, teamBtn),
     h("div", { class: "chat-ctx-right" }, convTotals, contextMeter),
   );
-  const tools = h("div", { class: "chat-tools" }, slashQuickBtn, atQuickBtn, fresh, remoteBtn, teamBtn, clip, mic, send);
+  const tools = h("div", { class: "chat-tools" }, slashQuickBtn, atQuickBtn, fresh, remoteBtn, allBtn, clip, mic, send);
   const bar = h("div", { class: "chat-bar" }, h("div", { class: "chat-glow" }), field, tools);
   const composer = h("div", { class: "chat-composer" }, ctxBar, bar, engineMenu, ctxPanel);
   // "/" in the field: the commands, over the field.
@@ -1212,7 +1223,33 @@ export function buildPrompt(
       if (shown) placeRecent();
     }).finally(() => { recentBusy = false; });
   }
-  const chatBody = h("div", { class: "chat-body" }, empty.el, recent, tabsRow, head, finder.el, log, convMap.el, jumpBtn, calcRow, tipsRow, hintRow, otherAsk, bgRow, queueRow, termRow, slashMenu, helpPanel, composer);
+  const panes = new ChatPanes(log, {
+    row: (m, live, blocks) => bubble(m, live, blocks),
+    hooks: () => MD_HOOKS,
+    shows: () => State.mode === "expanded" || isPopped("chat"),
+    select: (c) => switchTo(c.sid),
+    stop: (c) => stopTurn(c),
+    close: (c) => {
+      if (c.sending) flash(t("Sta ancora lavorando: fermalo prima di toglierlo"));
+      else dropMate(c);
+    },
+    renamed: (c) => {
+      void syncMates(c);
+      State.notify();
+    },
+  });
+  const mates = mateForm(async () => readyEngines(), (engine, role, task) => {
+    const c = addMate(leadOf(State.chat), engine, role);
+    Sound.play("blip");
+    State.notify();
+    onHeightChange();
+    if (task) void syncMates(c).then(() => submit(task, c));
+    else {
+      void syncMates(c);
+      switchTo(c.sid);
+    }
+  });
+  const chatBody = h("div", { class: "chat-body" }, empty.el, recent, tabsRow, head, finder.el, mates.el, panes.el, convMap.el, jumpBtn, calcRow, tipsRow, hintRow, otherAsk, bgRow, queueRow, termRow, slashMenu, helpPanel, composer);
   const layout = h("div", { class: "chat-layout" }, side, chatBody);
   // «Chiedi su questo»: words selected in an answer, quoted in the field (chat-quote.ts).
   quoteButton(log, chatBody, (text) => {
@@ -1529,7 +1566,8 @@ export function buildPrompt(
     if (helpPanel.style.display !== "none" && !helpPanel.contains(e.target as Node) && e.target !== helpBtn) toggleHelp(false);
   });
 
-  async function submit(override?: string, target?: ChatSessionState) {
+  /** `from`: asked by another engine of the conversation (chat-panes.ts), by its name. */
+  async function submit(override?: string, target?: ChatSessionState, from?: string) {
     const raw = override ?? input.value;
     // The conversation on screen now (or the one whose queue goes on): the answer goes to it even if another one is shown by then.
     const c = target ?? State.chat;
@@ -1539,6 +1577,7 @@ export function buildPrompt(
     if (!query || c.sending) return;
     if (override == null && answerOpenQuestion(query)) return;
     if (override == null && runSlash(query)) return;
+    if (override == null) toOthers(query);
     if (override == null) setInput("");
     // Back from Claude Desktop: what was said there first, then the island takes the session again.
     if (c.desktop) await pullDesktop(c, true);
@@ -1572,7 +1611,7 @@ export function buildPrompt(
     c.recap = null;
     const first = c.history.length === 0;
     const mine: ChatMessage = {
-      id: nextId++, role: "user", content: query,
+      id: nextId++, role: "user", content: query, from,
       file: attach.length ? attach.map((a) => a.folder ? `${a.name}/` : a.name).join(", ") : undefined,
       files: attach.length ? attach.filter((a) => !a.folder).map((a) => a.path) : undefined,
     };
@@ -1621,12 +1660,14 @@ export function buildPrompt(
       // "Chiedi a questa sessione": a read-only copy of the session answers;
       // the next questions go on in that copy.
       const session = c.session;
+      // Who works with it, as it is now (an engine changed in the menu too).
+      if (panesOf(c).length > 1) await syncMates(c);
       const reply = session
         ? await Bridge.sessionAsk(session.sessionId, session.fork, session.cwd, query).then((r) => {
           if (c.session === session) session.fork = r.fork;
           return { text: r.text, log: null, context: null };
         })
-        : await Bridge.chatSend(c.sid, asked, context, sent, c.auto && State.settings.chatTerminal === true, c.folder, c.team, engine === "antigravity" ? (c.agyEffort ?? State.settings.agyEffort ?? "") : c.effort ?? (State.settings.cliEffort || null),
+        : await Bridge.chatSend(c.sid, asked, context, sent, c.auto && State.settings.chatTerminal === true, c.folder, !!from, engine === "antigravity" ? (c.agyEffort ?? State.settings.agyEffort ?? "") : c.effort ?? (State.settings.cliEffort || null),
           State.settings.chatTerminal === true ? (c.auto ? (c.free && engine !== "antigravity" ? "free" : "") : c.mode) : "", engine === "server" ? c.model : engine === "subscription" ? claudeModel(c.model) : engine === "antigravity" ? c.agyModel : null, engine === "subscription" && c.fast, engine === "subscription" && c.agents);
       if (reply.log) c.logId = reply.log;
       // «Piano» ends when its plan is approved, as in Claude Desktop.
@@ -1680,9 +1721,8 @@ export function buildPrompt(
       c.streamed = "";
       c.streamCut = "";
       c.working = false;
-      c.teamRows = [];
       c.at = Date.now();
-      if (c !== State.chat) c.unread = true;
+      if (c !== State.chat && leadOf(c) !== leadOf(State.chat)) c.unread = true;
       if (!State.chats.some((x) => x.sending || x.working)) State.stateOverride = null;
       streamEl = null;
       renderedCount = -1;
@@ -1721,11 +1761,75 @@ export function buildPrompt(
     return true;
   }
 
+  /** «A tutti»: the same words to the other engines of the conversation too, each in its turn or in its queue. */
+  function toOthers(text: string) {
+    if (!toAll) return;
+    const now = State.chat;
+    const words = textAttach ? `${textAttach.label}:\n${textAttach.text}\n\n${text}` : text;
+    for (const c of panesOf(now)) {
+      if (c === now) continue;
+      if (c.sending) c.queue.push(words);
+      else {
+        c.attach = [...now.attach];
+        void submit(words, c);
+      }
+    }
+  }
+
+  /** One more engine in the conversation of `lead`, in its pane: same folder, same way of asking. */
+  function addMate(lead: ChatSessionState, engine: ChatEngine, role: string, sid?: string): ChatSessionState {
+    const c = newChatSession();
+    if (sid) c.sid = sid;
+    c.mateOf = lead.sid;
+    c.role = role;
+    c.engineOverride = engine;
+    c.folder = lead.folder;
+    c.auto = lead.auto;
+    c.mode = hasModes(engine) ? lead.mode : "";
+    State.chats.push(c);
+    return c;
+  }
+
+  /** Rust knows who works with whom (team.rs). */
+  function syncMates(c: ChatSessionState): Promise<void> {
+    return Promise.resolve(Bridge.chatMates(panesOf(c).map((x) => ({ sid: x.sid, engine: engineOf(x), role: x.role })))).then(() => undefined, () => undefined);
+  }
+
+  /** A pane goes; its conversation stays in the history, under the first one's. */
+  function dropMate(c: ChatSessionState) {
+    const lead = leadOf(c);
+    if (lead === c) return;
+    if (c === State.chat) switchTo(lead.sid);
+    State.chats = State.chats.filter((x) => x !== c);
+    void Bridge.chatClose(c.sid);
+    void syncMates(lead);
+    Sound.play("blip");
+    State.notify();
+    onHeightChange();
+  }
+
+  /** «Ferma» on the turn of `c`. */
+  function stopTurn(c: ChatSessionState) {
+    if (!c.sending || c.stopping) return;
+    takeBackUnread(c);
+    c.stopping = true;
+    void Bridge.chatStop(c.sid);
+    State.notify();
+  }
+
+  /** A conversation closes with the panes of the engines it called. */
+  function closeChat(c: ChatSessionState) {
+    const gone = c.mateOf ? [c] : panesOf(c);
+    State.chats = State.chats.filter((x) => !gone.includes(x));
+    for (const x of gone) void Bridge.chatClose(x.sid);
+  }
+
   function enqueue() {
     const c = State.chat;
     const text = input.value.trim();
     if (!text) return;
     if (answerOpenQuestion(text)) return;
+    toOthers(text);
     setInput("");
     // As in Claude Desktop: it waits in line, and «Invia subito» on its row has it read now.
     c.queue.push(text);
@@ -1737,7 +1841,7 @@ export function buildPrompt(
 
   /** Claude Code in a turn of its own (not a read-only session copy, not a team) takes a message into it. */
   function canSteer(c: ChatSessionState) {
-    return c.sending && !c.session && !c.team && engineOf(c) === "subscription";
+    return c.sending && !c.session && engineOf(c) === "subscription";
   }
 
   /**
@@ -2367,7 +2471,7 @@ export function buildPrompt(
       c.sending = false;
       c.stopping = false;
       c.streamed = "";
-      if (c !== State.chat) c.unread = true;
+      if (c !== State.chat && leadOf(c) !== leadOf(State.chat)) c.unread = true;
       if (!State.chats.some((x) => x.sending || x.working)) State.stateOverride = null;
       streamEl = null;
       renderedCount = -1;
@@ -2412,7 +2516,7 @@ export function buildPrompt(
    */
   function startOver() {
     if (overlay) showSide(false);
-    if (State.chat.history.length || State.chat.sending) {
+    if (State.chat.history.length || State.chat.sending || panesOf(State.chat).length > 1) {
       openNew();
     } else {
       const c = State.chat;
@@ -2429,7 +2533,6 @@ export function buildPrompt(
       c.fast = false;
       c.agents = false;
       c.heavyWarned = false;
-      c.team = false;
       c.desktop = false;
       c.assistant = null;
       c.folder = null;
@@ -2479,9 +2582,8 @@ export function buildPrompt(
     c.draft = input.value;
     keepDraft(c, c.draft);
     // A new conversation with only something written in the field stays open with it.
-    if (!c.draft.trim() && !c.history.length && !c.sending && !c.text && !c.window && !c.attach.length && !c.session && !c.assistant && State.chats.length > 1) {
-      State.chats = State.chats.filter((x) => x !== c);
-      void Bridge.chatClose(c.sid);
+    if (!c.draft.trim() && !c.history.length && !c.sending && !c.text && !c.window && !c.attach.length && !c.session && !c.assistant && panesOf(c).length === 1 && State.chats.length > 1) {
+      closeChat(c);
     }
   }
 
@@ -2524,13 +2626,9 @@ export function buildPrompt(
     State.chats.push(c);
     show(c);
     const idle = State.chats
-      .filter((x) => x !== c && !x.sending && State.pendingApproval?.chatSid !== x.sid)
+      .filter((x) => x !== c && !x.mateOf && !panesOf(x).some((y) => y.sending || State.pendingApproval?.chatSid === y.sid))
       .sort((a, b) => a.at - b.at);
-    while (State.chats.length > MAX_OPEN_CHATS && idle.length) {
-      const old = idle.shift()!;
-      State.chats = State.chats.filter((x) => x !== old);
-      void Bridge.chatClose(old.sid);
-    }
+    while (State.chats.filter((x) => !x.mateOf).length > MAX_OPEN_CHATS && idle.length) closeChat(idle.shift()!);
     return c;
   }
 
@@ -3402,11 +3500,12 @@ export function buildPrompt(
   /** A conversation's state in the sidebar: working, answered while away, asking a permission. */
   function badge(c: ChatSessionState | undefined): HTMLElement | null {
     if (!c) return null;
-    if (State.pendingApproval?.source === "chat" && State.pendingApproval.chatSid === c.sid) {
+    const all = panesOf(c);
+    if (State.pendingApproval?.source === "chat" && all.some((x) => x.sid === State.pendingApproval?.chatSid)) {
       return h("span", { class: "side-badge ask", title: t("Chiede un permesso"), text: "!" });
     }
-    if (c.sending) return h("span", { class: "side-badge busy", title: t("Sta rispondendo") });
-    if (c.unread) return h("span", { class: "side-badge unread", title: t("Risposta nuova") });
+    if (all.some((x) => x.sending)) return h("span", { class: "side-badge busy", title: t("Sta rispondendo") });
+    if (all.some((x) => x.unread)) return h("span", { class: "side-badge unread", title: t("Risposta nuova") });
     return null;
   }
 
@@ -3419,15 +3518,14 @@ export function buildPrompt(
 
   /** The tab's ✕ (or a middle click): the conversation closes, kept in the history. Not while it answers. */
   function closeTab(c: ChatSessionState) {
-    if (c.sending) {
+    if (panesOf(c).some((x) => x.sending)) {
       flash(t("Sta ancora rispondendo: fermala prima di chiuderla"));
       return;
     }
-    const others = State.chats.filter((x) => x !== c);
-    State.chats = others;
-    void Bridge.chatClose(c.sid);
-    if (c.sid === State.chatSid) {
-      const next = [...others].sort((a, b) => b.at - a.at)[0];
+    const shown = panesOf(c).includes(State.chat);
+    closeChat(c);
+    if (shown) {
+      const next = State.chats.filter((x) => !x.mateOf).sort((a, b) => b.at - a.at)[0];
       if (next) show(next);
       else {
         const n = newChatSession();
@@ -3459,13 +3557,14 @@ export function buildPrompt(
   /** The tabs, drawn again only when what they show changes (a title, the one on screen, a state). */
   function renderTabs() {
     placeTabs();
-    const list = State.chats;
-    const state = (c: ChatSessionState) => (State.pendingApproval?.source === "chat" && State.pendingApproval.chatSid === c.sid ? "ask" : c.sending ? "busy" : c.unread ? "unread" : "");
-    const key = list.map((c) => `${c.sid}|${tabTitle(c)}|${state(c)}|${c.sid === State.chatSid ? 1 : 0}`).join("§");
+    const list = State.chats.filter((c) => !c.mateOf);
+    const here = leadOf(State.chat).sid;
+    const state = (c: ChatSessionState) => [...(badge(c)?.classList ?? [])].join(" ");
+    const key = list.map((c) => `${c.sid}|${tabTitle(c)}|${state(c)}|${c.sid === here ? 1 : 0}`).join("§");
     if (key === tabsDrawn) return;
     tabsDrawn = key;
     const tabs = list.map((c) => {
-      const on = c.sid === State.chatSid;
+      const on = c.sid === here;
       const name = tabTitle(c);
       const x = h("span", { class: "chat-tab-x", title: t("Chiudi questa conversazione"), text: "✕" });
       const tab = h("button", { class: `chat-tab${on ? " on" : ""}`, role: "tab", "aria-selected": on ? "true" : "false", title: name },
@@ -3510,9 +3609,12 @@ export function buildPrompt(
     lastQuery = query;
     clear(historyRows);
     const activeChats = State.chats;
+    // Working, answered, asking or on screen, in any of its panes.
+    const live = (c: ChatSessionState) => panesOf(c).some((x) => x.sending || x.unread || State.pendingApproval?.chatSid === x.sid || x.sid === State.chatSid);
+    const on = (c: ChatSessionState | undefined) => !!c && leadOf(State.chat) === c;
     const isActiveSummary = (c: ChatSummary) => {
       const open = activeChats.find((x) => x.logId === c.id);
-      return !!open && (open.sending || open.unread || State.pendingApproval?.chatSid === open.sid || open.sid === State.chatSid);
+      return !!open && live(open);
     };
     const list = sideTab === "pinned"
       ? rawList.filter((c) => c.pinned)
@@ -3521,21 +3623,21 @@ export function buildPrompt(
       : rawList;
     // Open conversations the history does not have yet (no answer saved): on top.
     const freshAll = query.trim() || sideTab === "pinned" ? [] : State.chats.filter((c) => (!c.logId || !rawList.some((x) => x.id === c.logId))
-      && (c.history.length || c.sending || c.sid === State.chatSid));
+      && !c.mateOf && (c.history.length || c.sending || on(c)));
     const fresh = sideTab === "active"
-      ? freshAll.filter((c) => c.sending || c.unread || State.pendingApproval?.chatSid === c.sid || c.sid === State.chatSid)
+      ? freshAll.filter(live)
       : freshAll;
     const freshRow = (c: ChatSessionState): HTMLElement => {
       const first = c.history.find((m) => m.role === "user")?.content ?? "";
       const name = CHAT_ENGINES.find((e) => e.id === engineOf(c))?.name ?? engineOf(c);
-      return h("div", { class: `history-item${c.sid === State.chatSid ? " on" : ""}`, title: name, onclick: () => switchTo(c.sid) },
+      return h("div", { class: `history-item${on(c) ? " on" : ""}`, title: name, onclick: () => switchTo(c.sid) },
         h("div", { class: "history-text" }, h("span", { class: "history-title", text: first || t("Nuova chat") })),
         ...[badge(c)].filter((b): b is HTMLElement => !!b));
     };
     const loose = fresh.filter((c) => !c.folder);
     if (loose.length) historyRows.append(h("div", { class: "side-group", text: t("Aperte") }));
     for (const c of loose) historyRows.append(freshRow(c));
-    const activeCount = rawList.filter(isActiveSummary).length + freshAll.filter((c) => c.sending || c.unread || State.pendingApproval?.chatSid === c.sid || c.sid === State.chatSid).length;
+    const activeCount = rawList.filter(isActiveSummary).length + freshAll.filter(live).length;
     tabBtns.active.textContent = activeCount > 0 ? `${t("Attive")} (${activeCount})` : t("Attive");
     if (!list.length && !fresh.length) {
       historyRows.append(h("div", { class: "engine-note", text: query.trim()
@@ -3555,17 +3657,13 @@ export function buildPrompt(
         void Promise.resolve(Bridge.chatHistoryDelete(c.id)).then(() => refreshHistory());
         historyDemo = historyDemo.filter((x) => x.id !== c.id);
         // Open: it closes too (another one, or a new one, takes the screen).
-        if (open && !open.sending) {
-          if (open.sid === State.chatSid) {
-            const next = State.chats.find((x) => x !== open);
-            State.chats = State.chats.filter((x) => x !== open);
-            void Bridge.chatClose(open.sid);
+        if (open && !panesOf(open).some((x) => x.sending)) {
+          if (on(open)) {
+            closeChat(open);
+            const next = State.chats.find((x) => !x.mateOf);
             if (next) show(next);
             else show((() => { const n = newChatSession(); State.chats.push(n); return n; })());
-          } else {
-            State.chats = State.chats.filter((x) => x !== open);
-            void Bridge.chatClose(open.sid);
-          }
+          } else closeChat(open);
         }
         row.remove();
         onHeightChange();
@@ -3622,7 +3720,7 @@ export function buildPrompt(
         rename();
       });
       const meta = `${when(c.updated)} · ${engine} · ${tn("{n} domanda", "{n} domande", c.turns)}`;
-      const row = h("div", { class: `history-item${open && open.sid === State.chatSid ? " on" : ""}`, title: meta, onclick: () => void reopen(c.id) },
+      const row = h("div", { class: `history-item${on(open) ? " on" : ""}`, title: meta, onclick: () => void reopen(c.id) },
         h("div", { class: "history-text" }, titleEl),
         ...[badge(open)].filter((b): b is HTMLElement => !!b),
         edit, pin, del);
@@ -3700,7 +3798,7 @@ export function buildPrompt(
     const key = p.folder.toLowerCase();
     const opened = p.saved.map((c) => State.chats.find((x) => x.logId === c.id)).concat(p.fresh);
     // The conversation on screen is never hidden, nor is the search's result.
-    const shut = closedProjects.has(key) && !searching && !opened.some((c) => c?.sid === State.chatSid);
+    const shut = closedProjects.has(key) && !searching && !opened.some((c) => !!c && panesOf(c).includes(State.chat));
     // Closed, it still says that something in it works or asks.
     const alert = shut ? opened.map((c) => badge(c)).find((b) => b) : null;
     const toggle = h("button", { class: "side-project-toggle", title: p.folder, onclick: () => {
@@ -3722,7 +3820,7 @@ export function buildPrompt(
 
   function newInProject(folder: string) {
     if (overlay) showSide(false);
-    const c = !State.chat.history.length && !State.chat.sending ? State.chat : openNew();
+    const c = !State.chat.history.length && !State.chat.sending && panesOf(State.chat).length === 1 ? State.chat : openNew();
     c.folder = folder;
     closedProjects.delete(folder.toLowerCase());
     saveClosedProjects(closedProjects);
@@ -3795,7 +3893,7 @@ export function buildPrompt(
       return;
     }
     if (overlay) showSide(false);
-    const reuse = !State.chat.history.length && !State.chat.sending;
+    const reuse = !State.chat.history.length && !State.chat.sending && panesOf(State.chat).length === 1;
     const c = reuse ? State.chat : openNew();
     try {
       const got = await Bridge.chatHistoryOpen(c.sid, id);
@@ -3823,7 +3921,6 @@ export function buildPrompt(
       c.fast = false;
       c.agents = false;
       c.heavyWarned = false;
-      c.team = false;
       c.desktop = false;
       c.at = Date.now();
       if (c.assistant) {
@@ -3841,6 +3938,7 @@ export function buildPrompt(
         chipRow.dataset.label = "";
         if (c.draft && !input.value.trim()) setInput(c.draft);
       }
+      await reopenMates(c, id);
       Sound.play("blip");
       State.notify();
       renderSide();
@@ -3850,6 +3948,25 @@ export function buildPrompt(
       State.view = "note";
       State.notify();
     }
+  }
+
+  /** The panes a conversation had, with what each engine said. */
+  async function reopenMates(lead: ChatSessionState, id: string) {
+    const saved = (await Promise.resolve(Bridge.chatHistoryMates(id)).catch(() => null)) ?? [];
+    for (const [mate, engine, role] of saved.slice(-(MAX_MATES - 1))) {
+      if (State.chats.some((x) => x.logId === mate)) continue;
+      const c = addMate(lead, CHAT_ENGINES.some((e) => e.id === engine) ? (engine as ChatEngine) : State.settings.chatEngine, role);
+      const got = await Bridge.chatHistoryOpen(c.sid, mate).catch(() => null);
+      if (!got) {
+        State.chats = State.chats.filter((x) => x !== c);
+        continue;
+      }
+      c.history = toMessages(got.lines);
+      c.logId = mate;
+      c.context = got.context ?? null;
+      c.folder = got.folder || null;
+    }
+    if (panesOf(lead).length > 1) await syncMates(lead);
   }
 
   engineBtn.addEventListener("click", () => void toggleEngineMenu());
@@ -3867,7 +3984,11 @@ export function buildPrompt(
     input.focus();
   });
   teamBtn.addEventListener("click", () => {
-    State.chat.team = !State.chat.team;
+    mates.toggle();
+    onHeightChange();
+  });
+  allBtn.addEventListener("click", () => {
+    toAll = !toAll;
     Sound.play("blip");
     State.notify();
     input.focus();
@@ -3916,6 +4037,7 @@ export function buildPrompt(
     if (!c?.sending) return;
     c.streamed = p.text;
     if (c === State.chat) State.notify();
+    else if (State.view === "prompt" || isPopped("chat")) panes.live(c);
   });
   /**
    * The terminal opens as the Anteprima does: in its panel beside the chat
@@ -4269,18 +4391,38 @@ export function buildPrompt(
     State.notify();
     void refreshHistory();
   });
-  void onEvent<{ sid?: string; rows: TeamRow[] }>("chat-team", (p) => {
+  // The first engine has another one work (team.rs team_call): its pane opens and it starts.
+  void onEvent<{ lead: string; sid: string; engine: string; role: string; task: string }>("chat-mate", (p) => {
+    const lead = State.chats.find((x) => x.sid === p.lead);
+    if (!lead) return;
+    const c = State.chats.find((x) => x.sid === p.sid) ?? addMate(lead, p.engine as ChatEngine, p.role, p.sid);
+    if (c.sending) c.queue.push(p.task);
+    else void submit(p.task, c, paneName(lead));
+    State.notify();
+    onHeightChange();
+  });
+  // What it asked for is there and it had finished: it goes on.
+  void onEvent<{ sid: string; text: string }>("chat-mate-done", (p) => {
     const c = State.chats.find((x) => x.sid === p.sid);
-    if (!c?.sending) return;
-    c.teamRows = p.rows;
-    if (c === State.chat) State.notify();
+    if (c && !c.sending) void submit(p.text, c, "EasyIsland");
   });
 
   log.addEventListener("scroll", () => {
+    const was = lastTop;
+    lastTop = log.scrollTop;
     if (glide.gliding) return;
-    stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    // Away from the bottom without having gone up: the conversation grew, it
+    // was not the user. Only going up stops following the reply.
+    if (stick && !near && log.scrollTop >= was - 1) {
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    stick = near;
     jumpBtn.style.display = stick ? "none" : "";
   });
+  // A photo of a message has its height only once loaded ("load" does not bubble).
+  log.addEventListener("load", () => { if (stick && !glide.gliding) log.scrollTop = log.scrollHeight; }, true);
   // A diagram drawn after its answer was laid (core/diagram.ts).
   log.addEventListener("md-grew", () => { if (stick) log.scrollTop = log.scrollHeight; });
   jumpBtn.addEventListener("click", () => {
@@ -4295,33 +4437,6 @@ export function buildPrompt(
   }
   const lineShows = () => State.mode === "expanded" || isPopped("chat");
   const typeLine = new TypeLine(lineShows, toBottom);
-  // «Multi motore»: a line per engine at work, under the reply.
-  const teamEl = h("div", { class: "team-rows" });
-  const teamLines = new Map<number, { el: HTMLElement; line: TypeLine }>();
-  function drawTeam(rows: TeamRow[]) {
-    for (const [id, x] of teamLines) {
-      if (rows.some((r) => r.id === id)) continue;
-      x.line.reset();
-      x.el.remove();
-      teamLines.delete(id);
-    }
-    for (const r of rows) {
-      let x = teamLines.get(r.id);
-      if (!x) {
-        const line = new TypeLine(lineShows, toBottom);
-        x = { el: h("div", { class: "team-row" }, h("span", { class: "team-dot" }), h("span", { class: "team-name", text: r.engine }), line.el), line };
-        teamLines.set(r.id, x);
-        teamEl.append(x.el);
-        line.set(r.job);
-      }
-      x.el.dataset.state = r.state;
-      if (r.state === "work") {
-        const { status } = splitStatus(r.status);
-        if (status) x.line.set(status);
-      } else x.line.set(r.state === "error" ? r.status : r.job);
-    }
-  }
-
   folderBtn.addEventListener("click", () => void toggleFolderMenu());
   mic.addEventListener("click", () => void dictate());
   // 📎: the same menu as «@», with File… and Cartella…
@@ -4343,7 +4458,7 @@ export function buildPrompt(
   };
   externalReopen = (id) => void reopen(id);
   externalFresh = () => {
-    if (State.chat.history.length || State.chat.sending) openNew();
+    if (State.chat.history.length || State.chat.sending || panesOf(State.chat).length > 1) openNew();
     else void Bridge.chatReset(State.chatSid);
   };
   fresh.addEventListener("click", startOver);
@@ -4651,12 +4766,14 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       const auto = terminal && State.chatAuto;
       const free = auto && !!State.chat.free && State.chatEngine !== "antigravity";
       autoBtn.style.display = terminal ? "" : "none";
-      const team = (State.settings.chatTeam ?? []).some((e) => e !== engineOf(State.chat)) && !State.chat.session;
-      teamBtn.style.display = team ? "" : "none";
-      teamBtn.classList.toggle("on", team && State.chat.team);
-      tip(teamBtn, State.chat.team
-        ? t("Multi motore acceso: questo motore guida, gli altri scelti in Impostazioni aiutano e controllano. Clic per spegnerlo")
-        : t("Multi motore: in questa conversazione il motore guida e affida pezzi agli altri motori scelti in Impostazioni; un altro motore controlla il lavoro. Costa di più e richiede più tempo"));
+      const group = panesOf(State.chat);
+      teamBtn.style.display = !asked && !State.chat.onlyEasy && group.length < MAX_MATES ? "" : "none";
+      tip(teamBtn, t("Aggiungi un altro motore a questa conversazione: lavora in un riquadro accanto, nella stessa cartella, e sa cosa avete già fatto"));
+      if (group.length < 2) toAll = false;
+      allBtn.style.display = group.length > 1 ? "" : "none";
+      allBtn.classList.toggle("on", toAll);
+      allBtn.setAttribute("aria-pressed", String(toAll));
+      tip(allBtn, toAll ? t("Ciò che scrivi va a tutti i motori. Clic: solo a quello scelto") : t("Ciò che scrivi va solo al motore scelto. Clic: a tutti"));
       previewBtn.style.display = terminal && State.settings.chatPreview !== false ? "" : "none";
       const away = isPopped("chat");
       if (away !== popShown) {
@@ -4693,8 +4810,9 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
         : (auto ? t("Automatica: comandi e modifiche normali vanno da soli; cancellare, pubblicare, installare o cambiare il sistema chiede ancora. Clic: Libera")
           : t("Manuale: ogni comando e modifica chiede Consenti / Nega. Clic: Automatica, comandi e modifiche normali vanno da soli")));
       // The conversation's title: as the history has it, else its first question.
-      const known = lastList.find((x) => x.id === State.chat.logId)?.title;
-      const fullTitle = known ?? State.chatHistory.find((m) => m.role === "user")?.content ?? "";
+      const lead = leadOf(State.chat);
+      const known = lastList.find((x) => x.id === lead.logId)?.title;
+      const fullTitle = known ?? lead.history.find((m) => m.role === "user")?.content ?? "";
       titleEl.textContent = shortTitle(fullTitle);
       titleEl.title = fullTitle;
       // The history, read the first time the chat shows with its sidebar open.
@@ -4703,15 +4821,18 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
         void refreshHistory();
       }
       // The sidebar follows the conversations' states (working, answered, asking).
-      const sideKey = `${State.chatSid}|${State.pendingApproval?.chatSid ?? ""}|${State.chats.map((c) => `${c.sid}${c.sending ? "s" : ""}${c.unread ? "u" : ""}${c.logId ?? ""}${c.history.length ? "h" : ""}${c.folder ?? ""}`).join(",")}`;
+      const sideKey = `${State.chatSid}|${State.pendingApproval?.chatSid ?? ""}|${State.chats.map((c) => `${c.sid}${c.sending ? "s" : ""}${c.unread ? "u" : ""}${c.logId ?? ""}${c.history.length ? "h" : ""}${c.folder ?? ""}${c.mateOf ?? ""}`).join(",")}`;
       if (sideKey !== side.dataset.key) {
         side.dataset.key = sideKey;
         renderSide();
       }
+      panes.draw(State.chat);
       const thinking = sending;
       const count = State.chatHistory.length + (thinking ? 0.5 : 0) + (streamed ? 0.25 : 0) + (sending ? 0.125 : 0) + State.chats.indexOf(State.chat) * 1000;
       if (count !== renderedCount) {
         renderedCount = count;
+        const restore = drawnSid === State.chat.sid ? keepPlace(log) : null;
+        drawnSid = State.chat.sid;
         clear(log);
         streamEl = null;
         const list = State.chatHistory;
@@ -4736,7 +4857,9 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
           streamEl = h("div", { class: "chat-row" });
           log.append(streamEl);
         }
-        if (thinking) log.append(h("div", { class: "chat-row" }, typeLine.el), teamEl);
+        if (thinking) log.append(h("div", { class: "chat-row" }, typeLine.el));
+        restore?.();
+        lastTop = log.scrollTop;
         toBottom();
         convMap.refresh();
       }
@@ -4756,14 +4879,23 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       // What it is doing now types itself under the reply.
       if (thinking) typeLine.set(streamed ? status : null);
       else typeLine.reset();
-      const rows = thinking ? State.chat.teamRows : [];
-      drawTeam(rows);
-      // With the team at work, an empty line of the lead's would only blink there.
-      typeLine.el.style.display = rows.length && !status ? "none" : "";
       // The waiting permission, always the last thing in the conversation.
       const req = State.pendingApproval?.source === "chat" && (!State.pendingApproval.chatSid || State.pendingApproval.chatSid === State.chatSid)
         ? State.pendingApproval : null;
-      if (req) {
+      // Another engine of the conversation asks: the card is in its pane, when that is in sight.
+      const asker = !req && State.pendingApproval?.source === "chat" ? State.pendingApproval : null;
+      const there = panes.home(asker?.chatSid);
+      if (asker && there) {
+        const key = `${asker.requestId}|${asker.command}|${asker.always ?? ""}`;
+        if (askKey !== key) {
+          askKey = key;
+          fillAsk(asker);
+        }
+        if (there.lastChild !== askEl) {
+          there.append(askEl);
+          panes.bottom(asker.chatSid!);
+        }
+      } else if (req) {
         const key = `${req.requestId}|${req.command}|${req.always ?? ""}`;
         if (askKey !== key) {
           askKey = key;
@@ -4799,14 +4931,14 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
         askEl.remove();
       }
       // An empty conversation: its quiet picture (Impostazioni → Chat → «Chat vuota»).
-      const blank = !State.chatHistory.length && !sending && !req && !asked;
+      const blank = !State.chatHistory.length && !sending && !req && !asked && group.length < 2;
       empty.show(blank ? emptyArt(State.settings.chatEmptyArt, State.chat.sid) : null);
       showRecent(blank);
       refreshTips();
-      const elsewhere = State.pendingApproval?.source === "chat" && State.pendingApproval.chatSid && State.pendingApproval.chatSid !== State.chatSid
+      const elsewhere = !there && State.pendingApproval?.source === "chat" && State.pendingApproval.chatSid && State.pendingApproval.chatSid !== State.chatSid
         ? State.chats.find((c) => c.sid === State.pendingApproval?.chatSid) : undefined;
       const otherText = elsewhere
-        ? t("«{name}» chiede un permesso: apri", { name: elsewhere.history.find((m) => m.role === "user")?.content.slice(0, 50) || t("Nuova chat") })
+        ? t("«{name}» chiede un permesso: apri", { name: elsewhere.mateOf ? paneName(elsewhere) : elsewhere.history.find((m) => m.role === "user")?.content.slice(0, 50) || t("Nuova chat") })
         : "";
       if (otherAsk.textContent !== otherText) {
         otherAsk.textContent = otherText;
@@ -4827,6 +4959,8 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       }
       input.placeholder = asked
         ? t("Chiedi alla sessione {name}…", { name: asked.name })
+        : toAll ? t("Scrivi a tutti i motori…")
+        : group.length > 1 ? t("Scrivi a {who}…", { who: paneName(State.chat) })
         : State.chatHistory.length === 0 ? t("Chiedimi qualsiasi cosa… / comandi · @ allegati") : t("Continua…");
 
       // The field stays on while it answers: what is written waits in the queue.
