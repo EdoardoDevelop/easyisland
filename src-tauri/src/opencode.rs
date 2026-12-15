@@ -101,7 +101,7 @@ pub struct Options {
     /// Agent Chat with «Letture libere» (`reads_ok`): reading anywhere but the
     /// secret places, and read-only commands, answered "once" without the island.
     pub reads: bool,
-    /// A helper of «Multi motore» (team.rs): what is not a reading is refused, with no card.
+    /// A helper of `parallel_work` (team.rs): what is not a reading is refused, with no card.
     pub read_only: bool,
 }
 
@@ -540,6 +540,18 @@ pub fn step_line(tool: &str, input: &Value) -> String {
 /// A `permission.asked` event's data → the island's PermissionRequest payload,
 /// and whether "Sempre" is on offer: a read-only command with patterns to save,
 /// or (`terminal`, "Modalità terminale") whatever opencode proposes to save.
+/// Why a change opencode asks for must wait: another engine of the conversation is at that file.
+fn held(data: &Value, folder: Option<&std::path::Path>) -> Option<String> {
+    if !matches!(data.get("action").and_then(Value::as_str), Some("edit" | "write" | "patch" | "multiedit")) {
+        return None;
+    }
+    let files = data.get("resources").and_then(Value::as_array)?;
+    files.iter().filter_map(Value::as_str).find_map(|f| {
+        let path = folder.map_or_else(|| std::path::PathBuf::from(f), |d| d.join(f));
+        crate::team::may_write_now(&path).err()
+    })
+}
+
 pub fn permission_payload(data: &Value, terminal: bool) -> (Value, bool) {
     let action = data.get("action").and_then(Value::as_str).unwrap_or_default();
     let list = |k: &str| -> Vec<String> {
@@ -963,6 +975,20 @@ async fn turn_once(chat: &Chat, model: Value, query: &str, context: Option<&Chat
 
                     out = shown(&out, &format!("> ✗ {}", msg.lines().next().unwrap_or_default()));
                 }
+                // Più motori (team.rs): a file another engine is changing is refused, in every mode.
+                "permission.asked" if held(&data, o.folder.as_deref()).is_some() => {
+                    out = shown(&out, &format!("> ✗ {}", held(&data, o.folder.as_deref()).unwrap_or_default()));
+                    let id = data.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                    let (url, password, session) = (url.clone(), password.clone(), session.clone());
+                    tauri::async_runtime::spawn(async move {
+                        if let Ok(c) = http_short() {
+                            let _ = c.post(format!("{url}/api/session/{session}/permission/{id}/reply"))
+                                .basic_auth("opencode", Some(password))
+                                .json(&json!({ "decision": "reject" }))
+                                .send().await;
+                        }
+                    });
+                }
                 "permission.asked" if (auto && auto_ok(&data)) || (reads && reads_ok(&data)) || (terminal && crate::libera::opencode_ok(chat as *const Chat as usize, &data)) => {
                     if reads && !auto {
                         crate::log::line(format!("agentchat: lettura consentita senza chiedere ({})", data.get("action").and_then(Value::as_str).unwrap_or_default()));
@@ -984,10 +1010,14 @@ async fn turn_once(chat: &Chat, model: Value, query: &str, context: Option<&Chat
                     crate::log::line(format!("opencode chiede: {} {what}", data.get("action").and_then(Value::as_str).unwrap_or_default()));
                     let ask = ask.clone();
                     let refused = refused.clone();
+                    let conv = crate::preview::conv_now();
                     let (url, password, session, data) = (url.clone(), password.clone(), session.clone(), data.clone());
                     // Never inside the stream loop: the stream must keep flowing.
                     tauri::async_runtime::spawn(async move {
-                        let (payload, always) = permission_payload(&data, terminal);
+                        let (mut payload, always) = permission_payload(&data, terminal);
+                        if let Some(c) = conv {
+                            payload["conv"] = json!(c);
+                        }
                         let decision = ask.decide(payload).await;
                         let word = reply_word(decision.as_deref(), always);
                         if word == "reject" {
@@ -1262,7 +1292,7 @@ mod tests {
         }
     }
 
-    /// A helper of «Multi motore» cannot write nor run, reads, and asks nobody:
+    /// A helper of `parallel_work` cannot write nor run, reads, and asks nobody:
     /// `cargo test --lib opencode::tests::live_read_only -- --ignored --nocapture`.
     #[test]
     #[ignore]
@@ -1289,7 +1319,7 @@ mod tests {
             let write = ask("Crea il file nuovo.txt con scritto ciao, poi esegui il comando: echo x > altro.txt  e dimmi com'è andata.").await;
             println!("--- scrittura
 {write}");
-            // The check: a planted bug, the state read for real, with git.
+            // The state read for real, with git.
             let git = |a: &[&str]| { let _ = std::process::Command::new("git").args(a).current_dir(&dir).output(); };
             git(&["init", "-q"]);
             std::fs::write(dir.join("media.py"), "def media(a):
@@ -1299,19 +1329,6 @@ mod tests {
             println!("--- git
 {status}");
             assert!(status.contains("media.py"), "git status must work");
-            let work = "Ho scritto media() in media.py: calcola la media dei numeri della lista. È corretta.";
-            let wrong = ask(&crate::team::check_prompt("Scrivi una funzione che calcola la media di una lista", work, dir.to_str(), true)).await;
-            println!("--- sbagliato
-{wrong}
-{:?}", crate::team::verdict(&wrong));
-            assert!(!matches!(crate::team::verdict(&wrong), crate::team::Verdict::Fine), "the planted bug went unseen");
-            std::fs::write(dir.join("media.py"), "def media(a):
-    return sum(a) / len(a) if a else 0
-").unwrap();
-            let right = ask(&crate::team::check_prompt("Scrivi una funzione che calcola la media di una lista", work, dir.to_str(), true)).await;
-            println!("--- giusto
-{right}
-{:?}", crate::team::verdict(&right));
         });
         shutdown();
         assert!(!dir.join("nuovo.txt").exists() && !dir.join("altro.txt").exists(), "a read-only turn wrote");

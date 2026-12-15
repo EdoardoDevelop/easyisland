@@ -458,6 +458,15 @@ fn permission_hook(matcher: &str) -> String {
                     "command": format!("\"{exe}\" PermissionRequest --chat"),
                     "timeout": 130
                 }]
+            }],
+            // Più motori (team.rs): a file another engine is changing is refused, in every mode.
+            "PreToolUse": [{
+                "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                "hooks": [{
+                    "type": "command",
+                    "command": format!("\"{exe}\" PreToolUse --chat"),
+                    "timeout": 10
+                }]
             }]
         }
     })
@@ -571,7 +580,7 @@ fn args(
     a
 }
 
-/// A helper of «Multi motore» (team.rs): `dontAsk` refuses what is not listed,
+/// A helper of `parallel_work` (team.rs): `dontAsk` refuses what is not listed,
 /// with no card for the user; on the list only what reads.
 fn read_only(a: &mut Vec<String>) {
     const READS: &str = "Read,Grep,Glob,WebSearch,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)";

@@ -635,3 +635,8 @@ html[data-chat-look="cards"] .chat-card .chat-jump:hover {
 }
 /* «Piano», «Accetta modifiche»: their tint over the solid background. */
 html[data-chat-look="cards"] .chat-card .chat-ctx-bar .auto-btn.mode { background: color-mix(in srgb, #818cf8 35%, var(--cc-solid)); }
+
+/* More engines in their panes (chat-panes.ts): the field stands under them, over no pane. */
+html[data-chat-look="cards"] .chat-card .chat-panes.split ~ .chat-composer { margin-top: 0; }
+html[data-chat-look="cards"] .chat-card .chat-panes.split .chat-log { gap: var(--cc-s3); padding-bottom: var(--cc-s3); }
+html[data-chat-look="cards"] .chat-card .chat-panes.split .chat-row.user { padding-left: 24px; }

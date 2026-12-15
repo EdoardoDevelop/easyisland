@@ -44,7 +44,6 @@ html[data-anim="spente"] .chat-row.enter { animation: none; }
 @keyframes type-ico-turn { to { rotate: 1turn; } }
 #island:not(.open) .type-ico::after,
 html[data-anim="spente"] .type-ico::after { animation: none; }
-.team-row .type-ico { display: none; }
 /* How long the step has been running (typeline.ts timing). */
 .type-time { margin-left: 8px; font-variant-numeric: tabular-nums; opacity: 0.7; }
 .type-time:empty { display: none; }

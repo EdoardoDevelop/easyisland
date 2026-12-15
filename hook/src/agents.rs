@@ -207,6 +207,8 @@ pub fn antigravity_output(event: &str, answer: Option<&str>) -> String {
         "PermissionRequest" => match answer.map(str::trim) {
             Some("allow") | Some("always") => r#"{"decision":"auto_approve"}"#.into(),
             Some("deny") => r#"{"decision":"deny","reason":"Negato da EasyIsland"}"#.into(),
+            // With its reason (team.rs: another engine is changing that file).
+            Some(a) if a.starts_with("deny ") => json!({ "decision": "deny", "reason": a.trim_start_matches("deny ") }).to_string(),
             // Antigravity's own policy decides: it asks in its window, as without us.
             _ => r#"{"decision":"allow"}"#.into(),
         },

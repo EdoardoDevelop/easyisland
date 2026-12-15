@@ -393,6 +393,11 @@ pub fn owner_now() -> String {
     CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty()).unwrap_or_else(|| state().scope.clone())
 }
 
+/// The conversation of the turn that is running here, if any.
+pub fn conv_now() -> Option<String> {
+    CONV.try_with(|c| c.clone()).ok().filter(|c| !c.is_empty())
+}
+
 /// The turn's conversation for an engine's process, so its MCP tools say it.
 pub fn conv_env(cmd: &mut tokio::process::Command) {
     if let Ok(c) = CONV.try_with(|c| c.clone()) {
@@ -2230,6 +2235,8 @@ pub fn touched_by(tool: &str, input: &Value) {
     }
     let path = ["file_path", "filePath", "path", "notebook_path"].iter().find_map(|k| input.get(*k).and_then(Value::as_str));
     if let Some(p) = path {
+        // Più motori (team.rs): the file is this engine's while it works on it.
+        let _ = crate::team::may_write_now(std::path::Path::new(p));
         touched(p);
     }
 }

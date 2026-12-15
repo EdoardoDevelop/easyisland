@@ -1,0 +1,165 @@
+/* Several engines in one conversation, each in its pane (chat-panes.ts). */
+
+/* Alone: the panes are not there, the log is laid out as ever. */
+.chat-panes, .chat-panes > .chat-pane.on { display: contents; }
+
+.chat-panes.split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.chat-panes.split > .chat-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+}
+/* The one the field writes to. */
+.chat-panes.split > .chat-pane.on {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.pane-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  font-size: calc(11.5px + var(--fs-up, 0px));
+  line-height: 1;
+  color: var(--dim);
+  cursor: pointer;
+  user-select: none;
+}
+.chat-pane.on > .pane-head { cursor: default; }
+.pane-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.pane-dot[data-state="busy"] { background: var(--win-accent, #4cc2ff); animation: pane-busy 1.4s ease-in-out infinite; }
+.pane-dot[data-state="ask"] { background: #f5a524; }
+.pane-dot[data-state="unread"] { background: #4cc38a; }
+@keyframes pane-busy { 50% { opacity: 0.35; } }
+#island:not(.open) .pane-dot,
+html[data-anim="spente"] .pane-dot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pane-dot { animation: none !important; } }
+.pane-name { flex: 0 0 auto; font-weight: 600; color: var(--ink); }
+.pane-role { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.pane-note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; text-align: right; color: var(--dim-2); }
+.pane-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: calc(10px + var(--fs-up, 0px));
+  color: var(--dim);
+  background: transparent;
+}
+.pane-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.pane-btn:focus-visible { outline: 2px solid var(--win-accent, #4cc2ff); outline-offset: -2px; }
+.pane-rename {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 12px;
+  cursor: pointer;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
+}
+.pane-body > * { flex-shrink: 0; min-width: 0; }
+.pane-body .reply { min-width: 0; max-width: 100%; cursor: text; }
+.pane-empty { margin: auto; padding: 0 12px; text-align: center; font-size: calc(12px + var(--fs-up, 0px)); color: var(--dim-2); }
+.chat-layout .chat-panes.split .chat-log { padding-inline: 10px; }
+/* Its strip is beside the whole chat: with more panes it would be over another one. */
+.chat-panes.split ~ .chat-map { display: none; }
+
+/* Too narrow to stand side by side: stacked, only the chosen one open; the
+   others say in their head what they are doing. */
+.chat-panes.split.narrow { flex-direction: column; gap: 5px; }
+.chat-panes.split.narrow > .chat-pane:not(.on) { flex: 0 0 30px; }
+.chat-panes.split.narrow > .chat-pane:not(.on) > .pane-head { border-bottom-color: transparent; }
+.chat-panes.split.narrow > .chat-pane:not(.on) > .pane-body { display: none; }
+
+/* A question another engine asked. */
+.bubble-from { margin-bottom: 2px; font-size: calc(10.5px + var(--fs-up, 0px)); color: var(--dim-2); }
+.chat-row.user.relayed .bubble { opacity: 0.85; }
+
+/* «+ Motore». */
+.mate-form {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  max-width: 780px;
+  margin-inline: auto;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.mate-head { font: 600 calc(12px + var(--fs-up, 0px)) var(--font); color: var(--ink); }
+.mate-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.mate-pick {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  font: 500 calc(12px + var(--fs-up, 0px)) var(--font);
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.mate-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.mate-pick.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 16%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent); }
+.mate-pick:focus-visible { outline: 2px solid var(--win-accent, #4cc2ff); outline-offset: 1px; }
+.mate-role, .mate-task {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  resize: none;
+  font: 400 calc(12.5px + var(--fs-up, 0px))/1.45 var(--font);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.mate-role:focus, .mate-task:focus { outline: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent); }
+.mate-role::placeholder, .mate-task::placeholder { color: var(--dim-2); }
+.mate-row { display: flex; justify-content: flex-end; gap: 8px; }
+.mate-row .btn:disabled { opacity: 0.45; }
+
+/* «A tutti»: not the amber of «Automatica». */
+.auto-btn.all-btn.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 20%, transparent); }

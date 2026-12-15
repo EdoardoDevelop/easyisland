@@ -223,6 +223,19 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
         return;
     }
 
+    // The chat's Claude Code about to change a file (claude_cli.rs permission_hook):
+    // refused while another engine of the conversation is at it (team.rs).
+    if event == "PreToolUse" && payload.get("easyisland_chat").and_then(Value::as_bool) == Some(true) {
+        let word = match crate::team::gate(&payload) {
+            Ok(()) => "free".to_string(),
+            Err(why) => format!("held {}", why.replace('\n', " ")),
+        };
+        let _ = pipe.write_all(format!("{word}\n").as_bytes()).await;
+        let _ = pipe.flush().await;
+        let _ = pipe.disconnect();
+        return;
+    }
+
     crate::automations::on_hook(&event, &payload);
     if event != "PermissionRequest" {
         log::line(format!("hook {event}"));
@@ -235,7 +248,12 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
         return;
     }
 
-    let decision = decide_routed(&app, &new_request_id(), payload).await;
+    // Antigravity in the chat asks for every change: the same for it, whatever its mode.
+    let held = if payload.get("easyisland_chat").is_some() && payload.get("easyisland_agent").is_some() { crate::team::gate(&payload).err() } else { None };
+    let decision = match held {
+        Some(why) => Some(format!("deny {}", why.replace('\n', " "))),
+        None => decide_routed(&app, &new_request_id(), payload).await,
+    };
 
     // No decision: say nothing at all. easyisland-hook then writes nothing to stdout
     // and Claude Code asks in the terminal, exactly as if EasyIsland were closed.
@@ -272,6 +290,12 @@ pub async fn request_decision_id(app: &AppHandle, id: &str, mut payload: Value) 
     // A reversible tool allowed for good, or by the running task: no card (permits.rs).
     if crate::permits::allowed_now(app, &payload) {
         return Some("allow".into());
+    }
+    // Which conversation asks, when its engine did not say (its hook does, EASYISLAND_CONV).
+    if payload.get("conv").is_none() {
+        if let Some(c) = crate::preview::conv_now() {
+            payload["conv"] = json!(c);
+        }
     }
     // A change to a personal integration: the card says what it changes (custom.rs).
     crate::custom::annotate(&mut payload);

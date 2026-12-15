@@ -452,16 +452,6 @@ export interface AskQuestion {
  * closes nothing. The State fields of the chat (chatHistory, chatAuto…) are
  * those of the one on screen.
  */
-/** An engine at work in a «Multi motore» turn (team.rs). */
-export interface TeamRow {
-  id: number;
-  engine: string;
-  job: string;
-  /** The last thing it said. */
-  status: string;
-  state: "work" | "done" | "error";
-}
-
 /** A command or sub-agent the engine left running after its turn (claude_cli.rs follow). */
 export interface BgTask {
   id: string;
@@ -511,9 +501,10 @@ export interface ChatSessionState {
   alts?: ChatAlt[];
   /** Reopened after hours (chat-recap.ts): the card on where it was, until the next question. */
   recap?: ChatRecap | null;
-  /** «Multi motore» on, for this conversation. */
-  team: boolean;
-  teamRows: TeamRow[];
+  /** Più motori (chat-panes.ts, team.rs): the conversation this one is a pane of; null = on its own, or the first. */
+  mateOf: string | null;
+  /** Its part in the work, in the pane's head ("grafica"). */
+  role: string;
   /** Work left in the background: listed under the conversation, with «Ferma». */
   background: BgTask[];
   /** The engine writes a turn it started by itself (background work ended): shown like a turn at work, text in `streamed`. */
@@ -570,7 +561,7 @@ let chatSeq = 0;
 export function newChatSession(): ChatSessionState {
   return {
     sid: `c${Date.now().toString(36)}${(chatSeq++).toString(36)}`,
-    history: [], engineOverride: null, onlyEasy: false, engineOnce: false, auto: true, mode: "", model: null, agyModel: null, plan: null, fast: false, agents: false, team: false, teamRows: [], background: [], working: false, desktop: false, text: null, window: null, attach: [],
+    history: [], engineOverride: null, onlyEasy: false, engineOnce: false, auto: true, mode: "", model: null, agyModel: null, plan: null, fast: false, agents: false, mateOf: null, role: "", background: [], working: false, desktop: false, text: null, window: null, attach: [],
     session: null, assistant: null, folder: null, effort: null, context: null, logId: null, sending: false, stopping: false, streamed: "", streamCut: "", unread: false,
     draft: "", queue: [], at: Date.now(),
   };
@@ -589,6 +580,8 @@ export interface ChatMessage {
   content: string;
   /** The engine that wrote an answer (for «Seconda opinione»). */
   engine?: string;
+  /** A question another engine of the conversation asked (chat-panes.ts): its name. */
+  from?: string;
   /** A second opinion: the name of the engine that gave it. */
   reviewer?: string;
   /** Written while the turn went on and taken into it («Invia subito»): a question of its own under the reply so far. */
@@ -1016,10 +1009,8 @@ export interface Settings {
   chatTerminal?: boolean;
   /** Its working folder; "" = the user's home. */
   chatFolder?: string;
-  /** «Multi motore» (team.rs): the engines that work with the conversation's. */
-  chatTeam?: string[];
-  /** Another engine checks the work before the answer. */
-  chatTeamCheck?: boolean;
+  /** Più motori (team.rs): the engines a conversation may call by itself; null = not chosen, the usual ones. */
+  chatMates?: string[] | null;
   /** «Anteprima» (src/preview/): the chat's links and the files terminal mode edits open in the preview window. */
   chatPreview?: boolean;
   /** The picture of an empty chat (src/views/chat-empty.ts): ezzy (default), isola, onde, stelle, aurora, rete, nessuna. */
@@ -1597,8 +1588,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agentTools: true,
   chatTerminal: false,
   chatFolder: "",
-  chatTeam: [],
-  chatTeamCheck: true,
+  chatMates: null,
   chatPreview: true,
   chatEmptyArt: "ezzy",
   previewDocked: false,

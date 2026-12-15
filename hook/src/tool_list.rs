@@ -657,15 +657,23 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
             true,
         ),
         (
-            "team_delegate",
-            "Solo con «Multi agent» acceso, che lo annuncia in testa al messaggio: affida un pezzo del lavoro a uno dei motori indicati lì e ne restituisce il risultato (entro 5 minuti). team: l'identificativo indicato; task: obiettivo, dove guardare e cosa non fare; output: il risultato atteso; write: true solo se deve modificare (uno alla volta), di serie legge e riferisce.",
+            "team_call",
+            "Fa lavorare un altro motore in questa conversazione della chat, in un riquadro accanto al tuo, con la stessa cartella: usalo di tua iniziativa quando una parte la fa meglio un altro (la grafica, per esempio) o può andare avanti insieme alla tua. Torna subito: il motore lavora da solo e vede un riassunto di ciò che avete già fatto. engine: l'id del motore; role: la sua parte in una o due parole (es. grafica, test); task: cosa deve fare, file e vincoli compresi; chat: l'identificativo della conversazione, se ti è stato dato. Di nuovo con lo stesso engine e role continua nel suo riquadro.",
             json!({ "type": "object", "properties": {
-                "team": { "type": "string" },
                 "engine": { "type": "string" },
+                "role": { "type": "string" },
                 "task": { "type": "string" },
-                "output": { "type": "string" },
-                "write": { "type": "boolean" }
-            }, "required": ["team", "engine", "task"] }),
+                "chat": { "type": "string" }
+            }, "required": ["engine", "task"] }),
+            true,
+        ),
+        (
+            "team_wait",
+            "Aspetta gli altri motori di questa conversazione (al massimo 5 minuti) e restituisce cosa hanno fatto e i file cambiati. engine: solo quello; vuoto = tutti; chat: l'identificativo della conversazione, se ti è stato dato. Chiamalo quando ti serve il risultato: se finisci prima, EasyIsland ti richiama da sé.",
+            json!({ "type": "object", "properties": {
+                "engine": { "type": "string" },
+                "chat": { "type": "string" }
+            } }),
             true,
         ),
         (

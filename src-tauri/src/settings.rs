@@ -873,12 +873,10 @@ pub struct Settings {
     /// Its working folder; "" = the user's home.
     #[serde(default)]
     pub chat_folder: String,
-    /// «Multi motore» (team.rs): the engines that work with the conversation's.
+    /// Più motori (team.rs): the engines a conversation may call by itself;
+    /// None = not chosen, the usual ones.
     #[serde(default)]
-    pub chat_team: Vec<String>,
-    /// Another engine checks the work before the answer.
-    #[serde(default = "default_true")]
-    pub chat_team_check: bool,
+    pub chat_mates: Option<Vec<String>>,
     /// «Anteprima» (preview.rs): the chat's links and the files «Modalità
     /// terminale» edits open in the preview window.
     #[serde(default = "default_true")]
@@ -1251,8 +1249,7 @@ impl Default for Settings {
             agent_tools: true,
             tools_allowed: Vec::new(),
             chat_terminal: false,
-            chat_team: Vec::new(),
-            chat_team_check: true,
+            chat_mates: None,
             chat_folder: String::new(),
             chat_preview: true,
             preview_edits: false,

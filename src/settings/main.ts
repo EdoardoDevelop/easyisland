@@ -945,19 +945,21 @@ function terminalSections(): HTMLElement[] {
     h("div", { class: "row" }, h("label", { text: t("Cartella di lavoro") }), folder, pickBtn, bad),
     h("span", { class: "hint note", text: t("Cartella usata da chat, Telegram e Modalità terminale (vuota = la tua cartella utente).") }));
 
-  // «Multi motore» (team.rs): checkboxes sit inside `.chat-team-picks` so `.row > label`
-  // does not force 132px width onto every individual checkbox label.
+  // Più motori (team.rs): those a conversation may call by itself. Until one is
+  // touched they are the usual ones (team.rs BY_ITSELF). Checkboxes sit inside
+  // `.chat-team-picks` so `.row > label` does not force 132px onto each label.
   const picks = h("div", { class: "chat-team-picks" });
+  const USUAL = ["subscription", "antigravity", "opencode"];
   void Bridge.enginesReady().then((list) => {
     const all = list ?? CHAT_ENGINES.map((e): [string, string, boolean] => [e.id, e.name, true]);
     for (const [id, name, ok] of all) {
       const cb = h("input", { type: "checkbox" }) as HTMLInputElement;
-      cb.checked = (settings.chatTeam ?? []).includes(id);
+      cb.checked = (settings.chatMates ?? USUAL).includes(id);
       cb.disabled = !ok && !cb.checked;
       cb.addEventListener("change", () => {
-        const chosen = new Set(settings.chatTeam ?? []);
+        const chosen = new Set(settings.chatMates ?? USUAL);
         if (cb.checked) chosen.add(id); else chosen.delete(id);
-        settings.chatTeam = all.map(([i]) => i).filter((i) => chosen.has(i));
+        settings.chatMates = all.map(([i]) => i).filter((i) => chosen.has(i));
         void save();
       });
       picks.append(h("label", {
@@ -1002,15 +1004,13 @@ function terminalSections(): HTMLElement[] {
     portalsRow());
 
   const teamSection = h("section", { "data-item": "multi-motore" },
-    h("h2", {}, h("span", { text: t("Multi motore") })),
-    h("div", { class: "hint note", text: t("Quando accendi «Multi motore» nella chat, il motore della conversazione guida e risponde, gli altri fanno pezzi del lavoro (ne bastano due, meglio di marche diverse).") }),
-    picks,
+    h("h2", {}, h("span", { text: t("Più motori") })),
     h("div", { class: "row" },
-      h("label", { text: t("Controllo finale") }),
-      toggle(settings.chatTeamCheck !== false, (v) => { settings.chatTeamCheck = v; void save(); }),
+      h("span", { class: "hint note", text: t("Motori che la chat può chiamare da sola quando una parte del lavoro la fa meglio un altro (tutti spenti = mai).") }),
       moreHint(
-        t("Un secondo motore verifica il risultato prima della risposta finale."),
-        t("Prima della risposta un altro motore controlla il lavoro senza sapere chi l'ha fatto; salta le risposte brevi senza azioni. Più sicuro, ma può metterci il doppio."))));
+        t("Il motore chiamato lavora in un riquadro accanto, sotto i tuoi occhi."),
+        t("In Modalità terminale il motore della conversazione può far lavorare un altro motore di sua iniziativa: si apre un riquadro accanto, con la stessa cartella, e comandi e modifiche chiedono conferma come sempre. I motori a chiave API si pagano a consumo: accendili solo se lo vuoi. Con «+ Motore» nella chat ne aggiungi uno tu, quando vuoi, tra tutti quelli pronti."))),
+    picks);
 
   return [workspaceSection, chromeSection(), routingSection, teamSection];
 }

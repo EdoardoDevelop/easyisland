@@ -253,7 +253,8 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "task_list" => Ok(crate::tasks::tool_list()),
         // Boxed: the other engine's turn may call these tools again (a cycle of futures).
         "task_delegate" => Box::pin(crate::tasks::tool_delegate(app, args)).await,
-        "team_delegate" => Box::pin(crate::team::tool_delegate(app, args)).await,
+        "team_call" => crate::team::tool_call(app, args),
+        "team_wait" => crate::team::tool_wait(args).await,
         // consult_engines runs other engines' turns, hence boxed.
         "consult_engines" => Box::pin(crate::consult::tool_engines(app, args)).await,
         // Also other engines' turns.

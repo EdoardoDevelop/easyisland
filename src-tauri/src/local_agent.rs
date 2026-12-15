@@ -1069,6 +1069,9 @@ where
                 return t("Manca il contenuto da scrivere.").to_string();
             };
             let path = resolve_path(folder, raw);
+            if let Err(held) = crate::team::may_write_now(&path) {
+                return held;
+            }
             if notify_ui {
                 crate::checkpoints::touching(chat_ptr, &path);
                 crate::preview::touched_by("Write", &json!({ "file_path": path.to_string_lossy() }));
@@ -1090,6 +1093,9 @@ where
                 return t("Manca new_text.").to_string();
             };
             let path = resolve_path(folder, raw);
+            if let Err(held) = crate::team::may_write_now(&path) {
+                return held;
+            }
             match exec_edit_file(&path, old_text, new_text, || {
                 if notify_ui {
                     crate::checkpoints::touching(chat_ptr, &path);

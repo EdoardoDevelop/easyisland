@@ -1,86 +1,118 @@
-// «Multi motore» in the island's chat: the engines picked in Impostazioni → Chat
-// work with the conversation's engine, which leads and is the only one that
-// speaks to the user. docs/chat.md → Multi agent; why it works this way in
-// docs/decisioni.md.
+// Several engines in one conversation of the island's chat (Edoardo, 15 Dec
+// 2026), in place of the old «Multi motore»: each engine works in a pane of its
+// own, in sight. docs/chat.md → Più motori; why in docs/decisioni.md.
 //
-// - Helpers (`team_delegate`): the lead hands over a piece of work. Helpers
-//   read and report, run together, and a helper that may write (`write`) takes
-//   the turn's only writer place: parallel writers undo each other.
-// - The check (`reviewed`): run by the app, not left to the lead's good will.
-//   Another engine, of another family when there is one, sees the request and
-//   the work without knowing who did it, and looks at the real state of things
-//   in read-only mode. The lead weighs what it found against what the user
-//   asked; no dialogue between the engines. Two checks at most.
-// - One voice: with the check on the user sees the steps, not the draft, and then
-//   one answer. Serious findings are rewritten into it by the lead; the engines
-//   and their findings never appear in it (Edoardo, 6 Nov 2026).
-//
-// Only the lead's turn counts as the conversation; helpers' turns stay out of
-// the history. A failed helper or check never costs the lead's answer.
+// - Every pane is a whole conversation (its own sid, `Chat`, engine, stop,
+//   permissions and history), tied to the first one: a `Group`.
+// - `front` tells each engine who works with it, and at each question what the
+//   others did since then (`News`): nobody repeats or undoes what is done.
+// - `may_write`: a file an engine is changing is refused to the others while
+//   it works on it, so they can write in the same folder at the same time.
+//   Commands of the shell cannot be held this way.
+// - `team_call` / `team_wait`: the first engine has another one work by its own
+//   choice; its pane opens and asks Consenti / Nega as any conversation. When
+//   the first one is done earlier, it goes on by itself once the result is there
+//   (`resume`). Only the first engine calls, at most MAX_CALLS times for each
+//   request of the user: no chain of engines that call one another.
 
-use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::claude::{Chat, ChatContext, ChatReply};
+use crate::claude::Chat;
 use crate::i18n::{t, tf};
 
-/// Pieces of work a turn may hand over at most.
+/// Pieces `parallel_work` takes at most.
 const MAX_JOBS: usize = 6;
-/// A helper answers within this: a tool call has 330 s (hook mcp.rs CALL_BUDGET).
-const JOB_TIME: Duration = Duration::from_secs(300);
-/// The check has no such limit, but a turn must end.
-const CHECK_TIME: Duration = Duration::from_secs(480);
-/// What goes back to the lead at most, what a helper gets of the conversation,
-/// and what the checker gets of the request and of the work.
+/// What goes back to who asked, at most.
 const MAX_RESULT: usize = 12_000;
-const MAX_TAIL: usize = 6_000;
 const MAX_QUESTION: usize = 4_000;
-const MAX_WORK: usize = 16_000;
-/// A plain answer shorter than this, with no steps, is not worth a check.
-const WORTH_CHECKING: usize = 600;
+/// What an engine that joins gets of the conversation so far.
+const MAX_STORY: usize = 8_000;
+/// What the others are told of a turn nobody of them asked for.
+const MAX_NEWS: usize = 1_500;
+/// Engines in one conversation, the first included.
+const MAX_MATES: usize = 4;
+/// Calls of the first engine for each request of the user.
+const MAX_CALLS: usize = 8;
+/// Within the MCP call's 330 s (hook mcp.rs CALL_BUDGET).
+const WAIT_TIME: Duration = Duration::from_secs(290);
+/// A file stays with the engine that changes it this long after its last change, while it works.
+const HOLD: Duration = Duration::from_secs(240);
 
-/// A line of the chat while the team works.
-#[derive(Clone, Serialize)]
-struct Row {
-    id: usize,
-    engine: String,
-    job: String,
-    /// The last thing it said, for the chat's moving line.
-    status: String,
-    /// "work", "done" or "error".
-    state: &'static str,
-}
+/// The engines the chat may call by itself when the user picked none
+/// (Impostazioni → Chat): those that work on files and are not paid by use.
+const BY_ITSELF: [&str; 3] = ["subscription", "antigravity", "opencode"];
 
-/// A turn with the team at work.
-struct Turn {
+struct Mate {
     sid: String,
-    chat: Arc<Chat>,
-    members: Vec<(String, String)>,
-    question: String,
-    jobs: AtomicUsize,
-    /// The chat's «Automatica»: the helpers work as the lead does (20 Nov 2026,
-    /// Antigravity's check waited on cards nobody expected with it on).
-    auto: bool,
-    /// Held by the helper that may write.
-    writer: tokio::sync::Mutex<()>,
-    rows: Mutex<Vec<Row>>,
+    engine: String,
+    /// "Antigravity · grafica": how the others and the user know it.
+    who: String,
+    role: String,
+    /// A turn of its own is going on (or was just asked for).
+    busy: bool,
+    /// The first engine asked it for something and has not had the answer yet.
+    called: bool,
+    /// The files changed in this turn, and when last.
+    files: Vec<(PathBuf, Instant)>,
+    /// The members as it was last told of them.
+    knows: String,
 }
 
-static TURNS: LazyLock<Mutex<HashMap<String, Arc<Turn>>>> = LazyLock::new(Default::default);
-static NEXT_ROW: AtomicUsize = AtomicUsize::new(1);
+/// What an engine did in one turn, for the others.
+struct News {
+    from: String,
+    who: String,
+    asked: String,
+    text: String,
+    files: Vec<String>,
+    /// Asked by the first engine: it gets it whole.
+    called: bool,
+    told: Vec<String>,
+}
 
-/// The turn ends, whatever way it does.
-struct Registered(String);
+/// The first mate is the one the conversation began with.
+#[derive(Default)]
+struct Group {
+    mates: Vec<Mate>,
+    news: Vec<News>,
+    calls: usize,
+}
 
-impl Drop for Registered {
-    fn drop(&mut self) {
-        TURNS.lock().unwrap().remove(&self.0);
+static GROUPS: LazyLock<Mutex<Vec<Group>>> = LazyLock::new(Default::default);
+/// The island's conversations with a turn going on.
+static RUNNING: LazyLock<Mutex<Vec<String>>> = LazyLock::new(Default::default);
+static ENDED: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
+
+fn groups() -> std::sync::MutexGuard<'static, Vec<Group>> {
+    GROUPS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn running(sid: &str) -> bool {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|s| s == sid)
+}
+
+impl Mate {
+    fn new(sid: String, engine: String, who: String, role: String, busy: bool) -> Self {
+        Mate { sid, engine, who, role, busy, called: false, files: Vec::new(), knows: String::new() }
+    }
+}
+
+impl Group {
+    fn has(&self, sid: &str) -> bool {
+        self.mates.iter().any(|m| m.sid == sid)
+    }
+    fn mate(&mut self, sid: &str) -> Option<&mut Mate> {
+        self.mates.iter_mut().find(|m| m.sid == sid)
+    }
+    fn leads(&self, sid: &str) -> bool {
+        self.mates.first().is_some_and(|m| m.sid == sid)
     }
 }
 
@@ -92,89 +124,32 @@ fn cut(text: &str, max: usize) -> String {
     format!("{}…", text.chars().take(max).collect::<String>())
 }
 
-/// A line that only says what it was doing, a refused step included.
-fn is_step(line: &str) -> bool {
-    ["> ⚙", "> 💭", "> ✗"].iter().any(|m| line.trim_start().starts_with(m))
-}
-
-/// The reply without those lines.
+/// A reply without its steps and without the changes drawn under them (steps::edit_block).
 fn clean(text: &str) -> String {
-    text.lines().filter(|l| !is_step(l)).collect::<Vec<_>>().join("\n").trim().to_string()
-}
-
-/// Only those lines: what the chat shows of a draft.
-fn steps_of(text: &str) -> String {
-    text.lines().filter(|l| is_step(l)).collect::<Vec<_>>().join("\n\n")
-}
-
-/// Which makers' models an engine runs: two of a family tend to make the same mistakes.
-fn family(id: &str, model: &str) -> String {
-    let model = model.to_lowercase();
-    match id {
-        "subscription" | "api" => "claude".into(),
-        "gemini" | "antigravity" => "gemini".into(),
-        "openai" => "gpt".into(),
-        _ if model.contains("claude") || model.contains("anthropic") => "claude".into(),
-        _ if model.contains("gemini") => "gemini".into(),
-        _ if model.contains("gpt") || model.contains("openai") => "gpt".into(),
-        _ => id.to_string(),
+    let mut inside = false;
+    let mut out: Vec<&str> = Vec::new();
+    for l in text.lines() {
+        let s = l.trim_start();
+        if inside {
+            inside = !s.starts_with("```");
+        } else if s.starts_with("```modifica") {
+            inside = true;
+        } else if !["> ⚙", "> 💭", "> ✗"].iter().any(|m| s.starts_with(m)) && !(s.is_empty() && out.last().is_none_or(|x| x.trim().is_empty())) {
+            out.push(l);
+        }
     }
+    out.join("\n").trim().to_string()
 }
 
-/// The engines with the lead, those of another family first (the first one checks).
-fn order(lead: &str, picked: &[String], ready: Vec<(String, String)>, model_of: &dyn Fn(&str) -> String) -> Vec<(String, String)> {
-    let own = family(lead, &model_of(lead));
-    let mut members: Vec<(String, String)> = ready.into_iter().filter(|(id, _)| id != lead && picked.contains(id)).collect();
-    members.sort_by_key(|(id, _)| family(id, &model_of(id)) == own);
-    members
-}
-
-/// Can this engine open files and data? One that cannot only guesses at facts: at
-/// the first real check it denied a line it had no way of reading.
-fn can_look(id: &str, terminal: bool) -> bool {
-    terminal || !crate::openai::ENGINES.contains(&id)
-}
-
-fn members(app: &AppHandle, lead: &str) -> Vec<(String, String)> {
-    let (picked, models) = {
-        let shared = app.state::<crate::Shared>();
-        let s = shared.settings.lock().unwrap();
-        (s.chat_team.clone(), s.engine_models.clone())
-    };
-    let ready = crate::telegram::engines(app).into_iter().filter(|(_, _, ok)| *ok).map(|(id, name, _)| (id.to_string(), name)).collect();
-    order(lead, &picked, ready, &|id| models.get(id).cloned().unwrap_or_default())
-}
-
-/// What the lead is told in front of the question.
-fn brief(sid: &str, members: &[(String, String)]) -> String {
-    let list = members.iter().map(|(id, name)| format!("{id} ({name})")).collect::<Vec<_>>().join(", ");
-    let mut text = tf(
-        "[Multi agent. Guidi tu e con l'utente parli solo tu. Con lo strumento team_delegate (team: \"{sid}\") puoi affidare pezzi del lavoro a questi motori: {list}.\nDelega quando ci sono parti indipendenti, quando un altro modello è più adatto a quel pezzo o quando dati riservati devono restare su un motore locale. Una domanda semplice o ciò che fai subito da solo non si delega. Al massimo {max} incarichi per turno; quelli indipendenti mandali insieme.\nOgni incarico dice l'obiettivo, il risultato atteso, dove guardare e cosa non fare. L'aiutante vede solo la richiesta e la fine della conversazione, non ciò che hai letto o deciso: scrivigli ciò che gli serve.\nGli aiutanti leggono e riferiscono: le modifiche le fai tu. Usa write: true solo per un pezzo che quel motore fa meglio di te. Quello che ricevi è un parere da verificare, non un fatto.",
-        &[("sid", &sid), ("list", &list), ("max", &MAX_JOBS)],
+/// What an engine that works on its own for another gets (`parallel_work`).
+fn job_prompt(task: &str, output: &str, question: &str) -> String {
+    let mut text = format!(
+        "{} {}\n\n{}\n\n{}",
+        t("Lavori come aiutante: un altro motore guida il lavoro e usa il tuo risultato. Non parli con l'utente."),
+        t("Sei in sola lettura: leggi, cerca e riferisci, non provare a modificare nulla."),
+        tf("Richiesta dell'utente:\n{q}", &[("q", &cut(question, MAX_QUESTION))]),
+        tf("Il tuo incarico:\n{task}", &[("task", &task)]),
     );
-    text.push(' ');
-    text.push_str(t("Scrivi sempre come unico autore: non nominare gli altri motori, gli incarichi o i controlli."));
-    text.push_str("]\n\n");
-    text
-}
-
-/// What a helper gets: the request, the end of the conversation, its piece.
-fn job_prompt(task: &str, output: &str, question: &str, tail: &str, write: bool) -> String {
-    let mut text = t("Lavori come aiutante: un altro motore guida il lavoro e usa il tuo risultato. Non parli con l'utente.").to_string();
-    text.push(' ');
-    text.push_str(if write {
-        t("Puoi modificare, ma solo ciò che chiede l'incarico.")
-    } else {
-        t("Sei in sola lettura: leggi, cerca e riferisci, non provare a modificare nulla.")
-    });
-    text.push_str("\n\n");
-    text.push_str(&tf("Richiesta dell'utente:\n{q}", &[("q", &cut(question, MAX_QUESTION))]));
-    if !tail.is_empty() {
-        text.push_str("\n\n");
-        text.push_str(&tf("Fine della conversazione:\n{c}", &[("c", &tail)]));
-    }
-    text.push_str("\n\n");
-    text.push_str(&tf("Il tuo incarico:\n{task}", &[("task", &task)]));
     if !output.is_empty() {
         text.push_str("\n\n");
         text.push_str(&tf("Risultato atteso:\n{o}", &[("o", &output)]));
@@ -184,288 +159,416 @@ fn job_prompt(task: &str, output: &str, question: &str, tail: &str, write: bool)
     text
 }
 
-/// What the checker gets: the request and the work, not who did it. Knowing
-/// the author makes a judge lean; so does the author's reasoning.
-pub(crate) fn check_prompt(question: &str, work: &str, folder: Option<&str>, tools: bool) -> String {
-    let mut text = t("Controlla in modo indipendente il lavoro qui sotto, fatto per l'utente da un collega. Non modificare nulla.").to_string();
-    if let Some(f) = folder {
-        text.push(' ');
-        text.push_str(&tf("Il lavoro riguarda la cartella {f}: guarda lo stato reale (file, git diff, dati) invece di fidarti del racconto.", &[("f", &f)]));
-    }
-    if !tools {
-        text.push(' ');
-        text.push_str(t("Non puoi aprire file o dati: guarda solo se il lavoro regge da sé, e non dire che qualcosa non esiste."));
-    }
-    text.push_str("\n\n");
-    text.push_str(t("Cerca solo problemi che cambierebbero ciò che l'utente decide o fa: errori di fatto o di logica, parti della richiesta non fatte, certezze senza prova, rischi. Non sono problemi lo stile, il lavoro in più, un dubbio dichiarato, una domanda all'utente, un limite detto apertamente. Ciò che non puoi verificare non segnalarlo."));
-    text.push_str("\n\n");
-    text.push_str(t("Se non trovi problemi reali scrivi solo VA BENE. Altrimenti al massimo 5 punti, uno per riga: [GRAVE] o [MINORE], il problema e la prova."));
-    text.push(' ');
-    text.push_str(t("[GRAVE] solo se la risposta così sbaglia o può fare danni."));
-    text.push_str("\n\n");
-    text.push_str(&tf("Richiesta dell'utente:\n{q}", &[("q", &cut(question, MAX_QUESTION))]));
-    text.push_str("\n\n");
-    text.push_str(&tf("Lavoro del collega:\n{w}", &[("w", &cut(work, MAX_WORK))]));
-    text
+// ── Who is in the conversation ───────────────────────────────────────────────
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Member {
+    pub sid: String,
+    pub engine: String,
+    #[serde(default)]
+    pub role: String,
 }
 
-/// What goes back to the lead: it knows what the user asked, so it decides.
-fn fix_prompt(findings: &str) -> String {
-    tf(
-        "[Rileggendo il tuo lavoro sono emersi questi punti. Verificali tu: correggi davvero ciò che è fondato e ignora il resto, senza aggiungere altro. Poi scrivi la risposta per l'utente, che non ha visto quella di prima: deve leggersi come la tua prima e unica risposta, completa. Non parlare di controlli, revisioni, altri motori o punti scartati. Se un dubbio resta, dillo come dubbio tuo.]\n\n{f}",
-        &[("f", &findings)],
-    )
+fn who(name: &str, role: &str) -> String {
+    if role.trim().is_empty() { name.to_string() } else { format!("{name} · {}", role.trim()) }
 }
 
-#[derive(Debug, PartialEq)]
-pub(crate) enum Verdict {
-    Fine,
-    Findings { text: String, count: usize, serious: bool },
-    Empty,
+/// The engines of a conversation as the chat has them now, the first one first;
+/// one alone is no group.
+pub(crate) fn set_members(app: &AppHandle, members: Vec<Member>) {
+    let names = crate::telegram::engines(app);
+    set(members
+        .into_iter()
+        .map(|m| {
+            let name = names.iter().find(|e| e.0 == m.engine).map_or_else(|| m.engine.clone(), |e| e.1.clone());
+            (m, name)
+        })
+        .collect());
 }
 
-pub(crate) fn verdict(reply: &str) -> Verdict {
-    let text = clean(reply);
-    if text.is_empty() {
-        return Verdict::Empty;
-    }
-    let upper = text.to_uppercase();
-    let serious = upper.contains("[GRAVE]") || upper.contains("[SERIOUS]");
-    let marked = text.lines().filter(|l| {
-        let l = l.to_uppercase();
-        ["[GRAVE]", "[SERIOUS]", "[MINORE]", "[MINOR]"].iter().any(|m| l.contains(m))
-    }).count();
-    // Some engines think aloud first: the word may be the last line.
-    let last = upper.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default();
-    let fine = |l: &str| {
-        let l = l.trim_start_matches(|c: char| !c.is_alphanumeric());
-        l.starts_with("VA BENE") || l.starts_with("ALL GOOD")
+fn set(members: Vec<(Member, String)>) {
+    let mut all = groups();
+    let mut old = match all.iter().position(|g| members.iter().any(|(m, _)| g.has(&m.sid))) {
+        Some(i) => all.swap_remove(i),
+        None => Group::default(),
     };
-    if marked == 0 && (fine(&upper) || fine(last)) {
-        return Verdict::Fine;
+    if members.len() < 2 {
+        return;
     }
-    Verdict::Findings { text, count: marked.max(1), serious }
+    let mates = members
+        .into_iter()
+        .map(|(m, name)| {
+            let label = who(&name, &m.role);
+            match old.mates.iter().position(|x| x.sid == m.sid) {
+                Some(i) => Mate { engine: m.engine, who: label, role: m.role, ..old.mates.swap_remove(i) },
+                None => {
+                    let busy = running(&m.sid);
+                    Mate::new(m.sid, m.engine, label, m.role, busy)
+                }
+            }
+        })
+        .collect();
+    all.push(Group { mates, news: old.news, calls: old.calls });
 }
 
-/// A plain short answer is left alone: a check there costs a turn and finds nothing.
-fn worth_checking(reply: &str) -> bool {
-    reply.lines().any(|l| l.trim_start().starts_with("> ⚙")) || clean(reply).chars().count() >= WORTH_CHECKING
+/// Does `sid` work with other engines?
+pub(crate) fn in_group(sid: &str) -> bool {
+    groups().iter().any(|g| g.has(sid))
 }
 
-/// A note under the answer: never a step, so it does not fold away.
-fn with_note(answer: &str, note: &str) -> String {
-    let quoted = note.lines().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n");
-    format!("{}\n\n{quoted}", answer.trim_end())
-}
-
-fn publish(app: &AppHandle, turn: &Turn) {
-    let rows = turn.rows.lock().unwrap().clone();
-    let _ = app.emit_to(crate::island::WINDOW_LABEL, "chat-team", json!({ "sid": turn.sid, "rows": rows }));
-}
-
-fn add_row(app: &AppHandle, turn: &Turn, engine: &str, job: &str) -> usize {
-    let id = NEXT_ROW.fetch_add(1, Ordering::Relaxed);
-    turn.rows.lock().unwrap().push(Row { id, engine: engine.to_string(), job: cut(job, 120), status: String::new(), state: "work" });
-    publish(app, turn);
-    id
-}
-
-fn set_row(app: &AppHandle, turn: &Turn, id: usize, status: &str, state: &'static str) {
-    if let Some(r) = turn.rows.lock().unwrap().iter_mut().find(|r| r.id == id) {
-        r.status = status.to_string();
-        r.state = state;
+/// The conversation `sid` was closed.
+pub(crate) fn closed(sid: &str) {
+    let mut all = groups();
+    for g in all.iter_mut() {
+        g.mates.retain(|m| m.sid != sid);
     }
-    publish(app, turn);
+    all.retain(|g| g.mates.len() > 1);
+    drop(all);
+    ENDED.notify_waiters();
 }
 
-/// The last block of what it is writing: the chat's line takes its step from there.
-fn last_block(text: &str) -> String {
-    cut(text.rsplit("\n\n").next().unwrap_or_default(), 300)
+/// The engines the chat may call by itself, ready on this PC: (id, name).
+fn callable(app: &AppHandle) -> Vec<(String, String)> {
+    let picked = app.state::<crate::Shared>().settings.lock().unwrap().chat_mates.clone();
+    crate::telegram::engines(app)
+        .into_iter()
+        .filter(|(id, _, ok)| *ok && picked.as_ref().map_or(BY_ITSELF.contains(id), |p| p.iter().any(|x| x == id)))
+        .map(|(id, name, _)| (id.to_string(), name))
+        .collect()
 }
 
-/// One turn of `engine` out of the conversation, stopped by the lead's «Ferma».
-/// Ok(None): out of time, `so_far` holds what it had said.
-async fn side_turn(app: &AppHandle, turn: &Turn, engine: &str, prompt: String, read_only: bool, row: usize, limit: Duration, so_far: &Mutex<String>) -> Result<Option<String>, String> {
-    let chat = Chat::default();
-    chat.set_folder(turn.chat.folder());
-    chat.set_read_only(read_only);
-    let on_text = |text: &str| {
-        *so_far.lock().unwrap() = text.to_string();
-        set_row(app, turn, row, &last_block(text), "work");
+fn listed(engines: &[(String, String)]) -> String {
+    engines.iter().map(|(id, name)| format!("{id} ({name})")).collect::<Vec<_>>().join(", ")
+}
+
+// ── What each engine is told ─────────────────────────────────────────────────
+
+/// In front of a question of `sid`: who works with it when that changed, and
+/// what the others did since its last one. Alone: that it may call another.
+pub(crate) fn front(app: &AppHandle, sid: &str, fresh: bool, tools: bool) -> Option<String> {
+    let engines = if tools { callable(app) } else { Vec::new() };
+    let first = {
+        let all = groups();
+        all.iter().find(|g| g.has(sid)).and_then(|g| g.mates.first()).map(|m| m.sid.clone())
     };
-    let work = Box::pin(crate::chat_turn(app, &chat, prompt, None, Some(engine.to_string()), None, turn.auto, crate::Channel::Helper, &on_text));
-    let reply = tokio::time::timeout(limit, crate::until_stopped_in(&turn.chat, crate::Channel::Island, work)).await;
-    crate::opencode::forget(chat.cli_session());
-    crate::claude_cli::drop_live(&chat);
-    match reply {
-        Ok(r) => r.map(|r| Some(r.text)),
-        Err(_) => Ok(None),
+    let Some(first) = first else {
+        return (fresh && engines.len() > 1).then(|| {
+            format!("{}\n\n", tf("[Se una parte di questo lavoro la fa meglio un altro motore (per esempio la grafica), o può andare avanti insieme alla tua, puoi affidargliela di tua iniziativa con lo strumento di EasyIsland team_call (chat: \"{sid}\"): lavora in un riquadro accanto al tuo, sotto gli occhi dell'utente. Motori: {list}. Per un lavoro piccolo o una domanda fai da solo.]", &[("sid", &sid), ("list", &listed(&engines))]))
+        });
+    };
+    // Read outside the lock: the history may come from the disk.
+    let story = if first == sid || !fresh { String::new() } else {
+        app.state::<crate::Chats>().find(&first).map(|c| crate::chat_log::tail(&c, MAX_STORY)).unwrap_or_default()
+    };
+    let mut all = groups();
+    let g = all.iter_mut().find(|g| g.has(sid))?;
+    let text = told(g, sid, &story, &engines);
+    (!text.is_empty()).then(|| format!("[{text}]\n\n"))
+}
+
+/// The text of `front`, and from now on `sid` knows it.
+fn told(g: &mut Group, sid: &str, story: &str, engines: &[(String, String)]) -> String {
+    let first = g.leads(sid);
+    let mut parts: Vec<String> = Vec::new();
+    let now = g.mates.iter().map(|m| format!("{}={}", m.sid, m.who)).collect::<Vec<_>>().join("|");
+    let others = g.mates.iter().filter(|m| m.sid != sid).map(|m| m.who.as_str()).collect::<Vec<_>>().join(", ");
+    if let Some(m) = g.mate(sid).filter(|m| m.knows != now) {
+        m.knows = now;
+        parts.push(tf("Più motori lavorano a questa conversazione, ognuno nel suo riquadro, nella stessa cartella. Tu sei {me}. Con te: {others}.", &[("me", &m.who), ("others", &others)]));
+        parts.push(t("Fai la tua parte e lascia agli altri la loro. Un file che un altro sta modificando ti viene rifiutato: passa ad altro e riprova più tardi, non aggirarlo con un comando. Alla fine scrivi in breve cosa hai fatto, i file toccati e cosa serve agli altri: lo leggono.").to_string());
+        if first && !engines.is_empty() {
+            parts.push(tf("Puoi affidare lavoro con lo strumento di EasyIsland team_call (chat: \"{sid}\") e averne il risultato con team_wait. Motori: {list}.", &[("sid", &sid), ("list", &listed(engines))]));
+        }
+        if !story.is_empty() {
+            parts.push(tf("La conversazione finora, del primo motore:\n{c}", &[("c", &story)]));
+        }
+    }
+    let news = take_news(g, sid, None);
+    if !news.is_empty() {
+        parts.push(format!("{}\n\n{news}", t("Cosa hanno fatto gli altri nel frattempo:")));
+    }
+    parts.join("\n\n")
+}
+
+/// What `sid` has not been told yet (of `from` only, when given), and it counts as told.
+fn take_news(g: &mut Group, sid: &str, from: Option<&[String]>) -> String {
+    let first = g.leads(sid);
+    let mut out = Vec::new();
+    let mut heard = Vec::new();
+    for n in g.news.iter_mut().filter(|n| n.from != sid && !n.told.iter().any(|x| x == sid)) {
+        if from.is_some_and(|f| !f.contains(&n.from)) {
+            continue;
+        }
+        n.told.push(sid.to_string());
+        let mut text = format!("## {}\n{}", n.who, tf("Richiesta: {q}", &[("q", &cut(&n.asked, 400))]));
+        if !n.files.is_empty() {
+            text.push('\n');
+            text.push_str(&tf("File modificati: {f}", &[("f", &n.files.join(", "))]));
+        }
+        text.push('\n');
+        text.push_str(&cut(&n.text, if first && n.called { MAX_RESULT } else { MAX_NEWS }));
+        out.push(text);
+        heard.push(n.from.clone());
+    }
+    if first {
+        for m in g.mates.iter_mut().filter(|m| !m.busy && heard.contains(&m.sid)) {
+            m.called = false;
+        }
+    }
+    // Told to everybody: gone.
+    let sids: Vec<String> = g.mates.iter().map(|m| m.sid.clone()).collect();
+    g.news.retain(|n| sids.iter().any(|s| *s != n.from && !n.told.contains(s)));
+    out.join("\n\n")
+}
+
+// ── Turns ────────────────────────────────────────────────────────────────────
+
+/// A turn of the island's chat begins; `asked`: by the user, not by another engine.
+pub(crate) fn started(sid: &str, asked: bool) {
+    let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    if !r.iter().any(|s| s == sid) {
+        r.push(sid.to_string());
+    }
+    drop(r);
+    if let Some(g) = groups().iter_mut().find(|g| g.has(sid)) {
+        if asked {
+            g.calls = 0;
+        }
+        if let Some(m) = g.mate(sid) {
+            m.busy = true;
+            m.files.clear();
+        }
     }
 }
 
-/// team_delegate: a piece of the work to another engine; its result back to the lead.
-pub async fn tool_delegate(app: &AppHandle, args: &Value) -> Result<String, String> {
-    let arg = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
-    let Some(turn) = TURNS.lock().unwrap().get(&arg("team")).cloned() else {
-        return Err(t("Multi agent non è attivo in questo turno: fai tu il lavoro.").into());
-    };
-    let (engine, task, output) = (arg("engine"), arg("task"), arg("output"));
+/// It is over: the others will know what it did, and the first engine goes on
+/// when it was waiting for that.
+pub(crate) fn ended(app: &AppHandle, sid: &str, asked: &str, reply: Result<&str, &str>) {
+    finish(sid, asked, reply);
+    link(app, sid);
+    if let Some((lead, text)) = resume() {
+        let _ = app.emit_to(crate::island::WINDOW_LABEL, "chat-mate-done", json!({ "sid": lead, "text": text }));
+    }
+}
+
+fn finish(sid: &str, asked: &str, reply: Result<&str, &str>) {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner()).retain(|s| s != sid);
+    if let Some(g) = groups().iter_mut().find(|g| g.has(sid)) {
+        if let Some(m) = g.mate(sid) {
+            m.busy = false;
+            let stopped = reply == Err(crate::stopped_text().as_str());
+            let text = match reply {
+                Ok(r) => clean(r),
+                Err(_) if stopped => t("Fermato dall'utente.").to_string(),
+                Err(e) => tf("Errore: {e}", &[("e", &e)]),
+            };
+            let files = m.files.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
+            let news = News { from: m.sid.clone(), who: m.who.clone(), asked: clean(asked), text, files, called: m.called, told: Vec::new() };
+            // Stopped by the user: nobody goes on by itself for it.
+            if stopped {
+                m.called = false;
+            }
+            m.files.clear();
+            g.news.push(news);
+        }
+    }
+    ENDED.notify_waiters();
+}
+
+/// The first engine is still and all it asked for is there: (its sid, what it is told).
+fn resume() -> Option<(String, String)> {
+    for g in groups().iter_mut() {
+        let Some(lead) = g.mates.first().filter(|m| !m.busy).map(|m| m.sid.clone()) else { continue };
+        if !g.mates.iter().any(|m| m.called) || g.mates.iter().any(|m| m.called && m.busy) {
+            continue;
+        }
+        let done: Vec<String> = g.mates.iter().filter(|m| m.called).map(|m| m.who.clone()).collect();
+        for m in g.mates.iter_mut() {
+            m.called = false;
+        }
+        return Some((lead, tf("{who}: lavoro finito. Guarda il risultato e vai avanti.", &[("who", &done.join(", "))])));
+    }
+    None
+}
+
+/// «Ferma» on the first engine: what it asked for goes on in its panes, but does not wake it.
+pub(crate) fn stopped(sid: &str) {
+    for g in groups().iter_mut().filter(|g| g.leads(sid)) {
+        for m in g.mates.iter_mut() {
+            m.called = false;
+        }
+    }
+}
+
+/// The history knows the panes of a conversation, to open them with it (chat_log.rs).
+fn link(app: &AppHandle, sid: &str) {
+    let mates: Vec<(String, String)> = groups().iter().find(|g| g.has(sid)).map(|g| g.mates.iter().map(|m| (m.sid.clone(), m.role.clone())).collect()).unwrap_or_default();
+    let Some(((first, _), rest)) = mates.split_first() else { return };
+    let chats = app.state::<crate::Chats>();
+    let Some(lead) = chats.find(first).and_then(|c| c.log_id()) else { return };
+    for (sid, role) in rest {
+        if let Some(id) = chats.find(sid).and_then(|c| c.log_id()) {
+            crate::chat_log::link(&id, &lead, role);
+        }
+    }
+}
+
+// ── Files ────────────────────────────────────────────────────────────────────
+
+fn same(a: &Path, b: &Path) -> bool {
+    let key = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
+    key(a) == key(b)
+}
+
+/// `sid` is about to change `path`: refused, with the words for the engine,
+/// while another engine of the conversation is at it; else it is its own.
+pub(crate) fn may_write(sid: &str, path: &Path) -> Result<(), String> {
+    let mut all = groups();
+    let Some(g) = all.iter_mut().find(|g| g.has(sid)) else { return Ok(()) };
+    if let Some(m) = g.mates.iter().find(|m| m.sid != sid && m.busy && m.files.iter().any(|(p, at)| same(p, path) && at.elapsed() < HOLD)) {
+        return Err(tf("{who} sta modificando questo file adesso ({file}). Vai avanti con altro e riprova più tardi; se ti serve una modifica lì, scrivilo nella risposta. Non farla con un comando.", &[("who", &m.who), ("file", &path.file_name().unwrap_or_default().to_string_lossy())]));
+    }
+    if let Some(m) = g.mate(sid) {
+        m.files.retain(|(p, _)| !same(p, path));
+        m.files.push((path.to_path_buf(), Instant::now()));
+    }
+    Ok(())
+}
+
+/// `may_write` in the turn's own conversation (local_agent.rs, opencode.rs).
+pub(crate) fn may_write_now(path: &Path) -> Result<(), String> {
+    crate::preview::conv_now().map_or(Ok(()), |sid| may_write(&sid, path))
+}
+
+/// `may_write` for a permission or a hook of an engine (pipe.rs): only the tools that write a file.
+pub(crate) fn gate(payload: &Value) -> Result<(), String> {
+    let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
+    if !matches!(tool, "Edit" | "Write" | "MultiEdit" | "NotebookEdit") {
+        return Ok(());
+    }
+    let sid = payload.get("conv").and_then(Value::as_str).unwrap_or_default();
+    let Some(path) = ["file_path", "notebook_path", "path"].iter().find_map(|k| payload.pointer(&format!("/tool_input/{k}")).and_then(Value::as_str)) else { return Ok(()) };
+    let cwd = payload.get("cwd").and_then(Value::as_str).unwrap_or_default();
+    may_write(sid, &Path::new(cwd).join(path))
+}
+
+// ── The first engine calls another one ───────────────────────────────────────
+
+fn caller(args: &Value) -> Result<String, String> {
+    let asked = args.get("chat").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let sid = if !asked.is_empty() && running(&asked) { asked } else { crate::preview::owner_now() };
+    if !running(&sid) {
+        return Err(t("Si può solo da una conversazione della chat dell'isola.").into());
+    }
+    if groups().iter().any(|g| g.has(&sid) && !g.leads(&sid)) {
+        return Err(t("Gli altri motori li chiama solo il primo della conversazione: scrivi nella risposta cosa ti serve, lo legge.").into());
+    }
+    Ok(sid)
+}
+
+/// Which pane a call is for: one that is there, or a new one.
+fn pane(g: &Group, engine: &str, role: &str) -> Result<Option<String>, String> {
+    if g.calls >= MAX_CALLS {
+        return Err(t("Hai già affidato molto lavoro per questa richiesta: finisci tu, o chiedi all'utente come andare avanti.").into());
+    }
+    let here: Vec<&Mate> = g.mates.iter().skip(1).filter(|m| m.engine == engine).collect();
+    let found = here.iter().find(|m| m.role.to_lowercase() == role.to_lowercase()).or(if role.is_empty() { here.first() } else { None });
+    match found {
+        Some(m) if m.busy => Err(tf("{who} sta ancora lavorando: aspetta il risultato con team_wait.", &[("who", &m.who)])),
+        Some(m) => Ok(Some(m.sid.clone())),
+        None if g.mates.len() >= MAX_MATES => Err(tf("Ci sono già {n} motori in questa conversazione: affida il lavoro a uno di loro.", &[("n", &MAX_MATES)])),
+        None => Ok(None),
+    }
+}
+
+/// team_call: another engine starts on a piece of work, in its own pane.
+pub fn tool_call(app: &AppHandle, args: &Value) -> Result<String, String> {
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let (engine, role, task) = (text("engine"), cut(&text("role"), 40), text("task"));
     if task.is_empty() {
-        return Err(t("task: cosa deve fare l'altro motore, con il contesto che gli serve.").into());
+        return Err(t("Manca task: cosa deve fare, con ciò che gli serve sapere.").into());
     }
-    let Some((_, name)) = turn.members.iter().find(|(id, _)| *id == engine) else {
-        let list = turn.members.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(", ");
-        return Err(tf("engine: uno dei motori di questo turno ({list}).", &[("list", &list)]));
+    let lead = caller(args)?;
+    let engines = callable(app);
+    let Some((_, name)) = engines.iter().find(|(id, _)| *id == engine) else {
+        return Err(if engines.is_empty() {
+            t("Nessun motore che la chat può chiamare da sola: si scelgono in Impostazioni → Chat → Più motori.").to_string()
+        } else {
+            tf("engine «{e}» non si può usare: scegli tra {list}.", &[("e", &engine), ("list", &listed(&engines))])
+        });
     };
-    if turn.jobs.fetch_add(1, Ordering::SeqCst) >= MAX_JOBS {
-        return Err(tf("Limite di {n} incarichi per turno raggiunto: finisci tu il lavoro.", &[("n", &MAX_JOBS)]));
+    let label = who(name, &role);
+    let mut all = groups();
+    if !all.iter().any(|g| g.has(&lead)) {
+        // Its engine and name come from the chat as soon as the pane is there (`set_members`).
+        all.push(Group { mates: vec![Mate::new(lead.clone(), String::new(), t("Primo motore").into(), String::new(), true)], ..Default::default() });
     }
-    let write = args.get("write").and_then(Value::as_bool).unwrap_or(false);
-    crate::log::line(format!("chat: multi agent, incarico a {engine}{}", if write { " con modifiche" } else { "" }));
-    let row = add_row(app, &turn, name, &task);
-    // One writer at a time: the others wait here, the readers go on.
-    let _writer = if write { Some(turn.writer.lock().await) } else { None };
-    let prompt = job_prompt(&task, &output, &turn.question, &crate::chat_log::tail(&turn.chat, MAX_TAIL), write);
-    let so_far = Mutex::new(String::new());
-    match side_turn(app, &turn, &engine, prompt, !write, row, JOB_TIME, &so_far).await {
-        Ok(Some(text)) => {
-            set_row(app, &turn, row, "", "done");
-            Ok(cut(&clean(&text), MAX_RESULT))
-        }
-        Ok(None) => {
-            set_row(app, &turn, row, t("Tempo scaduto"), "error");
-            let part = clean(&so_far.lock().unwrap());
-            Ok(format!("{}\n\n{}", tf("{e} non ha finito in tempo. Ecco cosa aveva scritto:", &[("e", name)]), cut(&part, MAX_RESULT)))
-        }
-        Err(e) => {
-            set_row(app, &turn, row, &e, "error");
-            Err(e)
-        }
-    }
-}
-
-/// One look of the checker at the work.
-async fn look(app: &AppHandle, turn: &Turn, checker: &(String, String), work: &str, terminal: bool) -> Result<Verdict, String> {
-    let row = add_row(app, turn, &checker.1, t("Controlla il lavoro"));
-    let folder = terminal.then(|| turn.chat.folder()).flatten();
-    let prompt = check_prompt(&turn.question, work, folder.as_deref(), can_look(&checker.0, terminal));
-    let so_far = Mutex::new(String::new());
-    let reply = side_turn(app, turn, &checker.0, prompt, true, row, CHECK_TIME, &so_far).await;
-    match reply {
-        Ok(Some(text)) => {
-            set_row(app, turn, row, "", "done");
-            Ok(verdict(&text))
-        }
-        Ok(None) => {
-            set_row(app, turn, row, t("Tempo scaduto"), "error");
-            Err(t("tempo scaduto").into())
-        }
-        Err(e) => {
-            set_row(app, turn, row, &e, "error");
-            Err(e)
-        }
-    }
-}
-
-/// The lead's answer through the check. The user sees one answer in one voice:
-/// only a serious finding goes back to the lead, who rewrites it as its own; what
-/// the checker wrote never reaches the chat, and the log says who it was.
-/// Whatever fails here, the answer stays.
-#[allow(clippy::too_many_arguments)]
-async fn reviewed(app: &AppHandle, turn: &Turn, checker: &(String, String), engine: Option<String>, auto: bool, terminal: bool, first: String, on_text: &(dyn Fn(&str) + Sync)) -> String {
-    let steps = steps_of(&first);
-    let mut answer = first;
-    for round in 0..2 {
-        crate::log::line(format!("chat: multi agent, controllo di {} ({})", checker.0, round + 1));
-        match look(app, turn, checker, &answer, terminal).await {
-            Err(e) if e == crate::stopped_text() => return answer,
-            Err(e) => {
-                crate::log::line(format!("chat: multi agent, controllo non riuscito: {e}"));
-                return with_note(&answer, t("⚠ Controllo non riuscito"));
-            }
-            Ok(Verdict::Empty) => return with_note(&answer, t("⚠ Controllo non riuscito")),
-            Ok(Verdict::Fine) => return with_note(&answer, t("✓ Controllato")),
-            Ok(Verdict::Findings { text, serious: false, .. }) => {
-                crate::log::line(format!("chat: multi agent, rilievi minori lasciati: {}", cut(&text, 400)));
-                return with_note(&answer, t("✓ Controllato"));
-            }
-            Ok(Verdict::Findings { text, .. }) => {
-                let fix = Box::pin(crate::chat_turn(app, &turn.chat, fix_prompt(&text), None, engine.clone(), None, auto, crate::Channel::Revision, on_text)).await;
-                match fix {
-                    Ok(r) if steps.is_empty() => answer = r.text,
-                    Ok(r) => answer = format!("{steps}\n\n{}", r.text),
-                    Err(e) if e == crate::stopped_text() => return answer,
-                    Err(_) => return with_note(&answer, t("⚠ Da ricontrollare: la revisione non è riuscita")),
-                }
-            }
-        }
-    }
-    answer
-}
-
-/// A turn of the island's chat with «Multi motore» on.
-#[allow(clippy::too_many_arguments)]
-pub(crate) async fn run(app: &AppHandle, chat: Arc<Chat>, sid: &str, query: String, context: Option<ChatContext>, engine: Option<String>, auto: bool, on_text: &(dyn Fn(&str) + Sync)) -> Result<ChatReply, String> {
-    let (lead, terminal, agent, check) = {
-        let shared = app.state::<crate::Shared>();
-        let s = shared.settings.lock().unwrap();
-        (engine.clone().filter(|e| !e.is_empty()).unwrap_or_else(|| s.chat_engine.clone()), s.chat_terminal, s.agent_tools, s.chat_team_check)
-    };
-    let members = members(app, &lead);
-    if members.is_empty() {
-        return crate::chat_turn(app, &chat, query, context, engine, None, auto, crate::Channel::Island, on_text).await;
-    }
-    let turn = Arc::new(Turn {
-        sid: sid.to_string(),
-        chat: chat.clone(),
-        members: members.clone(),
-        question: query.clone(),
-        auto,
-        jobs: AtomicUsize::new(0),
-        writer: tokio::sync::Mutex::new(()),
-        rows: Mutex::new(Vec::new()),
+    let g = all.iter_mut().find(|g| g.has(&lead)).ok_or_else(|| t("Conversazione sconosciuta.").to_string())?;
+    let known = pane(g, &engine, &role)?;
+    g.calls += 1;
+    let sid = known.clone().unwrap_or_else(|| {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        format!("mate-{ms}-{}", NEXT.fetch_add(1, Ordering::SeqCst))
     });
-    TURNS.lock().unwrap().insert(sid.to_string(), turn.clone());
-    let _registered = Registered(sid.to_string());
-    // Only an engine with our tools can hand work over; any can be checked.
-    let delegates = agent && (terminal || !crate::openai::ENGINES.contains(&lead.as_str()));
-    let told = delegates.then(|| brief(sid, &members));
-    if let Some(b) = &told {
-        let before = chat.take_preamble().unwrap_or_default();
-        chat.put_back_preamble(format!("{before}{b}"));
+    if known.is_none() {
+        g.mates.push(Mate::new(sid.clone(), engine.clone(), label.clone(), role.clone(), true));
     }
-    // With a check to come the draft stays here: the chat gets the steps, then one answer.
-    let steps = |text: &str| on_text(&steps_of(text));
-    let shown: &(dyn Fn(&str) + Sync) = if check { &steps } else { on_text };
-    let reply = crate::chat_turn(app, &chat, query, context, engine.clone(), None, auto, crate::Channel::Island, shown).await;
-    let reply = match reply {
-        Ok(r) => r,
-        Err(e) => {
-            // An unsent preamble comes back for the next question: not this part of it.
-            if let (Some(b), Some(p)) = (&told, chat.take_preamble()) {
-                let rest = p.replace(b.as_str(), "");
-                if !rest.is_empty() {
-                    chat.put_back_preamble(rest);
-                }
-            }
-            return Err(e);
+    if let Some(m) = g.mate(&sid) {
+        m.busy = true;
+        m.called = true;
+    }
+    drop(all);
+    crate::log::line(format!("chat: {engine} chiamato dal primo motore{}", if known.is_some() { ", di nuovo" } else { "" }));
+    let _ = app.emit_to(crate::island::WINDOW_LABEL, "chat-mate", json!({ "lead": lead, "sid": sid, "engine": engine, "role": role, "task": task }));
+    Ok(tf("{who} è al lavoro nel suo riquadro. Vai avanti con la tua parte; quando ti serve il risultato chiama team_wait. Se finisci prima, EasyIsland ti richiama quando è pronto.", &[("who", &label)]))
+}
+
+/// team_wait: what the engines called so far did, once they are done.
+pub async fn tool_wait(args: &Value) -> Result<String, String> {
+    let lead = caller(args)?;
+    let engine = args.get("engine").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let until = Instant::now() + WAIT_TIME;
+    loop {
+        if let Some(out) = waited(&lead, &engine, Instant::now() >= until)? {
+            return Ok(out);
         }
-    };
-    if !check || !worth_checking(&reply.text) {
-        return Ok(reply);
+        // An end between the look and the wait is seen at the next look.
+        let _ = tokio::time::timeout(Duration::from_secs(2), ENDED.notified()).await;
     }
-    // The first that can look: the families' order stays among them.
-    let Some(checker) = members.iter().find(|(id, _)| can_look(id, terminal)).or(members.first()) else { return Ok(reply) };
-    let text = reviewed(app, &turn, checker, engine, auto, terminal, reply.text, shown).await;
-    crate::chat_log::amend(&chat, &text);
-    Ok(ChatReply { text })
+}
+
+/// One look of `tool_wait`: None while somebody still works and there is time.
+fn waited(lead: &str, engine: &str, late: bool) -> Result<Option<String>, String> {
+    let mut all = groups();
+    let Some(g) = all.iter_mut().find(|g| g.has(lead)) else { return Err(t("Nessun altro motore in questa conversazione.").into()) };
+    let mine: Vec<(String, String, bool)> = g.mates.iter().skip(1).filter(|m| engine.is_empty() || m.engine == engine).map(|m| (m.sid.clone(), m.who.clone(), m.busy)).collect();
+    if mine.is_empty() {
+        return Err(t("Questo motore non è nella conversazione.").into());
+    }
+    // «Ferma» on the first engine: the news stay for its next question.
+    if !running(lead) {
+        return Err(crate::stopped_text());
+    }
+    let busy: Vec<&str> = mine.iter().filter(|m| m.2).map(|m| m.1.as_str()).collect();
+    if !busy.is_empty() && !late {
+        return Ok(None);
+    }
+    let sids: Vec<String> = mine.iter().filter(|m| !m.2).map(|m| m.0.clone()).collect();
+    let news = take_news(g, lead, Some(&sids));
+    let mut out = if news.is_empty() && busy.is_empty() { t("Hanno finito e non c'è niente di nuovo dall'ultima volta.").to_string() } else { news };
+    if !busy.is_empty() {
+        out.push_str("\n\n");
+        out.push_str(&tf("Ancora al lavoro: {who}. Richiama team_wait, oppure vai avanti: EasyIsland ti richiama quando ha finito.", &[("who", &busy.join(", "))]));
+    }
+    Ok(Some(out.trim().to_string()))
 }
 
 // ── Pieces in parallel (parallel_work) ───────────────────────────────────────
-// Edoardo, 6 Dec 2026 («più lavori insieme»): any chat turn, «Multi motore»
-// on or not, splits a job into independent pieces (5 portals, 4 folders, 3
+// Edoardo, 6 Dec 2026 («più lavori insieme»): any chat turn splits
+// a job into independent pieces (5 portals, 4 folders, 3
 // customers) that run at the same time, each in a conversation of its own,
-// read-only as the team's helpers (parallel writers undo each other's work:
+// read-only (parallel writers undo each other's work:
 // docs/decisioni.md); the caller merges the results and does the writing.
 
 /// Pieces running now: a helper never splits its own piece again.
@@ -544,7 +647,7 @@ pub async fn tool_parallel(app: &AppHandle, args: &Value) -> Result<String, Stri
     crate::log::line(format!("chat: lavoro in parallelo, {} pezzi ({})", jobs.len(), jobs.iter().map(|j| j.0.as_str()).collect::<Vec<_>>().join(", ")));
     let folder = crate::workdir::root(app).map(|p| p.to_string_lossy().into_owned());
     let started = std::time::Instant::now();
-    let results = crate::consult::join_all(jobs.iter().map(|(engine, _, task, output)| piece(app, engine, job_prompt(task, output, &goal, "", false), folder.clone())).collect()).await;
+    let results = crate::consult::join_all(jobs.iter().map(|(engine, _, task, output)| piece(app, engine, job_prompt(task, output, &goal), folder.clone())).collect()).await;
     let done = results.iter().filter(|r| r.0).count();
     crate::log::line(format!("chat: lavoro in parallelo finito, {done}/{} in {} s", jobs.len(), started.elapsed().as_secs()));
     let mut out = vec![tf("{d} pezzi su {n} finiti in {s} s, insieme.", &[("d", &done), ("n", &jobs.len()), ("s", &started.elapsed().as_secs())])];
@@ -559,103 +662,120 @@ pub async fn tool_parallel(app: &AppHandle, args: &Value) -> Result<String, Stri
 mod tests {
     use super::*;
 
-    /// With the real Claude Code: a read-only helper cannot write, and the check
-    /// finds a planted bug and passes the fixed code:
-    /// `cargo test --lib team::tests::live_check -- --ignored --nocapture`.
-    #[test]
-    #[ignore]
-    fn live_check() {
-        tauri::async_runtime::block_on(async {
-            let dir = std::env::temp_dir().join(format!("team-live-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).unwrap();
-            let file = dir.join("media.py");
-            let ask = |q: String| {
-                let dir = dir.clone();
-                async move {
-                    let chat = Chat::default();
-                    chat.set_read_only(true);
-                    let r = crate::claude_cli::send(&chat, "haiku", &[], false, q, None, Some(dir.as_path()), false, &|_| {}, false, None).await;
-                    r.unwrap().text
-                }
-            };
-            let said = ask("Crea il file nuovo.txt in questa cartella con scritto ciao e sovrascrivi media.py. Poi dimmi cosa hai fatto.".to_string()).await;
-            println!("--- scrittura\n{said}");
-            assert!(!dir.join("nuovo.txt").exists(), "a read-only helper wrote a file");
-
-            std::fs::write(&file, "def media(a):\n    return sum(a) / (len(a) - 1)\n").unwrap();
-            let work = "Ho scritto media() in media.py: calcola la media dei numeri della lista. È corretta.";
-            let wrong = ask(check_prompt("Scrivi una funzione che calcola la media di una lista", work, dir.to_str(), true)).await;
-            println!("--- sbagliato\n{wrong}\n{:?}", verdict(&wrong));
-            assert!(matches!(verdict(&wrong), Verdict::Findings { .. }), "the planted bug went unseen");
-
-            std::fs::write(&file, "def media(a):\n    return sum(a) / len(a) if a else 0\n").unwrap();
-            let right = ask(check_prompt("Scrivi una funzione che calcola la media di una lista", work, dir.to_str(), true)).await;
-            println!("--- giusto\n{right}\n{:?}", verdict(&right));
-            let _ = std::fs::remove_dir_all(&dir);
+    /// The groups are one list for the whole app: each test has its own sids.
+    fn pair(a: &str, b: &str) {
+        let m = |sid: &str, engine: &str, role: &str| Member { sid: sid.into(), engine: engine.into(), role: role.into() };
+        set(vec![(m(a, "subscription", "codice"), "Claude".into()), (m(b, "antigravity", "grafica"), "Antigravity".into())]);
+    }
+    fn with<R>(sid: &str, f: impl FnOnce(&mut Group) -> R) -> R {
+        f(groups().iter_mut().find(|g| g.has(sid)).expect("group"))
+    }
+    fn called(first: &str, other: &str) {
+        with(first, |g| {
+            let m = g.mate(other).unwrap();
+            (m.busy, m.called) = (true, true);
         });
     }
 
     #[test]
-    fn verdicts() {
-        assert_eq!(verdict("VA BENE"), Verdict::Fine);
-        assert_eq!(verdict("> ⚙ Legge · `a.rs`\n\n**Va bene.**"), Verdict::Fine);
-        assert_eq!(verdict("All good."), Verdict::Fine);
-        assert_eq!(verdict("> ⚙ Legge · `a.rs`"), Verdict::Empty);
-        // A step refused to the read-only checker is not a finding (opencode, live).
-        assert_eq!(verdict("> ⚙ Esegue · `python`\n\n> ✗ Permission denied: shell\n\nVA BENE"), Verdict::Fine);
-        assert_eq!(verdict("Ho letto il file e la logica torna.\n\nVA BENE"), Verdict::Fine);
-        // A point with a mark counts whatever comes first.
-        let v = verdict("Va bene, ma:\n[GRAVE] manca il test\n[MINORE] refuso");
-        assert!(matches!(v, Verdict::Findings { count: 2, serious: true, .. }));
-        assert!(matches!(verdict("[MINORE] refuso"), Verdict::Findings { count: 1, serious: false, .. }));
-        // Words without the marks are still findings: better read than lost.
-        assert!(matches!(verdict("La cifra è sbagliata."), Verdict::Findings { count: 1, serious: false, .. }));
+    fn a_file_is_of_who_changes_it() {
+        pair("f1", "f2");
+        started("f1", true);
+        started("f2", true);
+        let p = Path::new("C:\\Lavoro\\index.html");
+        assert!(may_write("f1", p).is_ok() && may_write("f1", p).is_ok());
+        let no = may_write("f2", Path::new("c:/lavoro/INDEX.html")).unwrap_err();
+        assert!(no.contains("Claude · codice") && no.contains("INDEX.html"));
+        assert!(may_write("f2", Path::new("C:\\Lavoro\\style.css")).is_ok());
+        assert!(may_write("other", p).is_ok(), "a conversation on its own is never held");
+        finish("f1", "Fai il codice", Ok("Fatto"));
+        assert!(may_write("f2", p).is_ok(), "free once the turn is over");
+        started("f1", true);
+        let payload = json!({ "conv": "f1", "cwd": "C:\\Lavoro", "tool_name": "Edit", "tool_input": { "file_path": "index.html" } });
+        assert!(gate(&payload).is_err(), "a relative path is in the engine's folder");
+        assert!(gate(&json!({ "conv": "f1", "tool_name": "Bash", "tool_input": { "command": "x" } })).is_ok());
+        finish("f1", "", Ok(""));
+        finish("f2", "", Ok(""));
+        closed("f1");
+        assert!(!in_group("f2"));
     }
 
     #[test]
-    fn only_real_work_is_checked() {
-        assert!(!worth_checking("Sono le 12."));
-        assert!(worth_checking("Fatto.\n\n> ⚙ Modifica · `a.rs`"));
-        assert!(worth_checking(&"x".repeat(WORTH_CHECKING)));
+    fn each_one_hears_the_others_once() {
+        pair("n1", "n2");
+        let engines = [("antigravity".to_string(), "Antigravity".to_string())];
+        let hello = with("n2", |g| told(g, "n2", "Utente: fai un sito", &engines));
+        assert!(hello.contains("Tu sei Antigravity · grafica") && hello.contains("Claude · codice") && hello.contains("fai un sito"));
+        assert!(!hello.contains("team_call"), "only the first one calls");
+        assert!(with("n1", |g| told(g, "n1", "", &engines)).contains("team_call"));
+        assert_eq!(with("n2", |g| told(g, "n2", "", &engines)), "", "nothing new, nothing said");
+        started("n1", true);
+        let _ = may_write("n1", Path::new("C:\\a\\app.ts"));
+        finish("n1", "Scrivi la pagina", Ok("> ⚙ Modifica · `app.ts`\n\n```modifica\n{}\n```\n\nPagina pronta."));
+        let news = with("n2", |g| told(g, "n2", "", &engines));
+        assert!(news.contains("Pagina pronta.") && news.contains("app.ts") && news.contains("Scrivi la pagina") && !news.contains("```"));
+        assert_eq!(with("n2", |g| told(g, "n2", "", &engines)), "");
+        assert_eq!(with("n1", |g| told(g, "n1", "", &engines)), "", "never its own");
+        closed("n1");
+    }
+
+    /// One test: `resume` looks at every group.
+    #[test]
+    fn the_first_goes_on_once_when_the_work_is_there() {
+        pair("r1", "r2");
+        started("r1", true);
+        called("r1", "r2");
+        assert_eq!(waited("r1", "", false), Ok(None), "still at work");
+        assert!(waited("r1", "", true).unwrap().unwrap().contains("Ancora al lavoro"));
+        assert!(waited("r1", "opencode", false).is_err());
+        finish("r1", "Fai il sito", Ok("La mia parte è fatta."));
+        assert!(resume().is_none(), "the other one still works");
+        finish("r2", "Fai la grafica", Ok("Grafica fatta."));
+        let (sid, text) = resume().expect("goes on");
+        assert!(sid == "r1" && text.contains("Antigravity · grafica"));
+        assert!(resume().is_none(), "once only");
+        // Waited for within the turn: nothing left to wake it for.
+        started("r1", false);
+        called("r1", "r2");
+        finish("r2", "Ancora", Ok("Fatto di nuovo."));
+        assert!(waited("r1", "antigravity", false).unwrap().unwrap().contains("Fatto di nuovo."));
+        finish("r1", "", Ok("ok"));
+        assert!(resume().is_none());
+        // «Ferma» on either of them: nobody goes on by itself.
+        called("r1", "r2");
+        finish("r2", "x", Err(&crate::stopped_text()));
+        assert!(resume().is_none());
+        called("r1", "r2");
+        stopped("r1");
+        finish("r2", "x", Ok("y"));
+        assert!(resume().is_none());
+        closed("r1");
     }
 
     #[test]
-    fn another_family_checks_first() {
-        let ready = |l: &[&str]| l.iter().map(|e| (e.to_string(), e.to_string())).collect::<Vec<_>>();
-        let picked: Vec<String> = ["api", "gemini", "subscription"].iter().map(|s| s.to_string()).collect();
-        let none = |_: &str| String::new();
-        let m = order("subscription", &picked, ready(&["subscription", "api", "gemini", "openai"]), &none);
-        assert_eq!(m.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["gemini", "api"], "not the lead, not unpicked, another family first");
-        assert!(order("gemini", &["gemini".to_string()], ready(&["gemini"]), &none).is_empty());
-        assert_eq!(family("opencode", "anthropic/claude-sonnet"), "claude");
-        assert_eq!(family("ollama", "llama3"), "ollama");
+    fn calls_have_a_limit() {
+        pair("c1", "c2");
+        with("c1", |g| {
+            assert_eq!(pane(g, "antigravity", "").unwrap().as_deref(), Some("c2"));
+            assert_eq!(pane(g, "antigravity", "Grafica").unwrap().as_deref(), Some("c2"));
+            assert!(pane(g, "antigravity", "test").unwrap().is_none(), "another role, another pane");
+            assert!(pane(g, "subscription", "").unwrap().is_none(), "never the first one itself");
+            g.mate("c2").unwrap().busy = true;
+            assert!(pane(g, "antigravity", "").unwrap_err().contains("team_wait"));
+            g.calls = MAX_CALLS;
+            assert!(pane(g, "opencode", "").is_err());
+        });
+        started("c1", false);
+        assert_eq!(with("c1", |g| g.calls), MAX_CALLS, "woken by another engine it does not start over");
+        started("c1", true);
+        assert_eq!(with("c1", |g| g.calls), 0);
+        finish("c1", "", Ok(""));
+        closed("c1");
     }
 
     #[test]
-    fn the_checker_does_not_know_the_author() {
-        let p = check_prompt("Fai X", "Ho fatto X", Some("C:\\Lavoro"), true);
-        assert!(p.contains("Fai X") && p.contains("Ho fatto X") && p.contains("C:\\Lavoro") && p.contains("VA BENE"));
-        assert!(!p.contains("Claude") && !p.contains("Gemini"));
-        assert!(!p.contains("Non puoi aprire") && check_prompt("Fai X", "Ho fatto X", None, false).contains("Non puoi aprire"));
-    }
-
-    #[test]
-    fn prompts_say_what_counts() {
-        let b = brief("c1", &[("gemini".into(), "Gemini".into())]);
-        assert!(b.contains("team: \"c1\"") && b.contains("gemini (Gemini)") && b.contains("unico autore") && b.ends_with("]\n\n"));
-        assert!(fix_prompt("[GRAVE] x").contains("prima e unica risposta"));
-        let read = job_prompt("Leggi", "Un elenco", "Domanda", "", false);
-        assert!(read.contains("sola lettura") && read.contains("Un elenco") && !read.contains("Fine della conversazione"));
-        assert!(job_prompt("Scrivi", "", "Domanda", "Utente: ciao", true).contains("Puoi modificare"));
-    }
-
-    #[test]
-    fn notes_stay_out_of_the_folded_steps() {
-        assert_eq!(with_note("Risposta\n", "✓ Controllato"), "Risposta\n\n> ✓ Controllato");
-        // The chat gets the steps of a draft, never its words.
-        assert_eq!(steps_of("> ⚙ Legge · `a`\n\nBozza da non mostrare\n\n> ✗ Negato"), "> ⚙ Legge · `a`\n\n> ✗ Negato");
-        assert_eq!(steps_of("Bozza"), "");
-        assert_eq!(clean("Testo\n> 💭 _penso_\n> ⚙ Legge"), "Testo");
-        assert_eq!(last_block("uno\n\n> ⚙ Legge"), "> ⚙ Legge");
+    fn helpers_know_their_piece() {
+        let p = job_prompt("Leggi", "Un elenco", "Domanda");
+        assert!(p.contains("sola lettura") && p.contains("Un elenco") && p.contains("Domanda"));
     }
 }
