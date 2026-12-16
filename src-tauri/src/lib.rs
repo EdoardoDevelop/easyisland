@@ -1534,6 +1534,16 @@ async fn dvc_edit_entry(app: AppHandle, vault: String, id: String, kind: String,
     Ok(out)
 }
 
+/// «Elimina» in an entry's details: what goes (preview), or deleted and looked for again.
+#[tauri::command]
+async fn dvc_delete_entry(app: AppHandle, vault: String, id: String, name: String, confirm: bool) -> Result<dvc::Outcome, String> {
+    let out = dvc::delete_entry(&vault, &id, &name, confirm).await;
+    if confirm {
+        rdm::changed(&app);
+    }
+    out
+}
+
 /// «Leggi il QR» of a new OTP: the QR codes on every screen, EasyIsland's own windows
 /// left out of the picture (so a code behind the island is read too), else the
 /// picture on the clipboard (Win+Maiusc+S). Pictures stay in memory only.
@@ -6995,6 +7005,7 @@ pub fn run() {
             dvc_scan_qr,
             dvc_edit_values,
             dvc_edit_entry,
+            dvc_delete_entry,
             notion_add_note,
             notion_forget_schemas,
             inbox_drag,

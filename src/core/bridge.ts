@@ -841,6 +841,8 @@ export const Bridge = {
   /** A change: preview, or written, read back and checked; `secret` empty = unchanged. */
   dvcEditEntry: (a: { vault: string; id: string; kind: string; name: string; fields: Record<string, string>; secret: string; description: string; confirm: boolean }) =>
     callOrThrow<DvcOutcome>("dvc_edit_entry", a),
+  /** «Elimina»: the preview (its `id` is the entry's name now), or deleted and looked for again. */
+  dvcDeleteEntry: (a: { vault: string; id: string; name: string; confirm: boolean }) => callOrThrow<DvcOutcome>("dvc_delete_entry", a),
   rdmOpen: (entry: RdmEntry) => callOrThrow<void>("rdm_open", { entry }),
   /** An entry used without opening it (a cloud credential copied): first in rdmRecent. */
   rdmRecentAdd: (entry: RdmEntry) => call<void>("rdm_recent_add", { entry }),

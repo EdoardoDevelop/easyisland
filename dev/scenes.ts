@@ -1368,7 +1368,7 @@ export async function runScene(island: Island, scene: string) {
             return e?.cred === "PasswordList"
               ? { name: e.name, kind: "Credential", cred: "PasswordList", folder: e.folder, host: "", user: "", domain: "", length: 0, description: "",
                 rows: [{ name: "Router", host: "192.168.1.1", user: "admin", domain: "", length: 14, description: "" }, { name: "Stampante", host: "192.168.1.30", user: "admin", domain: "", length: 0, description: "" }] }
-              : { name: e?.name ?? "", kind: e?.kind ?? "", cred: e?.cred ?? "", folder: e?.folder ?? "", host: e?.host ?? "", url: e?.kind === "WebBrowser" ? e.host : "", user: e?.user ?? "", domain: "", length: e?.kind === "WebBrowser" || e?.kind === "VPN" ? 0 : 16, description: "Accesso amministrativo", rows: [] };
+              : { name: e?.name ?? "", kind: e?.kind ?? "", cred: e?.cred ?? "", folder: e?.folder ?? "", host: e?.kind === "WebBrowser" ? "" : e?.host ?? "", url: e?.kind === "WebBrowser" ? e.host : "", user: e?.user ?? "", domain: "", length: e?.kind === "WebBrowser" || e?.kind === "VPN" ? 0 : 16, description: "Accesso amministrativo", rows: [] };
           },
           dvcCopyPassword: async () => { await wait(200); return 30; },
           dvcReveal: async (_v: string, _id: string, _row: number | null, field: string | null = null) => { await wait(200); return field === "SecureNote" ? "Backup notturno alle 2:00.\nNon riavviare durante la chiusura del mese." : "Fa1ch1!2026"; },
@@ -1404,6 +1404,14 @@ export async function runScene(island: Island, scene: string) {
             it.name = a.name;
             if (a.fields.host) it.host = a.fields.host;
             return { preview: [], id: a.id, rows: [{ row: a.name, userOk: true, passwordOk: true }] };
+          },
+          dvcDeleteEntry: async (a: { id: string; confirm: boolean }) => {
+            await wait(300);
+            const at = items.findIndex((x) => x.id === a.id);
+            const it = items[at];
+            if (!it) throw new Error("Voce non trovata: premi Sincronizza");
+            if (a.confirm) { items.splice(at, 1); return { preview: [], id: a.id, rows: [] }; }
+            return { preview: [`Elimino «${it.name}» da «${it.folder}»`, ...(it.kind === "Credential" ? ["Attenzione: la usano per accedere 2 voci, che resteranno senza credenziale: Server farmacia, NAS"] : []), "Sparisce per chiunque usi questo vault e da EasyIsland non si può annullare."], id: it.name, rows: [] };
           },
           dvcScanQr: async () => {
             await wait(500);
