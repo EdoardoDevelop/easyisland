@@ -6,7 +6,7 @@ import { ICONS } from "./icons";
 import { ICON_PLAY_MS, clipIcon, lensIcon, planeIcon, playIcon } from "./anim-icons";
 import { Bridge, onEvent, type ChatContext, type ChatSummary, type ContextUsage, type PathInfo } from "../core/bridge";
 import { Sound } from "../core/sound";
-import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved } from "../core/state";
+import { CHAT_ENGINES, MAX_OPEN_CHATS, State, engineLabel, newChatSession, type AskQuestion, type ChatAssistant, type ChatEngine, type ChatMessage, type ChatSessionState, type QuickAction, type Skill, type BgTask, type TurnUsage, type ChatCommand, type ChatAlt, type MemorySaved , USUAL_MATES } from "../core/state";
 import { shareButton } from "../memory/share";
 import { calculate, formatResult, plainResult } from "../core/calc";
 import { renderMarkdown } from "../core/markdown";
@@ -23,7 +23,7 @@ import { chatFind } from "./chat-find";
 import { FreshText, Glide, keepPlace } from "./chat-flow";
 import { chatMap } from "./chat-map";
 import { quoteButton, quoted } from "./chat-quote";
-import { ChatPanes, MAX_MATES, panesOf, leadOf, mateForm, paneName } from "./chat-panes";
+import { ChatPanes, MAX_MATES, panesOf, leadOf, engineName, mateMenu, paneName } from "./chat-panes";
 import { markable, markImage, type Attached } from "./chat-mark";
 import { recapCard, recapFor } from "./chat-recap";
 import * as Notices from "../notices/notices";
@@ -1238,16 +1238,31 @@ export function buildPrompt(
       State.notify();
     },
   });
-  const mates = mateForm(async () => readyEngines(), (engine, role, task) => {
-    const c = addMate(leadOf(State.chat), engine, role);
+  const mates = mateMenu(async () => {
+    const here = panesOf(State.chat).map((c) => engineOf(c));
+    const chosen: string[] = State.settings.chatMates ?? USUAL_MATES;
+    return (await readyEngines()).map((e) => e.id).filter((id) => chosen.includes(id) && !here.includes(id));
+  }, (engine) => {
+    const lead = leadOf(State.chat);
+    const c = addMate(lead, engine, "");
     Sound.play("blip");
     State.notify();
     onHeightChange();
-    if (task) void syncMates(c).then(() => submit(task, c));
-    else {
-      void syncMates(c);
-      switchTo(c.sid);
-    }
+    // The work has begun: the first engine gives it its part. Else they divide the first question.
+    void syncMates(c).then(() => {
+      if (!lead.history.length) { input.focus(); return; }
+      // Without Modalità terminale the first one has no way to call it: you write to it.
+      if (State.settings.chatTerminal !== true) { switchTo(c.sid); return; }
+      const ask = t("{who} è entrato nella conversazione: affidagli tu la parte del lavoro più adatta. Se non resta altro da fare, fagli controllare il risultato.", { who: engineName(engine) });
+      // Claude Code at work reads it now, between two steps; the others at the end of the turn.
+      const now = canSteer(lead) ? Promise.resolve(Bridge.chatSteer(lead.sid, ask)).catch(() => false) : Promise.resolve(false);
+      void now.then((ok) => {
+        if (ok && lead.sending) steered(lead, ask);
+        else if (lead.sending) lead.queue.push(ask);
+        else void submit(ask, lead, "EasyIsland");
+        State.notify();
+      });
+    });
   });
   const chatBody = h("div", { class: "chat-body" }, empty.el, recent, tabsRow, head, finder.el, mates.el, panes.el, convMap.el, jumpBtn, calcRow, tipsRow, hintRow, otherAsk, bgRow, queueRow, termRow, slashMenu, helpPanel, composer);
   const layout = h("div", { class: "chat-layout" }, side, chatBody);
@@ -4396,6 +4411,10 @@ export function buildPrompt(
     const lead = State.chats.find((x) => x.sid === p.lead);
     if (!lead) return;
     const c = State.chats.find((x) => x.sid === p.sid) ?? addMate(lead, p.engine as ChatEngine, p.role, p.sid);
+    if (p.role && !c.role) {
+      c.role = p.role;
+      void syncMates(lead);
+    }
     if (c.sending) c.queue.push(p.task);
     else void submit(p.task, c, paneName(lead));
     State.notify();
@@ -4768,7 +4787,7 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       autoBtn.style.display = terminal ? "" : "none";
       const group = panesOf(State.chat);
       teamBtn.style.display = !asked && !State.chat.onlyEasy && group.length < MAX_MATES ? "" : "none";
-      tip(teamBtn, t("Aggiungi un altro motore a questa conversazione: lavora in un riquadro accanto, nella stessa cartella, e sa cosa avete già fatto"));
+      tip(teamBtn, t("Fai entrare un altro motore: lavora in un riquadro accanto e il primo gli affida la sua parte"));
       if (group.length < 2) toAll = false;
       allBtn.style.display = group.length > 1 ? "" : "none";
       allBtn.classList.toggle("on", toAll);

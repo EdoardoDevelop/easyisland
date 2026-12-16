@@ -97,6 +97,9 @@ export function reactionKey(t: AgentTask): string | null {
 export type ChatEngine = "subscription" | "api" | "opencode" | "antigravity" | "server" | "openrouter" | "openai" | "gemini" | "ollama" | "lmstudio" | "local";
 
 /** The chat engines: name, Credential Manager key (if any), default address (local ones). */
+/** Più motori: those that work together until others are chosen (team.rs BY_ITSELF). */
+export const USUAL_MATES: string[] = ["subscription", "antigravity", "opencode"];
+
 export const CHAT_ENGINES: { id: ChatEngine; name: string; key?: string; url?: string; hint: string }[] = [
   { id: "subscription", name: t("Claude (abbonamento)"), hint: t("il tuo piano Pro o Max, serve Claude Code da riga di comando con il login") },
   { id: "api", name: t("Claude (chiave API)"), key: "anthropic-api-key",

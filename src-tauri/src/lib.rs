@@ -2419,7 +2419,7 @@ pub(crate) async fn chat_turn(
         None => query,
     };
     // Più motori (team.rs): who works with this one, and what they did meanwhile.
-    let mates = if compact || plain { None } else { mate.as_deref().and_then(|sid| team::front(app, sid, fresh, agent && has_tools && terminal.is_some())) };
+    let mates = if compact || plain { None } else { mate.as_deref().and_then(|sid| team::front(app, sid, &engine, fresh, agent && has_tools && terminal.is_some())) };
     let query = match &mates {
         Some(m) => format!("{m}{query}"),
         None => query,

@@ -9,6 +9,7 @@
 
 import { h, svg, tip } from "./dom";
 import { ICONS } from "./icons";
+import { Bridge } from "../core/bridge";
 import { t } from "../core/i18n";
 import { CHAT_ENGINES, State, type ChatEngine, type ChatMessage, type ChatSessionState } from "../core/state";
 import { TypeLine, splitStatus } from "./typeline";
@@ -253,7 +254,7 @@ export class ChatPanes {
       p.drawn = key;
       p.len = -1;
       const rows = c.history.slice(-LAST).map((m) => this.host.row(m, false, p.blocks));
-      if (!rows.length && !c.sending) rows.push(h("div", { class: "pane-empty", text: t("Clic qui e scrivi cosa deve fare.") }));
+      if (!rows.length && !c.sending) rows.push(h("div", { class: "pane-empty", text: t("Aspetta la sua parte dal primo motore. Se vuoi, clic qui e scrivigli tu.") }));
       if (c.sending || c.working) rows.push(p.stream, h("div", { class: "chat-row" }, p.line.el));
       p.body.replaceChildren(...rows);
     }
@@ -281,58 +282,28 @@ function set(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
 
-/** «+ Motore»: who joins, its part and what it starts with. Closed with Esc, «Annulla» or a second click. */
-export function mateForm(engines: () => Promise<{ id: ChatEngine }[]>, start: (engine: ChatEngine, role: string, task: string) => void): { el: HTMLElement; toggle(on?: boolean): void } {
-  const picks = h("div", { class: "mate-picks", role: "radiogroup", "aria-label": t("Motore") });
-  const role = h("input", { class: "mate-role", type: "text", maxlength: "40", spellcheck: "false", placeholder: t("La sua parte: grafica, test, testi…") }) as HTMLInputElement;
-  const task = h("textarea", { class: "mate-task", rows: "2", spellcheck: "false", placeholder: t("Cosa deve fare. Vuoto: si apre e aspetta che gli scrivi.") }) as HTMLTextAreaElement;
-  const go = h("button", { class: "btn primary" }, h("span", { text: t("Aggiungi") })) as HTMLButtonElement;
-  const no = h("button", { class: "btn secondary" }, h("span", { text: t("Annulla") })) as HTMLButtonElement;
-  const el = h("div", { class: "mate-form" },
-    h("div", { class: "mate-head", text: t("Fai lavorare un altro motore qui accanto") }),
-    picks, role, task, h("div", { class: "mate-row" }, no, go));
+/**
+ * «+ Motore»: the engines chosen in Impostazioni that are not here yet. One
+ * only: it comes in at once; more: a row of names, a click and it is in.
+ * No form (Edoardo, 15 Dec 2026): what it does is told by the first engine.
+ */
+export function mateMenu(engines: () => Promise<ChatEngine[]>, join: (engine: ChatEngine) => void): { el: HTMLElement; toggle(): void } {
+  const picks = h("div", { class: "mate-picks" });
+  const el = h("div", { class: "mate-form" }, picks);
   el.style.display = "none";
-  let chosen: ChatEngine | null = null;
-  const toggle = (on = el.style.display === "none") => {
-    el.style.display = on ? "" : "none";
-    if (!on) return;
-    chosen = null;
-    go.disabled = true;
-    picks.replaceChildren(h("span", { class: "engine-note", text: t("Cerco i motori pronti…") }));
+  const close = () => { el.style.display = "none"; };
+  const setup = () => h("button", { class: "mate-pick", text: t("Scegli i motori…"), onclick: () => { close(); void Bridge.openSettingsAt("chat", "multi-motore"); } });
+  const toggle = () => {
+    if (el.style.display !== "none") return close();
     void engines().then((list) => {
-      picks.replaceChildren(...list.map((e) => {
-        const b = h("button", { class: "mate-pick", role: "radio", "aria-checked": "false", text: CHAT_ENGINES.find((x) => x.id === e.id)?.name ?? e.id }) as HTMLButtonElement;
-        b.addEventListener("click", () => {
-          chosen = e.id;
-          go.disabled = false;
-          for (const x of picks.children) {
-            x.classList.toggle("on", x === b);
-            x.setAttribute("aria-checked", String(x === b));
-          }
-          role.focus();
-        });
-        return b;
-      }));
-      if (!list.length) picks.replaceChildren(h("span", { class: "engine-note", text: t("Nessun altro motore pronto: Impostazioni → Chat") }));
+      if (list.length === 1) return join(list[0]!);
+      picks.replaceChildren(
+        h("span", { class: "engine-note", text: list.length ? t("Chi lavora con te?") : t("Nessun altro motore scelto in Impostazioni → Chat → Più motori.") }),
+        ...list.map((id) => h("button", { class: "mate-pick", text: CHAT_ENGINES.find((x) => x.id === id)?.name ?? id, onclick: () => { close(); join(id); } })),
+        setup());
+      el.style.display = "";
     });
   };
-  const send = () => {
-    if (!chosen) return;
-    start(chosen, role.value.trim(), task.value.trim());
-    role.value = "";
-    task.value = "";
-    toggle(false);
-  };
-  go.addEventListener("click", send);
-  no.addEventListener("click", () => toggle(false));
-  el.addEventListener("keydown", (e) => {
-    const k = e as KeyboardEvent;
-    e.stopPropagation();
-    if (k.key === "Escape") toggle(false);
-    else if (k.key === "Enter" && !k.shiftKey && !k.isComposing && !(k.target instanceof HTMLButtonElement)) {
-      k.preventDefault();
-      send();
-    }
-  });
+  el.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") { e.stopPropagation(); close(); } });
   return { el, toggle };
 }

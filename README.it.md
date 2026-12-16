@@ -85,9 +85,9 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.71** — la chat **affida davvero** parti del lavoro agli altri motori; **«+ Motore»** con un clic, solo tra quelli scelti in Impostazioni.
 - **1.0.70** — **più motori nella stessa chat**, ognuno al lavoro in un riquadro in vista, aggiunti da te o chiamati dal primo; la conversazione non salta più in alto; l'Anteprima non si ricarica quando la apri.
 - **1.0.69** — **menu del motore** rifatto con caselle, griglia dell'impegno e interruttori; **impegno «Automatico»** e sotto-agenti scelti in base al lavoro, se impostato nella chat; il passo in corso mostra **da quanto dura**.
-- **1.0.68** — **Continua sul server**: una conversazione della chat passa all'agente di easymemory con la sua storia e la sessione di Claude Code; **foto** visibili nei messaggi della chat; file salvati tutti o niente.
 - **1.0.66** — motore **«Server»**: la chat con l'agente sul server di easymemory, con il tuo account e la tua memoria, anche a PC spento; **riquadro Contesto** sull'anello con cosa occupa il contesto e «Compatta ora»; conferme dei siti e nuove finestre nell'Anteprima come in un browser.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).
 
