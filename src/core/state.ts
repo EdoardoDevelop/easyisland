@@ -827,6 +827,8 @@ export interface Settings {
   searchFiles?: boolean;
   /** The Anteprima opens by itself on a file the chat creates or edits; off by default. */
   previewEdits?: boolean;
+  /** The Anteprima saves and suggests the passwords of its pages (logins.rs); on by default. */
+  previewPasswords?: boolean;
   /** The chat may use the user's own Chrome through Microsoft's Playwright Extension (chrome.rs); off by default. */
   chromeLink?: boolean;
   /** Where notices go (notices.ts): "isola" (default), "alto-destra", "basso-destra", "dentro" (in the island). */

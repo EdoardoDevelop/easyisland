@@ -9,7 +9,7 @@ import { LOGO_CHARACTER } from "../character/logo-anim";
 
 /** The animated logo's character id (logo-anim.ts). */
 const LOGO_ID = LOGO_CHARACTER.id;
-import { type DoneItem, type LocalModelStatus, type MemoryInfo, type MeaningLocalStatus, type SkillCandidate, type SkillPick, type SkillScan, Bridge, IS_TAURI, onEvent, type HookStatus, type ModelOption, type NotionPage, type NotionMapStatus } from "../core/bridge";
+import { type DoneItem, type SavedLogin, type LocalModelStatus, type MemoryInfo, type MeaningLocalStatus, type SkillCandidate, type SkillPick, type SkillScan, Bridge, IS_TAURI, onEvent, type HookStatus, type ModelOption, type NotionPage, type NotionMapStatus } from "../core/bridge";
 import { type AgentTaskItem, type Custom, type Skill, type TaskState, barThickness, folderLook, folderValue, CHAT_ENGINES, USUAL_MATES, DEFAULT_SETTINGS, type Reaction, type Automation, type ChatAssistant, type QuickAction, type IntegrationConfig, type NotionRef, type NotionView, type Settings, type Theme, type WidgetDef, type FixedBarLook, type NewsProposal, type NewsSettings } from "../core/state";
 import { BAR_BG_PRESETS, barBgCss, parseBarBg } from "../core/barbg";
 
@@ -1011,8 +1011,130 @@ function terminalSections(): HTMLElement[] {
         t("In Modalità terminale il motore della conversazione può far lavorare un altro motore di sua iniziativa: si apre un riquadro accanto, con la stessa cartella, e comandi e modifiche chiedono conferma come sempre. I motori a chiave API si pagano a consumo: accendili solo se lo vuoi. Con «+ Motore» ne fai entrare uno tu, anche a lavoro iniziato: il primo gli affida la sua parte."))),
     picks);
 
-  return [workspaceSection, chromeSection(), routingSection, teamSection];
+  return [workspaceSection, loginsSection(), chromeSection(), routingSection, teamSection];
 }
+
+/**
+ * The passwords of the Anteprima's pages (logins.rs, 17 Dec 2026): saved from
+ * the page or added here, changed, copied (private clipboard, 30 s), deleted.
+ * They stay in the Credential Manager and are never shown.
+ */
+function loginsSection(): HTMLElement {
+  const list = h("div", { class: "logins" });
+  const never = h("div", { class: "logins" });
+  const note = h("span", { class: "hint note" });
+  const find = h("input", { type: "search", placeholder: t("Cerca sito o utente…"), spellcheck: "false", style: "display:none" }) as HTMLInputElement;
+  let all: SavedLogin[] = [];
+  /** The form open: a saved login's id, "" for a new one, null for none. */
+  let editing: string | null = null;
+  const say = (e: unknown) => { note.textContent = String(e).replace(/^Error:\s*/, ""); };
+  const bare = (site: string) => site.replace(/^https:\/\//, "");
+
+  const form = (l: SavedLogin | null) => {
+    const field = (label: string, value: string, placeholder = "", type = "text") => {
+      const input = h("input", { type, value, placeholder, spellcheck: "false", autocomplete: "off" }) as HTMLInputElement;
+      return { input, row: h("label", {}, h("span", { text: label }), input) };
+    };
+    const site = field(t("Sito"), l ? bare(l.site) : "", "https://…");
+    const user = field(t("Utente"), l?.user ?? "");
+    const pass = field(t("Password"), "", l ? t("vuota = resta quella di adesso") : "", "password");
+    const name = field(t("Nome"), l?.name ?? "", t("facoltativo, es. il cliente"));
+    const saveBtn = h("button", { class: "primary", text: t("Salva") }) as HTMLButtonElement;
+    const save = async () => {
+      saveBtn.disabled = true;
+      note.textContent = "";
+      try {
+        await Bridge.loginsSave({ id: l?.id ?? "", site: site.input.value, user: user.input.value, name: name.input.value, password: pass.input.value });
+        pass.input.value = "";
+        editing = null;
+        await load();
+      } catch (e) {
+        say(e);
+        saveBtn.disabled = false;
+      }
+    };
+    saveBtn.addEventListener("click", () => void save());
+    const box = h("div", { class: "login-form" }, site.row, user.row, pass.row, name.row,
+      h("div", { class: "login-acts" }, saveBtn, h("button", { text: t("Annulla"), onclick: () => { editing = null; note.textContent = ""; paint(); } })));
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") void save(); });
+    return box;
+  };
+
+  const paint = () => {
+    clear(list);
+    const q = find.value.trim().toLowerCase();
+    find.style.display = all.length > 6 ? "" : "none";
+    if (editing === "") list.append(form(null));
+    if (!all.length && editing !== "") list.append(h("span", { class: "hint note", text: t("Nessuna. Entra in un sito nell'Anteprima e premi «Salva», oppure aggiungine una qui.") }));
+    for (const l of all.filter((x) => !q || `${x.site} ${x.user} ${x.name}`.toLowerCase().includes(q))) {
+      if (editing === l.id) { list.append(form(l)); continue; }
+      const copy = h("button", { text: t("Copia password") }) as HTMLButtonElement;
+      copy.addEventListener("click", async () => {
+        try { await Bridge.loginsCopy(l.id); note.textContent = t("Password negli appunti per 30 secondi."); } catch (e) { say(e); }
+      });
+      const del = h("button", { class: "danger", text: t("Elimina") }) as HTMLButtonElement;
+      del.addEventListener("click", async () => {
+        if (!del.classList.contains("confirm")) {
+          del.classList.add("confirm");
+          del.textContent = t("Sicuro? Elimina");
+          return;
+        }
+        try { await Bridge.loginsDelete(l.id); } catch (e) { say(e); }
+        await load();
+      });
+      const used = l.used ? t("usata il {d}", { d: new Date(l.used * 1000).toLocaleDateString() }) : "";
+      list.append(h("div", { class: "login-row" },
+        h("div", { class: "login-what" },
+          h("b", { text: bare(l.site) }),
+          h("span", { class: "hint", text: [l.user || t("senza utente"), l.name, used].filter(Boolean).join(" · ") })),
+        h("div", { class: "login-acts" }, copy, h("button", { text: t("Modifica"), onclick: () => { editing = l.id; note.textContent = ""; paint(); } }), del)));
+    }
+  };
+  const load = async () => {
+    try {
+      const b = IS_TAURI ? await Bridge.loginsList() : DEMO_LOGINS;
+      all = [...b.logins].sort((x, y) => bare(x.site).localeCompare(bare(y.site)) || x.user.localeCompare(y.user));
+      clear(never);
+      for (const site of b.never) {
+        never.append(h("div", { class: "login-row" }, h("div", { class: "login-what" }, h("span", { text: bare(site) })),
+          h("button", { text: t("Chiedi di nuovo"), onclick: async () => { try { await Bridge.loginsForgive(site); } catch (e) { say(e); } await load(); } })));
+      }
+      neverRow.style.display = b.never.length ? "" : "none";
+    } catch (e) { say(e); }
+    paint();
+  };
+  const neverRow = h("div", { class: "logins", style: "display:none" }, h("label", { text: t("Mai per questi siti") }), never);
+  find.addEventListener("input", paint);
+  const add = h("button", { text: t("Aggiungi…"), onclick: () => { editing = ""; note.textContent = ""; paint(); list.querySelector("input")?.focus(); } });
+  // One saved in the Anteprima meanwhile: read again, unless a form is open.
+  const again = () => {
+    if (!list.isConnected) window.removeEventListener("focus", again);
+    else if (editing === null) void load();
+  };
+  window.addEventListener("focus", again);
+  void load();
+  return h("section", { "data-item": "password" },
+    h("h2", {}, h("span", { text: t("Password dell'Anteprima") })),
+    h("div", { class: "row" },
+      h("label", { text: t("Salva e suggerisci") }),
+      toggle(settings.previewPasswords !== false, (v) => { settings.previewPasswords = v; void save(); }),
+      moreHint(
+        t("Dopo un accesso chiede se salvare la password; la volta dopo la propone sotto il campo."),
+        t("Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai: si possono copiare per 30 secondi. Ognuna si propone solo sul suo sito e va nella pagina solo quando la scegli tu; la chat non le vede e non le usa."))),
+    h("div", { class: "logins" }, h("label", { text: t("Password salvate") }), list),
+    h("div", { class: "row" }, h("label", { text: "" }), add, find, note),
+    neverRow);
+}
+
+/** Browser preview (npm run dev). */
+const DEMO_LOGINS: { logins: SavedLogin[]; never: string[] } = {
+  logins: [
+    { id: "a", site: "https://portale.fornitore.example", user: "mario.rossi@studiorossi.it", name: "", used: 1765900000 },
+    { id: "b", site: "http://192.168.1.1", user: "admin", name: "Studio Rossi", used: 1765800000 },
+    { id: "c", site: "http://192.168.1.1", user: "admin", name: "Farmacia Centrale", used: 0 },
+  ],
+  never: ["https://banca.example"],
+};
 
 /**
  * The user's own Chrome for the chat (chrome.rs, 1 Dec 2026): Microsoft's

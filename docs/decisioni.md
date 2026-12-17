@@ -2,6 +2,7 @@
 
 Da controllare prima di proporre o fare una funzione. Ciò che va contro una di queste si fa solo dopo averne parlato con Edoardo.
 
+- **Password dell'Anteprima** (17/12/2026, Edoardo: «dammi la possibilità di salvare e gestire le password da farmi suggerire nell'anteprima»): archivio nostro in Gestione credenziali, non quello di WebView2 (non si gestisce né si vede cosa contiene). Suggerite all'utente, mai usate dai motori: per loro resta `preview_login` con Devolutions. Restano su quel PC, niente copia tra PC.
 - **Niente profili** (26/11/2026, Edoardo: «dobbiamo rimuovere i profili»): un solo insieme di impostazioni; al posto di «Concentrazione» c'è «Non disturbare» nel menu dell'area di notifica. Non riproporre profili, cambio automatico per luogo o impostazioni per profilo. Come è stato tolto: `integrazioni.md` → Niente profili.
 - **Ogni collaboratore entra nel pannello di easymemory come l'amministratore** (29/11/2026, Edoardo: «ogni collaboratore abbia pieno accesso come me»): utente, password e OTP propri, creati nel pannello dopo il primo ingresso da EasyIsland; avviso finché mancano. Le integrazioni nel browser passeranno da questo accesso.
 - **Niente ticket Zammad sulla chiamata di 3CX né «Notion, seconda parte»** (29/11/2026, Edoardo: «non lo voglio»): niente ticket del chiamante sotto la chiamata, niente «Manda a Notion», scheda cliente di Notion su 3CX/Zammad, scadenze.

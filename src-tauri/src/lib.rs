@@ -13,6 +13,7 @@ mod memory_ai;
 mod memory_links;
 mod preview;
 mod preview_page;
+mod logins;
 mod winapps;
 mod pdf;
 mod antigravity;
@@ -5424,6 +5425,39 @@ async fn preview_servers() -> Vec<preview::Server> {
     tauri::async_runtime::spawn_blocking(preview::servers).await.unwrap_or_default()
 }
 
+// The passwords saved for the Anteprima's pages (logins.rs): the page gets the
+// list without passwords; one leaves only towards the private clipboard.
+#[tauri::command]
+async fn logins_list() -> Result<serde_json::Value, String> {
+    let b = logins::list()?;
+    Ok(serde_json::json!({ "logins": b.logins, "never": b.never }))
+}
+
+#[tauri::command]
+async fn logins_save(id: String, site: String, user: String, name: String, password: String) -> Result<(), String> {
+    logins::save(&id, &site, &user, &name, &password)
+}
+
+#[tauri::command]
+async fn logins_delete(id: String) -> Result<(), String> {
+    logins::delete(&id)
+}
+
+#[tauri::command]
+async fn logins_forgive(site: String) -> Result<(), String> {
+    logins::forgive(&site)
+}
+
+#[tauri::command]
+async fn logins_copy(id: String) -> Result<(), String> {
+    logins::copy(&id).await
+}
+
+#[tauri::command]
+async fn preview_offer_answer(app: AppHandle, id: u32, choice: String) -> Result<(), String> {
+    logins::answer(&app, id, &choice)
+}
+
 /// «Apri fuori»: an address in the default browser, a file in its program.
 #[tauri::command]
 async fn preview_external(path_or_url: String, reveal: bool) -> Result<(), String> {
@@ -6912,6 +6946,12 @@ pub fn run() {
             preview_devtools,
             preview_servers,
             preview_external,
+            preview_offer_answer,
+            logins_list,
+            logins_save,
+            logins_delete,
+            logins_forgive,
+            logins_copy,
             flow_save,
             flow_delete,
             flow_ask_chat,

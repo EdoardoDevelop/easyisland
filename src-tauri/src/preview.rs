@@ -506,6 +506,8 @@ pub struct Snapshot {
     pub docked: bool,
     /// Tabs paused while out of sight (`sleep_hidden`): drawn dimmed.
     pub asleep: Vec<u32>,
+    /// «Salvare la password?» of the active tab (logins.rs).
+    pub offer: Option<crate::logins::Offer>,
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
@@ -519,7 +521,8 @@ fn snapshot_for(app: &AppHandle, owner: &str) -> Snapshot {
     let s = state();
     let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
     let tabs = s.tabs.iter().filter(|tb| tb.owner == owner && tb.chrome.is_none()).cloned().collect();
-    Snapshot { tabs, active: active_for(&s, owner), view: s.view.clone(), docked, asleep }
+    let active = active_for(&s, owner);
+    Snapshot { tabs, active, view: s.view.clone(), docked, asleep, offer: crate::logins::offer_of(active) }
 }
 
 /// The page's ✕ (docked: there is no frame), or the other kind chosen.
@@ -942,6 +945,42 @@ fn close_web(app: &AppHandle, id: u32) {
         let _ = w.close();
     }
     crate::preview_page::forget(app, id);
+    crate::logins::forget(id);
+}
+
+// ── For the saved logins (logins.rs) ─────────────────────────────────────────
+
+/// When a tool last touched each tab's page: clicks, keys, fields.
+static DRIVEN: LazyLock<Mutex<HashMap<u32, std::time::Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn drive(id: u32) {
+    DRIVEN.lock().unwrap_or_else(|e| e.into_inner()).insert(id, std::time::Instant::now());
+}
+
+/// A tool is using the tab now: what happens in the page may not be the user's doing.
+pub(crate) fn driven(id: u32) -> bool {
+    DRIVEN.lock().unwrap_or_else(|e| e.into_inner()).get(&id).is_some_and(|at| at.elapsed() < Duration::from_secs(3))
+}
+
+/// Whether the tab's page is loading; None when the tab has no page now.
+pub(crate) fn loading(app: &AppHandle, id: u32) -> Option<bool> {
+    app.get_webview(&web_label(id))?;
+    state().tabs.iter().find(|tb| tb.id == id).map(|tb| tb.loading)
+}
+
+/// `script` in one of the page's script worlds (its execution context): its value.
+/// Never makes the page again when it is closed.
+pub(crate) async fn eval_in(app: &AppHandle, id: u32, ctx: i64, script: &str) -> Result<Value, String> {
+    loading(app, id).ok_or("closed")?;
+    let v = cdp_on(app, id, "Runtime.evaluate", json!({ "expression": script, "contextId": ctx, "returnByValue": true })).await?;
+    if v.get("exceptionDetails").is_some() {
+        return Err("exception".into());
+    }
+    Ok(v.pointer("/result/value").cloned().unwrap_or(Value::Null))
+}
+
+pub(crate) fn offers_changed(app: &AppHandle) {
+    emit_tabs(app);
 }
 
 /// The page's content area, in logical pixels of the window.
@@ -1521,7 +1560,7 @@ fn devtools_and_console(w: &Webview, id: u32) {
         // Bodies kept a while in WebView2's own buffer (20 MB, 5 MB each) for
         // preview_network's `body` and preview_extract; never on disk.
         cdp(&core, "Network.enable", &json!({ "maxTotalBufferSize": 20_000_000, "maxResourceBufferSize": 5_000_000 }), |_| {});
-        for event in ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded", "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed"] {
+        for event in ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded", "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed", "Runtime.bindingCalled"] {
             let Ok(receiver) = core.GetDevToolsProtocolEventReceiver(&HSTRING::from(event)) else { continue };
             let handler = DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
@@ -1530,6 +1569,8 @@ fn devtools_and_console(w: &Webview, id: u32) {
                     let json = webview2_com::take_pwstr(raw);
                     if event.starts_with("Network.") {
                         net_event(id, event, &json);
+                    } else if event == "Runtime.bindingCalled" {
+                        crate::logins::event(id, &json);
                     } else if let Some(line) = console_line(event, &json) {
                         push_console(id, line);
                     }
@@ -1539,6 +1580,7 @@ fn devtools_and_console(w: &Webview, id: u32) {
             let mut token = 0i64;
             let _ = receiver.add_DevToolsProtocolEventReceived(&handler, &mut token);
         }
+        crate::logins::install(&core);
     });
 }
 
@@ -1891,6 +1933,9 @@ async fn answer_of<T>(id: u32, mut rx: tokio::sync::oneshot::Receiver<T>) -> Res
 
 /// One DevTools protocol call on the tab's page, waited for: its answer.
 async fn cdp_on(app: &AppHandle, id: u32, method: &'static str, params: Value) -> Result<Value, String> {
+    if method.starts_with("Input.") {
+        drive(id);
+    }
     if let Some(c) = chrome_of(id) {
         return crate::chrome::cdp(c, method, params).await;
     }
@@ -2070,6 +2115,7 @@ const FIND_BLOCKED: Duration = Duration::from_millis(1500);
 
 /// One try of `find_eval`: an element not found comes back as `missing`.
 async fn find_once(app: &AppHandle, id: u32, target: &Value, act: &str, typing: bool, guard: bool) -> Result<(Value, Option<u32>), String> {
+    drive(id);
     let call = format!("({FIND})({target}, {act}, {typing}, {guard})");
     let parse = |raw: &str| serde_json::from_str::<Value>(raw).unwrap_or(Value::Null);
     let r = target.get("ref").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -2666,6 +2712,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
             }
             let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(true);
+            drive(tb.id);
             let mut filled = String::new();
             // Some sites ask the user first and the password on a second page.
             for _ in 0..2 {

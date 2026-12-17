@@ -43,6 +43,14 @@ Le pagine sono in un **browser vero** (lo stesso motore di Edge), non in un'imma
 
 ![Una pagina web nell'Anteprima](../media/anteprima-web.png)
 
+## Le password dei siti
+L'Anteprima può ricordare le tue password, come un browser.
+- **Salvare**: entri in un sito scrivendo utente e password; quando l'accesso è riuscito, sopra la pagina compare «Salvare la password?» con **Salva**, **Mai per questo sito** e **✕**. Se la password di quell'utente è cambiata puoi scegliere **Aggiorna** o **Salva a parte**.
+- **Usare**: la volta dopo, cliccando il campo dell'utente o della password, sotto compare l'elenco dei tuoi accessi per quel sito. Scegline uno (clic, oppure frecce e Invio) e i campi si compilano; a premere «Accedi» sei tu.
+- **Gestire**: in **Impostazioni → Chat → Strumenti e lavoro → Password dell'Anteprima** (o dal menu **⋯ → Password salvate…**) le cerchi, copi, modifichi, elimini o ne aggiungi. Con **Nome** distingui due accessi uguali, per esempio il router `192.168.1.1` di due clienti.
+
+Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai a schermo: **Copia password** la mette negli appunti per 30 secondi. Ognuna è proposta solo sul suo sito. La chat non le vede e non le usa. Non vale nelle finestre popup e nei riquadri di un altro sito. Per non usarla, spegni **Salva e suggerisci**.
+
 ## La chat usa l'Anteprima
 Con gli strumenti di EasyIsland accesi, la chat può aprire una pagina o un file nell'Anteprima, leggerne il testo, fotografarla, leggere gli errori della console e provarla alle misure del telefono o in modalità scura. Così, dopo aver cambiato il tuo sito, controlla da sola che funzioni prima di dirtelo.
 

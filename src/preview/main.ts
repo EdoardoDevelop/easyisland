@@ -80,7 +80,9 @@ stage.append(content, overlay);
 const consoleBox = h("div", { class: "pv-console" });
 const menu = h("div", { class: "pv-menu" });
 
-root.append(h("div", { class: "pv-head" }, tabsBox, plusBtn, dockBtn, hideBtn), bar, stage, consoleBox, menu);
+const offerBox = h("div", { class: "pv-offer" });
+
+root.append(h("div", { class: "pv-head" }, tabsBox, plusBtn, dockBtn, hideBtn), bar, offerBox, stage, consoleBox, menu);
 
 function iconBtn(text: string, title: string): HTMLButtonElement {
   return h("button", { class: "pv-btn pv-icon", text, title }) as HTMLButtonElement;
@@ -225,6 +227,38 @@ function drawBar(): void {
   consoleBtn.classList.toggle("on", consoleOpen);
   moreBtn.disabled = !tab;
   document.title = tab ? `${tab.title || tab.target} — ${t("Anteprima")}` : `${t("Anteprima")} — EasyIsland`;
+}
+
+/** «Salvare la password?» above the page (logins.rs): what the user typed, saved only on their click. */
+function drawOffer(): void {
+  clear(offerBox);
+  const offer = state.offer;
+  const id = state.active;
+  offerBox.classList.toggle("on", !!offer);
+  if (!offer) return;
+  const btn = (text: string, choice: string, cls = "pv-btn") => {
+    const b = h("button", { class: cls, text }) as HTMLButtonElement;
+    b.addEventListener("click", async () => {
+      offerBox.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      try {
+        await Bridge.previewOfferAnswer(id, choice);
+        if (!IS_TAURI) { state.offer = null; draw(); }
+      } catch (e) {
+        showError(e);
+        drawOffer();
+      }
+    });
+    return b;
+  };
+  const words = offer.known
+    ? t("Aggiornare la password di {u} per {s}?", { u: offer.user || t("questo sito"), s: offer.site })
+    : offer.user ? t("Salvare la password di {u} per {s}?", { u: offer.user, s: offer.site }) : t("Salvare la password per {s}?", { s: offer.site });
+  const no = btn("✕", "no", "pv-btn pv-icon");
+  no.title = t("Non ora");
+  offerBox.append(
+    h("span", { class: "pv-offer-text", text: words, title: t("Resta in Gestione credenziali di Windows, su questo PC.") }),
+    ...(offer.known ? [btn(t("Aggiorna"), "update", "pv-btn pv-main"), btn(t("Salva a parte"), "apart")] : [btn(t("Salva"), "save", "pv-btn pv-main"), btn(t("Mai per questo sito"), "never")]),
+    no);
 }
 
 function changeCount(f: FileView): string {
@@ -492,6 +526,7 @@ function drawMenu(): void {
     item(t("Copia percorso"), () => void navigator.clipboard.writeText(tab.target).catch(() => undefined));
   }
   if (tab.browser) item(t("Strumenti per sviluppatori"), () => void Bridge.previewDevtools(tab.id).catch(showError));
+  if (tab.kind === "web") item(t("Password salvate…"), () => void Bridge.openSettingsAt("chat", "password"));
   item(t("Chiudi le altre schede"), () => {
     for (const other of state.tabs) if (other.id !== tab.id) void Bridge.previewClose(other.id);
   });
@@ -500,6 +535,7 @@ function drawMenu(): void {
 function draw(): void {
   drawTabs();
   drawBar();
+  drawOffer();
   drawContent();
   drawOverlay();
   drawConsole();

@@ -865,19 +865,15 @@ pub async fn reveal(vault: &str, id: &str, row: Option<usize>, field: Option<&st
 
 /// The password of an entry (or of row `row` of a list) on the clipboard, private, emptied after CLIP_SECONDS.
 pub async fn copy_password(vault: &str, id: &str, row: Option<usize>, field: Option<&str>) -> Result<(), String> {
-    let (item, mut secret) = secret_of(vault, id, row, field).await?;
-    let result = tauri::async_runtime::spawn_blocking({
-        let s = std::mem::take(&mut secret);
-        move || {
-            let r = private_clipboard(&s);
-            drop(s);
-            r
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-    let seq = result?;
+    let (item, secret) = secret_of(vault, id, row, field).await?;
+    copy_private(secret).await?;
     crate::log::line(format!("dvc: password di «{}» negli appunti per {CLIP_SECONDS} s", item.name));
+    Ok(())
+}
+
+/// A secret on the private clipboard, emptied after CLIP_SECONDS (logins.rs too).
+pub(crate) async fn copy_private(secret: String) -> Result<(), String> {
+    let seq = tauri::async_runtime::spawn_blocking(move || private_clipboard(&secret)).await.map_err(|e| e.to_string())??;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(CLIP_SECONDS));
         clear_if_unchanged(seq);

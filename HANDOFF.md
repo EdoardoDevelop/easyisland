@@ -32,6 +32,9 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 17/12 — Password salvate e suggerite nell'Anteprima
+- Edoardo: salvare e gestire le password, suggerite nell'Anteprima. Come in un browser: domanda sopra la pagina dopo un accesso riuscito, elenco sotto il campo la volta dopo, gestione in Impostazioni → Chat → Strumenti e lavoro. `logins.rs`, `docs/chat.md` → Password dell'Anteprima.
+- I motori non le vedono e non le usano: `preview_login` resta solo con Devolutions. Prova dello script della pagina: `node scripts/anteprima-password.mjs`. Non ancora in un rilascio.
 ### 17/12 — Anteprima più veloce a cliccare, moduli in un colpo solo
 - Edoardo: la chat nell'Anteprima è molto lenta. Misurate 285 chiamate del portatile: il tempo andava in attese, non nel motore (3CX: 3,5 s a clic perché la pagina non risulta mai caricata; pause alla cieca; un blocco su sei fermo a metà). Ora si riparte quando la pagina è ferma, le pause sono «al massimo», l'elemento che manca si aspetta, `preview_type` con `fields` compila un modulo e lo rilegge prima di inviarlo. `docs/chat.md` → Anteprima → Velocità.
 - Provato con l'app vera: stessi 10 passi da 29,4 a 5,8 s. Da rimisurare sulle chat vere tra qualche giorno. Non ancora in un rilascio.
@@ -43,7 +46,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 15/12 — Più motori nella stessa chat, in riquadri
 - Edoardo: Claude fa il codice, Antigravity la grafica, tutti e due in vista, aggiungibili a metà sessione, e il primo ne chiama un altro da solo. Al posto di «Multi motore»: `team.rs` riscritto, `chat-panes.ts`, strumenti `team_call` e `team_wait`, hook `PreToolUse` per un file alla volta. `docs/chat.md` → Più motori, `docs/decisioni.md`.
 - Provato con test e nell'anteprima, non ancora con i motori veri dentro l'app. I comandi della shell non sono fermati dal blocco dei file.
-### 15/12 — Chat ferma al suo posto, Anteprima che non si ricarica, frasi d'attesa
-- Edoardo: la conversazione saltava in alto quando il motore comincia o finisce. Righe fuori schermo schiacciate a 0 e conversazione ridisegnata senza tenere il posto: `keepPlace` (`chat-flow.ts`), `flex-shrink: 0`.
-- Anteprima aperta dopo che la chat ci ha lavorato da chiusa: le pagine si spostano invece di ricaricarsi (`preview::bring_bg`). Provato con WebView2 in un programma a parte, non ancora nell'app.
-- 126 frasi d'attesa senza ripetizioni (`waiting.ts`) al posto di 3.

@@ -1034,6 +1034,14 @@ export const Bridge = {
   previewConsoleClear: (id: number) => call<void>("preview_console_clear", { id }),
   previewDevtools: (id: number) => callOrThrow<void>("preview_devtools", { id }),
   previewServers: () => call<import("../preview/types").DevServer[]>("preview_servers"),
+  /** «Salvare la password?» (logins.rs): save, update, apart, never, no. */
+  previewOfferAnswer: (id: number, choice: string) => callOrThrow<void>("preview_offer_answer", { id, choice }),
+  loginsList: () => callOrThrow<{ logins: SavedLogin[]; never: string[] }>("logins_list"),
+  /** Added (`id` empty) or changed; `password` empty = unchanged. */
+  loginsSave: (l: { id: string; site: string; user: string; name: string; password: string }) => callOrThrow<void>("logins_save", l),
+  loginsDelete: (id: string) => callOrThrow<void>("logins_delete", { id }),
+  loginsForgive: (site: string) => callOrThrow<void>("logins_forgive", { site }),
+  loginsCopy: (id: string) => callOrThrow<void>("logins_copy", { id }),
   previewExternal: (pathOrUrl: string, reveal: boolean) => callOrThrow<void>("preview_external", { pathOrUrl, reveal }),
   /** Ctrl+V in the chat: files copied in Explorer or a picture, into the inbox (null: plain text). */
   /** Ctrl+V in the chat: every file and folder copied in Explorer, or a picture. */
@@ -1779,6 +1787,9 @@ export interface HookStatus {
   hookPath: string;
   hookReady: boolean;
 }
+
+/** A login saved for the Anteprima's pages (logins.rs): never its password. */
+export interface SavedLogin { id: string; site: string; user: string; name: string; used: number }
 
 export interface HookPreview {
   diff: string;
