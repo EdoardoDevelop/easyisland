@@ -2,6 +2,8 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 14/12 — Impegno automatico della chat
+- Edoardo: impegno e sotto-agenti scelti da soli in base al lavoro, solo se impostato nella chat. «Automatico» nel menu «Impegno di Claude», per la conversazione: `auto_effort.rs` (regole, nessun motore), `docs/chat.md`, guida 11. Da vedere con l'uso se le regole scelgono bene.
 ### 14/12 — Chat del portatile «si blocca»
 - Edoardo: la chat del portatile si blocca quando deve attendere. Dal log e dalle trascrizioni: nessun blocco, Claude Code aspettava comandi PowerShell verso altri PC (skill di assistenza WinRM) da 2 a 8 minuti, senza segni di vita. Ora il passo in corso mostra da quanto dura (`typeline.ts` `timing`, `docs/chat.md`).
 - Screenshot del portatile: nella Panoramica in tema chiaro il passo in corso era una barra grigia con una macchia scura. Il tema chiaro generato riscriveva lo shorthand `background` e perdeva `background-clip: text` (e la misura delle caselle di caricamento). Corretto in `scripts/light-css.mjs` (`docs/architettura.md`).

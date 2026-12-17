@@ -52,6 +52,8 @@ Può anche **cliccare**, **scrivere**, premere tasti (Invio, Esc, frecce), scorr
 
 La chat **non apre l'Anteprima da sola**: se è chiusa, le pagine che le servono si caricano dietro, senza finestra, e la chat ci lavora lo stesso. Se vuoi guardare, apri l'Anteprima e trovi le sue schede (ricaricate). Le pagine dietro che la chat non usa da 10 minuti si chiudono da sole.
 
+Dopo ogni clic riparte appena la pagina è ferma, senza pause inutili, e se un pulsante non è ancora comparso lo aspetta un momento. Un modulo lo compila tutto insieme, poi rilegge i campi: lo invia solo se sono giusti.
+
 Clicca come una persona: se il pulsante è coperto da qualcosa (un avviso dei cookie, una finestra), nascosto o disattivato, il clic non parte e la chat sa cosa lo copre. Legge anche le parti della pagina che vengono da un altro sito (una mappa, un modulo di pagamento, un pannello dentro la pagina).
 
 Se un sito chiede una conferma («Eliminare?», «Lasciare la pagina?»), compare come in un browser, in una finestra sopra l'Anteprima con **OK** e **Annulla**: decidi tu, mai la chat. Con l'Anteprima chiusa, o se il sito chiede di scrivere un valore, la domanda arriva come card (sopra il campo della chat, se è aperta); senza risposta in due minuti vale Annulla. Gli avvisi semplici del sito si chiudono con OK e la chat li legge.

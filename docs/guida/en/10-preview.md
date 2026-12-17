@@ -52,6 +52,8 @@ It can also **click**, **type**, press keys (Enter, Esc, arrows), scroll, hover 
 
 The chat **does not open the Preview by itself**: when it is closed, the pages it needs load behind, without a window, and the chat works on them anyway. To watch, open the Preview and you find its tabs (loaded again). Pages behind that the chat has not used for 10 minutes close by themselves.
 
+After each click it goes on as soon as the page is still, with no needless pauses, and if a button has not appeared yet it waits a moment for it. It fills in a form all at once, then reads the fields back: it sends it only if they are right.
+
 It clicks like a person: when the button is covered by something (a cookie notice, a window), hidden or disabled, the click is not made and the chat knows what covers it. It also reads the parts of a page that come from another site (a map, a payment form, a panel inside the page).
 
 When a site asks for a confirmation (“Delete?”, “Leave the page?”), it appears as in a browser, in a window over the Anteprima with **OK** and **Cancel**: you decide, never the chat. With the Anteprima closed, or when the site asks you to type a value, the question comes as a card (above the chat's field, if it is open); with no answer in two minutes it is Cancel. The site's plain alerts are closed with OK and the chat reads them.

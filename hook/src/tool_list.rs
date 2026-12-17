@@ -1036,7 +1036,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_steps",
-            "Più passi nell'Anteprima in una chiamata sola, uno dopo l'altro, fermandosi al primo errore: steps è un elenco di { tool, …argomenti } con tool fra preview_open, preview_find, preview_wait, preview_scroll, preview_act, preview_click, preview_type, preview_read, preview_snapshot, preview_network, preview_console, preview_extract, preview_screenshot (al massimo 15; tab vale per tutti; la foto ha senso come ultimo passo e torna come immagine). Dei passi in mezzo torna una riga (intero chi legge: find, read, snapshot, network, console, extract), dell'ultimo tutto. Esempio: apri la ricerca, scrivi, Invio, aspetta i risultati, estrai. Molti meno giri e token. L'utente conferma una volta per tutti i passi.",
+            "Più passi nell'Anteprima in una chiamata sola, uno dopo l'altro, fermandosi al primo errore: steps è un elenco di { tool, …argomenti } con tool fra preview_open, preview_find, preview_wait, preview_scroll, preview_act, preview_click, preview_type, preview_read, preview_snapshot, preview_network, preview_console, preview_extract, preview_screenshot (al massimo 15; tab vale per tutti; la foto ha senso come ultimo passo e torna come immagine). Dei passi in mezzo torna una riga (intero chi legge: find, read, snapshot, network, console, extract), dell'ultimo tutto. Esempio: apri la ricerca, scrivi, Invio, aspetta i risultati, estrai. Dopo ogni azione EasyIsland aspetta da solo che la pagina sia ferma e il passo dopo aspetta che il suo elemento compaia: non mettere pause per prudenza; se serve un'attesa, preview_wait con il testo atteso (una pausa in secondi qui finisce prima se la pagina è ferma; con minutes dura tutta). Un modulo: un solo preview_type con fields. Molti meno giri e token. L'utente conferma una volta per tutti i passi.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "steps": { "type": "array", "items": { "type": "object" } }
@@ -1140,15 +1140,22 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_type",
-            "Scrive text in un campo della pagina web nella scheda dell'Anteprima, trovato con ref (da preview_snapshot), selector (CSS) o text_match (etichetta, segnaposto, nome); submit: invia il modulo. Torna la pagina dopo. Mai password o dati di pagamento. L'utente conferma.",
+            "Scrive text in un campo della pagina web nella scheda dell'Anteprima, trovato con ref (da preview_snapshot), selector (CSS) o text_match (etichetta, segnaposto, nome); submit: invia il modulo. Per più campi una chiamata sola con fields, elenco di { ref | selector | text_match, text } (text anche per la voce di una tendina) o checked true/false per una casella: li scrive di fila, li rilegge e con submit invia solo se tornano tutti. Torna la pagina dopo. Mai password o dati di pagamento. L'utente conferma.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "ref": { "type": "string" },
                 "selector": { "type": "string" },
                 "text_match": { "type": "string" },
                 "text": { "type": "string" },
+                "fields": { "type": "array", "items": { "type": "object", "properties": {
+                    "ref": { "type": "string" },
+                    "selector": { "type": "string" },
+                    "text_match": { "type": "string" },
+                    "text": { "type": "string" },
+                    "checked": { "type": "boolean" }
+                } } },
                 "submit": { "type": "boolean" }
-            }, "required": ["text"] }),
+            } }),
             false,
         ),
         (

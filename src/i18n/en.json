@@ -7834,5 +7834,14 @@
   "«{n}» eliminata": "“{n}” deleted",
   "Elimino…": "Deleting…",
   "Conferma ed elimina": "Confirm and delete",
-  "Elimina questa voce dal vault (prima vedi cosa succede e confermi)": "Delete this entry from the vault (first you see what happens, then confirm)"
+  "Elimina questa voce dal vault (prima vedi cosa succede e confermi)": "Delete this entry from the vault (first you see what happens, then confirm)",
+  "La pagina è ferma: attesa finita prima.": "The page is still: the wait ended early.",
+  "Al massimo {n} campi per volta.": "At most {n} fields at a time.",
+  "Campo {n}: {e} I campi prima sono compilati, il modulo non è inviato.": "Field {n}: {e} The fields before it are filled in, the form is not sent.",
+  "Manca text (o checked per una casella).": "Missing text (or checked for a box).",
+  "«{what}» non è un campo da compilare.": "“{what}” is not a field to fill in.",
+  "campo {n} «{what}»: adesso ha «{now}»": "field {n} “{what}”: it now holds “{now}”",
+  "Compilati {n} campi, ma riletti non tornano: {list}. Modulo non inviato: guardalo e correggi solo quelli.": "{n} fields filled in, but read back they do not match: {list}. Form not sent: look at it and correct only those.",
+  "Compilati {n} campi, riletti e giusti; modulo inviato.": "{n} fields filled in, read back and correct; form sent.",
+  "Compilati {n} campi, riletti e giusti.": "{n} fields filled in, read back and correct."
 }
