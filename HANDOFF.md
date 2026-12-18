@@ -34,6 +34,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 18/12 — La chat usa le password salvate
 - Edoardo: «la chat non utilizza le password salvate». `preview_login` senza `entry` entra con quelle dell'Anteprima per il sito della scheda; con più accessi elenca utenti e nomi. Password solo nella pagina, Consenti/Nega ogni volta. `docs/chat.md` → Password dell'Anteprima. Non ancora in un rilascio.
+- Anteprima vuota nella 1.0.72 (Edoardo): con la barra «Salvare la password?» nascosta la pagina finiva in una riga alta 0 px e il + non si vedeva. Ogni parte ha ora la sua riga (`grid-row` in `preview.css`); le prove guardavano solo il caso con la barra.
 - Disco C: pieno (54 MB liberi): tolta la cache incrementale di `EasyIsland_file/target/debug` (35 GB). Restano `EasyIsland_memoria/target` (31 GB) e `EasyIsland_0.2.0/target` (28 GB).
 ### 17/12 — Password salvate e suggerite nell'Anteprima
 - Edoardo: salvare e gestire le password, suggerite nell'Anteprima. Come in un browser: domanda sopra la pagina dopo un accesso riuscito, elenco sotto il campo la volta dopo, gestione in Impostazioni → Chat → Strumenti e lavoro. `logins.rs`, `docs/chat.md` → Password dell'Anteprima.
