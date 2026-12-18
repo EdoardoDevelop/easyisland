@@ -1317,7 +1317,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "portal_list",
-            "I portali dei fornitori che l'utente ha insegnato a EasyIsland (ricette nei suoi dati): nome, id, sito, come si cerca, se serve l'accesso e con quale voce di Devolutions, IVA inclusa o no, note dell'utente, se l'ultima ricerca ha funzionato.",
+            "I portali dei fornitori che l'utente ha insegnato a EasyIsland (ricette nei suoi dati): nome, id, sito, come si cerca, se serve l'accesso e con quale voce di Devolutions (senza voce: preview_login con la password salvata nell'Anteprima), IVA inclusa o no, note dell'utente, se l'ultima ricerca ha funzionato.",
             none.clone(),
             true,
         ),

@@ -82,9 +82,9 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.74** — the chat knows it can **sign in to sites with the saved passwords** in the Preview.
 - **1.0.73** — the **Preview shows again** (empty in 1.0.72); the **chat signs in to sites with the saved passwords**, after Allow and without seeing them.
 - **1.0.72** — **passwords saved and suggested in the Preview**, only in Credential Manager and never to the chat; a **faster** Preview at clicking and filling in forms; Devolutions reads portal addresses and deletes an entry after a confirmation.
-- **1.0.71** — the chat **really hands** parts of the work to the other engines; **"+ Engine"** with one click, only among those chosen in Settings.
 - **1.0.66** — **"Server" engine**: the chat with the agent on the easymemory server, with your account and your memory, even with the PC off; **Context panel** on the ring with what fills the context and "Compact now"; sites' confirmations and new windows in the Preview as in a browser.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 

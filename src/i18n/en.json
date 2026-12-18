@@ -4880,7 +4880,7 @@
   "search_url non è un indirizzo web valido.": "search_url is not a valid web address.",
   " Prezzi IVA inclusa.": " Prices VAT included.",
   " Prezzi IVA esclusa.": " Prices VAT excluded.",
-  "serve l'accesso: entra nel portale nella scheda {id} dell'Anteprima (o con preview_login), poi rifai la ricerca.": "a login is needed: sign in to the portal in tab {id} of the Preview (or with preview_login), then search again.",
+  "serve l'accesso: entra nel portale nella scheda {id} dell'Anteprima con preview_login (senza entry usa la password salvata nell'Anteprima, con entry la voce di Devolutions), poi rifai la ricerca.": "a login is needed: sign in to the portal in tab {id} of the Preview with preview_login (without entry it uses the password saved in the Preview, with entry the Devolutions entry), then search again.",
   "nessun prodotto: la ricerca non ha risultati, oppure il sito è cambiato e il portale va riaddestrato (guarda la scheda e correggi la ricetta con portal_save).": "no products: the search has no results, or the site changed and the portal needs teaching again (look at the tab and fix the recipe with portal_save).",
   "selettori": "selectors",
   "Nessun portale insegnato. Per insegnarne uno: apri il portale con preview_open, fai una ricerca, guarda con preview_extract (o preview_network) come risponde, poi portal_save con una ricerca di prova.": "No portal taught. To teach one: open the portal with preview_open, run a search, see with preview_extract (or preview_network) how it answers, then portal_save with a test search.",
