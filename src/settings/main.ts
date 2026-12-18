@@ -1120,7 +1120,7 @@ function loginsSection(): HTMLElement {
       toggle(settings.previewPasswords !== false, (v) => { settings.previewPasswords = v; void save(); }),
       moreHint(
         t("Dopo un accesso chiede se salvare la password; la volta dopo la propone sotto il campo."),
-        t("Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai: si possono copiare per 30 secondi. Ognuna si propone solo sul suo sito e va nella pagina solo quando la scegli tu; la chat non le vede e non le usa."))),
+        t("Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai: si possono copiare per 30 secondi. Ognuna si propone solo sul suo sito e va nella pagina solo quando la scegli tu. La chat le usa per entrare in un sito solo dopo Consenti, senza mai vederle."))),
     h("div", { class: "logins" }, h("label", { text: t("Password salvate") }), list),
     h("div", { class: "row" }, h("label", { text: "" }), add, find, note),
     neverRow);

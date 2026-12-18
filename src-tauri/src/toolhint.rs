@@ -40,7 +40,7 @@ const GROUPS: &[(&[&str], &[&str])] = &[
      &["mail_draft"]),
     // Web pages.
     (&["sito", "pagina", "anteprima", "http", "www."],
-     &["preview_open", "preview_find", "preview_extract", "preview_steps", "preview_snapshot"]),
+     &["preview_open", "preview_find", "preview_extract", "preview_steps", "preview_snapshot", "preview_login"]),
     // Files the user gave.
     (&["vassoio", "allegat", "immagin", "foto"],
      &["list_uploaded_files", "add_to_tray", "document_read"]),

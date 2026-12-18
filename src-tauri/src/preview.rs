@@ -2704,7 +2704,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
         "preview_login" => {
             let tb = tab_for(&s("tab"))?;
             let host = host_of(&tb.target).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
-            let login = crate::dvc::web_login(&s("entry")).await?;
+            // Without an entry: the user's own saved logins for this page (logins.rs, 18 Dec 2026).
+            let login = if s("entry").trim().is_empty() {
+                crate::logins::for_page(&tb.target, &s("user"))?
+            } else {
+                crate::dvc::web_login(&s("entry")).await?
+            };
             // The entry's own site, or no address in it: never a login on another site.
             if let Some(entry_host) = as_url(login.url.trim()).and_then(|u| host_of(&u)) {
                 if !same_site(&entry_host, &host) {
@@ -2738,6 +2743,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                         tf("Credenziali di «{n}» inserite su {h}, ma la pagina chiede ancora la password: forse sono sbagliate o serve un secondo fattore. Guarda la scheda.", &[("n", &name), ("h", &host)])
                     } else {
                         tf("Accesso fatto su {h} con «{n}».", &[("n", &name), ("h", &host)])
+                        + &crate::logins::mark_used(&tb.target, &name)
                     })
                 }
             }

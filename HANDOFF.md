@@ -32,6 +32,9 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 18/12 — La chat usa le password salvate
+- Edoardo: «la chat non utilizza le password salvate». `preview_login` senza `entry` entra con quelle dell'Anteprima per il sito della scheda; con più accessi elenca utenti e nomi. Password solo nella pagina, Consenti/Nega ogni volta. `docs/chat.md` → Password dell'Anteprima. Non ancora in un rilascio.
+- Disco C: pieno (54 MB liberi): tolta la cache incrementale di `EasyIsland_file/target/debug` (35 GB). Restano `EasyIsland_memoria/target` (31 GB) e `EasyIsland_0.2.0/target` (28 GB).
 ### 17/12 — Password salvate e suggerite nell'Anteprima
 - Edoardo: salvare e gestire le password, suggerite nell'Anteprima. Come in un browser: domanda sopra la pagina dopo un accesso riuscito, elenco sotto il campo la volta dopo, gestione in Impostazioni → Chat → Strumenti e lavoro. `logins.rs`, `docs/chat.md` → Password dell'Anteprima.
 - I motori non le vedono e non le usano: `preview_login` resta solo con Devolutions. Prova dello script della pagina: `node scripts/anteprima-password.mjs`.
@@ -43,6 +46,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - «Elimina» nei dettagli, con controllo delle voci collegate e conferma; mai per i motori. Provata nell'anteprima, nessuna voce vera eliminata. `docs/integrazioni.md`.
 ### 15/12 — La chat chiama davvero gli altri motori; «+ Motore» con un clic
 - Edoardo, un giorno di chat sul portatile: nessun altro motore mai chiamato, «+ Motore» chiede cosa fare e mostra motori non scelti. L'invito arrivava solo alla prima domanda di una conversazione nuova ed era facoltativo: ora a ogni domanda e con criteri precisi (`team::invite`), provato con Claude Code su quattro richieste (prima 0 chiamate, ora pagina e app sì, domanda e mail no). «+ Motore» (`mateMenu`): solo quelli scelti in Impostazioni, uno entra subito e il primo gli affida la sua parte. `docs/chat.md` → Più motori.
-### 15/12 — Più motori nella stessa chat, in riquadri
-- Edoardo: Claude fa il codice, Antigravity la grafica, tutti e due in vista, aggiungibili a metà sessione, e il primo ne chiama un altro da solo. Al posto di «Multi motore»: `team.rs` riscritto, `chat-panes.ts`, strumenti `team_call` e `team_wait`, hook `PreToolUse` per un file alla volta. `docs/chat.md` → Più motori, `docs/decisioni.md`.
-- Provato con test e nell'anteprima, non ancora con i motori veri dentro l'app. I comandi della shell non sono fermati dal blocco dei file.
