@@ -191,7 +191,7 @@ async fn search_one(app: &AppHandle, p: &Portal, query: &str, limit: u64) -> (St
         }
     }
     let why = if crate::preview::asks_login(app, id).await {
-        tf("serve l'accesso: entra nel portale nella scheda {id} dell'Anteprima (o con preview_login), poi rifai la ricerca.", &[("id", &id.to_string())])
+        tf("serve l'accesso: entra nel portale nella scheda {id} dell'Anteprima con preview_login (senza entry usa la password salvata nell'Anteprima, con entry la voce di Devolutions), poi rifai la ricerca.", &[("id", &id.to_string())])
     } else {
         match found {
             Err(e) => e,

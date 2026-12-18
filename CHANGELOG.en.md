@@ -2,6 +2,8 @@
 
 What changed in each version, newest first. The latest ones are summed up in the [README](README.md#latest-versions).
 
+**1.0.74** — The chat now knows it can sign in to sites with the **passwords saved in the Preview**: before, it said it had no tool for it.
+
 **1.0.73** — **The Preview shows again**: in 1.0.72 it stayed empty and **+** opened nothing. **The chat signs in to sites with the passwords saved in the Preview** when a page asks for it: it asks Allow every time, the password goes straight into the page and the chat never sees it; if there are several for that site, it picks the right one or asks you which.
 
 **1.0.72** — **Passwords in the Preview**: after a successful sign-in the Preview asks whether to save the password, next time it offers it under the field and fills it in when you pick it; they are managed in Settings → Chat → Tools and workspace (add, edit, copy for 30 seconds, delete), stay only in Windows Credential Manager and the chat never sees them. **Faster Preview**: after each click the chat goes on as soon as the page is still instead of waiting blindly (a web console that never finishes loading went from 29 to 6 seconds for ten steps), waits for a button that has not appeared yet and fills in a whole form at once, reading it back before sending it. **Devolutions**: the address of web portals, SSH, iDRAC and VMware entries is read, and an entry can be deleted from its details after a confirmation.
