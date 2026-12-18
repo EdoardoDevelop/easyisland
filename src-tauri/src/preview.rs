@@ -1249,6 +1249,7 @@ fn make_web(app: &AppHandle, win: &tauri::Window, tab: &Tab, bounds: (f64, f64, 
         .map_err(|e| e.to_string())?;
     devtools_and_console(&w, id);
     shortcuts(&w);
+    no_autofill(&w);
     start_sleeping(app);
     crate::preview_page::install(&w, id);
     let _ = app;
@@ -1441,6 +1442,22 @@ fn shortcuts(w: &Webview) {
         }));
         let mut token = 0i64;
         let _ = controller.add_AcceleratorKeyPressed(&handler, &mut token);
+    });
+}
+
+/// WebView2's own list of what was typed in fields (root, mails…) opened
+/// over EasyIsland's saved passwords and hid them (Edoardo, 18 Dec 2026):
+/// off in the Anteprima, with its own password saving. Ours stays (logins.rs).
+fn no_autofill(w: &Webview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4;
+    use windows_core_wv2::Interface;
+    let _ = w.with_webview(|pw| unsafe {
+        let Ok(core) = pw.controller().CoreWebView2() else { return };
+        let Ok(settings) = core.Settings() else { return };
+        if let Ok(s4) = settings.cast::<ICoreWebView2Settings4>() {
+            let _ = s4.SetIsGeneralAutofillEnabled(false);
+            let _ = s4.SetIsPasswordAutosaveEnabled(false);
+        }
     });
 }
 

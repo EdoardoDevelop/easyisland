@@ -2,6 +2,8 @@
 
 Cosa è cambiato in ogni versione, dalla più recente. Il riassunto delle ultime sta nel [README](README.it.md#ultime-versioni).
 
+**1.0.75** — **La chat usa davvero le password salvate**: le 1.0.73 e 1.0.74 le avevano solo negli strumenti, ma la presentazione di EasyIsland al motore parlava ancora solo di Devolutions e la chat rispondeva di non poterle usare. **L'elenco delle password di Windows non copre più il nostro** sotto il campo dell'Anteprima. La card di accesso a un sito chiede **sempre** Consenti o Nega, senza «Sempre» né «Per tutto il lavoro».
+
 **1.0.74** — La chat ora sa di poter entrare nei siti con le **password salvate nell'Anteprima**: prima rispondeva di non avere lo strumento.
 
 **1.0.73** — **L'Anteprima si vede di nuovo**: nella 1.0.72 restava vuota e il **+** non apriva niente. **La chat entra nei siti con le password salvate nell'Anteprima** quando una pagina chiede l'accesso: chiede Consenti ogni volta, la password va direttamente nella pagina e la chat non la vede; se per quel sito ce n'è più d'una, sceglie quella giusta o ti chiede quale.
