@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const src = readFileSync(process.argv[2], "utf8").replace(/\r\n/g, "\n");
 const grab = (name) => { const m = src.match(new RegExp("const " + name + ": &str = r#\"([\\s\\S]*?)\"#;")); if (!m) throw new Error("no " + name); return m[1]; };
-const FRAMES = grab("FRAMES"), SNAPSHOT = grab("SNAPSHOT"), FIND_ALL = grab("FIND_ALL"), FIND = grab("FIND"), WAIT = grab("WAIT"), READ = grab("READ"), EXTRACT = grab("EXTRACT");
+const FRAMES = grab("FRAMES"), SNAPSHOT = grab("SNAPSHOT"), FIND_ALL = grab("FIND_ALL"), FIND = grab("FIND"), WAIT = grab("WAIT"), READ = grab("READ"), EXTRACT = grab("EXTRACT"), STILL = grab("STILL"), FILL = grab("FILL"), FILLED = grab("FILLED");
 
 const pages = {
   "/": `<!doctype html><title>iLO</title><h1>Pagina esterna</h1><div style="height:300px"></div>
@@ -84,6 +84,33 @@ check("preview_read con il testo del frame", /\[frame f1\]/.test(read.text) && /
 
 const ex = await ev(`${FRAMES}(${EXTRACT})({ limit: 5, bodies: [] })`);
 check("preview_extract legge il prodotto nel frame", ex.items && ex.items.some((p) => /SPS/.test(JSON.stringify(p))), JSON.stringify(ex.items || ex).slice(0, 160));
+
+// Waits, forms and double names (17 Dec 2026).
+check("preview_wait: maiuscole e a capo non contano", (await ev(`(() => { const d = document.createElement("p"); d.id = "cap"; d.style.textTransform = "uppercase"; d.innerHTML = "Salvato<br>con successo"; document.body.append(d); return ${FRAMES.replace(/;\s*$/, "")}, (${WAIT})({text: "salvato con Successo", gone: "", selector: ""}); })()`)) === true);
+const st = () => ev(`${FRAMES}(${STILL})()`);
+await st(); await new Promise((r) => setTimeout(r, 300));
+const calm = await st();
+check("pagina ferma: da quanto", calm.ms >= 250 && calm.complete && !calm.loading && !calm.busy, JSON.stringify(calm));
+await ev(`document.getElementById("app").contentDocument.getElementById("st").textContent = "Altro"`);
+check("un cambio nel frame riparte da zero", (await st()).ms < 150);
+await ev(`(() => { const b = document.createElement("div"); b.className = "Spinner"; b.textContent = "…"; document.body.append(b); })()`);
+check("rotella visibile = al lavoro", (await st()).busy === true);
+await ev(`document.querySelector(".Spinner").remove()`);
+await ev(`(() => { const f = document.createElement("form"); f.id = "mod"; f.innerHTML = '<input id="a" aria-label="Nome"><input id="tel" aria-label="Telefono"><select id="s"><option value="1">Uno</option><option value="2">Due</option></select><input type="checkbox" id="c"><input id="corto" aria-label="Corto"><input type="password" id="p">'; f.onsubmit = (e) => { e.preventDefault(); window.sent = (window.sent || 0) + 1; }; document.body.append(f);
+  document.getElementById("tel").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/(\\d{3})(\\d+)/, "$1 $2"); }); document.getElementById("corto").addEventListener("input", (e) => { e.target.value = e.target.value.slice(0, 3); }); })()`);
+const put = (sel, want, i) => ev(`${FRAMES}(${FIND})({ref: "", selector: "${sel}", text: ""}, (el) => (${FILL})(el, ${JSON.stringify(want)}, ${i}), ${typeof want !== "boolean"}, true)`);
+const back = (i, send = false) => ev(`(${FILLED})(${i}, ${send})`);
+const outs = [await put("#a", "Mario", 0), await put("#tel", "0575123456", 1), await put("#s", "due", 2), await put("#c", true, 3), await put("#corto", "abcdef", 4)];
+check("modulo: campi scritti", outs.every((o) => o.out === "ok"), JSON.stringify(outs));
+const reread = [await back(0), await back(1), await back(2), await back(3), await back(4)];
+check("modulo: riletti, anche il telefono che si riscrive con gli spazi", reread.slice(0, 4).every((o) => o.ok), JSON.stringify(reread));
+check("modulo: campo tagliato dal sito = non torna", reread[4].ok === false && reread[4].now === "abc");
+check("modulo: password mai", !!(await put("#p", "x", 5)).error);
+check("modulo: voce di tendina inesistente", (await put("#s", "tre", 5)).out === "no-option");
+await back(0, true); await new Promise((r) => setTimeout(r, 100));
+check("modulo: inviato una volta", (await ev("window.sent")) === 1);
+const two = await ev(`(() => { const h = document.createElement("button"); h.style.display = "none"; h.textContent = "Avanti"; const v = document.createElement("button"); v.textContent = "Avanti"; v.id = "giusto"; document.body.append(h, v); ${FRAMES} return (${FIND})({ref: "", selector: "", text: "Avanti"}, (el) => el.id, false, true); })()`);
+check("di due uguali, quello visibile", two.out === "giusto");
 
 ws.close(); edge.kill(); server.close(); other.close();
 console.log(fails ? `${fails} prove fallite` : "tutte le prove ok");

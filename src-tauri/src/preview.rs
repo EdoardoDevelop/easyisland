@@ -217,6 +217,9 @@ struct Request {
     failed: String,
     /// The answer's type (application/json, text/html…).
     mime: String,
+    /// When it was sent, and whether it is over (`settle`).
+    at: Option<std::time::Instant>,
+    done: bool,
 }
 
 impl Request {
@@ -503,6 +506,8 @@ pub struct Snapshot {
     pub docked: bool,
     /// Tabs paused while out of sight (`sleep_hidden`): drawn dimmed.
     pub asleep: Vec<u32>,
+    /// «Salvare la password?» of the active tab (logins.rs).
+    pub offer: Option<crate::logins::Offer>,
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
@@ -516,7 +521,8 @@ fn snapshot_for(app: &AppHandle, owner: &str) -> Snapshot {
     let s = state();
     let asleep = ASLEEP.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
     let tabs = s.tabs.iter().filter(|tb| tb.owner == owner && tb.chrome.is_none()).cloned().collect();
-    Snapshot { tabs, active: active_for(&s, owner), view: s.view.clone(), docked, asleep }
+    let active = active_for(&s, owner);
+    Snapshot { tabs, active, view: s.view.clone(), docked, asleep, offer: crate::logins::offer_of(active) }
 }
 
 /// The page's ✕ (docked: there is no frame), or the other kind chosen.
@@ -939,6 +945,42 @@ fn close_web(app: &AppHandle, id: u32) {
         let _ = w.close();
     }
     crate::preview_page::forget(app, id);
+    crate::logins::forget(id);
+}
+
+// ── For the saved logins (logins.rs) ─────────────────────────────────────────
+
+/// When a tool last touched each tab's page: clicks, keys, fields.
+static DRIVEN: LazyLock<Mutex<HashMap<u32, std::time::Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn drive(id: u32) {
+    DRIVEN.lock().unwrap_or_else(|e| e.into_inner()).insert(id, std::time::Instant::now());
+}
+
+/// A tool is using the tab now: what happens in the page may not be the user's doing.
+pub(crate) fn driven(id: u32) -> bool {
+    DRIVEN.lock().unwrap_or_else(|e| e.into_inner()).get(&id).is_some_and(|at| at.elapsed() < Duration::from_secs(3))
+}
+
+/// Whether the tab's page is loading; None when the tab has no page now.
+pub(crate) fn loading(app: &AppHandle, id: u32) -> Option<bool> {
+    app.get_webview(&web_label(id))?;
+    state().tabs.iter().find(|tb| tb.id == id).map(|tb| tb.loading)
+}
+
+/// `script` in one of the page's script worlds (its execution context): its value.
+/// Never makes the page again when it is closed.
+pub(crate) async fn eval_in(app: &AppHandle, id: u32, ctx: i64, script: &str) -> Result<Value, String> {
+    loading(app, id).ok_or("closed")?;
+    let v = cdp_on(app, id, "Runtime.evaluate", json!({ "expression": script, "contextId": ctx, "returnByValue": true })).await?;
+    if v.get("exceptionDetails").is_some() {
+        return Err("exception".into());
+    }
+    Ok(v.pointer("/result/value").cloned().unwrap_or(Value::Null))
+}
+
+pub(crate) fn offers_changed(app: &AppHandle) {
+    emit_tabs(app);
 }
 
 /// The page's content area, in logical pixels of the window.
@@ -1518,7 +1560,7 @@ fn devtools_and_console(w: &Webview, id: u32) {
         // Bodies kept a while in WebView2's own buffer (20 MB, 5 MB each) for
         // preview_network's `body` and preview_extract; never on disk.
         cdp(&core, "Network.enable", &json!({ "maxTotalBufferSize": 20_000_000, "maxResourceBufferSize": 5_000_000 }), |_| {});
-        for event in ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded", "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFailed"] {
+        for event in ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded", "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed", "Runtime.bindingCalled"] {
             let Ok(receiver) = core.GetDevToolsProtocolEventReceiver(&HSTRING::from(event)) else { continue };
             let handler = DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
@@ -1527,6 +1569,8 @@ fn devtools_and_console(w: &Webview, id: u32) {
                     let json = webview2_com::take_pwstr(raw);
                     if event.starts_with("Network.") {
                         net_event(id, event, &json);
+                    } else if event == "Runtime.bindingCalled" {
+                        crate::logins::event(id, &json);
                     } else if let Some(line) = console_line(event, &json) {
                         push_console(id, line);
                     }
@@ -1536,6 +1580,7 @@ fn devtools_and_console(w: &Webview, id: u32) {
             let mut token = 0i64;
             let _ = receiver.add_DevToolsProtocolEventReceived(&handler, &mut token);
         }
+        crate::logins::install(&core);
     });
 }
 
@@ -1555,7 +1600,7 @@ fn net_event(id: u32, event: &str, json: &str) {
             }
             // A redirect reuses the id: the new address replaces the old one.
             list.retain(|r| r.id != rid);
-            list.push(Request { id: rid, method: str_of(&req, "method"), url: url.chars().take(500).collect(), kind: str_of(&v, "type"), ..Default::default() });
+            list.push(Request { id: rid, method: str_of(&req, "method"), url: url.chars().take(500).collect(), kind: str_of(&v, "type"), at: Some(std::time::Instant::now()), ..Default::default() });
             if list.len() > MAX_CONSOLE {
                 let extra = list.len() - MAX_CONSOLE;
                 list.drain(..extra);
@@ -1567,11 +1612,17 @@ fn net_event(id: u32, event: &str, json: &str) {
                 r.mime = v.pointer("/response/mimeType").and_then(Value::as_str).unwrap_or_default().chars().take(80).collect();
             }
         }
-        _ => {
-            if v.get("canceled").and_then(Value::as_bool).unwrap_or(false) {
-                return;
-            }
+        "Network.loadingFinished" => {
             if let Some(r) = list.iter_mut().find(|r| r.id == rid) {
+                r.done = true;
+            }
+        }
+        _ => {
+            if let Some(r) = list.iter_mut().find(|r| r.id == rid) {
+                r.done = true;
+                if v.get("canceled").and_then(Value::as_bool).unwrap_or(false) {
+                    return;
+                }
                 r.failed = str_of(&v, "errorText");
                 if r.failed.is_empty() {
                     r.failed = "failed".into();
@@ -1882,6 +1933,9 @@ async fn answer_of<T>(id: u32, mut rx: tokio::sync::oneshot::Receiver<T>) -> Res
 
 /// One DevTools protocol call on the tab's page, waited for: its answer.
 async fn cdp_on(app: &AppHandle, id: u32, method: &'static str, params: Value) -> Result<Value, String> {
+    if method.starts_with("Input.") {
+        drive(id);
+    }
     if let Some(c) = chrome_of(id) {
         return crate::chrome::cdp(c, method, params).await;
     }
@@ -2030,7 +2084,38 @@ fn frame_script(n: u32, body: &str) -> String {
 /// FIND on the tab's page with `act` (a JS function of the element): in the
 /// frame of another site its ref names (x2e5), else on the page and, when it
 /// has no such element, in those frames. The answer and the frame it was in.
+/// An element not there yet, hidden, off or covered is tried again for a
+/// moment (17 Dec 2026: one batch in six stopped halfway, often only because
+/// the page was still drawing it). `act` runs once: a try that finds nothing
+/// or a `hit` has done nothing.
 async fn find_eval(app: &AppHandle, id: u32, target: &Value, act: &str, typing: bool, guard: bool) -> Result<(Value, Option<u32>), String> {
+    let began = std::time::Instant::now();
+    let stops = WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed);
+    loop {
+        let (v, frame) = find_once(app, id, target, act, typing, guard).await?;
+        let missing = v.get("missing").and_then(Value::as_bool) == Some(true);
+        let patience = if missing { FIND_MISSING } else { FIND_BLOCKED };
+        let blocked = v.pointer("/out/hit").is_some();
+        let stopped = WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed) != stops;
+        if (missing || blocked) && !stopped && began.elapsed() < patience {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            continue;
+        }
+        if missing {
+            return Err(v.get("error").and_then(Value::as_str).unwrap_or_default().to_string());
+        }
+        return Ok((v, frame));
+    }
+}
+
+/// How long `find_eval` looks for an element that is not there, or that a
+/// person could not click yet.
+const FIND_MISSING: Duration = Duration::from_millis(3000);
+const FIND_BLOCKED: Duration = Duration::from_millis(1500);
+
+/// One try of `find_eval`: an element not found comes back as `missing`.
+async fn find_once(app: &AppHandle, id: u32, target: &Value, act: &str, typing: bool, guard: bool) -> Result<(Value, Option<u32>), String> {
+    drive(id);
     let call = format!("({FIND})({target}, {act}, {typing}, {guard})");
     let parse = |raw: &str| serde_json::from_str::<Value>(raw).unwrap_or(Value::Null);
     let r = target.get("ref").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -2056,6 +2141,9 @@ async fn find_eval(app: &AppHandle, id: u32, target: &Value, act: &str, typing: 
             }
             return Ok((fv, Some(n)));
         }
+    }
+    if v.get("missing").and_then(Value::as_bool) == Some(true) {
+        return Ok((v, None));
     }
     if let Some(e) = v.get("error").and_then(Value::as_str) {
         return Err(e.to_string());
@@ -2362,6 +2450,8 @@ fn asking_text(e: &str) -> String {
 
 async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, String> {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    // What the page asks for from here on is this action's doing (`settle`).
+    let began = std::time::Instant::now();
     match name {
         "preview_open" => {
             let target = s("target");
@@ -2405,7 +2495,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
                 adopt_given();
                 let id = open_chrome(&target).await?;
-                settle(app, id).await;
+                settle(app, id, began).await;
                 refresh_chrome(id).await;
                 let tb = tab_for(&id.to_string())?;
                 return Ok(tf("Aperto nel Chrome dell'utente, dietro la scheda che sta guardando, scheda {id}: {what}. Gli altri strumenti preview_* ci lavorano con tab {id}; ha gli accessi dell'utente: mai acquisti, e niente che non ti abbia chiesto.", &[("id", &id.to_string()), ("what", &tb.target)]));
@@ -2575,7 +2665,18 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                         obj.insert("quiet".into(), json!(true));
                     }
                 }
-                match Box::pin(run_tool(app, &tool_name, &a)).await {
+                if let (Some(obj), "preview_wait") = (a.as_object_mut(), tool_name.as_str()) {
+                    obj.insert("until_still".into(), json!(true));
+                }
+                let sent = std::time::Instant::now();
+                let done = Box::pin(run_tool(app, &tool_name, &a)).await;
+                // The next step finds the page that was opened, not the one before.
+                if done.is_ok() && i < last && tool_name == "preview_open" && !matches!(a.get("target").and_then(Value::as_str).unwrap_or_default().trim(), "" | "show" | "close") {
+                    if let Ok(tb) = tab_for(a.get("tab").and_then(Value::as_str).unwrap_or_default()) {
+                        settle(app, tb.id, sent).await;
+                    }
+                }
+                match done {
                     Ok(text) if i == last || READS.contains(&tool_name.as_str()) => out.push(format!("{}. {tool_name}:\n{text}", i + 1)),
                     Ok(text) => out.push(format!("{}. {tool_name}: {}", i + 1, text.lines().next().unwrap_or_default())),
                     // The page asks the user: no step more until they answer.
@@ -2611,13 +2712,15 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
             }
             let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(true);
+            drive(tb.id);
             let mut filled = String::new();
             // Some sites ask the user first and the password on a second page.
             for _ in 0..2 {
                 let script = format!("({LOGIN})({}, {}, {submit})", json!(login.user), json!(login.password));
+                let sent = std::time::Instant::now();
                 let raw = eval(app, tb.id, &script).await.unwrap_or_default();
                 filled = serde_json::from_str::<Value>(&raw).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                settle(app, tb.id).await;
+                settle(app, tb.id, sent).await;
                 if filled != "user" {
                     break;
                 }
@@ -2712,7 +2815,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             let names: Vec<String> = paths.iter().map(|p| file_title(Path::new(p))).collect();
             crate::log::line(format!("anteprima: {} file messi in un campo di {}", names.len(), host_of(&tb.target).unwrap_or_default()));
             let done = tf("File messi nel campo della pagina: {f}. La pagina non li ha ancora inviati: serve il suo pulsante (Invia, Carica…).", &[("f", &names.join(", "))]);
-            after(app, tb.id, done, args).await
+            after(app, tb.id, done, args, began).await
         }
         "preview_find" => {
             let tb = tab_for(&s("tab"))?;
@@ -2759,16 +2862,25 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             let stopped = || WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed) != stops;
             let until = std::time::Instant::now() + Duration::from_secs(secs);
             if pause {
+                // Among the steps a pause in seconds is «at most»: it ends when
+                // the page is still and shows no work going on. `minutes` is kept whole.
+                let early = args.get("until_still").and_then(Value::as_bool).unwrap_or(false) && args.get("minutes").is_none() && secs <= MAX_EARLY;
+                let calm = Duration::from_millis(if secs <= 1 { 500 } else { 1000 });
                 while std::time::Instant::now() < until {
                     if stopped() {
                         return Err(t("Attesa interrotta.").into());
                     }
+                    if early && began.elapsed() >= calm && pending(tb.id, began.checked_sub(Duration::from_secs(5)).unwrap_or(began)).is_none() {
+                        if still(app, tb.id).await.is_some_and(|p| p.quiet() && !p.busy && p.ms >= calm.as_millis() as f64) {
+                            break;
+                        }
+                    }
                     tokio::time::sleep(every.min(until.saturating_duration_since(std::time::Instant::now()))).await;
                 }
+                let waited = if std::time::Instant::now() < until { t("La pagina è ferma: attesa finita prima.").to_string() } else { tf("Aspettato {t}.", &[("t", &span(secs))]) };
                 if args.get("quiet").and_then(Value::as_bool).unwrap_or(false) {
-                    return Ok(tf("Aspettato {t}.", &[("t", &span(secs))]));
+                    return Ok(waited);
                 }
-                let waited = tf("Aspettato {t}.", &[("t", &span(secs))]);
                 let page = page_view(app, tb.id).await?;
                 return Ok(format!("{waited}\n\n{page}"));
             }
@@ -2827,6 +2939,11 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             }
             Ok(cut(&lines.join("\n")))
         }
+        "preview_type" if args.get("fields").and_then(Value::as_array).is_some_and(|f| !f.is_empty()) => {
+            let tb = tab_for(&s("tab"))?;
+            let done = fill(app, tb.id, args).await?;
+            after(app, tb.id, done, args, began).await
+        }
         "preview_click" | "preview_type" => {
             let tb = tab_for(&s("tab"))?;
             let target = json!({ "ref": s("ref"), "selector": s("selector"), "text": s("text_match") });
@@ -2845,7 +2962,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 return Err(not_clickable(&what, hit));
             }
             let done = tf("Fatto su «{what}».", &[("what", &what)]);
-            after(app, tb.id, done, args).await
+            after(app, tb.id, done, args, began).await
         }
         "preview_scroll" => {
             let tb = tab_for(&s("tab"))?;
@@ -2874,7 +2991,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
                 other => return Err(tf("Azione sconosciuta: {a}", &[("a", &other)])),
             };
-            after(app, tb.id, done, args).await
+            after(app, tb.id, done, args, began).await
         }
         "preview_act" => {
             let tb = tab_for(&s("tab"))?;
@@ -2968,11 +3085,128 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
                 other => return Err(tf("Azione sconosciuta: {a}. Azioni: {list}.", &[("a", &other), ("list", &ACT_ACTIONS.join(", "))])),
             };
-            after(app, tb.id, done, args).await
+            after(app, tb.id, done, args, began).await
         }
         _ => Err(format!("unknown tool {name}")),
     }
 }
+
+/// preview_type with `fields`: a form's fields one right after the other, with
+/// no wait between them, then read back all together; sent (`submit`) only when
+/// every one holds what was written. FIND's guard holds for each field:
+/// passwords and payment data are not written.
+async fn fill(app: &AppHandle, id: u32, args: &Value) -> Result<String, String> {
+    let fields = args.get("fields").and_then(Value::as_array).cloned().unwrap_or_default();
+    if fields.len() > MAX_FIELDS {
+        return Err(tf("Al massimo {n} campi per volta.", &[("n", &MAX_FIELDS.to_string())]));
+    }
+    let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(false);
+    let mut names: Vec<(String, Option<u32>)> = Vec::new();
+    for (i, f) in fields.iter().enumerate() {
+        let n = (i + 1).to_string();
+        let fail = |e: String| tf("Campo {n}: {e} I campi prima sono compilati, il modulo non è inviato.", &[("n", &n), ("e", &e)]);
+        let target = target_of(f, "").ok_or_else(|| fail(t("Manca il campo: ref, selector o text_match.").to_string()))?;
+        let want = match (f.get("checked").and_then(Value::as_bool), f.get("text").or_else(|| f.get("value"))) {
+            (Some(on), _) => json!(on),
+            (None, Some(Value::String(text))) => json!(text),
+            (None, Some(Value::Number(num))) => json!(num.to_string()),
+            _ => return Err(fail(t("Manca text (o checked per una casella).").to_string())),
+        };
+        let act = format!("(el) => ({FILL})(el, {want}, {i})");
+        // A box is clicked: guarded like a click. So is every field of a form to send.
+        let (v, frame) = find_eval(app, id, &target, &act, !want.is_boolean(), submit || want.is_boolean()).await.map_err(&fail)?;
+        let what = v.get("what").and_then(Value::as_str).unwrap_or_default().to_string();
+        if let Some(hit) = v.pointer("/out/hit") {
+            return Err(fail(not_clickable(&what, hit)));
+        }
+        match v.get("out").and_then(Value::as_str).unwrap_or_default() {
+            "no-option" => return Err(fail(tf("Nella tendina non c'è «{v}».", &[("v", &want.as_str().unwrap_or_default())]))),
+            "not-field" => return Err(fail(tf("«{what}» non è un campo da compilare.", &[("what", &what)]))),
+            "disabled" => return Err(fail(not_clickable(&what, &json!({ "why": "disabled" })))),
+            _ => {}
+        }
+        names.push((what, frame));
+    }
+    // A field that rewrites itself (a date, a phone number) does it at once.
+    tokio::time::sleep(Duration::from_millis(120)).await;
+    let mut wrong = Vec::new();
+    for (i, (what, frame)) in names.iter().enumerate() {
+        let call = format!("({FILLED})({i}, false)");
+        let raw = match frame {
+            Some(n) => crate::preview_page::eval_frames(app, id, Some(*n), move |n| frame_script(n, &call)).await.into_iter().next().map(|(_, r)| r).unwrap_or_default(),
+            None => eval(app, id, &call).await?,
+        };
+        let v: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+        if v.get("ok").and_then(Value::as_bool) != Some(true) {
+            let now = v.get("now").and_then(Value::as_str).unwrap_or_default();
+            wrong.push(tf("campo {n} «{what}»: adesso ha «{now}»", &[("n", &(i + 1).to_string()), ("what", what), ("now", &now)]));
+        }
+    }
+    let n = names.len().to_string();
+    if !wrong.is_empty() {
+        return Err(tf("Compilati {n} campi, ma riletti non tornano: {list}. Modulo non inviato: guardalo e correggi solo quelli.", &[("n", &n), ("list", &wrong.join("; "))]));
+    }
+    if submit {
+        let last = names.len().saturating_sub(1);
+        let call = format!("({FILLED})({last}, true)");
+        match names.last().and_then(|(_, f)| *f) {
+            Some(f) => drop(crate::preview_page::eval_frames(app, id, Some(f), move |n| frame_script(n, &call)).await),
+            None => drop(eval(app, id, &call).await?),
+        }
+        return Ok(tf("Compilati {n} campi, riletti e giusti; modulo inviato.", &[("n", &n)]));
+    }
+    Ok(tf("Compilati {n} campi, riletti e giusti.", &[("n", &n)]))
+}
+
+/// Fields of one `fill`, at most.
+const MAX_FIELDS: usize = 40;
+
+/// Writes `want` in a field (text, a <select>'s option, true/false for a box)
+/// and keeps the field as number `i` for FILLED.
+const FILL: &str = r#"(el, want, i) => {
+  const W = el.ownerDocument.defaultView;
+  if (!window.__eiFilled) Object.defineProperty(window, "__eiFilled", { value: [], enumerable: false });
+  if (i === 0) window.__eiFilled.length = 0;
+  const fire = (k) => el.dispatchEvent(new W.Event(k, { bubbles: true }));
+  const type = (el.type || "").toLowerCase();
+  if (el.disabled || el.readOnly) return "disabled";
+  if (typeof want === "boolean") {
+    if (el.checked === undefined && el.getAttribute("aria-checked") === null) return "not-field";
+    const on = el.checked !== undefined ? el.checked : el.getAttribute("aria-checked") === "true";
+    if (on !== want) { el.scrollIntoView({ block: "center" }); const h = window.__eiHit(el); if (h.why) return { hit: h }; el.click(); }
+  } else if (el.tagName === "SELECT") {
+    const w = want.trim().toLowerCase(); const all = Array.from(el.options);
+    const o = all.find((o) => o.value.toLowerCase() === w || o.text.trim().toLowerCase() === w) || (w && all.find((o) => o.text.toLowerCase().includes(w)));
+    if (!o) return "no-option";
+    el.value = o.value; want = o.value; fire("input"); fire("change");
+  } else if (el instanceof W.HTMLInputElement || el instanceof W.HTMLTextAreaElement) {
+    if (["button", "submit", "reset", "image", "checkbox", "radio", "file", "hidden"].includes(type)) return "not-field";
+    el.focus();
+    const proto = el instanceof W.HTMLTextAreaElement ? W.HTMLTextAreaElement.prototype : W.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, want);
+    fire("input"); fire("change"); el.blur();
+  } else if (el.isContentEditable) { el.focus(); el.textContent = want; fire("input"); el.blur(); }
+  else return "not-field";
+  window.__eiFilled[i] = { el, want };
+  return "ok";
+}"#;
+
+/// Field `i` of FILL as it is now: right when it holds what was written, also
+/// with other signs around it (a phone number with spaces). `send`: its form.
+const FILLED: &str = r#"(i, send) => {
+  const f = (window.__eiFilled || [])[i];
+  if (!f || !f.el.isConnected) return { ok: false, now: "" };
+  const el = f.el;
+  if (send) {
+    const form = el.form;
+    setTimeout(() => { if (form && form.requestSubmit) form.requestSubmit(); else { el.focus(); el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); } }, 0);
+    return { ok: true };
+  }
+  if (typeof f.want === "boolean") { const on = el.checked !== undefined ? el.checked : el.getAttribute("aria-checked") === "true"; return { ok: on === f.want, now: on ? "✓" : "" }; }
+  const now = String(el.value !== undefined ? el.value : el.textContent);
+  const bare = (t) => t.replace(/[\s.,/()\-–]+/g, "").toLowerCase();
+  return { ok: now === f.want || (bare(f.want) !== "" && bare(now) === bare(f.want)), now: now.slice(0, 60) };
+}"#;
 
 /// What `preview_act` does.
 const ACT_ACTIONS: &[&str] = &["click", "double_click", "triple_click", "right_click", "hover", "drag", "key", "type_keys", "select", "check", "uncheck"];
@@ -3173,8 +3407,8 @@ async fn response_body(app: &AppHandle, id: u32, request: &str) -> Result<String
 
 /// After an action: the page as it is now, so the chat sees what it did;
 /// with `quiet` only the line (the next call reads what it needs).
-async fn after(app: &AppHandle, id: u32, done: String, args: &Value) -> Result<String, String> {
-    settle(app, id).await;
+async fn after(app: &AppHandle, id: u32, done: String, args: &Value, began: std::time::Instant) -> Result<String, String> {
+    settle(app, id, began).await;
     refresh_chrome(id).await;
     if args.get("quiet").and_then(Value::as_bool).unwrap_or(false) {
         return Ok(done);
@@ -3322,18 +3556,89 @@ fn expand_frames(tree: &str, frames: &[(u32, String, String)], used: &mut Vec<u3
     out.join("\n")
 }
 
-/// After a click or typing: a moment for the page to react, then until it has
-/// loaded (a navigation), at most 3 seconds.
-async fn settle(app: &AppHandle, id: u32) {
+/// After an action: a moment for the page to react, then until it is still
+/// (nothing it asked the network for since `began` is pending, its content no
+/// longer changes). Not «until it has loaded» (17 Dec 2026, measured on the
+/// laptop: a console that never says it has loaded took the whole 3 seconds
+/// at every click). At most 3 seconds, 6 for a page that is being replaced.
+async fn settle(app: &AppHandle, id: u32, began: std::time::Instant) {
     tokio::time::sleep(Duration::from_millis(350)).await;
-    for _ in 0..10 {
-        let loading = state().tabs.iter().find(|tb| tb.id == id).is_some_and(|tb| tb.loading);
-        if !loading && eval(app, id, "document.readyState").await.is_ok_and(|r| r.contains("complete")) {
+    let from = std::time::Instant::now();
+    loop {
+        let net = pending(id, began);
+        let page = still(app, id).await;
+        let quiet = page.as_ref().is_some_and(|p| p.quiet());
+        if net.is_none() && quiet {
             return;
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let spent = from.elapsed();
+        let new_page = net == Some(true) || page.as_ref().is_none_or(|p| p.loading);
+        // Only its content moves (a clock, a carousel): no use in waiting for it.
+        let only_moves = net.is_none() && page.as_ref().is_some_and(|p| !p.loading);
+        let most = if new_page { 6000 } else if only_moves { 1000 } else { 3000 };
+        if spent >= Duration::from_millis(most) || crate::preview_page::waiting(id).is_some() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(60)).await;
     }
 }
+
+/// What the page asked for since `began` and has not got yet: None nothing,
+/// Some(true) a page, Some(false) data or scripts. What was already open
+/// before (a long poll, a stream) does not count.
+fn pending(id: u32, began: std::time::Instant) -> Option<bool> {
+    let s = state();
+    let open: Vec<&str> = s.net.get(&id)?.iter().filter(|r| waits_for(r, began)).map(|r| r.kind.as_str()).collect();
+    (!open.is_empty()).then(|| open.contains(&"Document"))
+}
+
+fn waits_for(r: &Request, began: std::time::Instant) -> bool {
+    !r.done && r.failed.is_empty() && r.at.is_some_and(|at| at >= began) && matches!(r.kind.as_str(), "Document" | "XHR" | "Fetch" | "Script")
+}
+
+/// How the page is (`STILL`).
+struct Still {
+    /// Milliseconds since its content last changed.
+    ms: f64,
+    /// The document itself is still arriving.
+    loading: bool,
+    complete: bool,
+    /// It shows that it is working (a spinner, aria-busy).
+    busy: bool,
+}
+
+impl Still {
+    fn quiet(&self) -> bool {
+        !self.loading && self.ms >= if self.complete { 150.0 } else { 400.0 }
+    }
+}
+
+/// None while the page cannot answer (it is being replaced).
+async fn still(app: &AppHandle, id: u32) -> Option<Still> {
+    let raw = eval(app, id, &format!("{FRAMES}({STILL})()")).await.ok()?;
+    let v: Value = serde_json::from_str(&raw).ok()?;
+    let yes = |k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
+    Some(Still { ms: v.get("ms").and_then(Value::as_f64)?, loading: yes("loading"), complete: yes("complete"), busy: yes("busy") })
+}
+
+/// Since when the page (with its frames of the same site) has not changed: a
+/// MutationObserver put at the first question, gone by itself 5 seconds after
+/// the last one, so a page left alone has none.
+const STILL: &str = r#"() => {
+  let S = window.__eiStill;
+  if (!S) { S = { last: performance.now(), seen: new Map(), timer: 0 }; Object.defineProperty(window, "__eiStill", { value: S, enumerable: false }); }
+  for (const { doc } of window.__eiDocs()) {
+    if (S.seen.has(doc)) continue;
+    const o = new MutationObserver(() => { S.last = performance.now(); });
+    o.observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "disabled", "open", "src", "aria-hidden", "aria-expanded", "aria-busy", "aria-disabled"] });
+    S.seen.set(doc, o); S.last = performance.now();
+  }
+  clearTimeout(S.timer);
+  S.timer = setTimeout(() => { for (const o of S.seen.values()) o.disconnect(); S.seen.clear(); }, 5000);
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true })); };
+  const busy = window.__eiDocs().some(({ doc }) => Array.from(doc.querySelectorAll("[aria-busy=true], [role=progressbar], progress, [class*=spinner i], [class*=loading i], [class*=loader i]")).slice(0, 60).some(seen));
+  return { ms: performance.now() - S.last, loading: document.readyState === "loading", complete: document.readyState === "complete", busy };
+}"#;
 
 /// Frames of the same site (17 Nov 2026: iLO and iDRAC have all their pages
 /// in one): put once on the page's window, used by every script here.
@@ -3867,8 +4172,11 @@ const WAIT: &str = r#"(q) => {
     if (q.hash) return now;
     if (now === q.before) return false;
   }
-  if (q.text && !body.includes(q.text)) return false;
-  if (q.gone && body.includes(q.gone)) return false;
+  // As a person reads it: a title drawn in capitals, a line broken in two.
+  const flat = (t) => t.replace(/\s+/g, " ").trim().toLowerCase();
+  const all = q.text || q.gone ? flat(body) : "";
+  if (q.text && !all.includes(flat(q.text))) return false;
+  if (q.gone && all.includes(flat(q.gone))) return false;
   try { if (q.selector && !docs.some((d) => d.querySelector(q.selector))) return false; } catch (e) { return false; }
   return document.readyState !== "loading";
 }"#;
@@ -3910,6 +4218,9 @@ fn wait_seconds(args: &Value) -> u64 {
     }
     args.get("timeout").and_then(Value::as_u64).unwrap_or(10).clamp(1, MAX_WAIT)
 }
+
+/// A pause among the steps longer than this is meant: kept whole.
+const MAX_EARLY: u64 = 15;
 
 /// The longest wait: an update or a reboot of a server takes minutes. Under
 /// easyisland-hook's `CALL_BUDGET` (mcp.rs).
@@ -3953,7 +4264,9 @@ const FIND: &str = r#"(q, act, typing, guard) => {
     const name = (e) => [e.innerText, e.value, e.getAttribute("aria-label"), e.getAttribute("placeholder"), e.getAttribute("title"), e.getAttribute("name")].filter(Boolean).join(" ").trim().toLowerCase();
     // Typing: the fields first («Cerca» took the button «Ricerca» before «Cerca in Wikipedia», 1 Dec 2026).
     const field = (e) => { const c = e.tagName === "LABEL" && e.control ? e.control : e; return c.matches("textarea, select, [contenteditable=true], input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=image])"); };
-    const pick = (list) => list.find((e) => name(e) === want) || list.find((e) => name(e).includes(want));
+    // Of two with the same words, the one on screen (a closed menu has them too).
+    const seen = (e) => e.getClientRects().length > 0;
+    const pick = (list) => { const same = list.filter((e) => name(e) === want); if (same.length) return same.find(seen) || same[0]; const some = list.filter((e) => name(e).includes(want)); return some.find(seen) || some[0]; };
     el = (typing && pick(all.filter(field))) || pick(all);
     if (el && el.tagName === "LABEL" && el.control) el = el.control;
   }
@@ -4076,6 +4389,24 @@ mod tests {
         assert!(parse_combo("Hyper+a").is_none());
         assert!(parse_combo("Invioo").is_none());
         assert!(parse_combo("").is_none());
+    }
+
+    #[test]
+    fn only_what_the_action_asked_for_is_waited() {
+        let began = std::time::Instant::now();
+        let before = began.checked_sub(Duration::from_secs(1));
+        let req = |kind: &str, at, done| Request { kind: kind.into(), at, done, ..Default::default() };
+        assert!(waits_for(&req("XHR", Some(began), false), began));
+        assert!(!waits_for(&req("XHR", Some(began), true), began));
+        // A long poll from before, a picture, a stream: not waited for.
+        assert!(!waits_for(&req("XHR", before, false), began));
+        assert!(!waits_for(&req("Image", Some(began), false), began));
+        assert!(!waits_for(&req("EventSource", Some(began), false), began));
+        let p = |ms, loading, complete| Still { ms, loading, complete, busy: false };
+        assert!(p(200.0, false, true).quiet());
+        // Never «loaded», but still: goes on.
+        assert!(!p(200.0, false, false).quiet() && p(450.0, false, false).quiet());
+        assert!(!p(900.0, true, false).quiet());
     }
 
     #[test]

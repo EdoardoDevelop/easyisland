@@ -82,9 +82,9 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.72** — **passwords saved and suggested in the Preview**, only in Credential Manager and never to the chat; a **faster** Preview at clicking and filling in forms; Devolutions reads portal addresses and deletes an entry after a confirmation.
 - **1.0.71** — the chat **really hands** parts of the work to the other engines; **"+ Engine"** with one click, only among those chosen in Settings.
 - **1.0.70** — **several engines in the same chat**, each at work in a pane in plain sight, added by you or called by the first one; the conversation no longer jumps up; the Preview does not reload when you open it.
-- **1.0.69** — the **engine menu** redone with tiles, an effort grid and switches; **"Automatic" effort** and sub-agents picked by the work, if set in the chat; the running step shows **how long** it has run.
 - **1.0.66** — **"Server" engine**: the chat with the agent on the easymemory server, with your account and your memory, even with the PC off; **Context panel** on the ring with what fills the context and "Compact now"; sites' confirmations and new windows in the Preview as in a browser.
 Every version, in detail: [CHANGELOG.en.md](CHANGELOG.en.md).
 

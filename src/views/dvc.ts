@@ -29,6 +29,7 @@ import {
   recordDvcRecent,
   renderHighlight,
   togglePinRef,
+  forgetRef,
 } from "./rdm";
 
 /** Types written by dvc.rs new_entry (KINDS); cred and list have their own commands. */
@@ -150,6 +151,8 @@ const dv = {
   resultEdit: false,
   /** «Modifica» reading the entry's values: its id. */
   editLoading: "",
+  /** «Elimina» of the open entry: what goes (null while reading), its name then, or why not. */
+  del: null as { id: string; name: string; lines: string[] | null; busy: boolean; error: string } | null,
   busy: false,
   error: "",
   /** «Leggi il QR» of the OTP form: reading, what it found, or why not. */
@@ -545,6 +548,7 @@ async function openDetails(e: DvcItem) {
   dv.sel = e.id;
   dv.selItem = e;
   dv.form = null;
+  if (!dv.del?.busy) dv.del = null;
   recordDvcRecent(e);
   if (!dv.details.has(e.id) || typeof dv.details.get(e.id) === "string") {
     dv.details.set(e.id, t("Leggo…"));
@@ -572,6 +576,56 @@ async function toggleTreeFolder(vault: string, path: string) {
     await fetchBrowse(vault, path);
   }
   draw();
+}
+
+/** «Elimina»: first what goes, read from the vault now; the second click deletes it. */
+async function remove(e: DvcItem, confirm: boolean) {
+  if (dv.del?.busy) return;
+  const mine = { id: e.id, name: confirm ? dv.del?.name ?? "" : "", lines: confirm ? dv.del?.lines ?? null : null, busy: true, error: "" };
+  dv.del = mine;
+  draw();
+  try {
+    const out = await Bridge.dvcDeleteEntry({ vault: e.vault, id: e.id, name: mine.name, confirm });
+    if (confirm) {
+      forgetRef(e.id);
+      dv.details.delete(e.id);
+      dv.browseCache.clear();
+      dv.searchFound = dv.searchFound.filter((x) => x.id !== e.id);
+      if (dv.del === mine) dv.del = null;
+      Sound.play("send");
+      const filter = dv.filter;
+      if (dv.sel === e.id) { dv.sel = ""; dv.selItem = null; hideAll(); }
+      await reloadExpanded();
+      dv.filter = filter;
+      dvcSay(t("«{n}» eliminata", { n: e.name }));
+    } else {
+      mine.lines = out.preview;
+      mine.name = out.id;
+    }
+  } catch (err) {
+    mine.error = errText(err);
+    mine.lines = null;
+    Sound.play("error");
+  }
+  mine.busy = false;
+  draw();
+  State.notify();
+  // In a short card the confirmation would stay below the fold.
+  if (!confirm || mine.error) requestAnimationFrame(() => dv.ws?.querySelector(".dvc-del")?.scrollIntoView({ block: "nearest" }));
+}
+
+function deletePart(e: DvcItem): HTMLElement | null {
+  const x = dv.del;
+  if (!x || x.id !== e.id) return null;
+  return h("div", { class: "dvc-form dvc-del" },
+    ...(x.lines ?? []).map((l, i) => h(i ? "div" : "b", { text: l })),
+    x.error ? h("div", { class: "notion-note bad", text: x.error }) : null,
+    x.busy && !x.lines ? h("div", { text: t("Controllo…") }) : null,
+    h("div", { class: "dvc-actions" },
+      x.lines ? h("button", { class: "teams-btn light dvc-go danger", text: x.busy ? t("Elimino…") : t("Conferma ed elimina"), disabled: x.busy ? "true" : undefined,
+        onclick: (ev: Event) => { ev.stopPropagation(); void remove(e, true); } }) : null,
+      x.busy && x.lines ? null : h("button", { class: "teams-btn plain", text: x.error ? t("Chiudi") : t("Annulla"),
+        onclick: (ev: Event) => { ev.stopPropagation(); dv.del = null; draw(); } })));
 }
 
 async function submit(confirm: boolean) {
@@ -975,13 +1029,21 @@ function detailPane(): HTMLElement {
       title: t("Cambia nome, dati e password di questa voce (anteprima prima di salvare)"),
       disabled: dv.editLoading ? "true" : undefined,
       onclick: () => void startEdit(e),
-    }, svg(ICONS.pencil, 13), h("span", { text: dv.editLoading === e.id ? t("Leggo…") : t("Modifica") })) : null));
+    }, svg(ICONS.pencil, 13), h("span", { text: dv.editLoading === e.id ? t("Leggo…") : t("Modifica") })) : null,
+    e.kind !== "Group" ? h("button", {
+      class: "rdm-big-btn danger",
+      title: t("Elimina questa voce dal vault (prima vedi cosa succede e confermi)"),
+      disabled: dv.del?.busy ? "true" : undefined,
+      onclick: () => void remove(e, false),
+    }, svg(ICONS.trash, 13, { stroke: 1.7 }), h("span", { text: t("Elimina") })) : null));
+  const del = deletePart(e);
+  if (del) pane.append(del);
 
   if (!d || typeof d === "string") {
     const previewKv = h("div", { class: "rdm-kv-list" });
     if (e.host) {
       previewKv.append(h("div", { class: "rdm-kv-row" },
-        h("span", { class: "rdm-kv-k", text: t("Host") }),
+        h("span", { class: "rdm-kv-k", text: /^https?:/i.test(e.host) ? t("Indirizzo") : t("Host") }),
         h("b", { class: "rdm-kv-v", text: e.host })));
     }
     if (e.user) {
@@ -1597,6 +1659,11 @@ export function dvcHandleEscape(): boolean {
     dv.form = null;
     dv.preview = null;
     dv.error = "";
+    draw();
+    return true;
+  }
+  if (dv.del && !dv.del.busy) {
+    dv.del = null;
     draw();
     return true;
   }

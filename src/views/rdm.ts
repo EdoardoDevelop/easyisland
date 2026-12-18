@@ -319,6 +319,14 @@ export function togglePinRef(ref: RdmRef) {
   void Bridge.saveSettings(State.settings);
 }
 
+/** A deleted entry leaves the favourites and the recents. */
+export function forgetRef(id: string) {
+  const cfg = State.settings.integrationConfig;
+  cfg.rdmPins = (cfg.rdmPins ?? []).filter((p) => p.id !== id);
+  cfg.rdmRecent = (cfg.rdmRecent ?? []).filter((r) => r.id !== id);
+  void Bridge.saveSettings(State.settings);
+}
+
 function pushRecentLocal(ref: RdmRef) {
   const cfg = State.settings.integrationConfig;
   const vault = ref.vault ?? "";

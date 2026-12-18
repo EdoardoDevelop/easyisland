@@ -2,6 +2,15 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 15/12 — Chat ferma al suo posto, Anteprima che non si ricarica, frasi d'attesa
+- Edoardo: la conversazione saltava in alto quando il motore comincia o finisce. Righe fuori schermo schiacciate a 0 e conversazione ridisegnata senza tenere il posto: `keepPlace` (`chat-flow.ts`), `flex-shrink: 0`.
+- Anteprima aperta dopo che la chat ci ha lavorato da chiusa: le pagine si spostano invece di ricaricarsi (`preview::bring_bg`). Provato con WebView2 in un programma a parte, non ancora nell'app.
+- 126 frasi d'attesa senza ripetizioni (`waiting.ts`) al posto di 3.
+### 14/12 — Impegno automatico della chat
+- Edoardo: impegno e sotto-agenti scelti da soli in base al lavoro, solo se impostato nella chat. «Automatico» nel menu «Impegno di Claude», per la conversazione: `auto_effort.rs` (regole, nessun motore), `docs/chat.md`, guida 11. Da vedere con l'uso se le regole scelgono bene.
+### 14/12 — Chat del portatile «si blocca»
+- Edoardo: la chat del portatile si blocca quando deve attendere. Dal log e dalle trascrizioni: nessun blocco, Claude Code aspettava comandi PowerShell verso altri PC (skill di assistenza WinRM) da 2 a 8 minuti, senza segni di vita. Ora il passo in corso mostra da quanto dura (`typeline.ts` `timing`, `docs/chat.md`).
+- Screenshot del portatile: nella Panoramica in tema chiaro il passo in corso era una barra grigia con una macchia scura. Il tema chiaro generato riscriveva lo shorthand `background` e perdeva `background-clip: text` (e la misura delle caselle di caricamento). Corretto in `scripts/light-css.mjs` (`docs/architettura.md`).
 ### 13/12 — Continua sul server
 - Edoardo: una sessione cominciata in EasyIsland si continua su easymemory. Menu del motore → «☁ Continua sul server»: conversazione importata sull'agente (messaggi nel pannello, storia, per Claude Code anche la sessione `.jsonl` ripresa con `--resume`), copia con il motore Server nella cronologia, «Apri nel pannello». Le conversazioni del Server riaperte dalla cronologia ora continuano sul server. Serve easymemory aggiornato (`/agente/conversazioni/importa`). `docs/chat.md` → Server come motore.
 ### 13/12 — File salvati tutti o niente, schermo intero a eventi, misura dei consumi

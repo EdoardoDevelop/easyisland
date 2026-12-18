@@ -43,6 +43,14 @@ Pages are in a **real browser** (Edge's engine), not a picture.
 
 ![A web page in the Preview](../media/anteprima-web.png)
 
+## Site passwords
+The Preview can remember your passwords, like a browser.
+- **Save**: sign in to a site typing user and password; once you are in, “Save the password?” appears above the page with **Save**, **Never for this site** and **✕**. If that user's password has changed you can choose **Update** or **Save separately**.
+- **Use**: next time, click the user or password field and the list of your logins for that site appears under it. Pick one (click, or arrows and Enter) and the fields are filled in; pressing “Sign in” is up to you.
+- **Manage**: in **Settings → Chat → Tools and workspace → Preview passwords** (or from the menu **⋯ → Saved passwords…**) you can search, copy, edit, delete or add them. **Name** tells two identical logins apart, for example the router `192.168.1.1` of two customers.
+
+Passwords stay only in Windows Credential Manager, on this PC, and are never shown on screen: **Copy password** puts one on the clipboard for 30 seconds. Each is offered only on its own site. The chat neither sees nor uses them. Popup windows and frames of another site are not covered. To stop using it, turn off **Save and suggest**.
+
 ## The chat uses the Preview
 With EasyIsland's tools on, the chat can open a page or a file in the Preview, read its text, take a screenshot, read the console errors and try it at phone size or in dark mode. So after changing your site it checks by itself that it works before telling you.
 
@@ -51,6 +59,8 @@ The chat sees the page the way screen readers read it: headings, texts, buttons 
 It can also **click**, **type**, press keys (Enter, Esc, arrows), scroll, hover over menus, pick in drop-downs and drag, as you would. Every time it asks **Allow / Deny** in EasyIsland; with **Always** it no longer asks **on that site**, until the end of the conversation. It never types passwords or payment details and **never clicks** “Add to cart”, “Buy”, “Order” or “Pay”, not even with Always: those are yours.
 
 The chat **does not open the Preview by itself**: when it is closed, the pages it needs load behind, without a window, and the chat works on them anyway. To watch, open the Preview and you find its tabs (loaded again). Pages behind that the chat has not used for 10 minutes close by themselves.
+
+After each click it goes on as soon as the page is still, with no needless pauses, and if a button has not appeared yet it waits a moment for it. It fills in a form all at once, then reads the fields back: it sends it only if they are right.
 
 It clicks like a person: when the button is covered by something (a cookie notice, a window), hidden or disabled, the click is not made and the chat knows what covers it. It also reads the parts of a page that come from another site (a map, a payment form, a panel inside the page).
 

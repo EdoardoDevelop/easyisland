@@ -58,8 +58,13 @@ pub fn is_custom_key(key: &str) -> bool {
         })
 }
 
+/// The passwords of the Anteprima's pages (logins.rs): "login:<id>".
+fn is_login_key(key: &str) -> bool {
+    key.len() <= 80 && key.strip_prefix("login:").is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+}
+
 fn entry(key: &str) -> Option<Entry> {
-    if !KNOWN_KEYS.contains(&key) && !is_widget_key(key) && !is_custom_key(key) {
+    if !KNOWN_KEYS.contains(&key) && !is_widget_key(key) && !is_custom_key(key) && !is_login_key(key) {
         return None;
     }
     Entry::new(SERVICE, key).ok()

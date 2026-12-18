@@ -8922,6 +8922,9 @@ textarea.zm-input { height: auto; padding: 8px 10px; line-height: 1.5; resize: v
   font-weight: 600;
 }
 .rdm-big-btn.primary:hover { filter: brightness(1.07); }
+.rdm-big-btn.danger:hover { color: #f4505e; border-color: rgba(244, 80, 94, 0.45); background: rgba(244, 80, 94, 0.12); }
+.dvc-form.dvc-del { margin-top: 0; border-color: rgba(244, 80, 94, 0.4); font: 400 calc(11.5px + var(--fs-up, 0px))/1.45 var(--font); color: var(--dim); }
+.dvc-del .teams-btn.dvc-go.danger { background: #d92d3f; color: #fff; }
 .rdm-big-btn.on { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
 
 .rdm-revealed-box {

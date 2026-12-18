@@ -35,7 +35,19 @@ pub const CLIP_SECONDS: u64 = 30;
 /// Connects with the identity from the environment, then forgets it.
 pub(crate) const CONNECT: &str = "$u = $env:EASYISLAND_DVC_URL; $k = $env:EASYISLAND_DVC_KEY; $s = $env:EASYISLAND_DVC_SECRET\n$env:EASYISLAND_DVC_KEY = $null; $env:EASYISLAND_DVC_SECRET = $null\nConnect-HubAccount -Url $u -ApplicationKey $k -ApplicationSecret $s | Out-Null\n$s = $null; $k = $null\n";
 
-/// Every vault but the System Vault, and every entry of each (no secrets).
+/// Where each type keeps its address (counted on a real vault, 16 Dec 2026: the
+/// card showed none for a web portal or SSH): `web` a page's, `host` a computer's.
+/// `Connection` has no `Host` of its own for any type seen there. Test: address_fields.
+const ADDRESS: &str = r#"function Address($c) {
+  $web = ''; $machine = ''
+  foreach ($x in @($c.WebBrowserUrl, $c.IDrac.Url)) { if ($x) { $web = [string]$x; break } }
+  foreach ($x in @($c.Host, $c.Terminal.Host, $c.FTP.Host, $c.VNC.Host, $c.VMWare.Server, $c.FileExplorer.Host)) { if ($x) { $machine = [string]$x; break } }
+  if (-not $web -and -not $machine -and $c.Url) { if ([string]$c.ConnectionType -like 'RDP*') { $machine = [string]$c.Url } else { $web = [string]$c.Url } }
+  [pscustomobject]@{ web = $web; machine = $machine }
+}
+"#;
+
+/// Every vault but the System Vault, and every entry of each (no secrets). After ADDRESS.
 const READ: &str = r#"$vaults = @(Get-HubVault | Where-Object { $_.Name -ne 'System Vault' })
 $list = @(foreach ($v in $vaults) {
   $vid = [string]$v.Id
@@ -44,7 +56,7 @@ $list = @(foreach ($v in $vaults) {
     $kind = [string]$c.ConnectionType
     $path = [string]$c.Group
     $folder = if ($kind -eq 'Group') { ($path -split '\\' | Select-Object -SkipLast 1) -join '\' } else { $path }
-    $h = if ($c.Host) { [string]$c.Host } elseif ($c.Url) { [string]$c.Url } else { '' }
+    $a = Address $c; $h = if ($a.web) { $a.web } else { $a.machine }
     $u = [string]$c.Credentials.UserName
     if (-not $u) { foreach ($x in @($c.RDP.UserName, $c.Terminal.Username, $c.Web.UserName, $c.HostUserName, $c.Credentials.OTPQRCodeAccountName)) { if ($x) { $u = [string]$x; break } } }
     [pscustomobject]@{ id = [string]$c.ID; name = [string]$c.Name; kind = $kind; folder = $folder; path = $path; host = $h; user = $u; cred = [string]$c.Credentials.CredentialType; sub = [string]$c.ConnectionMasterSubType; vault = $vid; parent = [string]$c.ParentID }
@@ -70,12 +82,11 @@ function Creds($c) {
     user = Pick $parts @('UserName', 'Username', 'User', 'Login')
     domain = Pick $parts @('Domain')
     password = Pick $parts @('Password', 'ClearPassword')
-    url = Pick @($c.Web, $c.WebBrowser, $c) @('URL', 'Url')
   }
 }
 $e = Get-HubEntryResolved -VaultId $env:EASYISLAND_DVC_VAULT -EntryId $env:EASYISLAND_DVC_ENTRY -ResolvePasswords -ResolveSensitives
 $c = $e.Connection; $cr = $c.Credentials
-$k = Creds $c
+$k = Creds $c; $a = Address $c
 $linked = ''
 $lid = [string]$c.CredentialConnectionID
 if (-not $k.user -and -not $k.password -and $lid -and $lid -ne '00000000-0000-0000-0000-000000000000' -and $lid -ne [string]$c.ID) {
@@ -109,7 +120,7 @@ $rows = @()
 if ([string]$cr.CredentialType -eq 'PasswordList') {
   $rows = @($cr.PasswordList | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; host = [string]$_.Host; user = [string]$_.User; domain = [string]$_.Domain; length = ([string]$_.Password).Length; description = [string]$_.Description } })
 }
-ConvertTo-Json -InputObject ([pscustomobject]@{ name = [string]$c.Name; kind = [string]$c.ConnectionType; cred = [string]$cr.CredentialType; folder = [string]$c.Group; host = [string]$c.Host; url = $k.url; user = $k.user; domain = $k.domain; length = ([string]$k.password).Length; linked = $linked; description = [string]$c.Description; rows = $rows; sub = [string]$c.ConnectionMasterSubType; otp = $otp; fields = @($fields) }) -Compress -Depth 4"#;
+ConvertTo-Json -InputObject ([pscustomobject]@{ name = [string]$c.Name; kind = [string]$c.ConnectionType; cred = [string]$cr.CredentialType; folder = [string]$c.Group; host = $a.machine; url = $a.web; user = $k.user; domain = $k.domain; length = ([string]$k.password).Length; linked = $linked; description = [string]$c.Description; rows = $rows; sub = [string]$c.ConnectionMasterSubType; otp = $otp; fields = @($fields) }) -Compress -Depth 4"#;
 
 /// One password (of the entry, or of row EASYISLAND_DVC_ROW of a list), for the clipboard or the eye.
 const PASSWORD: &str = r#"$p = if ($env:EASYISLAND_DVC_FIELD) { $f = $env:EASYISLAND_DVC_FIELD; if ($f -eq 'SecureNote') { $x = [string]$c.DataEntry.SecureNoteRtf; if (-not $x) { $x = [string]$c.DataEntry.SecureNote }; $x } else { [string]$c.DataEntry.$f } } elseif ($env:EASYISLAND_DVC_ROW) { $r = @($cr.PasswordList)[[int]$env:EASYISLAND_DVC_ROW]; if ($r) { [string]$r.Password } else { '' } } else { [string]$k.password }
@@ -378,7 +389,8 @@ struct Index {
 
 /// 2: entries carry ParentID and are nested (nest).
 /// 3: entries carry their subtype (`sub`: OTP, notes, IT assets…, 1 Dec 2026).
-const INDEX_VERSION: u32 = 4;
+/// 5: the address of web portals, SSH, iDRAC, VMware, SFTP (ADDRESS, 16 Dec 2026).
+const INDEX_VERSION: u32 = 5;
 /// An old cache was sent to be read again (once per run).
 static REREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -435,7 +447,7 @@ fn load_cache() {
 
 /// Reads the vaults again («Sincronizza» of RDM, or after a write).
 pub async fn refresh() {
-    let result = hub(READ, &[]).await.and_then(|out| parse_read(&out));
+    let result = hub(&format!("{ADDRESS}{READ}"), &[]).await.and_then(|out| parse_read(&out));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     load_cache();
     let Ok(mut g) = INDEX.lock() else { return };
@@ -691,7 +703,7 @@ fn known(vault: &str, id: &str) -> Result<Item, String> {
 /// Name, user, domain, host, description, the password's length; a list's rows likewise.
 pub async fn details(vault: &str, id: &str) -> Result<Value, String> {
     known(vault, id)?;
-    let out = read(&format!("{CREDS}{DETAILS}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id)]).await?;
+    let out = read(&format!("{ADDRESS}{CREDS}{DETAILS}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id)]).await?;
     serde_json::from_str(out.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())
 }
 
@@ -714,7 +726,7 @@ async fn secret_of(vault: &str, id: &str, row: Option<usize>, field: Option<&str
         Some(f) => secret_field(f).ok_or_else(|| t("Voce non valida").to_string())?,
         None => "",
     };
-    let out = read(&format!("{CREDS}{PASSWORD}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id), ("EASYISLAND_DVC_ROW", &row_s), ("EASYISLAND_DVC_FIELD", field)]).await?;
+    let out = read(&format!("{ADDRESS}{CREDS}{PASSWORD}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id), ("EASYISLAND_DVC_ROW", &row_s), ("EASYISLAND_DVC_FIELD", field)]).await?;
     let secret = serde_json::from_str::<Value>(out.trim())
         .ok()
         .and_then(|v| v.get("p")?.as_str().map(str::to_string))
@@ -853,19 +865,15 @@ pub async fn reveal(vault: &str, id: &str, row: Option<usize>, field: Option<&st
 
 /// The password of an entry (or of row `row` of a list) on the clipboard, private, emptied after CLIP_SECONDS.
 pub async fn copy_password(vault: &str, id: &str, row: Option<usize>, field: Option<&str>) -> Result<(), String> {
-    let (item, mut secret) = secret_of(vault, id, row, field).await?;
-    let result = tauri::async_runtime::spawn_blocking({
-        let s = std::mem::take(&mut secret);
-        move || {
-            let r = private_clipboard(&s);
-            drop(s);
-            r
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-    let seq = result?;
+    let (item, secret) = secret_of(vault, id, row, field).await?;
+    copy_private(secret).await?;
     crate::log::line(format!("dvc: password di «{}» negli appunti per {CLIP_SECONDS} s", item.name));
+    Ok(())
+}
+
+/// A secret on the private clipboard, emptied after CLIP_SECONDS (logins.rs too).
+pub(crate) async fn copy_private(secret: String) -> Result<(), String> {
+    let seq = tauri::async_runtime::spawn_blocking(move || private_clipboard(&secret)).await.map_err(|e| e.to_string())??;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(CLIP_SECONDS));
         clear_if_unchanged(seq);
@@ -1454,6 +1462,85 @@ pub async fn edit_entry(mut e: EditEntry, confirm: bool) -> Result<Outcome, Stri
     Ok(outcome)
 }
 
+/// Before a deletion, from the vault as it is now: what the entry is, the
+/// entries under it and the ones that sign in with it.
+const DELETE_CHECK: &str = r#"$vault = $env:EASYISLAND_DVC_VAULT; $id = $env:EASYISLAND_DVC_ENTRY
+$all = @(Get-HubEntry -VaultId $vault | ForEach-Object { $_.Connection })
+$c = $all | Where-Object { [string]$_.ID -eq $id } | Select-Object -First 1
+if (-not $c) { throw "EASYISLAND_CHANGED" }
+$under = @($all | Where-Object { [string]$_.ParentID -eq $id -and [string]$_.ID -ne $id } | ForEach-Object { [string]$_.Name })
+$used = @($all | Where-Object { [string]$_.CredentialConnectionID -eq $id -and [string]$_.ID -ne $id } | ForEach-Object { [string]$_.Name })
+$now = [pscustomobject]@{ name = [string]$c.Name; kind = [string]$c.ConnectionType; folder = [string]$c.Group; under = $under; used = $used }
+"#;
+
+/// Deletes it and looks at the vault again: gone or not. `EASYISLAND_DVC_NAME`:
+/// the name shown in the preview; another name now, or entries under it, and nothing is deleted.
+const DELETE: &str = r#"if ($now.name -cne $env:EASYISLAND_DVC_NAME -or $now.kind -eq 'Group' -or $under.Count) { throw "EASYISLAND_CHANGED" }
+Remove-HubEntry -VaultId $vault -EntryId $id -ErrorAction Stop | Out-Null
+$left = @(Get-HubEntry -VaultId $vault | Where-Object { [string]$_.Connection.ID -eq $id }).Count
+ConvertTo-Json -InputObject ([pscustomobject]@{ gone = ($left -eq 0) }) -Compress"#;
+
+#[derive(Deserialize, Debug, Default)]
+struct DeleteCheck {
+    name: String,
+    kind: String,
+    #[serde(default)]
+    folder: String,
+    #[serde(default)]
+    under: Vec<String>,
+    #[serde(default)]
+    used: Vec<String>,
+}
+
+/// The preview of a deletion, or why it cannot be done.
+fn delete_lines(c: &DeleteCheck) -> Result<Vec<String>, String> {
+    let some = |l: &[String]| {
+        let mut s = l.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+        if l.len() > 6 {
+            s.push('…');
+        }
+        s
+    };
+    if c.kind == "Group" {
+        return Err(t("Le cartelle si eliminano in RDM.").into());
+    }
+    if !c.under.is_empty() {
+        return Err(tf("Non la elimino: contiene altre voci ({list}). Spostale o eliminale prima.", &[("list", &some(&c.under))]));
+    }
+    let mut p = vec![tf("Elimino «{n}» da «{f}»", &[("n", &c.name), ("f", &c.folder)])];
+    if !c.used.is_empty() {
+        p.push(tf("Attenzione: la usano per accedere {n} voci, che resteranno senza credenziale: {list}", &[("n", &c.used.len()), ("list", &some(&c.used))]));
+    }
+    p.push(t("Sparisce per chiunque usi questo vault e da EasyIsland non si può annullare.").into());
+    Ok(p)
+}
+
+/// «Elimina» in an entry's details (asked by Edoardo on 16 Dec 2026): only from
+/// the card, with a preview and a second click; never a tool of the chat. One
+/// entry at a time, never a folder nor an entry that holds others. `name`: the
+/// one shown in the preview.
+pub async fn delete_entry(vault: &str, id: &str, name: &str, confirm: bool) -> Result<Outcome, String> {
+    let item = known(vault, id)?;
+    if !confirm {
+        let script = format!("{DELETE_CHECK}ConvertTo-Json -InputObject $now -Compress -Depth 3");
+        let out = read(&script, &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id)]).await?;
+        let check: DeleteCheck = serde_json::from_str(out.trim()).map_err(|_| t("Risposta di Devolutions Cloud non leggibile.").to_string())?;
+        return Ok(Outcome { preview: delete_lines(&check)?, id: check.name, ..Default::default() });
+    }
+    let out = hub(&format!("{DELETE_CHECK}{DELETE}"), &[("EASYISLAND_DVC_VAULT", vault), ("EASYISLAND_DVC_ENTRY", id), ("EASYISLAND_DVC_NAME", name)]).await;
+    if out.is_err() {
+        // It may be gone all the same (an error after the deletion): the list says.
+        refresh().await;
+    }
+    let gone = serde_json::from_str::<Value>(out?.trim()).ok().and_then(|v| v.get("gone").and_then(Value::as_bool)).unwrap_or(false);
+    crate::log::line(format!("dvc: eliminata la voce «{name}» in «{}» (verificata: {gone})", item.folder));
+    refresh().await;
+    if !gone {
+        return Err(t("Devolutions ha accettato, ma la voce c'è ancora: controlla in RDM.").into());
+    }
+    Ok(Outcome { id: id.into(), ..Default::default() })
+}
+
 /// The types `new_entry` writes, with what each needs.
 pub const KINDS: [&str; 9] = ["otp", "code", "note", "email", "wifi", "asset", "rdp", "ssh", "web"];
 
@@ -2004,8 +2091,8 @@ pub async fn tool_show(args: &Value) -> Result<String, String> {
     let d = details(&vault, &id).await?;
     let s = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let mut out = format!(
-        "Nome: {}\nTipo: {}\nTipo credenziale: {}\nCartella: {}\nHost: {}\nUtente: {}\nDominio: {}\nLunghezza password: {}\nDescrizione: {}\nId: {id}",
-        s("name"), s("kind"), s("cred"), s("folder"), s("host"), s("user"), s("domain"), d.get("length").and_then(Value::as_u64).unwrap_or(0), s("description")
+        "Nome: {}\nTipo: {}\nTipo credenziale: {}\nCartella: {}\nHost: {}\nIndirizzo web: {}\nUtente: {}\nDominio: {}\nLunghezza password: {}\nDescrizione: {}\nId: {id}",
+        s("name"), s("kind"), s("cred"), s("folder"), s("host"), s("url"), s("user"), s("domain"), d.get("length").and_then(Value::as_u64).unwrap_or(0), s("description")
     );
     if let Some(rows) = d.get("rows").and_then(Value::as_array).filter(|r| !r.is_empty()) {
         out.push_str("\nRighe (nome | host | utente | dominio | lunghezza password | descrizione):");
@@ -2238,6 +2325,66 @@ foreach ($k in ($pick.Keys | Sort-Object)) {
         match rt.block_on(hub(script, &[])) {
             Ok(out) => println!("{out}"),
             Err(e) => println!("errore: {e}"),
+        }
+    }
+
+    /// Where each type keeps its address: property names and counts only, never a value.
+    /// `cargo test --lib dvc::tests::address_fields -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn address_fields() {
+        let script = r#"$n = @{}; $tot = @{}
+foreach ($v in @(Get-HubVault | Where-Object { $_.Name -ne 'System Vault' })) { foreach ($e in @(Get-HubEntry -VaultId ([string]$v.Id))) {
+  $c = $e.Connection; $k = [string]$c.ConnectionType; $tot[$k]++
+  foreach ($o in @(@('', $c), @('Web.', $c.Web), @('Terminal.', $c.Terminal), @('VNC.', $c.VNC), @('FTP.', $c.FTP), @('RDP.', $c.RDP))) { if ($o[1]) { foreach ($p in $o[1].PSObject.Properties) {
+    if ($p.Name -match 'Url|Host|Server|Address' -and $p.Name -notmatch 'User|Password|Name$') { $x = $null; try { $x = $p.Value } catch { continue }; if ($x -is [string] -and $x) { $n["$k $($o[0])$($p.Name)"]++ } }
+  } } }
+} }
+($tot.Keys | Sort-Object | ForEach-Object { "$_ = $($tot[$_])" }) -join "`n"
+'--'
+($n.Keys | Sort-Object | ForEach-Object { "$_ : $($n[$_])" }) -join "`n""#;
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        println!("{}", rt.block_on(hub(script, &[])).unwrap_or_else(|e| format!("errore: {e}")));
+    }
+
+    #[test]
+    fn delete_preview_and_refusals() {
+        let c = |kind: &str, under: &[&str], used: &[&str]| DeleteCheck {
+            name: "ILO".into(), kind: kind.into(), folder: "Clienti\\ROSSI".into(),
+            under: under.iter().map(|s| s.to_string()).collect(), used: used.iter().map(|s| s.to_string()).collect(),
+        };
+        assert_eq!(delete_lines(&c("WebBrowser", &[], &[])).unwrap().len(), 2);
+        let used = delete_lines(&c("Credential", &[], &["SRV", "NAS"])).unwrap();
+        assert!(used.len() == 3 && used[1].contains("SRV, NAS"));
+        assert!(delete_lines(&c("DataEntry", &["ILO"], &[])).is_err());
+        assert!(delete_lines(&c("Group", &[], &[])).is_err());
+        // PowerShell's empty lists and lists of one stay lists.
+        let j: DeleteCheck = serde_json::from_str(r#"{"name":"a","kind":"WebBrowser","folder":"","under":[],"used":["b"]}"#).unwrap();
+        assert_eq!(j.used, vec!["b"]);
+    }
+
+    /// The real vault, read only: how many entries have an address now, and the check before a deletion.
+    /// `cargo test --lib dvc::tests::addresses_read -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn addresses_read() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let (_, all) = parse_read(&rt.block_on(hub(&format!("{ADDRESS}{READ}"), &[])).unwrap()).unwrap();
+        let mut n: std::collections::BTreeMap<&str, (usize, usize)> = Default::default();
+        for e in &all {
+            let x = n.entry(e.kind.as_str()).or_default();
+            x.0 += 1;
+            x.1 += usize::from(!e.host.is_empty());
+        }
+        println!("{n:?}");
+        for kind in ["WebBrowser", "SSHShell", "RDPConfigured"] {
+            let Some(e) = all.iter().find(|e| e.kind == kind && !e.host.is_empty()) else { continue };
+            let env = [("EASYISLAND_DVC_VAULT", e.vault.as_str()), ("EASYISLAND_DVC_ENTRY", e.id.as_str())];
+            let d: Value = serde_json::from_str(rt.block_on(hub(&format!("{ADDRESS}{CREDS}{DETAILS}"), &env)).unwrap().trim()).unwrap();
+            let has = |k: &str| d.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+            let c = rt.block_on(hub(&format!("{DELETE_CHECK}ConvertTo-Json -InputObject $now -Compress -Depth 3"), &env)).unwrap();
+            let c: DeleteCheck = serde_json::from_str(c.trim()).unwrap();
+            println!("{kind}: host {} url {} · controllo: sotto {} usata da {}", has("host"), has("url"), c.under.len(), c.used.len());
         }
     }
 

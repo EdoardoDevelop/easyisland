@@ -30,6 +30,8 @@ export interface PreviewState {
   docked?: boolean;
   /** Tabs paused while out of sight (preview.rs `sleep_hidden`). */
   asleep?: number[];
+  /** «Salvare la password?» of the active tab (logins.rs). */
+  offer?: { site: string; user: string; known: boolean } | null;
 }
 
 export interface FileView {
