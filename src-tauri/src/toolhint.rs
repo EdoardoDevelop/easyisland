@@ -27,8 +27,8 @@ const GROUPS: &[(&[&str], &[&str])] = &[
     (&["ticket", "zammad", "segnalazion"],
      &["ticket_search", "ticket_read"]),
     // Passwords and connections.
-    (&["password", "credenzial", "devolutions", "rdm", "vault", "connession"],
-     &["rdm_search", "dvc_vaults", "dvc_entries", "dvc_show"]),
+    (&["password", "credenzial", "devolutions", "rdm", "vault", "connession", "accesso", "accedi", "entra", "login", "log in"],
+     &["preview_login", "rdm_search", "dvc_vaults", "dvc_entries", "dvc_show"]),
     // A PC to look at: this one or another of the network.
     (&["winrm", "remot", "lent", "blocc", "wifi", "wi-fi", "rete", "dns", "raggiung", "ping", "stampant", "eventi", "avvio", "disco", "servizi", "dominio", "diagnos"],
      &["pc_check", "remote_status", "remote_run"]),
@@ -110,5 +110,13 @@ mod tests {
     fn the_hint_loads_them_in_one_search() {
         let h = hint("controlla la wifi del pc remoto").unwrap();
         assert!(h.contains("select:mcp__easyisland__pc_check,mcp__easyisland__remote_status"));
+    }
+
+    /// A login asked of the chat brings the tool that signs in with the saved passwords.
+    #[test]
+    fn a_login_brings_preview_login() {
+        for q in ["entra in computer gross con la password salvata", "usa le password dell'Anteprima", "fai il login sul portale"] {
+            assert!(super::tools_for(q).contains(&"preview_login"), "{q}");
+        }
     }
 }
