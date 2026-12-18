@@ -849,7 +849,8 @@ export function buildPrompt(
       askRow.append(always);
     }
     // «Per tutto il lavoro» (permits.rs JOBS, 1 Dec 2026): this request of the chat goes on by itself until it is done.
-    if (req.source === "chat" && req.sessionId) {
+    // Never for a password or files into a page: those ask every time (permits.rs job_excluded).
+    if (req.source === "chat" && req.sessionId && !/preview_(login|upload)$/.test(req.tool ?? "")) {
       const job = b(t("Per tutto il lavoro"), "secondary", "job");
       job.title = t("Consenti questa e le prossime richieste finché la chat non ha finito questo lavoro (mai acquisti, invii o eliminazioni nei programmi, password)");
       askRow.append(job);

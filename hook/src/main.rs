@@ -347,6 +347,11 @@ fn session_rule(tool: &str, input: Option<&serde_json::Value>) -> Option<serde_j
     }
 }
 
+/// Tools that never get «Sempre»: a password into a page, files into a page.
+fn asks_every_time(tool: &str) -> bool {
+    tool.ends_with("preview_login") || tool.ends_with("preview_upload")
+}
+
 /// "https://docs.rs:443/a?b" → "docs.rs".
 fn url_host(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
@@ -694,8 +699,11 @@ fn read_event() -> Option<Event> {
     let site_scoped = map.get("tool_name").and_then(|v| v.as_str()).is_some_and(|t| {
         ["mcp__easyisland__preview_click", "mcp__easyisland__preview_type", "mcp__easyisland__preview_act", "mcp__easyisland__preview_steps"].contains(&t)
     });
-    let suggestions = if site_scoped { None } else { map.get("permission_suggestions").cloned() };
-    let fallback = if site_scoped {
+    // Passwords typed into a page and files given to it: asked every time, no
+    // «Sempre» to offer (CLAUDE.md; preview_login seen with it on 18 Dec 2026).
+    let every_time = map.get("tool_name").and_then(|v| v.as_str()).is_some_and(asks_every_time);
+    let suggestions = if site_scoped || every_time { None } else { map.get("permission_suggestions").cloned() };
+    let fallback = if site_scoped || every_time {
         None
     } else if event == "PermissionRequest" && !map.contains_key("easyisland_agent") {
         session_rule(map.get("tool_name").and_then(|v| v.as_str()).unwrap_or(""), tool_input.as_ref())
@@ -874,6 +882,8 @@ mod tests {
         assert_eq!(session_rule("mcp__zammad__search", None).unwrap()["rules"][0], json!({ "toolName": "mcp__zammad__search" }));
         // Nothing to save for questions, plans or a multi-line script.
         assert!(session_rule("AskUserQuestion", None).is_none());
+        assert!(asks_every_time("mcp__easyisland__preview_login") && asks_every_time("mcp__easyisland__preview_upload"));
+        assert!(!asks_every_time("mcp__easyisland__preview_click"));
         assert!(session_rule("ExitPlanMode", None).is_none());
         assert!(session_rule("Bash", Some(&json!({ "command": "a\nb" }))).is_none());
         // Claude Code's own proposal wins; the session rule is only the fallback.

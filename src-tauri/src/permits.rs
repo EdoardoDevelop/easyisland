@@ -228,8 +228,9 @@ fn session_key(payload: &Value) -> Option<(String, String)> {
     if tool_of(payload).is_some_and(|t| SITE_TOOLS.contains(&t)) {
         return site_key(payload, crate::preview::site_of, crate::preview::as_url).map(|h| (session.to_string(), format!("site:{h}")));
     }
-    // Files given to a page: asked each time, never «Sempre» (Edoardo, 21 Nov 2026).
-    if tool_of(payload) == Some("preview_upload") {
+    // Files given to a page: asked each time, never «Sempre» (Edoardo, 21 Nov 2026);
+    // a password typed into a page neither (CLAUDE.md).
+    if matches!(tool_of(payload), Some("preview_upload" | "preview_login")) {
         return None;
     }
     // Clicks and typing in a Windows program: «Sempre» = that program, for the conversation.
