@@ -9,9 +9,13 @@
 //   neither sees nor calls it, and the address it reports is the true one. It
 //   gets the user names of that site only; a password goes into the page after
 //   the user's own click (or Enter) on it, never by itself.
-// - Never for an engine: while a tool drives the tab (preview.rs `driven`) no
-//   list shows and no pick counts. Only what a person typed is offered for
-//   saving, so a Devolutions login written by preview_login never is.
+// - The chat signs in with them only through preview_login without an entry
+//   (Edoardo, 18 Dec 2026: «la chat non utilizza le password salvate»): the
+//   password goes into the page, never to the engine, and the user says
+//   Consenti / Nega every time (permits::delicate_tool). While a tool drives
+//   the tab (preview.rs `driven`) the list under the field neither shows nor
+//   counts. Only what a person typed is offered for saving, so a login
+//   written by preview_login never is.
 // - Frames of another site and the pages' popups are not covered.
 
 use std::collections::HashMap;
@@ -23,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Url};
 
-use crate::i18n::t;
+use crate::i18n::{t, tf};
 
 /// The isolated world of PAGE, and the function it calls EasyIsland with.
 const WORLD: &str = "easyisland-logins";
@@ -221,6 +225,45 @@ pub async fn copy(id: &str) -> Result<(), String> {
     }
     let password = crate::secrets::get(&key(id)).ok_or_else(|| t("La password non è più in Gestione credenziali di Windows.").to_string())?;
     crate::dvc::copy_private(password).await
+}
+
+// ── For the chat (preview_login without an entry) ────────────────────────────
+
+/// The saved login for the page at `url`, as the vault's would be: the
+/// password goes into the page and nowhere else. `want` = a user or a name,
+/// when the site has more than one.
+pub(crate) fn for_page(url: &str, want: &str) -> Result<crate::dvc::WebLogin, String> {
+    let site = origin(url).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
+    let all: Vec<Login> = with_book(|b| b.logins.iter().filter(|l| fits(&l.site, &site)).cloned().collect())?;
+    let want = want.trim().to_lowercase();
+    let picked: Vec<&Login> = if want.is_empty() { all.iter().collect() } else { all.iter().filter(|l| l.user.to_lowercase() == want || l.name.to_lowercase() == want).collect() };
+    let label = |l: &Login| if l.name.is_empty() { l.user.clone() } else { format!("{} ({})", l.user, l.name) };
+    let l = match picked.as_slice() {
+        [one] => (*one).clone(),
+        [] if all.is_empty() => {
+            return Err(tf("Nessuna password salvata per {s} nell'Anteprima: usa entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui (poi EasyIsland gli propone di salvarla).", &[("s", &shown(&site))]))
+        }
+        [] => return Err(tf("Nessun accesso «{w}» per {s}. Salvati: {list}. Rifai con user.", &[("w", &want), ("s", &shown(&site)), ("list", &all.iter().map(label).collect::<Vec<_>>().join("; "))])),
+        many => return Err(tf("Più accessi salvati per {s}: {list}. Rifai con user (l'utente o il nome); se non sai quale, chiedilo all'utente.", &[("s", &shown(&site)), ("list", &many.iter().map(|l| label(l)).collect::<Vec<_>>().join("; "))])),
+    };
+    let password = crate::secrets::get(&key(&l.id)).ok_or_else(|| t("La password non è più in Gestione credenziali di Windows.").to_string())?;
+    Ok(crate::dvc::WebLogin { name: label(&l), url: l.site.clone(), user: l.user.clone(), password })
+}
+
+/// After a sign-in with a saved login: its last use. Nothing to tell the chat.
+pub(crate) fn mark_used(url: &str, name: &str) -> String {
+    if let Some(site) = origin(url) {
+        let _ = change(|b| {
+            for l in b.logins.iter_mut().filter(|l| fits(&l.site, &site)) {
+                let label = if l.name.is_empty() { l.user.clone() } else { format!("{} ({})", l.user, l.name) };
+                if label == name {
+                    l.used = now();
+                }
+            }
+            Ok(())
+        });
+    }
+    String::new()
 }
 
 // ── The question over the page ───────────────────────────────────────────────
@@ -662,6 +705,15 @@ mod tests {
         *BOOK.lock().unwrap() = None;
         assert_eq!(list().unwrap().logins[0].user, "root");
         assert_eq!(crate::secrets::get(&key(&all[0].id)).as_deref(), Some("Prova-123!"));
+        // The chat's preview_login: only the page's site, one at a time.
+        save("", "192.168.1.1", "admin", "Studio Rossi", "Prova-000!").unwrap();
+        assert!(for_page("https://192.168.1.1/login", "").err().unwrap().contains("Più accessi"));
+        assert_eq!(for_page("https://192.168.1.1/login", "farmacia").unwrap().password, "Prova-123!");
+        assert_eq!(for_page("https://192.168.1.1/", "Studio Rossi").unwrap().user, "admin");
+        assert!(for_page("https://192.168.1.2/", "").err().unwrap().contains("Nessuna password"));
+        assert_eq!(for_page("https://example.com/x", "").unwrap().password, "Prova-456!");
+        let extra = list().unwrap().logins.into_iter().find(|l| l.user == "admin").unwrap();
+        delete(&extra.id).unwrap();
         assert!(save("", "a b", "x", "", "y").is_err() && save("", "a.it", "x", "", "").is_err());
         for l in &all {
             delete(&l.id).unwrap();

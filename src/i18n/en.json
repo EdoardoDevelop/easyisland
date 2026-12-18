@@ -7872,6 +7872,10 @@
   "Password dell'Anteprima": "Preview passwords",
   "Salva e suggerisci": "Save and suggest",
   "Dopo un accesso chiede se salvare la password; la volta dopo la propone sotto il campo.": "After a sign-in it asks whether to save the password; next time it offers it under the field.",
-  "Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai: si possono copiare per 30 secondi. Ognuna si propone solo sul suo sito e va nella pagina solo quando la scegli tu; la chat non le vede e non le usa.": "Passwords stay only in Windows Credential Manager, on this PC, and are never shown: you can copy one for 30 seconds. Each is offered only on its own site and goes into the page only when you pick it; the chat neither sees nor uses them.",
-  "Password salvate": "Saved passwords"
+  "Le password stanno solo in Gestione credenziali di Windows, su questo PC, e non si vedono mai: si possono copiare per 30 secondi. Ognuna si propone solo sul suo sito e va nella pagina solo quando la scegli tu. La chat le usa per entrare in un sito solo dopo Consenti, senza mai vederle.": "Passwords stay only in Windows Credential Manager, on this PC, and are never shown: you can copy one for 30 seconds. Each is offered only on its own site and goes into the page only when you pick it. The chat uses them to sign in to a site only after Allow, without ever seeing them.",
+  "Password salvate": "Saved passwords",
+  "Nessuna password salvata per {s} nell'Anteprima: usa entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui (poi EasyIsland gli propone di salvarla).": "No password saved for {s} in the Preview: use entry with a Devolutions entry, or ask the user to sign in themselves (EasyIsland then offers to save it).",
+  "Nessun accesso «{w}» per {s}. Salvati: {list}. Rifai con user.": "No login “{w}” for {s}. Saved: {list}. Try again with user.",
+  "Più accessi salvati per {s}: {list}. Rifai con user (l'utente o il nome); se non sai quale, chiedilo all'utente.": "Several logins saved for {s}: {list}. Try again with user (the user or the name); if you do not know which, ask the user.",
+  "Entra nel sito con una password salvata": "Signs in to the site with a saved password"
 }

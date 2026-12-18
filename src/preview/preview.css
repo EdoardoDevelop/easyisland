@@ -45,6 +45,14 @@ body {
   position: relative;
 }
 
+/* Each part on its own row: a hidden one (display: none) leaves the grid, and
+   the page then fell into an auto row 0 px high (1.0.72). */
+.pv-head { grid-row: 1; }
+.pv-bar { grid-row: 2; }
+.pv-offer { grid-row: 3; }
+.pv-stage { grid-row: 4; }
+.pv-console { grid-row: 5; }
+
 #preview-root.dropping::after {
   content: "";
   position: absolute;
