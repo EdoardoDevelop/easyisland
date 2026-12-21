@@ -26,6 +26,7 @@ fn areas() -> Vec<(&'static str, PathBuf, bool)> {
         ("chats.json", local_dir().join("chats.json"), false),
         ("logo.png", config_dir().join("logo.png"), false),
         ("raccolta.json", config_dir().join("raccolta.json"), false),
+        ("zammad-firma.html", config_dir().join("zammad-firma.html"), false),
     ]
 }
 

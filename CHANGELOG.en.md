@@ -2,6 +2,8 @@
 
 What changed in each version, newest first. The latest ones are summed up in the [README](README.md#latest-versions).
 
+**1.0.76** — **Zammad: reply all, signature and formatted text.** "Reply all" copies in the other addresses of the customer's last email. Emails leave with the group's **signature** in Zammad or your own in HTML (written or pasted, logo included), chosen in Settings → Integrations → Zammad together with the size and colour of the text: before, the group's signature did not leave, because Zammad adds it only in its own page. Bold, colours, size, lists, links and pictures in the reply; the confirmation shows the email as it is. Ticket list in the order you choose, drafts that stay, the reply in the customer's same conversation. **The chat no longer loses the keyboard** while it works: you can type even when it opens pages in the Preview or panels.
+
 **1.0.75** — **The chat really uses the saved passwords**: 1.0.73 and 1.0.74 had them only in the tools, but EasyIsland's introduction to the engine still spoke only of Devolutions and the chat answered it could not use them. **Windows' password list no longer covers ours** under the field in the Preview. The card to sign in to a site **always** asks Allow or Deny, without "Always" or "For the whole job".
 
 **1.0.74** — The chat now knows it can sign in to sites with the **passwords saved in the Preview**: before, it said it had no tool for it.

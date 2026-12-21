@@ -194,9 +194,25 @@ export class ChatDock {
       .filter((e) => e.scrollTop > 0)
       .map((e) => ({ e, top: e.scrollTop, end: e.scrollHeight - e.scrollTop - e.clientHeight < 4 }));
     const moves = this.moves;
+    // A field moved with its panel loses the keyboard: what was being written stopped mid-word.
+    const field = this.doc.activeElement as HTMLElement | null;
+    const typing = field && this.views.contains(field) && field.matches("textarea, input") ? field as HTMLTextAreaElement : null;
+    const [from, to] = [typing?.selectionStart ?? null, typing?.selectionEnd ?? null];
+    // The same for a formatted text (richedit.ts, a Notion page), whose caret is a place in its nodes.
+    const rich = field && !typing && this.views.contains(field) && field.isContentEditable ? field : null;
+    const sel = rich ? this.doc.getSelection() : null;
+    const at = sel?.anchorNode && sel.focusNode ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] as const : null;
     try {
       this.syncNow();
     } finally {
+      if (typing && this.moves !== moves && typing.isConnected && this.doc.activeElement !== typing) {
+        typing.focus({ preventScroll: true });
+        if (from != null) typing.setSelectionRange(from, to);
+      }
+      if (rich && this.moves !== moves && rich.isConnected && this.doc.activeElement !== rich) {
+        rich.focus({ preventScroll: true });
+        if (at && rich.contains(at[0]) && rich.contains(at[2])) this.doc.getSelection()?.setBaseAndExtent(...at);
+      }
       if (kept.length && this.moves !== moves) {
         const put = () => kept.forEach(({ e, top, end }) => {
           const want = end ? e.scrollHeight : top;

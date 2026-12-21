@@ -732,6 +732,10 @@ pub struct TicketDetail {
     pub me: i64,
     /// Where a reply by email goes: the customer's last address, else theirs.
     pub reply_to: String,
+    /// «Rispondi a tutti»: the other addresses of the customer's last email.
+    pub reply_all: Vec<String>,
+    /// The Message-ID of the customer's last email.
+    pub in_reply_to: String,
 }
 
 /// The articles (by_ticket?expand=true) as the card's messages, oldest first.
@@ -912,6 +916,45 @@ fn reply_address(list: &[Article], raw: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// The bare addresses in a list like `Anna <anna@x.it>, b@y.it`, lower case.
+fn emails_in(list: &str) -> Vec<String> {
+    list.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | ',' | ';' | '"' | '\'' | '(' | ')'))
+        .filter(|w| w.split_once('@').is_some_and(|(who, host)| !who.is_empty() && host.contains('.') && !host.contains('@')))
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// «Rispondi a tutti»: who else was in the customer's last email, without the
+/// address the reply goes to, our mailboxes and what we wrote from.
+fn others_in_mail(list: &[Article], to: &str, own: &[String]) -> Vec<String> {
+    let Some(last) = list.iter().rev().find(|a| a.sender == "Customer" && !a.internal && a.kind == "email") else { return Vec::new() };
+    let mut skip = emails_in(to);
+    skip.extend(own.iter().cloned());
+    for a in list.iter().filter(|a| a.sender == "Agent") {
+        skip.extend(emails_in(&a.from));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for x in [&last.from, &last.to, &last.cc].into_iter().flat_map(|l| emails_in(l)) {
+        if !skip.contains(&x) && !out.contains(&x) {
+            out.push(x);
+        }
+    }
+    out
+}
+
+/// The Message-ID of the customer's last email: the reply stays in the same thread of their mail program.
+fn last_message_id(raw: &Value) -> String {
+    raw.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|a| a.get("sender").and_then(Value::as_str) == Some("Customer") && a.get("internal").and_then(Value::as_bool) != Some(true))
+        .filter_map(|a| Some((a.get("id")?.as_i64()?, a.get("message_id")?.as_str()?.trim())))
+        .filter(|(_, m)| !m.is_empty())
+        .max_by_key(|(id, _)| *id)
+        .map(|(_, m)| m.to_string())
+        .unwrap_or_default()
+}
+
 /// The agents who can own a ticket of `group`: Zammad's `form_meta` of `?all=true`.
 fn owners_allowed(all: &Value, group: i64) -> Vec<i64> {
     all.pointer(&format!("/form_meta/dependencies/group_id/{group}/owner_id"))
@@ -990,6 +1033,14 @@ pub async fn ticket(id: i64) -> Result<TicketDetail, String> {
             .and_then(|c| all.pointer(&format!("/assets/User/{c}/email"))?.as_str().map(str::to_string))
             .unwrap_or_default();
     }
+    // Only the address: a name in front («Anna <anna@…>») is not one to write to.
+    if let Some(first) = emails_in(&reply_to).into_iter().next() {
+        reply_to = first;
+    }
+    let own: Vec<String> = z.get("/api/v1/email_addresses").await.ok()
+        .and_then(|v| Some(v.as_array()?.iter().filter_map(|a| a.get("email")?.as_str()).flat_map(emails_in).collect()))
+        .unwrap_or_default();
+    let reply_all = others_in_mail(&list, &reply_to, &own);
     let org = tk.get("organization_id").and_then(Value::as_i64)
         .and_then(|o| all.pointer(&format!("/assets/Organization/{o}/name"))?.as_str().map(str::to_string))
         .unwrap_or_default();
@@ -1047,6 +1098,8 @@ pub async fn ticket(id: i64) -> Result<TicketDetail, String> {
         articles: list,
         me: m.me,
         reply_to,
+        reply_all,
+        in_reply_to: last_message_id(&raw),
     })
 }
 
@@ -1174,29 +1227,42 @@ pub struct NewArticle {
     /// note, email or phone.
     pub kind: String,
     pub text: String,
+    /// The message with its formatting (mailhtml.ts, only what Zammad keeps); empty = `text`.
+    #[serde(default)]
+    pub html: String,
     #[serde(default)]
     pub to: String,
     #[serde(default)]
     pub cc: String,
     #[serde(default)]
     pub subject: String,
+    /// The Message-ID the email answers.
+    #[serde(default)]
+    pub in_reply_to: String,
     /// Minutes to account in the ticket.
     pub time_unit: Option<f64>,
     #[serde(default)]
     pub files: Vec<NewFile>,
 }
 
-fn article_body(id: i64, b: &NewArticle) -> Result<Value, String> {
-    let text = b.text.trim();
-    if text.is_empty() && b.files.is_empty() {
-        return Err(t("Scrivi il messaggio").into());
-    }
-    if text.chars().count() > 50_000 {
+/// At most for a message with its images (data: addresses).
+const MAX_HTML: usize = 12 * 1024 * 1024;
+
+/// The body of a message: the formatted one, else the text.
+fn body_of(text: &str, html: &str) -> Result<String, String> {
+    if text.trim().chars().count() > 50_000 || html.len() > MAX_HTML {
         return Err(t("Messaggio troppo lungo").into());
+    }
+    Ok(if html.trim().is_empty() { text_html(text) } else { html.trim().to_string() })
+}
+
+fn article_body(id: i64, b: &NewArticle) -> Result<Value, String> {
+    if b.text.trim().is_empty() && b.html.trim().is_empty() && b.files.is_empty() {
+        return Err(t("Scrivi il messaggio").into());
     }
     let mut article = serde_json::json!({
         "ticket_id": id,
-        "body": text_html(text),
+        "body": body_of(&b.text, &b.html)?,
         "content_type": "text/html",
         "type": "note",
         "internal": true,
@@ -1219,6 +1285,10 @@ fn article_body(id: i64, b: &NewArticle) -> Result<Value, String> {
                 article["cc"] = b.cc.trim().into();
             }
             article["subject"] = b.subject.trim().chars().take(250).collect::<String>().into();
+            let reply = b.in_reply_to.trim();
+            if !reply.is_empty() && reply.len() <= 1000 && !reply.contains(char::is_control) {
+                article["in_reply_to"] = reply.into();
+            }
         }
         "phone" => {
             article["type"] = "phone".into();
@@ -1239,6 +1309,100 @@ fn article_body(id: i64, b: &NewArticle) -> Result<Value, String> {
         article["attachments"] = files.into();
     }
     Ok(article)
+}
+
+/// The signatures an email of the card can end with.
+#[derive(Debug, Default, serde::Serialize)]
+pub struct Signatures {
+    /// The group's one in Zammad, its fields filled in (empty = none).
+    pub zammad: String,
+    pub zammad_id: i64,
+    /// The user's own, written in the settings.
+    pub mine: String,
+}
+
+fn escape_html(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// `#{user.firstname}` and the like from `data`, as Zammad's page does; what is not there is «-».
+fn fill_fields(html: &str, data: &Value) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some((before, after)) = rest.split_once("#{") {
+        out.push_str(before);
+        let Some((name, next)) = after.split_once('}') else {
+            out.push_str("#{");
+            rest = after;
+            continue;
+        };
+        let found = name.trim().split('.').try_fold(data, |v, k| v.get(k.trim()));
+        let value = match found {
+            Some(Value::String(s)) if !s.trim().is_empty() => s.trim().to_string(),
+            Some(Value::Number(n)) => n.to_string(),
+            _ => "-".to_string(),
+        };
+        out.push_str(&escape_html(&value));
+        rest = next;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The ticket as Zammad's fields name it: `ticket.customer.firstname`, `ticket.group.name`…
+fn ticket_fields(all: &Value, id: i64) -> Value {
+    let Some(mut tk) = all.pointer(&format!("/assets/Ticket/{id}")).cloned() else { return Value::Null };
+    for (field, asset) in [("customer", "User"), ("owner", "User"), ("group", "Group"), ("organization", "Organization")] {
+        let linked = tk.get(format!("{field}_id")).and_then(Value::as_i64).and_then(|i| all.pointer(&format!("/assets/{asset}/{i}"))).cloned();
+        if let (Some(v), Some(o)) = (linked, tk.as_object_mut()) {
+            o.insert(field.into(), v);
+        }
+    }
+    tk
+}
+
+fn own_signature_path() -> std::path::PathBuf {
+    crate::settings::config_dir().join("zammad-firma.html")
+}
+
+/// The user's own signature (empty = none written).
+pub fn own_signature() -> String {
+    std::fs::read_to_string(own_signature_path()).unwrap_or_default()
+}
+
+/// Saved as the settings page cleaned it, pictures inside.
+pub fn save_own_signature(html: &str) -> Result<(), String> {
+    if html.len() > 2 * 1024 * 1024 {
+        return Err(t("Firma troppo grande: usa immagini più piccole (al massimo 2 MB in tutto)").into());
+    }
+    crate::settings::write_atomic(&own_signature_path(), html.trim().as_bytes())
+        .map_err(|e| tf("Salvataggio non riuscito: {e}", &[("e", &e.to_string())]))
+}
+
+/// The signatures for a ticket (0 = a new one) of `group`. Zammad's page adds
+/// the group's by itself, its API does not: the card has to.
+pub async fn signatures(ticket: i64, group: i64) -> Result<Signatures, String> {
+    let z = Conn::open()?;
+    let me = z.get("/api/v1/users/me?expand=true").await?;
+    let mut out = Signatures { mine: own_signature(), ..Default::default() };
+    if group > 0 {
+        let g = z.get(&format!("/api/v1/groups/{group}")).await?;
+        if let Some(id) = g.get("signature_id").and_then(Value::as_i64) {
+            let s = z.get(&format!("/api/v1/signatures/{id}")).await?;
+            if s.get("active").and_then(Value::as_bool) != Some(false) {
+                out.zammad = s.get("body").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+                out.zammad_id = id;
+            }
+        }
+    }
+    let mut data = serde_json::json!({ "user": me });
+    if ticket > 0 && [&out.zammad, &out.mine].iter().any(|h| h.contains("ticket.")) {
+        let all = z.get(&format!("/api/v1/tickets/{ticket}?all=true")).await?;
+        data["ticket"] = ticket_fields(&all, ticket);
+    }
+    out.zammad = fill_fields(&out.zammad, &data);
+    out.mine = fill_fields(&out.mine, &data);
+    Ok(out)
 }
 
 pub async fn article(id: i64, b: NewArticle) -> Result<TicketDetail, String> {
@@ -1345,6 +1509,8 @@ pub struct TextModule {
     pub name: String,
     pub keywords: String,
     pub text: String,
+    /// As written in Zammad, with its formatting (the card cleans it).
+    pub html: String,
 }
 
 fn text_modules_of(v: &Value) -> Vec<TextModule> {
@@ -1359,6 +1525,7 @@ fn text_modules_of(v: &Value) -> Vec<TextModule> {
             name: s(m, "name"),
             keywords: s(m, "keywords"),
             text: crate::brain::html_text(&s(m, "content")),
+            html: s(m, "content"),
         }))
         .collect();
     list.sort_by_key(|m| m.name.to_lowercase());
@@ -1393,6 +1560,9 @@ pub struct NewTicket {
     /// phone (a call received), email (to the customer) or note (internal).
     pub kind: String,
     pub text: String,
+    /// For an email: the text with the user's characters and signature.
+    #[serde(default)]
+    pub html: String,
     pub priority_id: Option<i64>,
     #[serde(default)]
     pub assign_me: bool,
@@ -1418,8 +1588,9 @@ pub async fn create(b: NewTicket) -> Result<Created, String> {
     if text.is_empty() {
         return Err(t("Scrivi il primo messaggio").into());
     }
+    let html = body_of(text, if b.kind == "email" { &b.html } else { "" })?;
     let z = Conn::open()?;
-    let mut article = serde_json::json!({ "subject": title, "body": text_html(text), "content_type": "text/html" });
+    let mut article = serde_json::json!({ "subject": title, "body": html, "content_type": "text/html" });
     match b.kind.as_str() {
         "phone" => {
             article["type"] = "phone".into();
@@ -1737,7 +1908,7 @@ fine");
 
     #[test]
     fn messages_of_every_kind() {
-        let note = |kind: &str| NewArticle { kind: kind.into(), text: "ciao".into(), to: String::new(), cc: String::new(), subject: String::new(), time_unit: Some(15.0), files: vec![] };
+        let note = |kind: &str| NewArticle { kind: kind.into(), text: "ciao".into(), html: String::new(), to: String::new(), cc: String::new(), subject: String::new(), in_reply_to: String::new(), time_unit: Some(15.0), files: vec![] };
         let a = article_body(7, &note("note")).unwrap();
         assert_eq!((a["type"].as_str(), a["internal"].as_bool(), a["time_unit"].as_str()), (Some("note"), Some(true), Some("15")));
         let p = article_body(7, &note("phone")).unwrap();
@@ -1755,6 +1926,37 @@ fine");
         assert_eq!((f[0]["filename"].as_str(), f[0]["mime-type"].as_str(), f[0]["data"].as_str()), (Some("..x.txt"), Some("application/octet-stream"), Some("Y2lhbw==")));
         assert!(files_json(&[NewFile { name: "a".into(), mime: String::new(), data: "%%%".into() }]).is_err());
         assert!(valid_addresses("") && valid_addresses("a@b.it, c@d.it") && !valid_addresses("non è un indirizzo"));
+    }
+
+    #[test]
+    fn a_reply_to_everyone_leaves_us_out() {
+        let art = |id: i64, sender: &str, from: &str, to: &str, cc: &str| json!({ "id": id, "sender": sender, "type": "email", "from": from, "to": to, "cc": cc, "message_id": format!("<{id}@x>") });
+        let raw = json!([
+            art(1, "Customer", "Anna <Anna@Rossi.it>", "help@noi.it", "vecchio@rossi.it"),
+            art(2, "Agent", "Edo via Help <altro@noi.it>", "anna@rossi.it", ""),
+            art(3, "Customer", "\"Bianchi, Anna\" <anna@rossi.it>", "help@noi.it, Capo <capo@rossi.it>", "b@y.it; altro@noi.it, CAPO@rossi.it"),
+        ]);
+        let list = articles(&raw);
+        assert_eq!(emails_in(&reply_address(&list, &raw)), vec!["anna@rossi.it"]);
+        assert_eq!(others_in_mail(&list, "anna@rossi.it", &["help@noi.it".into()]), vec!["capo@rossi.it", "b@y.it"]);
+        assert_eq!(last_message_id(&raw), "<3@x>");
+        assert!(others_in_mail(&[], "a@b.it", &[]).is_empty());
+        assert!(emails_in("senza indirizzo, @x, a@b").is_empty());
+    }
+
+    #[test]
+    fn signature_fields_and_formatted_bodies() {
+        let all = json!({ "assets": { "Ticket": { "7": { "number": "31007", "customer_id": 8 } }, "User": { "8": { "firstname": "Anna" } } } });
+        let data = json!({ "user": { "firstname": "Edo <b>", "phone": "" }, "ticket": ticket_fields(&all, 7) });
+        assert_eq!(fill_fields("<b>#{user.firstname}</b> #{user.phone} #{ticket.customer.firstname} #{ticket.number} #{config.x} #{", &data),
+            "<b>Edo &lt;b&gt;</b> - Anna 31007 - #{");
+        assert_eq!(body_of("a\nb", " ").unwrap(), "a<br>b");
+        assert_eq!(body_of("a", "<b>a</b>").unwrap(), "<b>a</b>");
+        assert!(body_of("", &"x".repeat(MAX_HTML + 1)).is_err());
+        let mail = NewArticle { kind: "email".into(), text: String::new(), html: "<b>x</b>".into(), to: "a@b.it".into(), cc: String::new(), subject: String::new(), in_reply_to: "<3@x>".into(), time_unit: None, files: vec![] };
+        let b = article_body(7, &mail).unwrap();
+        assert_eq!((b["body"].as_str(), b["in_reply_to"].as_str()), (Some("<b>x</b>"), Some("<3@x>")));
+        assert!(article_body(7, &NewArticle { kind: "note".into(), ..mail }).unwrap().get("in_reply_to").is_none());
     }
 
     #[test]

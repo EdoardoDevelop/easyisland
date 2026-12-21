@@ -1457,6 +1457,13 @@ export function buildPrompt(
     return out;
   }
 
+  /** A reply ended: the field takes the keys, unless the user is writing elsewhere (search, terminal, a rename). */
+  function focusIfFree() {
+    const at = input.ownerDocument.activeElement;
+    if (at && at !== input && at.matches("textarea, input, [contenteditable=true]")) return;
+    input.focus();
+  }
+
   function setInput(text: string) {
     input.value = text;
     fit();
@@ -1744,7 +1751,7 @@ export function buildPrompt(
       renderedCount = -1;
       State.notify();
       onHeightChange();
-      if (c === State.chat) input.focus();
+      if (c === State.chat) focusIfFree();
       void refreshHistory();
       // What was written meanwhile goes now, the first in line.
       const next = c.queue.shift();
@@ -2493,7 +2500,7 @@ export function buildPrompt(
       renderedCount = -1;
       State.notify();
       onHeightChange();
-      if (c === State.chat) input.focus();
+      if (c === State.chat) focusIfFree();
     }
   }
 

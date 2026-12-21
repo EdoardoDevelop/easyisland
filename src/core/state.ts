@@ -1123,6 +1123,10 @@ export interface IntegrationConfig {
   dvcOn?: boolean;
   /** A customer (Zammad organization, 3CX contact), lower case → its folder in a cloud vault (rdm.ts). */
   rdmFolders?: Record<string, { vault: string; path: string }>;
+  /** Zammad's emails: signature ("" = the group's in Zammad, "mine", "none"), text size in px (0 = Zammad's), colour ("" = Zammad's). */
+  zammadSign?: "" | "mine" | "none";
+  zammadFontSize?: number;
+  zammadColor?: string;
   /** Telegram (telegram.rs): the linked chat (0 = none) and its name. */
   telegramChatId?: number;
   telegramName?: string;

@@ -2,6 +2,11 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 16/12 — Devolutions Cloud: indirizzo delle voci ed «Elimina»
+- Edoardo, voce «ILO»: portale web senza indirizzo. La lettura guardava `Host` e `Url`, ma i portali usano `WebBrowserUrl` e SSH, iDRAC e VMware altri campi: `ADDRESS` in `dvc.rs`, provato in lettura sul vault vero (325 portali su 340, tutte le SSH; gli altri 15 non ce l'hanno nemmeno in Devolutions).
+- «Elimina» nei dettagli, con controllo delle voci collegate e conferma; mai per i motori. Provata nell'anteprima, nessuna voce vera eliminata. `docs/integrazioni.md`.
+### 15/12 — La chat chiama davvero gli altri motori; «+ Motore» con un clic
+- Edoardo, un giorno di chat sul portatile: nessun altro motore mai chiamato, «+ Motore» chiede cosa fare e mostra motori non scelti. L'invito arrivava solo alla prima domanda di una conversazione nuova ed era facoltativo: ora a ogni domanda e con criteri precisi (`team::invite`), provato con Claude Code su quattro richieste (prima 0 chiamate, ora pagina e app sì, domanda e mail no). «+ Motore» (`mateMenu`): solo quelli scelti in Impostazioni, uno entra subito e il primo gli affida la sua parte. `docs/chat.md` → Più motori.
 ### 15/12 — Più motori nella stessa chat, in riquadri
 - Edoardo: Claude fa il codice, Antigravity la grafica, tutti e due in vista, aggiungibili a metà sessione, e il primo ne chiama un altro da solo. Al posto di «Multi motore»: `team.rs` riscritto, `chat-panes.ts`, strumenti `team_call` e `team_wait`, hook `PreToolUse` per un file alla volta. `docs/chat.md` → Più motori, `docs/decisioni.md`.
 - Provato con test e nell'anteprima, non ancora con i motori veri dentro l'app. I comandi della shell non sono fermati dal blocco dei file.

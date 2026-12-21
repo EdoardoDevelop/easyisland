@@ -950,6 +950,36 @@ pub fn prepare_search_focus(app: &AppHandle) {
     }
 }
 
+/// The first time the window shows after a start, WebView2 can miss the focus
+/// it is given (its page is not up yet): the keys stayed on the window and the
+/// chat's field got none (21 Dec 2026). Given again until the page has it, only
+/// while the window itself holds it: never taken from another page or program.
+fn keys_to_page(app: AppHandle, win: tauri::Window) {
+    std::thread::spawn(move || {
+        for ms in [60, 140, 300, 600, 1200] {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            let (a, w) = (app.clone(), win.clone());
+            let (tx, rx) = std::sync::mpsc::channel();
+            let _ = app.run_on_main_thread(move || {
+                let stuck = wants_focus()
+                    && hwnd_of(&w).is_some_and(|h| unsafe {
+                        GetForegroundWindow() == h && windows::Win32::UI::Input::KeyboardAndMouse::GetFocus() == h
+                    });
+                if stuck {
+                    if let Some(wv) = page(&a) {
+                        let _ = wv.set_focus();
+                    }
+                }
+                let _ = tx.send(stuck);
+            });
+            if !rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false) {
+                return;
+            }
+        }
+        crate::log::line("isola: la pagina non ha preso la tastiera");
+    });
+}
+
 /// Unlocks Windows foreground activation and gives keyboard focus to the island window and its webview.
 pub fn activate_window(app: &AppHandle, win: &tauri::Window) {
     set_activating(win, true);
@@ -969,7 +999,8 @@ pub fn activate_window(app: &AppHandle, win: &tauri::Window) {
 
             let fg = GetForegroundWindow();
             let focus = GetFocus();
-            let webview_focused = !focus.0.is_null() && (focus == hwnd || IsChild(hwnd, focus).as_bool());
+            // The window itself does not count: the keys stop there, the page's field gets none.
+            let webview_focused = !focus.0.is_null() && IsChild(hwnd, focus).as_bool();
             if fg == hwnd && webview_focused {
                 return;
             }
@@ -1006,6 +1037,7 @@ pub fn activate_window(app: &AppHandle, win: &tauri::Window) {
         };
         if let Some(wv) = page(&app_handle) {
             let _ = wv.set_focus();
+            keys_to_page(app_handle.clone(), win_clone.clone());
         } else {
             let _ = win_clone.set_focus();
         }

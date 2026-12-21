@@ -3634,6 +3634,25 @@ async fn zammad_attachment_save(ticket: i64, article: i64, id: i64, name: String
     zammad::save_attachment(ticket, article, id, &name).await
 }
 
+/// The Zammad card: the signatures an email can end with.
+#[tauri::command]
+async fn zammad_signatures(ticket: i64, group: i64) -> Result<zammad::Signatures, String> {
+    zammad::signatures(ticket, group).await
+}
+
+/// The settings: the user's own email signature, as written (fields not filled in).
+#[tauri::command]
+fn zammad_own_signature() -> String {
+    zammad::own_signature()
+}
+
+#[tauri::command]
+fn zammad_own_signature_save(app: AppHandle, html: String) -> Result<(), String> {
+    zammad::save_own_signature(&html)?;
+    let _ = app.emit("zammad-signature", ());
+    Ok(())
+}
+
 /// The Zammad card: an internal note, a phone call, or an email after the confirmation.
 #[tauri::command]
 async fn zammad_article(id: i64, article: zammad::NewArticle) -> Result<zammad::TicketDetail, String> {
@@ -6857,6 +6876,9 @@ pub fn run() {
             zammad_contacts,
             zammad_customer_create,
             zammad_article,
+            zammad_signatures,
+            zammad_own_signature,
+            zammad_own_signature_save,
             zammad_save,
             client_card,
             client_page_make,

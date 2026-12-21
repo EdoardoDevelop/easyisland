@@ -1,0 +1,41 @@
+/* The editor of formatted text (richedit.ts): Zammad's replies and the email signature. */
+.re { display: flex; flex-direction: column; border: 1px solid var(--re-line, rgba(255, 255, 255, 0.12)); border-radius: 8px; background: var(--re-bg, rgba(0, 0, 0, 0.26)); }
+.re:focus-within { border-color: rgba(129, 140, 248, 0.8); }
+.re-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--re-line, rgba(255, 255, 255, 0.12)); }
+.re .re-btn { display: inline-grid; place-items: center; min-width: 26px; min-height: 0; height: 24px; padding: 0 5px; border: 0; box-shadow: none; border-radius: 6px; background: transparent; color: var(--re-dim, #b4b8c0); font: 500 calc(12.5px + var(--fs-up, 0px)) var(--font, "Segoe UI", sans-serif); cursor: pointer; }
+.re .re-btn:hover { background: var(--re-hover, rgba(255, 255, 255, 0.08)); color: var(--re-ink, #f2f3f5); }
+.re .re-btn:focus-visible { outline: 2px solid #818cf8; outline-offset: -1px; }
+.re .re-btn.on { background: rgba(129, 140, 248, 0.24); color: var(--re-ink, #f2f3f5); }
+.re .re-btn.b { font-weight: 700; }
+.re .re-btn.i { font-style: italic; }
+.re .re-btn.u { text-decoration: underline; }
+.re .re-btn.s { text-decoration: line-through; }
+.re .re-btn.small { font-size: calc(10.5px + var(--fs-up, 0px)); }
+.re .re-btn.big { font-size: calc(14px + var(--fs-up, 0px)); }
+.re .re-btn.color span { line-height: 1; padding-bottom: 1px; border-bottom: 3px solid #e4572e; }
+.re-gap { width: 1px; height: 14px; margin: 0 4px; background: var(--re-line, rgba(255, 255, 255, 0.12)); }
+.re-more { display: none; align-items: center; gap: 4px; padding: 5px 8px; border-bottom: 1px solid var(--re-line, rgba(255, 255, 255, 0.12)); }
+.re-more.on { display: flex; }
+.re .re-btn.re-swatch { min-width: 26px; padding: 0; }
+.re .re-btn.re-swatch::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.re .re-link { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--re-line, rgba(255, 255, 255, 0.12)); border-radius: 6px; background: transparent; color: var(--re-ink, #f2f3f5); font: 400 calc(12px + var(--fs-up, 0px)) var(--font, "Segoe UI", sans-serif); outline: none; }
+.re-box { min-height: 128px; max-height: 420px; overflow-y: auto; padding: 9px 11px; color: var(--re-ink, #f2f3f5); font: 400 calc(12.5px + var(--fs-up, 0px))/1.5 var(--font, "Segoe UI", sans-serif); overflow-wrap: anywhere; outline: none; user-select: text; cursor: text; }
+.re-box.empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--re-faint, #767c87); pointer-events: none; }
+
+html[data-scheme="light"] .re { --re-line: rgba(15, 23, 42, 0.16); --re-bg: #ffffff; --re-hover: rgba(15, 23, 42, 0.06); --re-ink: #0f172a; --re-dim: #475569; --re-faint: #64748b; }
+
+/* What an email looks like on the other side: white paper, Zammad's own letters. */
+.mail-paper { background: #ffffff; color: #1f2329; color-scheme: light; font: 400 12px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; user-select: text; overflow-wrap: anywhere; }
+.re-box, .mail-paper { text-align: left; }
+.re-box p, .mail-paper p { margin: 0; }
+.re-box ul, .re-box ol, .mail-paper ul, .mail-paper ol { margin: 4px 0; padding-left: 24px; }
+.re-box ul, .mail-paper ul { list-style: disc; }
+.re-box ol, .mail-paper ol { list-style: decimal; }
+.re-box a, .mail-paper a { color: #1f5fbf; text-decoration: underline; }
+.re-box:not(.mail-paper) a { color: var(--link, #8ab4ff); }
+.re-box img, .mail-paper img { max-width: 100%; height: auto; }
+.re-box font[size="2"], .re-box small, .mail-paper small { font-size: 0.84em; }
+.re-box font[size="5"], .re-box big, .mail-paper big { font-size: 1.2em; }
+.re-box blockquote, .mail-paper blockquote { margin: 4px 0; padding: 1px 12px; border-left: 3px solid #c9ced6; }
+.mail-paper table { border-collapse: collapse; }
+.mail-paper.re-box.empty::before { color: #8b9099; }
