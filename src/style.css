@@ -8141,7 +8141,19 @@ textarea.zm-input { height: auto; padding: 8px 10px; line-height: 1.5; resize: v
 .zm-mailfields { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; font: 400 calc(11.5px + var(--fs-up, 0px)) var(--font); color: var(--dim-2); }
 .zm-mailfields .zm-input { height: 28px; }
 .zm-text { min-height: 128px; }
-.zm-text.note { border-left: 3px solid #facc15; }
+.zm-card .re { --re-line: var(--zm-line); --re-hover: var(--zm-hover); --re-ink: var(--ink); --re-dim: var(--dim); --re-faint: var(--dim-3); }
+.zm-card .re.note { border-left: 3px solid #facc15; }
+.zm-card .re.mail .re-box { border-radius: 0 0 7px 7px; }
+.zm-reply-way { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.zm-reply-way .zm-muted { min-width: 0; overflow-wrap: anywhere; }
+.zm-signature { display: flex; flex-direction: column; gap: 8px; }
+.zm-looks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.zm-look { display: inline-flex; align-items: center; gap: 7px; font: 400 calc(11.5px + var(--fs-up, 0px)) var(--font); color: var(--dim-2); }
+.zm-look .zm-input { width: auto; height: 26px; }
+.zm-sign-paper { max-height: 180px; overflow: auto; padding: 9px 11px; border-radius: 8px; }
+.zm-mail-preview { max-height: 340px; overflow: auto; padding: 14px 16px; border-radius: 8px; }
+.zm-list-top { display: flex; justify-content: flex-end; padding: 6px 8px 0; }
+.zm-sort { width: auto; height: 26px; }
 .zm-compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .zm-minutes { display: inline-flex; align-items: center; gap: 6px; font: 400 calc(11.5px + var(--fs-up, 0px)) var(--font); color: var(--dim-2); }
 .zm-minutes .zm-input { width: 56px; height: 26px; padding: 0 7px; text-align: right; }

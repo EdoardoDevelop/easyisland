@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 21/12 — Zammad: rispondi a tutti, firma e testo formattato nelle email
+- Edoardo: rispondere a tutti, firma HTML, caratteri della risposta. Editor con barra del formato (`richedit.ts`), firma del gruppo o propria, dimensione e colore; ordine dell'elenco, bozze che restano, risposta nella stessa conversazione del cliente. `docs/integrazioni.md` → Email di Zammad.
+- La scheda diceva «Zammad aggiunge la firma», ma dall'API non succede: finora le email partivano senza.
+- Il tipo di carattere no: Zammad toglie i font dai messaggi. Regole di pulizia in `mailhtml.ts`.
 ### 21/12 — Il campo della chat non perde più la tastiera
 - Edoardo: mentre una chat lavora non riesce a scrivere, soprattutto in una nuova. Misurato sull'app vera (`GetGUIThreadInfo`): ogni pagina web aperta dalla chat, anche nella finestra nascosta, si prendeva la tastiera (wry la dà alle pagine nuove): `.focused(false)` in `preview.rs`.
 - Aprire o chiudere un pannello spostava il campo nella pagina e gli toglieva il cursore: `dock.ts` `sync` lo rimette dov'era. A fine risposta il campo prende il cursore solo se non si sta scrivendo altrove (`focusIfFree`).
@@ -47,6 +51,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 17/12 — Anteprima più veloce a cliccare, moduli in un colpo solo
 - Edoardo: la chat nell'Anteprima è molto lenta. Misurate 285 chiamate del portatile: il tempo andava in attese, non nel motore (3CX: 3,5 s a clic perché la pagina non risulta mai caricata; pause alla cieca; un blocco su sei fermo a metà). Ora si riparte quando la pagina è ferma, le pause sono «al massimo», l'elemento che manca si aspetta, `preview_type` con `fields` compila un modulo e lo rilegge prima di inviarlo. `docs/chat.md` → Anteprima → Velocità.
 - Provato con l'app vera: stessi 10 passi da 29,4 a 5,8 s. Da rimisurare sulle chat vere tra qualche giorno.
-### 16/12 — Devolutions Cloud: indirizzo delle voci ed «Elimina»
-- Edoardo, voce «ILO»: portale web senza indirizzo. La lettura guardava `Host` e `Url`, ma i portali usano `WebBrowserUrl` e SSH, iDRAC e VMware altri campi: `ADDRESS` in `dvc.rs`, provato in lettura sul vault vero (325 portali su 340, tutte le SSH; gli altri 15 non ce l'hanno nemmeno in Devolutions).
-- «Elimina» nei dettagli, con controllo delle voci collegate e conferma; mai per i motori. Provata nell'anteprima, nessuna voce vera eliminata. `docs/integrazioni.md`.

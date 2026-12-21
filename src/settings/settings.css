@@ -1234,6 +1234,12 @@ button.chip-opt.on {
   margin-bottom: 4px;
 }
 
+.zammad-try {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(127, 135, 150, 0.3);
+}
+
 h3.int-sub {
   margin: 18px 0 6px;
   font-size: 12px;

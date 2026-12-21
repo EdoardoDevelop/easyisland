@@ -20,10 +20,12 @@ import { State } from "../core/state";
 import {
   Bridge, onEvent,
   type TicketAdvice, type ZammadArticle, type ZammadAttachment, type ZammadContact, type ZammadHistoryLine, type ZammadList,
-  type ZammadNewFile, type ZammadOpt, type ZammadPatch, type ZammadRow, type ZammadTextModule, type ZammadTicket,
+  type ZammadNewFile, type ZammadOpt, type ZammadPatch, type ZammadRow, type ZammadSignatures, type ZammadTextModule, type ZammadTicket,
 } from "../core/bridge";
 import { openClientCard } from "./clientcard";
 import { t } from "../core/i18n";
+import { blankMail, cleanMail, composeMail, mailLines, textMail } from "../core/mailhtml";
+import { richEdit, type RichEdit } from "../core/richedit";
 import { frameFor } from "../core/motion";
 import { Sound } from "../core/sound";
 import { timeAgo, updatedAgo } from "./integrations";
@@ -170,8 +172,18 @@ const filesOut = (files: File[]): Promise<ZammadNewFile[]> =>
 // ── State ────────────────────────────────────────────────────────────────────
 
 type Kind = "note" | "email" | "phone";
+/** The list's order; "" = the one of the view in Zammad. */
+type Sort = "" | "updated" | "updated-old" | "created" | "created-old";
 interface Props { state: number; prio: number; owner: number; group: number; pending: string }
-interface Draft { kind: Kind; text: string; to: string; cc: string; subject: string; minutes: string; files: File[] }
+type Sign = "zammad" | "mine" | "none";
+interface Draft {
+  kind: Kind;
+  /** The message as the editor has it. */
+  html: string;
+  to: string; cc: string; subject: string; minutes: string; files: File[];
+  /** Email only, when chosen for this one: the size of the text in px (0 = Zammad's) and the signature. Else the settings'. */
+  size?: number; sign?: Sign;
+}
 interface ImgEntry { state: "loading" | "ok" | "err"; src?: string; err?: string }
 type Modal =
   | { kind: "modules"; q: string }
@@ -218,6 +230,10 @@ const zm = {
   showAll: false,
   quoted: new Set<number>(),
   drafts: new Map<number, Draft>(),
+  /** The editor of the ticket open: the same element through the redraws. */
+  editor: null as null | { id: number; edit: RichEdit },
+  signs: null as null | { key: string; data: ZammadSignatures | null; err: string },
+  sort: (localStorage.getItem("zm-sort") ?? "") as Sort,
   sending: false,
   sendErr: "",
   tagText: "",
@@ -261,6 +277,8 @@ const nt = {
   kind: "phone" as Kind,
   text: "",
   assignMe: true,
+  /** An email to the customer: with the signature of the settings. */
+  sign: true,
   q: "",
   contacts: null as ZammadContact[] | null,
   contactTimer: 0,
@@ -319,14 +337,14 @@ function wireKeys(card: HTMLElement) {
   card.addEventListener("paste", (e) => e.stopPropagation());
   card.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement | null;
-    const inField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+    const inField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || !!target?.isContentEditable;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
       if (zm.modal) { zm.modal = null; draw(); return; }
       if (zm.titleEdit) { zm.titleEdit = false; draw(); return; }
       if (target instanceof HTMLInputElement && target.dataset.k === "q" && zm.q) { setSearch(""); draw(); return; }
-      if (inField) { target.blur(); return; }
+      if (inField) { target?.blur(); return; }
       if (zm.openId) back();
       return;
     }
@@ -413,7 +431,13 @@ async function runSearch() {
 
 const searching = () => zm.q.trim().length >= 2;
 function rowsShown(): ZammadRow[] {
-  return (searching() ? zm.found : zm.list?.tickets) ?? [];
+  const list = (searching() ? zm.found : zm.list?.tickets) ?? [];
+  if (!zm.sort) return list;
+  const by = zm.sort.startsWith("updated") ? "updated" : "created";
+  const way = zm.sort.endsWith("-old") ? 1 : -1;
+  // No date: last, both ways.
+  const at = (r: ZammadRow) => { const n = Date.parse(r[by]); return Number.isFinite(n) ? n * way : Infinity; };
+  return [...list].sort((a, b) => { const [x, y] = [at(a), at(b)]; return x === y ? 0 : x < y ? -1 : 1; });
 }
 
 async function checkSetup() {
@@ -467,6 +491,9 @@ async function loadAdvice(id: number) {
   draw();
 }
 
+// The user's own signature changed in the settings.
+void onEvent("zammad-signature", () => { if (zm.open && zm.signs) void loadSigns(zm.open, true); });
+
 void onEvent<number>("ticket-advice", (id) => {
   if (id === zm.openId) void loadAdvice(id);
 });
@@ -514,6 +541,7 @@ async function openTicket(id: number, title: string) {
   zm.sendErr = "";
   zm.tagText = "";
   zm.modal = null;
+  zm.signs = null;
   zm.similar = null;
   zm.history = null;
   window.clearInterval(zm.pollTimer);
@@ -651,17 +679,89 @@ async function saveTitle() {
 function draftOf(d: ZammadTicket): Draft {
   let x = zm.drafts.get(d.id);
   if (!x) {
-    x = { kind: "note", text: "", to: d.reply_to, cc: "", subject: d.title, minutes: "", files: [] };
+    x = {
+      kind: "note", html: "", to: d.reply_to, cc: "", subject: d.title, minutes: "", files: [],
+      ...savedDrafts()[d.id]?.draft,
+    };
     zm.drafts.set(d.id, x);
   }
   return x;
 }
 
+// What is being written survives a restart (the attached files do not).
+const DRAFTS = "zm-drafts";
+type Saved = Record<string, { at: number; draft: Partial<Draft> }>;
+function savedDrafts(): Saved {
+  try { return JSON.parse(localStorage.getItem(DRAFTS) ?? "{}") as Saved; } catch { return {}; }
+}
+let draftTimer = 0;
+function keepDraft(id: number) {
+  window.clearTimeout(draftTimer);
+  draftTimer = window.setTimeout(() => {
+    const all = savedDrafts();
+    const x = zm.drafts.get(id);
+    if (!x || blankMail(x.html)) delete all[id];
+    else {
+      const { files: _files, ...draft } = x;
+      all[id] = { at: Date.now(), draft };
+    }
+    const kept = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 40);
+    // Full (big pictures in a draft): it stays in memory only.
+    try { localStorage.setItem(DRAFTS, JSON.stringify(Object.fromEntries(kept))); } catch { /* kept until the app closes */ }
+  }, 400);
+}
+
+/** Sent: at once, it must not come back. */
+function forgetDraft(id: number) {
+  window.clearTimeout(draftTimer);
+  const all = savedDrafts();
+  delete all[id];
+  localStorage.setItem(DRAFTS, JSON.stringify(all));
+}
+
+/** The signatures for this ticket, read when an email is being written. */
+async function loadSigns(d: { id: number; group_id: number }, again = false) {
+  const key = `${d.id}:${d.group_id}`;
+  if (zm.signs?.key === key && !again) return;
+  // Read again: the one shown stays until the new one is here.
+  zm.signs = { key, data: zm.signs?.key === key ? zm.signs.data : null, err: "" };
+  const data = await Bridge.zammadSignatures(d.id, d.group_id).catch((e) => { if (zm.signs?.key === key) zm.signs.err = errText(e) || "?"; return null; });
+  if (zm.signs?.key !== key) return;
+  zm.signs.data = data;
+  draw();
+}
+
+const sizeOf = (x: Pick<Draft, "size">): number => x.size ?? State.settings.integrationConfig.zammadFontSize ?? 0;
+const signKind = (x: Pick<Draft, "sign">): Sign => x.sign ?? (State.settings.integrationConfig.zammadSign || "zammad");
+
+function signOf(x: Pick<Draft, "sign">, data: ZammadSignatures | null | undefined): { html: string; id: number } {
+  const kind = signKind(x);
+  if (kind === "mine") return { html: data?.mine ?? "", id: 0 };
+  return kind === "zammad" ? { html: data?.zammad ?? "", id: data?.zammad_id ?? 0 } : { html: "", id: 0 };
+}
+
+/** The email exactly as it leaves. */
+function mailOf(x: Draft): string {
+  const s = signOf(x, zm.signs?.data);
+  return composeMail(x.html, { size: sizeOf(x), color: State.settings.integrationConfig.zammadColor ?? "", sign: s.html, signId: s.id });
+}
+
+const plain = (html: string) => {
+  const el = document.createElement("div");
+  el.innerHTML = mailLines(cleanMail(html).html).replace(/<br>|<\/(li|div|p)>/g, "\n");
+  return (el.textContent ?? "").trim();
+};
+
 async function send(confirmed = false) {
   const d = zm.open;
   if (!d || zm.sending) return;
   const x = draftOf(d);
-  if (!x.text.trim() && !x.files.length) return;
+  if (blankMail(x.html) && !x.files.length) return;
+  // Without its signature an email would leave half done: said, not guessed.
+  if (x.kind === "email" && !confirmed && signKind(x) !== "none") {
+    await loadSigns(d, true);
+    if (!zm.signs?.data) { zm.sendErr = t("Firma non letta da Zammad: riprova, oppure scegli «Senza firma». {e}", { e: zm.signs?.err ?? "" }); draw(); return; }
+  }
   // An email leaves only after «Invia» in the window that names the address.
   if (x.kind === "email" && !confirmed) { zm.modal = { kind: "email" }; draw(); return; }
   zm.modal = null;
@@ -671,11 +771,14 @@ async function send(confirmed = false) {
   try {
     const minutes = Number(x.minutes.replace(",", "."));
     const fresh = await Bridge.zammadArticle(d.id, {
-      kind: x.kind, text: x.text, to: x.to, cc: x.cc, subject: x.subject,
+      kind: x.kind, text: plain(x.html), html: x.kind === "email" ? mailOf(x) : mailLines(cleanMail(x.html).html),
+      to: x.to, cc: x.cc, subject: x.subject, in_reply_to: x.kind === "email" ? d.in_reply_to : "",
       time_unit: minutes > 0 ? minutes : null,
       files: await filesOut(x.files),
     });
     zm.drafts.delete(d.id);
+    zm.editor = null;
+    forgetDraft(d.id);
     if (zm.openId === d.id) show(fresh);
     Sound.play("send");
     say(x.kind === "email" ? t("Email inviata") : x.kind === "phone" ? t("Telefonata registrata") : t("Nota aggiunta"));
@@ -745,14 +848,15 @@ function pickModule(m: ZammadTextModule) {
   if (!d) return;
   const x = draftOf(d);
   const first = d.customer.split(" ")[0] ?? "";
-  const filled = m.text
-    .replace(/#\{ticket\.customer\.firstname\}/g, first)
-    .replace(/#\{ticket\.number\}/g, d.number)
-    .replace(/#\{ticket\.title\}/g, d.title);
-  x.text = x.text.trim() ? `${x.text.trimEnd()}\n\n${filled}` : filled;
+  const filled = (m.html || textMail(m.text))
+    .replace(/#\{ticket\.customer\.firstname\}/g, textMail(first))
+    .replace(/#\{ticket\.number\}/g, textMail(d.number))
+    .replace(/#\{ticket\.title\}/g, textMail(d.title));
+  const edit = editorOf(d, x);
+  edit.append(filled);
   zm.modal = null;
   draw();
-  zm.el?.querySelector<HTMLTextAreaElement>('[data-k="text"]')?.focus();
+  edit.focus();
 }
 
 async function openHistory() {
@@ -816,8 +920,15 @@ async function createTicket() {
       nt.newCustomer = false;
     }
     if (!customer) throw new Error(t("Scegli il cliente"));
+    let html = "";
+    if (nt.kind === "email") {
+      const c = State.settings.integrationConfig;
+      const x: Pick<Draft, "sign"> = nt.sign ? {} : { sign: "none" };
+      const s = signOf(x, signKind(x) === "none" ? null : await Bridge.zammadSignatures(0, nt.group));
+      html = composeMail(textMail(nt.text), { size: c.zammadFontSize ?? 0, color: c.zammadColor ?? "", sign: s.html, signId: s.id });
+    }
     const r = await Bridge.zammadCreate({
-      title: nt.title, group_id: nt.group, customer_id: customer, kind: nt.kind, text: nt.text,
+      title: nt.title, group_id: nt.group, customer_id: customer, kind: nt.kind, text: nt.text, html,
       priority_id: nt.prio || null, assign_me: nt.assignMe, files: await filesOut(nt.files),
     });
     Object.assign(nt, { title: "", text: "", q: "", contacts: null, contact: null, files: [], nc: { firstname: "", lastname: "", email: "", phone: "", organization: "" } });
@@ -902,6 +1013,8 @@ function draw() {
   const focusKey = active && el.contains(active) ? active.dataset.k : undefined;
   const sel = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
     ? [active.selectionStart, active.selectionEnd] as const : null;
+  const caret = zm.editor && active === zm.editor.edit.box ? zm.editor.edit.hold() : null;
+  const written = zm.editor?.edit.box.scrollTop ?? 0;
   const scrolls = new Map<string, number>();
   el.querySelectorAll<HTMLElement>("[data-scroll]").forEach((b) => scrolls.set(b.dataset.scroll!, b.scrollTop));
 
@@ -922,10 +1035,12 @@ function draw() {
     const top = scrolls.get(b.dataset.scroll!);
     if (top) b.scrollTop = top;
   });
+  if (written && zm.editor) zm.editor.edit.box.scrollTop = written;
   if (focusKey) {
     const again = el.querySelector<HTMLElement>(`[data-k="${focusKey}"]`);
     if (again) {
       again.focus({ preventScroll: true });
+      caret?.();
       if (sel && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && again.type !== "datetime-local") {
         try { again.setSelectionRange(sel[0] ?? 0, sel[1] ?? 0); } catch { /* not a text field */ }
       }
@@ -1098,11 +1213,22 @@ function listPage(): HTMLElement {
       }, h("span", { class: "zm-view-name", text: viewLabel(o) }), h("b", { class: o.count ? "" : "zero", text: String(o.count) })));
     })));
 
+  const sort = h("select", { class: "zm-input zm-select zm-sort", "data-k": "sort", "aria-label": t("Ordine dei ticket"), title: t("Ordine dei ticket") },
+    ...([["", t("Ordine della vista di Zammad")], ["updated", t("Aggiornati di recente")], ["updated-old", t("Aggiornati meno di recente")],
+      ["created", t("Aperti di recente")], ["created-old", t("Aperti da più tempo")]] as [Sort, string][])
+      .map(([value, text]) => h("option", { value, text })));
+  sort.value = zm.sort;
+  sort.addEventListener("change", () => {
+    zm.sort = sort.value as Sort;
+    localStorage.setItem("zm-sort", zm.sort);
+    draw();
+  });
   const box = h("div", { class: "zm-list-card" });
   const rows = rowsShown();
   const err = searching() ? zm.findErr : zm.error;
   const busy = searching() ? zm.finding && !zm.found : zm.loading && !list;
   if (err) box.append(h("div", { class: "zm-error", text: err }));
+  if (rows.length > 1) box.append(h("div", { class: "zm-list-top" }, sort));
   if (busy) {
     box.append(rdmSkelRows(6));
   } else if (!rows.length) {
@@ -1341,20 +1467,15 @@ function composer(d: ZammadTicket): HTMLElement {
     onclick: (e: Event) => { e.stopPropagation(); x.kind = k; zm.sendErr = ""; draw(); },
   }, ico(icon, 13), h("span", { text: label }));
 
-  const text = field("text", x.text, (v) => {
-    const had = !!(x.text.trim() || x.files.length);
-    x.text = v;
-    if (had !== !!(v.trim() || x.files.length)) syncSend();
-  }, {
-    class: `zm-input zm-text${x.kind === "note" ? " note" : ""}`,
-    "aria-label": t("Messaggio"),
-    placeholder: x.kind === "note" ? t("Nota visibile solo ai colleghi…")
-      : x.kind === "email" ? t("Risposta al cliente (Zammad aggiunge la firma)…") : t("Cosa vi siete detti al telefono…"),
-  }, true);
-  text.addEventListener("keydown", (e) => {
-    const k = e as KeyboardEvent;
-    if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) { e.preventDefault(); void send(); }
-  });
+  const mail = x.kind === "email";
+  const { el: text, box } = editorOf(d, x);
+  text.classList.toggle("note", x.kind === "note");
+  text.classList.toggle("mail", mail);
+  box.classList.toggle("mail-paper", mail);
+  box.style.fontSize = mail && sizeOf(x) ? `${sizeOf(x)}px` : "";
+  box.style.color = mail ? State.settings.integrationConfig.zammadColor ?? "" : "";
+  box.dataset.placeholder = x.kind === "note" ? t("Nota visibile solo ai collaboratori…") : mail ? t("Risposta al cliente…") : t("Cosa vi siete detti al telefono…");
+  if (mail) void loadSigns(d);
 
   const total = x.files.reduce((n, f) => n + f.size, 0);
   const tooBig = total > MAX_UPLOAD;
@@ -1366,7 +1487,7 @@ function composer(d: ZammadTicket): HTMLElement {
   });
   const label = zm.sending ? t("Invio…") : x.kind === "email" ? t("Invia email") : x.kind === "phone" ? t("Registra") : t("Aggiungi nota");
   const sendBtn = btn(label, () => void send(), "zm-btn primary zm-send", ZI.send, { "data-send": "1" });
-  sendBtn.disabled = zm.sending || (!x.text.trim() && !x.files.length) || tooBig;
+  sendBtn.disabled = zm.sending || (blankMail(x.html) && !x.files.length) || tooBig;
 
   return h("section", { class: "zm-panel zm-compose" },
     h("div", { class: "zm-compose-top" },
@@ -1376,10 +1497,12 @@ function composer(d: ZammadTicket): HTMLElement {
         tab("phone", t("Telefonata"), ZI.phone)),
       btn(t("Risposte pronte"), () => void openModules(), "zm-btn ghost sm", ZI.message)),
     x.kind === "email" ? h("div", { class: "zm-mailfields" },
-      h("span", { text: t("A") }), field("to", x.to, (v) => { x.to = v; }, { "aria-label": t("Destinatario"), placeholder: t("email del cliente") }),
-      h("span", { text: "Cc" }), field("cc", x.cc, (v) => { x.cc = v; }, { "aria-label": t("Copia a"), placeholder: t("facoltativo") }),
-      h("span", { text: t("Oggetto") }), field("subject", x.subject, (v) => { x.subject = v; }, { "aria-label": t("Oggetto") })) : null,
+      ...replyWay(d, x),
+      h("span", { text: t("A") }), field("to", x.to, (v) => { x.to = v; keepDraft(d.id); }, { "aria-label": t("Destinatario"), placeholder: t("email del cliente") }),
+      h("span", { text: "Cc" }), field("cc", x.cc, (v) => { x.cc = v; keepDraft(d.id); }, { "aria-label": t("Copia a"), placeholder: t("facoltativo") }),
+      h("span", { text: t("Oggetto") }), field("subject", x.subject, (v) => { x.subject = v; keepDraft(d.id); }, { "aria-label": t("Oggetto") })) : null,
     text,
+    mail ? mailLook(d, x) : null,
     x.files.length ? h("ul", { class: "zm-files" }, ...x.files.map((f, i) => h("li", { class: "zm-file static" },
       clipMark(12), h("span", { class: "zm-file-name", text: f.name }), h("span", { class: "zm-muted", text: formatBytes(f.size) }),
       h("button", { class: "zm-x", title: t("Togli {n}", { n: f.name }), onclick: (e: Event) => { e.stopPropagation(); x.files.splice(i, 1); draw(); } }, ico(ZI.x, 12, 2))))) : null,
@@ -1396,13 +1519,88 @@ function composer(d: ZammadTicket): HTMLElement {
     zm.sendErr ? h("div", { class: "zm-error", text: zm.sendErr }) : null);
 }
 
+/** The editor of this ticket's reply: made once, moved by the redraws. */
+function editorOf(d: ZammadTicket, x: Draft): RichEdit {
+  if (zm.editor?.id === d.id) return zm.editor.edit;
+  const edit = richEdit(x.html, {
+    key: "text", label: t("Messaggio"), colors: true,
+    onInput: (html) => {
+      const y = draftOf(d);
+      const had = blankMail(y.html);
+      y.html = html;
+      if (had !== blankMail(html)) syncSend();
+      keepDraft(d.id);
+    },
+    onLost: (msg) => say(msg, true),
+  });
+  edit.box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
+  });
+  zm.editor = { id: d.id, edit };
+  return edit;
+}
+
+const addresses = (list: string) => list.split(/[,;]/).map((a) => a.trim()).filter(Boolean);
+
+/** «Rispondi» or «Rispondi a tutti»: the other addresses of the customer's last email, in Cc. */
+function replyWay(d: ZammadTicket, x: Draft): (Node | null)[] {
+  const others = d.reply_all ?? [];
+  if (!others.length) return [];
+  const cc = addresses(x.cc);
+  const to = addresses(x.to.toLowerCase());
+  const has = (a: string) => cc.some((c) => c.toLowerCase() === a) || to.includes(a);
+  const all = others.every(has);
+  const go = (every: boolean) => {
+    const mine = cc.filter((c) => !others.includes(c.toLowerCase()));
+    x.cc = [...mine, ...(every ? others.filter((a) => !to.includes(a)) : [])].join(", ");
+    keepDraft(d.id);
+    draw();
+  };
+  const one = (on: boolean, label: string, every: boolean) => h("button", {
+    class: on ? "zm-tab on" : "zm-tab", type: "button", "aria-pressed": String(on),
+    onclick: (e: Event) => { e.stopPropagation(); go(every); },
+  }, h("span", { text: label }));
+  return [h("span"), h("div", { class: "zm-reply-way" },
+    h("div", { class: "zm-tabs" }, one(!all, t("Rispondi"), false), one(all, t("Rispondi a tutti (+{n})", { n: others.length }), true)),
+    all ? null : h("span", { class: "zm-muted", text: t("in copia nell'ultima email: {a}", { a: others.join(", ") }) }))];
+}
+
+/** Under the text of an email: its size and the signature it ends with. */
+function mailLook(d: ZammadTicket, x: Draft): HTMLElement {
+  const pick = <T extends string>(k: string, label: string, value: T, opts: [T, string][], set: (v: T) => void) => {
+    const s = h("select", { class: "zm-input zm-select", "data-k": k, "aria-label": label },
+      ...opts.map(([v, text]) => h("option", { value: v, text })));
+    s.value = value;
+    s.addEventListener("change", () => { set(s.value as T); keepDraft(d.id); draw(); });
+    return h("label", { class: "zm-look" }, h("span", { text: label }), s);
+  };
+  const signs = zm.signs?.data;
+  const html = cleanMail(signOf(x, signs).html).html;
+  const sizes = [0, 12, 13, 14, 15, 16, 18, 20];
+  const size = sizeOf(x);
+  const kind = signKind(x);
+  if (!sizes.includes(size)) sizes.push(size);
+  const settings = h("button", { class: "link-btn", type: "button", text: t("Firma e caratteri…"), onclick: (e: Event) => { e.stopPropagation(); zm.openSettings(); } });
+  return h("div", { class: "zm-signature" },
+    h("div", { class: "zm-looks" },
+      pick("size", t("Dimensione"), String(size), sizes.map((n) => [String(n), n ? `${n} px` : t("Di Zammad")]), (v) => { x.size = Number(v); }),
+      pick("sign", t("Firma"), kind, [["zammad", t("Del gruppo in Zammad")], ["mine", t("La mia")], ["none", t("Senza firma")]], (v) => { x.sign = v; }),
+      settings),
+    kind === "none" ? null
+      : html ? h("div", { class: "mail-paper zm-sign-paper", html })
+      : h("p", { class: "zm-muted", text: zm.signs?.err ? t("Firma non letta: {e}", { e: zm.signs.err })
+        : !signs ? t("Leggo la firma…")
+        : kind === "mine" ? t("Non hai ancora scritto la tua firma: aprila da «Firma e caratteri…».")
+        : t("Questo gruppo non ha una firma in Zammad.") }));
+}
+
 /** The send button follows the text without a redraw. */
 function syncSend() {
   const d = zm.open;
   const b = zm.el?.querySelector<HTMLButtonElement>("[data-send]");
   if (!d || !b) return;
   const x = draftOf(d);
-  b.disabled = zm.sending || (!x.text.trim() && !x.files.length) || x.files.reduce((n, f) => n + f.size, 0) > MAX_UPLOAD;
+  b.disabled = zm.sending || (blankMail(x.html) && !x.files.length) || x.files.reduce((n, f) => n + f.size, 0) > MAX_UPLOAD;
 }
 
 // The column on the right
@@ -1615,8 +1813,11 @@ function modal(): HTMLElement | null {
     focusFirst(go);
     return sheet(t("Inviare l'email al cliente?"), [
       h("p", { text: t("Zammad la invia subito a {to}.", { to: x.to }) }),
-      x.cc.trim() ? h("p", { class: "zm-muted", text: `Cc: ${x.cc}` }) : null,
-    ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), go]);
+      x.cc.trim() ? h("p", { text: t("In copia (Cc): {cc}", { cc: x.cc }) }) : null,
+      h("p", { class: "zm-muted", text: t("Oggetto: {o}", { o: x.subject }) }),
+      h("div", { class: "mail-paper zm-mail-preview", html: mailOf(x) }),
+      x.files.length ? h("p", { class: "zm-muted", text: t("Allegati: {n}", { n: x.files.map((f) => f.name).join(", ") }) }) : null,
+    ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), go], true);
   }
   if (m.kind === "modules") {
     const q = m.q.trim().toLowerCase();
@@ -1712,6 +1913,9 @@ function newTicketSheet(): HTMLElement {
   const assign = h("input", { type: "checkbox" });
   assign.checked = nt.assignMe;
   assign.addEventListener("change", () => { nt.assignMe = assign.checked; });
+  const sign = h("input", { type: "checkbox" });
+  sign.checked = nt.sign;
+  sign.addEventListener("change", () => { nt.sign = sign.checked; });
   const create = btn(nt.busy ? t("Creo…") : t("Crea il ticket"), () => void createTicket(), "zm-btn primary", undefined, { "data-create": "1" });
   create.disabled = nt.busy || !ready();
 
@@ -1730,7 +1934,7 @@ function newTicketSheet(): HTMLElement {
       h("div", { class: "zm-radios", role: "radiogroup", "aria-label": t("Tipo del primo messaggio") }, ...kinds.map(([k, label]) => {
         const r = h("input", { type: "radio", name: "zm-nt-kind" });
         r.checked = nt.kind === k;
-        r.addEventListener("change", () => { nt.kind = k; });
+        r.addEventListener("change", () => { nt.kind = k; draw(); });
         return h("label", {}, r, h("span", { text: label }));
       })),
       field("nt-text", nt.text, (v) => { nt.text = v; sync(); }, { class: "zm-input zm-text", "aria-label": t("Testo del primo messaggio") }, true)),
@@ -1739,7 +1943,9 @@ function newTicketSheet(): HTMLElement {
       btn(t("Allega"), () => picker.click(), "zm-btn ghost sm", ICONS.clip),
       ...nt.files.map((file, i) => h("span", { class: "zm-file static" }, h("span", { class: "zm-file-name", text: file.name }),
         h("button", { class: "zm-x", title: t("Togli {n}", { n: file.name }), onclick: (e: Event) => { e.stopPropagation(); nt.files.splice(i, 1); draw(); } }, ico(ZI.x, 11, 2)))),
-      h("label", { class: "zm-check" }, assign, h("span", { text: t("Assegna a me") }))),
+      h("label", { class: "zm-check" }, assign, h("span", { text: t("Assegna a me") })),
+      nt.kind === "email" && (State.settings.integrationConfig.zammadSign ?? "") !== "none"
+        ? h("label", { class: "zm-check" }, sign, h("span", { text: t("Con la firma") })) : null),
     nt.err ? h("div", { class: "zm-error", text: nt.err }) : null,
   ], [btn(t("Annulla"), () => { zm.modal = null; draw(); }, "zm-btn ghost"), create], true);
 }

@@ -132,6 +132,15 @@ pub struct IntegrationConfig {
     /// in a Devolutions Cloud vault, tied by the user in the RDM card.
     #[serde(default)]
     pub rdm_folders: std::collections::HashMap<String, CloudFolder>,
+    /// Zammad's emails: the signature ("" = the group's one in Zammad, "mine"
+    /// = zammad-firma.html, "none"), the size in px (0 = Zammad's) and the
+    /// colour ("" = Zammad's) of the text. The font is Zammad's: it drops any other.
+    #[serde(default)]
+    pub zammad_sign: String,
+    #[serde(default)]
+    pub zammad_font_size: u32,
+    #[serde(default)]
+    pub zammad_color: String,
     /// Telegram (telegram.rs): the one chat the bot answers, linked with a
     /// code from the settings (0 = none yet), and its name, to show there.
     #[serde(default)]
@@ -284,6 +293,9 @@ impl Default for IntegrationConfig {
             rdm_recent: Vec::new(),
             dvc_on: false,
             rdm_folders: Default::default(),
+            zammad_sign: String::new(),
+            zammad_font_size: 0,
+            zammad_color: String::new(),
             telegram_chat_id: 0,
             telegram_name: String::new(),
             telegram_auto: false,

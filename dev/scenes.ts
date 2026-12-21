@@ -1504,6 +1504,7 @@ export async function runScene(island: Island, scene: string) {
         escalation_at: ago(30), time_unit: 25, tags: ["VPN", "L2TP", "Urgente"],
         state_id: 2, priority_id: 3, owner_id: 4,
         created: ago(60 * 5), updated: ago(12), pending: "", states, priorities, owners, me: 4, reply_to: "anna.bianchi@falchi.example.it",
+        reply_all: ["direzione@falchi.example.it", "ced@falchi.example.it"], in_reply_to: "<4@falchi.example.it>",
         articles: [
           { id: 1, from: "Anna Bianchi <anna.bianchi@falchi.example.it>", to: "assistenza@example.it", cc: "direzione@falchi.example.it",
             sender: "Customer", kind: "email", internal: false, at: ago(60 * 5), subject: "VPN",
@@ -1603,10 +1604,16 @@ export async function runScene(island: Island, scene: string) {
         zammadTextModules: async () => {
           await wait(200);
           return [
-            { id: 1, name: "Presa in carico", keywords: "presa", text: "Buongiorno #{ticket.customer.firstname},\nabbiamo preso in carico la richiesta #{ticket.number}: la ricontattiamo appena possibile." },
+            { id: 1, name: "Presa in carico", keywords: "presa", html: "<div>Buongiorno #{ticket.customer.firstname},</div><div>abbiamo <b>preso in carico</b> la richiesta #{ticket.number}: la ricontattiamo appena possibile.</div>", text: "Buongiorno #{ticket.customer.firstname},\nabbiamo preso in carico la richiesta #{ticket.number}: la ricontattiamo appena possibile." },
             { id: 2, name: "Chiusura", keywords: "chiudo", text: "Buongiorno, chiudiamo il ticket: se il problema si ripresenta basta rispondere a questa email." },
           ];
         },
+        zammadSignatures: async () => {
+          await wait(200);
+          return { zammad_id: 1, zammad: "<br>Edoardo<br><b>Assistenza tecnica</b><br>", mine: await Bridge.zammadOwnSignature() ?? "" };
+        },
+        zammadOwnSignature: async () => localStorage.getItem("dev-firma")
+          ?? '<table style="font-family:Calibri"><tbody><tr><td style="padding:0 12px 0 0;border-right:3px solid #f59e0b;font-size:15px"><b>Edoardo</b><br><span style="color:#6b7280">Assistenza tecnica</span></td><td style="padding:0 0 0 12px;font-size:12px">Tel. 02 0000 0000<br><a href="https://example.it">example.it</a></td></tr></tbody></table>',
         zammadForm: async () => { await wait(150); return { groups, priorities }; },
         zammadContacts: async (query: string) => {
           await wait(150);
@@ -1625,7 +1632,8 @@ export async function runScene(island: Island, scene: string) {
           await wait(180);
           return `C:\\Users\\Edoardo\\Downloads\\${name}`;
         },
-        zammadArticle: async (_id: number, a: { kind: string; text: string; to?: string; cc?: string; subject?: string; time_unit?: number | null; files?: { name: string; data: string }[] }) => {
+        zammadArticle: async (_id: number, a: { kind: string; text: string; html?: string; to?: string; cc?: string; subject?: string; time_unit?: number | null; files?: { name: string; data: string }[] }) => {
+          (window as unknown as { zmSent?: unknown }).zmSent = a;
           await wait(250);
           detail.articles.push({ id: detail.articles.length + 1, from: "Edoardo", to: a.kind === "email" ? a.to ?? "" : "", cc: a.cc ?? "", sender: "Agent", kind: a.kind,
             internal: a.kind === "note", at: new Date().toISOString(), subject: a.subject ?? "", text: a.text, time_unit: a.time_unit ?? undefined,

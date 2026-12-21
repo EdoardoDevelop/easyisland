@@ -1139,6 +1139,11 @@ export const Bridge = {
   zammadAttachmentSave: (ticket: number, article: number, id: number, name: string) =>
     callOrThrow<string>("zammad_attachment_save", { ticket, article, id, name }),
   /** A message: internal note, phone call, or email to the customer (after the card's confirmation). */
+  /** The signatures for a ticket (0 = a new one) of a group; the fields filled in. */
+  zammadSignatures: (ticket: number, group: number) => callOrThrow<ZammadSignatures>("zammad_signatures", { ticket, group }),
+  /** The user's own signature as written in the settings. */
+  zammadOwnSignature: () => call<string>("zammad_own_signature"),
+  zammadOwnSignatureSave: (html: string) => callOrThrow<void>("zammad_own_signature_save", { html }),
   zammadArticle: (id: number, article: ZammadNewArticle) => callOrThrow<ZammadTicket>("zammad_article", { id, article }),
   /** «Parla» (talk.rs): starts listening or ends the question; true = listening now. */
   talkToggle: () => callOrThrow<boolean>("talk_toggle"),
@@ -1532,11 +1537,13 @@ export interface ZammadRow {
 
 export interface ZammadPatch { title?: string; state_id?: number; priority_id?: number; owner_id?: number; group_id?: number; pending?: string }
 export interface ZammadNewFile { name: string; mime: string; data: string }
-export interface ZammadNewArticle { kind: "note" | "email" | "phone"; text: string; to?: string; cc?: string; subject?: string; time_unit?: number | null; files?: ZammadNewFile[] }
-export interface ZammadNewTicket { title: string; group_id: number; customer_id: number; kind: "note" | "email" | "phone"; text: string; priority_id: number | null; assign_me: boolean; files: ZammadNewFile[] }
+export interface ZammadNewArticle { kind: "note" | "email" | "phone"; text: string; /** With its formatting (mailhtml.ts). */ html?: string; to?: string; cc?: string; subject?: string; in_reply_to?: string; time_unit?: number | null; files?: ZammadNewFile[] }
+export interface ZammadNewTicket { title: string; group_id: number; customer_id: number; kind: "note" | "email" | "phone"; text: string; html?: string; priority_id: number | null; assign_me: boolean; files: ZammadNewFile[] }
 export interface ZammadContact { id: number; name: string; email: string; org_name: string }
 export interface ZammadHistoryLine { at: string; who: string; what: string }
-export interface ZammadTextModule { id: number; name: string; keywords: string; text: string }
+export interface ZammadTextModule { id: number; name: string; keywords: string; text: string; html?: string }
+/** The signatures of an email (zammad.rs Signatures): the group's in Zammad and the user's own ("" = none). */
+export interface ZammadSignatures { zammad: string; zammad_id: number; mine: string }
 
 /** A message of a Zammad ticket (zammad.rs Article). */
 export interface ZammadArticle {
@@ -1628,6 +1635,10 @@ export interface ZammadTicket {
   articles: ZammadArticle[];
   me: number;
   reply_to: string;
+  /** «Rispondi a tutti»: the other addresses of the customer's last email. */
+  reply_all: string[];
+  /** The Message-ID of the customer's last email. */
+  in_reply_to: string;
 }
 
 export interface ChatSummary {

@@ -218,6 +218,9 @@ html[data-scheme="light"] .zm-card {
   --zm-panel: #ffffff;
 }
 html[data-scheme="light"] .zm-input { background: #ffffff; color: #0f172a; color-scheme: light; }
+html[data-scheme="light"] .zm-card .re { --re-bg: #ffffff; }
+html[data-scheme="light"] .zm-sign-paper,
+html[data-scheme="light"] .zm-mail-preview { border: 1px solid var(--zm-line); }
 html[data-scheme="light"] .zm-select option { background: #ffffff; color: #0f172a; }
 html[data-scheme="light"] .zm-view.on { background: rgba(79, 70, 229, 0.12); }
 html[data-scheme="light"] .zm-view.warn b { color: #b45309; }

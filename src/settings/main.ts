@@ -14,6 +14,8 @@ import { type AgentTaskItem, type Custom, type Skill, type TaskState, barThickne
 import { BAR_BG_PRESETS, barBgCss, parseBarBg } from "../core/barbg";
 
 import { h, clear, hasMark, svg, TAB_ICONS } from "../views/dom";
+import { cleanMail } from "../core/mailhtml";
+import { richEdit } from "../core/richedit";
 import { ICONS } from "../views/icons";
 import { ISLAND_MIN_W, PANEL_H, PANEL_W, islandMax } from "../core/layout";
 import { ACTION_ICONS, actionIcon, actionIconSvg, renderActionIcon } from "../views/action-icons";
@@ -1805,6 +1807,7 @@ const INTEGRATIONS: IntegrationDef[] = [
       { key: "zammad-url", label: t("Indirizzo"), placeholder: "https://helpdesk.azienda.it", secret: false },
       { key: "zammad-token", label: t("Token"), placeholder: t("token di accesso"), secret: true },
     ],
+    extra: () => zammadRows(),
     hint: t("In Zammad: avatar → Profilo → Token di accesso → Crea, con il permesso ticket.agent. Ticket assegnati a te, non assegnati e in escalation (avviso giallo); il personaggio ti avvisa quando arriva un nuovo ticket da assegnare.") },
   { id: "integration_telegram", name: "Telegram", color: "#29A9EB", noMenu: true,
     fields: [{ key: "telegram-bot-token", label: t("Token del bot"), placeholder: "123456789:AA…", secret: true }],
@@ -2226,6 +2229,77 @@ function telegramRows(): HTMLElement {
   void refresh();
   // The bot may take a few seconds to start after the token is saved or the switch turned on.
   const timer = window.setInterval(() => { if (!box.isConnected) window.clearInterval(timer); else void refresh(); }, 4000);
+  return box;
+}
+
+/** Zammad's emails: the size and colour of the text, the signature and the user's own one. */
+function zammadRows(): HTMLElement {
+  const c = settings.integrationConfig;
+  const box = h("div", { style: "display:flex;flex-direction:column;gap:8px" },
+    h("h3", { class: "int-sub", text: t("Risposte per email") }));
+  const label = (text: string) => h("label", { style: "min-width:104px", text });
+
+  const size = h("select", {}, ...[0, 12, 13, 14, 15, 16, 18, 20].map((n) => h("option", { value: String(n), text: n ? `${n} px` : t("Di Zammad") }))) as HTMLSelectElement;
+  size.value = String(c.zammadFontSize ?? 0);
+  const paper = h("div", { class: "mail-paper zammad-try" });
+  const sign = h("select", {},
+    h("option", { value: "", text: t("Del gruppo in Zammad") }),
+    h("option", { value: "mine", text: t("La mia") }),
+    h("option", { value: "none", text: t("Senza firma") })) as HTMLSelectElement;
+  sign.value = c.zammadSign ?? "";
+
+  const own = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
+  const note = h("div", { class: "hint", role: "status" });
+  let mine = "";
+  let timer = 0;
+  const show = () => {
+    paper.replaceChildren(
+      h("div", { style: `${c.zammadFontSize ? `font-size:${c.zammadFontSize}px;` : ""}${c.zammadColor ? `color:${c.zammadColor}` : ""}`, text: t("Buongiorno, abbiamo risolto: può riprovare quando vuole.") }),
+      ...(c.zammadSign === "none" ? [] : [h("br"),
+        c.zammadSign === "mine" ? h("div", { html: cleanMail(mine).html }) : h("div", { style: "color:#8b9099", text: t("— firma del gruppo, letta da Zammad quando rispondi —") })]));
+    own.style.display = c.zammadSign === "mine" ? "flex" : "none";
+  };
+  const keep = (html: string) => {
+    const x = cleanMail(html);
+    mine = x.html;
+    note.textContent = x.lost ? t("Le immagini collegate a un sito o a un file non partono con l'email: aggiungile dal PC.") : "";
+    show();
+    window.clearTimeout(timer);
+    timer = window.setTimeout(async () => {
+      try { await Bridge.zammadOwnSignatureSave(mine); if (!x.lost) note.textContent = t("Salvata"); }
+      catch (e) { note.textContent = String(e).replace(/^Error:\s*/, ""); }
+    }, 500);
+  };
+
+  const edit = richEdit("", { label: t("La mia firma"), placeholder: t("Scrivi la firma, o incollala da Outlook o da una pagina…"), colors: true, images: true, maxImage: 480,
+    onInput: keep, onLost: (m) => { note.textContent = m; } });
+  edit.box.classList.add("mail-paper");
+  const code = h("textarea", { class: "mono", rows: "8", spellcheck: "false", "aria-label": t("Codice HTML della firma"), style: "display:none;width:100%" }) as HTMLTextAreaElement;
+  code.addEventListener("input", () => keep(code.value));
+  const flip = h("button", { text: t("Codice HTML") }) as HTMLButtonElement;
+  let html = false;
+  flip.addEventListener("click", () => {
+    html = !html;
+    if (html) code.value = mine;
+    else edit.set(mine);
+    code.style.display = html ? "" : "none";
+    edit.el.style.display = html ? "none" : "";
+    flip.textContent = html ? t("Torna all'editor") : t("Codice HTML");
+  });
+  own.append(edit.el, code, h("div", { class: "row" }, flip, note),
+    h("div", { class: "hint", text: t("Puoi usare i campi di Zammad, per esempio {a} o {b}.", { a: "#{user.firstname}", b: "#{user.phone}" }) }));
+  void Bridge.zammadOwnSignature().then((v) => { mine = v ?? ""; edit.set(mine); show(); });
+
+  size.addEventListener("change", () => { c.zammadFontSize = Number(size.value); show(); void save(); });
+  sign.addEventListener("change", () => { c.zammadSign = sign.value as IntegrationConfig["zammadSign"]; show(); void save(); });
+  show();
+  box.append(
+    h("div", { class: "row" }, label(t("Dimensione")), size),
+    h("div", { class: "row" }, label(t("Colore")), colorField(c.zammadColor ?? "", "#1f2329", (v) => { c.zammadColor = v; show(); void save(); }, t("Di Zammad"))),
+    h("div", { class: "row" }, label(t("Firma")), sign),
+    own,
+    h("div", { class: "hint", text: t("Come arriva al cliente:") }), paper,
+    h("div", { class: "hint", text: t("Il tipo di carattere delle email è uno solo per tutti e lo decide chi amministra Zammad: quello scritto nei messaggi Zammad lo toglie. Grassetto, colori, elenchi e collegamenti si scelgono mentre scrivi la risposta.") }));
   return box;
 }
 
