@@ -2,6 +2,8 @@
 
 Cosa è cambiato in ogni versione, dalla più recente. Il riassunto delle ultime sta nel [README](README.it.md#ultime-versioni).
 
+**1.0.76** — **Zammad: rispondi a tutti, firma e testo formattato.** «Rispondi a tutti» mette in copia gli altri indirizzi dell'ultima email del cliente. Le email partono con la **firma** del gruppo in Zammad o con la tua in HTML (scritta o incollata, anche con il logo), scelta in Impostazioni → Integrazioni → Zammad insieme a dimensione e colore del testo: prima la firma del gruppo non partiva, perché Zammad la aggiunge solo nella sua pagina. Grassetto, colori, dimensione, elenchi, collegamenti e immagini nella risposta; la conferma mostra l'email com'è. Elenco dei ticket nell'ordine che scegli, bozze che restano, risposta nella stessa conversazione del cliente. **La chat non perde più la tastiera** mentre lavora: si può scrivere anche quando apre pagine nell'Anteprima o pannelli.
+
 **1.0.75** — **La chat usa davvero le password salvate**: le 1.0.73 e 1.0.74 le avevano solo negli strumenti, ma la presentazione di EasyIsland al motore parlava ancora solo di Devolutions e la chat rispondeva di non poterle usare. **L'elenco delle password di Windows non copre più il nostro** sotto il campo dell'Anteprima. La card di accesso a un sito chiede **sempre** Consenti o Nega, senza «Sempre» né «Per tutto il lavoro».
 
 **1.0.74** — La chat ora sa di poter entrare nei siti con le **password salvate nell'Anteprima**: prima rispondeva di non avere lo strumento.

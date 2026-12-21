@@ -85,6 +85,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.76** — Zammad: **rispondi a tutti**, **firma HTML** e **testo formattato** nelle email; la chat **non perde più la tastiera** mentre lavora.
 - **1.0.75** — la chat **entra davvero con le password salvate**; l'elenco di Windows non copre più i suggerimenti dell'Anteprima; Consenti ogni volta.
 - **1.0.74** — la chat sa di poter **entrare nei siti con le password salvate** nell'Anteprima.
 - **1.0.73** — l'**Anteprima si vede di nuovo** (vuota nella 1.0.72); la **chat entra nei siti con le password salvate**, dopo Consenti e senza vederle.

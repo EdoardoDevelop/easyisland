@@ -82,6 +82,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
+- **1.0.76** — Zammad: **reply all**, **HTML signature** and **formatted text** in emails; the chat **no longer loses the keyboard** while it works.
 - **1.0.75** — the chat **really signs in with the saved passwords**; Windows' list no longer covers the Preview's suggestions; Allow every time.
 - **1.0.74** — the chat knows it can **sign in to sites with the saved passwords** in the Preview.
 - **1.0.73** — the **Preview shows again** (empty in 1.0.72); the **chat signs in to sites with the saved passwords**, after Allow and without seeing them.
