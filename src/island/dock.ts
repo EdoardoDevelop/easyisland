@@ -194,9 +194,17 @@ export class ChatDock {
       .filter((e) => e.scrollTop > 0)
       .map((e) => ({ e, top: e.scrollTop, end: e.scrollHeight - e.scrollTop - e.clientHeight < 4 }));
     const moves = this.moves;
+    // A field moved with its panel loses the keyboard: what was being written stopped mid-word.
+    const field = this.doc.activeElement as HTMLElement | null;
+    const typing = field && this.views.contains(field) && field.matches("textarea, input") ? field as HTMLTextAreaElement : null;
+    const [from, to] = [typing?.selectionStart ?? null, typing?.selectionEnd ?? null];
     try {
       this.syncNow();
     } finally {
+      if (typing && this.moves !== moves && typing.isConnected && this.doc.activeElement !== typing) {
+        typing.focus({ preventScroll: true });
+        if (from != null) typing.setSelectionRange(from, to);
+      }
       if (kept.length && this.moves !== moves) {
         const put = () => kept.forEach(({ e, top, end }) => {
           const want = end ? e.scrollHeight : top;

@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 21/12 — Il campo della chat non perde più la tastiera
+- Edoardo: mentre una chat lavora non riesce a scrivere, soprattutto in una nuova. Misurato sull'app vera (`GetGUIThreadInfo`): ogni pagina web aperta dalla chat, anche nella finestra nascosta, si prendeva la tastiera (wry la dà alle pagine nuove): `.focused(false)` in `preview.rs`.
+- Aprire o chiudere un pannello spostava il campo nella pagina e gli toglieva il cursore: `dock.ts` `sync` lo rimette dov'era. A fine risposta il campo prende il cursore solo se non si sta scrivendo altrove (`focusIfFree`).
+- Tastiera ferma sulla finestra al primo avvio, senza arrivare alla pagina: `keys_to_page` in `island.rs` la ridà.
 ### 18/12 — La chat usa le password salvate
 - Edoardo: «la chat non utilizza le password salvate». `preview_login` senza `entry` entra con quelle dell'Anteprima per il sito della scheda; con più accessi elenca utenti e nomi. Password solo nella pagina, Consenti/Nega ogni volta. `docs/chat.md` → Password dell'Anteprima.
 - Anteprima vuota nella 1.0.72 (Edoardo): con la barra «Salvare la password?» nascosta la pagina finiva in una riga alta 0 px e il + non si vedeva. Ogni parte ha ora la sua riga (`grid-row` in `preview.css`); le prove guardavano solo il caso con la barra.
@@ -46,5 +50,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 16/12 — Devolutions Cloud: indirizzo delle voci ed «Elimina»
 - Edoardo, voce «ILO»: portale web senza indirizzo. La lettura guardava `Host` e `Url`, ma i portali usano `WebBrowserUrl` e SSH, iDRAC e VMware altri campi: `ADDRESS` in `dvc.rs`, provato in lettura sul vault vero (325 portali su 340, tutte le SSH; gli altri 15 non ce l'hanno nemmeno in Devolutions).
 - «Elimina» nei dettagli, con controllo delle voci collegate e conferma; mai per i motori. Provata nell'anteprima, nessuna voce vera eliminata. `docs/integrazioni.md`.
-### 15/12 — La chat chiama davvero gli altri motori; «+ Motore» con un clic
-- Edoardo, un giorno di chat sul portatile: nessun altro motore mai chiamato, «+ Motore» chiede cosa fare e mostra motori non scelti. L'invito arrivava solo alla prima domanda di una conversazione nuova ed era facoltativo: ora a ogni domanda e con criteri precisi (`team::invite`), provato con Claude Code su quattro richieste (prima 0 chiamate, ora pagina e app sì, domanda e mail no). «+ Motore» (`mateMenu`): solo quelli scelti in Impostazioni, uno entra subito e il primo gli affida la sua parte. `docs/chat.md` → Più motori.

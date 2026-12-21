@@ -818,7 +818,9 @@ pub fn show(app: &AppHandle, focus: bool) -> Result<(), String> {
     let mut ui = WebviewBuilder::new(UI, crate::page_url(app, "anteprima.html"))
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped on the page open in a tab (src/preview/main.ts, drop.rs).
-        .disable_drag_drop_handler();
+        .disable_drag_drop_handler()
+        // A panel beside the chat must not take the keys from its field.
+        .focused(focus && !docked);
     if let Some(dir) = crate::webview_dir() {
         ui = ui.data_directory(dir);
     }
@@ -1195,6 +1197,10 @@ fn make_web(app: &AppHandle, win: &tauri::Window, tab: &Tab, bounds: (f64, f64, 
         .additional_browser_args(crate::BROWSER_ARGS)
         // A page's own drops (an upload field) stay the page's.
         .disable_drag_drop_handler()
+        // wry gives a new page the keyboard unless told not to: each page a chat
+        // opened, even in the hidden window, took it from the field the user was
+        // writing in (Edoardo, 21 Dec 2026).
+        .focused(false)
         .on_navigation(|u| matches!(u.scheme(), "http" | "https" | "file" | "about" | "data" | "blob"))
         .on_page_load(move |w, payload| {
             let loading = matches!(payload.event(), tauri::webview::PageLoadEvent::Started);
