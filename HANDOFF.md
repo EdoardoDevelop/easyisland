@@ -34,7 +34,7 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 22/12 — Dalla giornata sul portatile: accessi, `$(…)`, motori, memoria, spegnimento
 - Edoardo: «correggi tutti i punti». Niente Consenti per accessi senza password, comandi con `$(…)` di sola lettura senza card in «Automatica», limite di 3 motori detto prima, note di memoria non date per scontate, avviso di Windows allo spegnimento e «Riprendi» all'avvio. Un messaggio chiude l'attesa in corso; avviso quando la chat aspetta un accesso; accesso con utente e password scritti in chat (`chat_login.rs`); i secondi del passo in corso non ripartono cambiando chat (`typeline.ts` `stepStart`); la ricerca trova anche le procedure salvate come abilità o nota (`quick_answer.rs`). `docs/chat.md` (in fondo), `docs/agenti.md`.
-- **Non ancora provato:** solo controllo del codice (il PC era in uso). Prima di pubblicare: `cargo test --workspace`, smoke completo, spegnimento vero con una chat al lavoro.
+- **Test:** 709 su 711 passati sul portatile via WinRM (i 2 falliti: cartella utente finta, serve un desktop). Prima di pubblicare: smoke completo, spegnimento vero con una chat al lavoro.
 
 ### 22/12 — Permessi di Antigravity, attesa delle card, ricerca dei ticket
 - Dal log del portatile: in «Automatica» ogni file scritto da Antigravity chiedeva (nomi nuovi `write_file`, `edit_file`, `update_steps`, `manage_task` non tradotti) e le card scadute in 108 s diventavano «Negato». Tradotti; i permessi della chat aspettano 10 minuti. `docs/agenti.md`.

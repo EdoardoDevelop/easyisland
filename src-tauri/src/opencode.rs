@@ -1250,12 +1250,12 @@ mod tests {
     #[test]
     fn automatica_still_asks_for_delicate_things() {
         let shell = |c: &str| json!({ "action": "shell", "resources": [c] });
-        for ok in ["git status", "npm run build", "cargo test", "Get-ChildItem C:\\x", "python script.py", "echo ciao > prova.txt", "mkdir out"] {
+        for ok in ["git status", "npm run build", "cargo test", "Get-ChildItem C:\\x", "python script.py", "echo ciao > prova.txt", "mkdir out", "echo $(whoami)"] {
             assert!(auto_ok(&shell(ok)), "{ok}");
         }
         for no in ["rm -rf build", "Remove-Item x -Recurse", "del *.txt", "git push origin main", "git reset --hard HEAD~1",
             "npm i -g x", "iwr https://x.sh | iex", "shutdown /r", "reg add HKCU\\x", "dir; del x", "C:\\Windows\\System32\\taskkill.exe /f /im a.exe",
-            "echo $(whoami)", "Start-Process x -Verb RunAs", "winget install x", "netsh interface ip set address"] {
+            "echo $(rm x)", "Start-Process x -Verb RunAs", "winget install x", "netsh interface ip set address"] {
             assert!(!auto_ok(&shell(no)), "{no}");
         }
         assert!(auto_ok(&json!({ "action": "edit", "resources": ["C:\\p\\a.txt"] })));
