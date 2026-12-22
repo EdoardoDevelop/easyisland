@@ -396,6 +396,11 @@ pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
         crate::log::line(format!("permessi: {tool} consentito senza chiedere (solo lettura)"));
         return true;
     }
+    // Nothing to sign in with: the tool says so by itself, no click for it.
+    if tool_of(payload) == Some("preview_login") && payload.get("tool_input").is_some_and(crate::preview::login_refused) {
+        crate::log::line("permessi: preview_login senza card, non c'è una password per quella pagina".to_string());
+        return true;
+    }
     if crate::libera::hook_ok(payload) {
         let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or_default();
         crate::log::line(format!("permessi: {tool} consentito in «Libera»"));

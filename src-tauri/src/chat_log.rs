@@ -370,6 +370,59 @@ fn unfinished() -> String {
     t("⚠ Risposta interrotta prima della fine.").to_string()
 }
 
+/// How long after a cut answer it still makes sense to offer it again.
+const RESUME_WITHIN_MS: i64 = 2 * 24 * 3600 * 1000;
+
+/// A conversation whose last answer was cut when EasyIsland stopped.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Interrupted {
+    pub id: String,
+    pub title: String,
+}
+
+static INTERRUPTED: Mutex<Vec<Interrupted>> = Mutex::new(Vec::new());
+
+/// At start, before any turn: the answers cut by the last end (Windows shutting
+/// down, an update, a crash), told once.
+pub fn note_interrupted() {
+    let found = with_store(|s| {
+        let found = cut_ones(&s.list, now());
+        if s.list.iter().any(|c| c.pending) {
+            s.list.iter_mut().for_each(|c| c.pending = false);
+            s.save();
+        }
+        found
+    });
+    if !found.is_empty() {
+        crate::log::line(format!("chat: {} conversazioni interrotte alla chiusura", found.len()));
+    }
+    *INTERRUPTED.lock().unwrap_or_else(|e| e.into_inner()) = found;
+}
+
+/// The newest first; a pane (team.rs) counts as its conversation.
+fn cut_ones(list: &[Conversation], now: i64) -> Vec<Interrupted> {
+    let mut cut: Vec<(i64, String)> = list.iter()
+        .filter(|c| c.pending && now - c.updated < RESUME_WITHIN_MS)
+        .map(|c| (c.updated, if c.mate_of.is_empty() { c.id.clone() } else { c.mate_of.clone() }))
+        .collect();
+    cut.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut out: Vec<Interrupted> = Vec::new();
+    for (_, id) in cut {
+        if out.iter().any(|o| o.id == id) {
+            continue;
+        }
+        if let Some(c) = list.iter().find(|c| c.id == id) {
+            out.push(Interrupted { id, title: c.title.clone() });
+        }
+    }
+    out
+}
+
+/// What `note_interrupted` found, given once (the island offers it).
+pub fn take_interrupted() -> Vec<Interrupted> {
+    std::mem::take(&mut *INTERRUPTED.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// A question as it is sent (lib.rs `chat_turn`): in the history at once,
 /// with a line for its answer that `record` fills in.
 pub fn begin(chat: &Chat, engine: &str, query: &str, prefix: &str) {
@@ -426,7 +479,8 @@ pub fn failed(chat: &Chat, text: &str, why: &str) {
         let why = format!("⚠ {}", why.trim());
         let text = crate::redact::redact(text.trim());
         last.content = if text.is_empty() { why } else { format!("{text}\n\n{why}") };
-        c.pending = false;
+        // Cut by Windows shutting down: offered again at the next start.
+        c.pending = crate::closing::ending();
         s.save();
     });
 }
@@ -997,5 +1051,14 @@ mod tests {
         let p = preamble(&lines);
         assert!(p.contains("messaggio 1999"));
         assert!(!p.contains("messaggio 0\n"));
+    }
+
+    #[test]
+    fn cut_answers_are_offered_once_per_conversation() {
+        let c = |id: &str, mate_of: &str, updated: i64, pending: bool| Conversation { id: id.into(), title: format!("T {id}"), mate_of: mate_of.into(), updated, pending, ..Default::default() };
+        let now = 10 * RESUME_WITHIN_MS;
+        let list = vec![c("a", "", now - 1000, true), c("m", "a", now - 10, true), c("b", "", now - 500, true), c("fine", "", now, false), c("vecchia", "", now - RESUME_WITHIN_MS, true)];
+        let ids: Vec<String> = cut_ones(&list, now).into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["a", "b"]);
     }
 }

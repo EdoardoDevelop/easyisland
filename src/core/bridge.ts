@@ -625,6 +625,8 @@ export const Bridge = {
   /** The chat history (chat_log.rs): list, reopen in place of the current conversation, delete. */
   chatHistoryList: () => call<ChatSummary[]>("chat_history_list"),
   chatHistoryOpen: (sid: string, id: string) => callOrThrow<{ engine: string; folder: string; lines: { role: "user" | "assistant"; content: string; files?: string[] }[]; context: [number, number] | null; alts?: ChatAlt[]; updated?: number }>("chat_history_open", { sid, id }),
+  /** The conversations whose answer was cut when EasyIsland stopped, newest first; given once. */
+  chatInterrupted: () => call<{ id: string; title: string }[]>("chat_interrupted"),
   /** Three lines on where a conversation was, by its engine (lib.rs chat_recap). */
   chatRecap: (engine: string, lines: { role: string; content: string }[]) => callOrThrow<string>("chat_recap", { engine, lines }),
   /** The versions of the questions changed with «Modifica», saved with the conversation. */

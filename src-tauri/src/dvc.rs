@@ -2048,12 +2048,26 @@ pub(crate) struct WebLogin {
 }
 
 pub(crate) async fn web_login(entry: &str) -> Result<WebLogin, String> {
+    let item = web_entry(entry)?;
+    let d = details(&item.vault, &item.id).await?;
+    let s = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let url = [s("url"), s("host"), item.host.clone()].into_iter().find(|u| !u.trim().is_empty()).unwrap_or_default();
+    let (_, password) = password_of(&item.vault, &item.id, None).await?;
+    Ok(WebLogin { name: item.name, url, user: s("user"), password })
+}
+
+/// The entry can be found, from the list kept here: asked before the card (preview.rs `login_refused`).
+pub(crate) fn web_entry_ok(entry: &str) -> Result<(), String> {
+    web_entry(entry).map(|_| ())
+}
+
+fn web_entry(entry: &str) -> Result<Item, String> {
     ready()?;
     let want = entry.trim().trim_matches(['{', '}']).to_string();
     if want.is_empty() {
         return Err(t("Manca entry: la voce di Devolutions Cloud (nome o id).").into());
     }
-    let item = with_index(|i| {
+    with_index(|i| {
         let all: Vec<&Item> = i.entries.iter().filter(|e| e.kind != "Group").collect();
         if let Some(e) = all.iter().find(|e| e.id.eq_ignore_ascii_case(&want)) {
             return Ok((*e).clone());
@@ -2067,12 +2081,7 @@ pub(crate) async fn web_login(entry: &str) -> Result<WebLogin, String> {
                 ("list", &many.iter().take(8).map(|e| format!("{}\\{} ({})", e.folder, e.name, e.id)).collect::<Vec<_>>().join("; ")),
             ])),
         }
-    })?;
-    let d = details(&item.vault, &item.id).await?;
-    let s = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-    let url = [s("url"), s("host"), item.host.clone()].into_iter().find(|u| !u.trim().is_empty()).unwrap_or_default();
-    let (_, password) = password_of(&item.vault, &item.id, None).await?;
-    Ok(WebLogin { name: item.name, url, user: s("user"), password })
+    })
 }
 
 /// dvc_show (Show-DVCEntry): details, the password only as its length; a list's rows too.

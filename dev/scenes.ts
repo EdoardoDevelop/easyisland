@@ -2319,6 +2319,7 @@ export async function runScene(island: Island, scene: string) {
         recording: { kind: "recording", name: "Registrazione 2026-10-16 15.30.12.m4a", path: "C:/x/Registrazione.m4a", size: 1_240_000, seconds: 312 },
         call: { kind: "call", name: "Mario Rossi", number: "+39 02 1234567", incoming: true, seconds: 252 },
         ticket: { kind: "ticket", id: 342, title: "#10342 Stampante dell'ufficio non stampa — Rossi Srl", url: "https://help.example.it/#ticket/zoom/342" },
+        interrotta: { kind: "interrupted", id: "c1", title: "Aggiorna il firmware del server", more: 0 },
         sito: { kind: "card", id: "card2", title: "Il sito chiede una conferma", text: "192.168.0.214 (Anteprima): «You are about to execute a server control action. Are you sure you want to continue?»", level: "warn", buttons: ["OK", "Annulla"] },
         card: { kind: "card", id: "card1", title: "Build finita: 3 test falliti", text: "Vuoi che li corregga adesso o preferisci guardarli tu?", level: "warn", buttons: ["Correggi", "Li guardo io"] },
       };

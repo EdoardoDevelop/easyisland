@@ -390,6 +390,8 @@ export type Moment =
   | { kind: "ticket"; id: number; title: string; url: string;
       /** From the Zammad card: «Consiglio IA» (its first reply kept as the advice) or a talk about the advice. */
       mode?: "advice" | "talk"; advice?: string }
+  /** Answers cut when EasyIsland stopped (chat_log.rs `note_interrupted`): the newest, and how many more. */
+  | { kind: "interrupted"; id: string; title: string; more: number }
   /** A card from Claude Code (`show_card`): waits for a button. */
   | { kind: "card"; id: string; title: string; text: string; level: "ok" | "warn" | "error" | "info"; buttons: string[] };
 

@@ -2423,6 +2423,39 @@ fn tab_for(arg: &str) -> Result<Tab, String> {
     s.tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Nessuna scheda aperta nell'anteprima: aprine una con preview_open.").to_string())
 }
 
+/// Sign-ins let through with no card because they cannot be (permits.rs): the
+/// tool gives back why and touches nothing, even if a password was saved meanwhile.
+static LOGIN_REFUSED: Mutex<Vec<(String, String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+fn login_key(args: &Value) -> String {
+    ["tab", "entry", "user"].iter().map(|k| args.get(*k).and_then(Value::as_str).unwrap_or_default().trim()).collect::<Vec<_>>().join("\u{1}")
+}
+
+/// A preview_login with nothing to sign in with (no saved password for the
+/// page, no such entry in Devolutions): no card for it. On the laptop, 22 Dec
+/// 2026, four clicks on Consenti out of five were for one of these. Only with
+/// the tab named: without, the page may be another conversation's.
+pub(crate) fn login_refused(args: &Value) -> bool {
+    let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim();
+    if s("tab").parse::<u32>().is_err() {
+        return false;
+    }
+    let Ok(tb) = tab_for(s("tab")) else { return false };
+    let why = if s("entry").is_empty() { crate::logins::saved_for(&tb.target, s("user")).map(|_| ()) } else { crate::dvc::web_entry_ok(s("entry")) };
+    let Err(why) = why else { return false };
+    let mut held = LOGIN_REFUSED.lock().unwrap_or_else(|e| e.into_inner());
+    held.retain(|(_, _, at)| at.elapsed() < Duration::from_secs(60));
+    held.push((login_key(args), why, std::time::Instant::now()));
+    true
+}
+
+fn take_login_refusal(args: &Value) -> Option<String> {
+    let key = login_key(args);
+    let mut held = LOGIN_REFUSED.lock().unwrap_or_else(|e| e.into_inner());
+    let i = held.iter().position(|(k, _, at)| *k == key && at.elapsed() < Duration::from_secs(60))?;
+    Some(held.remove(i).1)
+}
+
 /// The host of the web page in a tab ("" or a number; empty = the active one),
 /// lower case: what «Sempre» on a click allows (permits.rs).
 pub(crate) fn site_of(tab_arg: &str) -> Option<String> {
@@ -2725,6 +2758,9 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             extract(app, tb.id, args).await
         }
         "preview_login" => {
+            if let Some(why) = take_login_refusal(args) {
+                return Err(why);
+            }
             let tb = tab_for(&s("tab"))?;
             let host = host_of(&tb.target).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
             // Without an entry: the user's own saved logins for this page (logins.rs, 18 Dec 2026).

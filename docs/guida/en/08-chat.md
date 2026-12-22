@@ -67,6 +67,7 @@ When a long answer (over half a minute) ends while you are looking at something 
 
 ### Welcome back, choices and marked screenshots
 - When you reopen from the history a conversation idle for some hours, under the last message you find **where you were**: what was done, what is still open and the last step. **✨ Engine's summary** has the conversation's engine write it in three lines. It goes away with your next question.
+- If EasyIsland closes while the chat is answering (the PC shuts down, an update), at the next start **Answer cut off** appears with **Resume**: the chat checks what has already been done and goes on from there. If you shut the PC down while a chat is working, Windows tells you first: **Cancel** to let it finish, **Shut down anyway** to switch off.
 - When the engine asks you to choose ("restart it now or tonight?"), the options become **buttons** under the answer: one click and the answer goes.
 - After pasting a screenshot, the **✎** button on the attachment opens the picture: **Box**, **Arrow** and **Pen** to mark what to look at, **Cover** to hide passwords and data. **Use** attaches the marked copy; the original stays in the Vassoio.
 

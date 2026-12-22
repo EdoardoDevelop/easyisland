@@ -658,7 +658,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "team_call",
-            "Fa lavorare un altro motore in questa conversazione della chat, in un riquadro accanto al tuo, con la stessa cartella: usalo di tua iniziativa quando una parte la fa meglio un altro (la grafica, per esempio) o può andare avanti insieme alla tua. Torna subito: il motore lavora da solo e vede un riassunto di ciò che avete già fatto. engine: l'id del motore; role: la sua parte in una o due parole (es. grafica, test); task: cosa deve fare, file e vincoli compresi; chat: l'identificativo della conversazione, se ti è stato dato. Di nuovo con lo stesso engine e role continua nel suo riquadro.",
+            "Fa lavorare un altro motore in questa conversazione della chat, in un riquadro accanto al tuo, con la stessa cartella: usalo di tua iniziativa quando una parte la fa meglio un altro (la grafica, per esempio) o può andare avanti insieme alla tua. Torna subito: il motore lavora da solo e vede un riassunto di ciò che avete già fatto. engine: l'id del motore; role: la sua parte in una o due parole (es. grafica, test); task: cosa deve fare, file e vincoli compresi; chat: l'identificativo della conversazione, se ti è stato dato. Di nuovo con lo stesso engine e role continua nel suo riquadro. Al massimo 3 altri motori insieme per conversazione: dividi il lavoro in non più di 3 parti e dai i pezzi in più a chi ha finito, con lo stesso role.",
             json!({ "type": "object", "properties": {
                 "engine": { "type": "string" },
                 "role": { "type": "string" },

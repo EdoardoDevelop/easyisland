@@ -67,6 +67,7 @@ Quando una risposta lunga (oltre mezzo minuto) finisce mentre guardi altro, comp
 
 ### Bentornato, scelte e screenshot segnati
 - Riaprendo dalla cronologia una conversazione ferma da qualche ora, sotto l'ultimo messaggio trovi **dove eravate**: cosa è stato fatto, cosa è rimasto aperto e l'ultimo passo. **✨ Riassunto del motore** lo fa scrivere in tre righe al motore della conversazione. Sparisce quando fai la domanda successiva.
+- Se EasyIsland si chiude mentre la chat risponde (il PC si spegne, un aggiornamento), all'avvio dopo compare **Risposta interrotta** con **Riprendi**: la chat controlla cosa è già stato fatto e va avanti da lì. Se spegni il PC con una chat al lavoro, Windows te lo dice prima: **Annulla** per lasciarla finire, **Arresta comunque** per spegnere.
 - Quando il motore ti chiede di scegliere («lo rilancio adesso o stanotte?»), le opzioni diventano **pulsanti** sotto la risposta: un clic e la risposta parte.
 - Incollato uno screenshot, il pulsante **✎** sull'allegato apre l'immagine: **Riquadro**, **Freccia** e **Penna** per segnare cosa guardare, **Oscura** per coprire password e dati. **Usa** allega la copia segnata; l'originale resta nel Vassoio.
 

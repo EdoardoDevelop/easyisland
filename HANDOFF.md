@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 22/12 — Dalla giornata sul portatile: accessi, `$(…)`, motori, memoria, spegnimento
+- Edoardo: «correggi tutti i punti». Niente Consenti per accessi senza password, comandi con `$(…)` di sola lettura senza card in «Automatica», limite di 3 motori detto prima, note di memoria non date per scontate, avviso di Windows allo spegnimento e «Riprendi» all'avvio. `docs/chat.md` (in fondo), `docs/agenti.md`.
+- **Non ancora provato:** solo controllo del codice (il PC era in uso). Prima di pubblicare: `cargo test --workspace`, smoke completo, spegnimento vero con una chat al lavoro.
+
 ### 22/12 — Permessi di Antigravity, attesa delle card, ricerca dei ticket
 - Dal log del portatile: in «Automatica» ogni file scritto da Antigravity chiedeva (nomi nuovi `write_file`, `edit_file`, `update_steps`, `manage_task` non tradotti) e le card scadute in 108 s diventavano «Negato». Tradotti; i permessi della chat aspettano 10 minuti. `docs/agenti.md`.
 - La ricerca dei ticket (chat, scheda, ricerca dell'isola, «Prepara») non trovava niente sugli Zammad nuovi: risposta in un'altra forma. Provata sullo Zammad vero, in lettura. Log pieno tenuto in `easyisland.prima.log`.
@@ -50,6 +54,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Anteprima vuota nella 1.0.72 (Edoardo): con la barra «Salvare la password?» nascosta la pagina finiva in una riga alta 0 px e il + non si vedeva. Ogni parte ha ora la sua riga (`grid-row` in `preview.css`); le prove guardavano solo il caso con la barra.
 - Nelle 1.0.73–1.0.74 la chat continuava a dire di non poterle usare: la presentazione di EasyIsland al motore (`claude_cli.rs`) parlava solo di Devolutions e `toolhint.rs` non caricava `preview_login` per «accedi/login». Provato su questo PC con un sito locale: la chat apre la pagina e chiama `preview_login` da sola. Card senza «Sempre» (valeva per tutta la sessione) e WebView2 senza il suo elenco di password sopra il nostro.
 - Disco C: pieno (54 MB liberi): tolta la cache incrementale di `EasyIsland_file/target/debug` (35 GB). Restano `EasyIsland_memoria/target` (31 GB) e `EasyIsland_0.2.0/target` (28 GB).
-### 17/12 — Password salvate e suggerite nell'Anteprima
-- Edoardo: salvare e gestire le password, suggerite nell'Anteprima. Come in un browser: domanda sopra la pagina dopo un accesso riuscito, elenco sotto il campo la volta dopo, gestione in Impostazioni → Chat → Strumenti e lavoro. `logins.rs`, `docs/chat.md` → Password dell'Anteprima.
-- I motori non le vedono e non le usano: `preview_login` resta solo con Devolutions. Prova dello script della pagina: `node scripts/anteprima-password.mjs`.

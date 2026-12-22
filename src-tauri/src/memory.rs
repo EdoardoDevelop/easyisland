@@ -116,7 +116,7 @@ pub fn preface(tools: bool, learns: bool) -> Option<String> {
     };
     // The customer's page (clients.rs): without this the chat took «la rubrica
     // dei clienti» for a custom integration (laptop, 19 Nov 2026).
-    let how = if how.is_empty() { String::new() } else { format!("{how} {}", crate::clients::chat_hint()) };
+    let how = if how.is_empty() { String::new() } else { format!("{how} {} {}", same_thing(), crate::clients::chat_hint()) };
     if body.is_empty() {
         return Some(format!("[{}]\n\n", how));
     }
@@ -124,6 +124,12 @@ pub fn preface(tools: bool, learns: bool) -> Option<String> {
         "[Memoria dell'utente, da tenere presente senza citarla:\n{body}{how}]\n\n",
         &[("body", &body), ("how", &how)],
     ))
+}
+
+/// A note is about what it names. On the laptop, 22 Dec 2026, a server's
+/// screenshot was answered as if it were the machine of a note of that morning.
+fn same_thing() -> &'static str {
+    t("Una nota vale per la macchina, il cliente o la persona che nomina. Se l'utente non li ha nominati e non è certo che parli di quelli, non darlo per scontato: rispondi a ciò che ha chiesto o mostrato, e se serve saperlo chiedi.")
 }
 
 /// A note for MEMORIA.md (memory_note, «/ricorda»). The same note twice is
@@ -669,8 +675,8 @@ pub fn related(question: &str, fresh: bool, meaning: &[String]) -> Option<String
         body.push('\n');
     }
     Some(tf(
-        "[Dalla memoria, trovato da EasyIsland per questa domanda (se serve altro, memory_search; se due note si contraddicono vale la più recente):\n{body}]\n\n",
-        &[("body", &body)],
+        "[Dalla memoria, trovato da EasyIsland per questa domanda (se serve altro, memory_search; se due note si contraddicono vale la più recente):\n{body}{same}]\n\n",
+        &[("body", &body), ("same", &same_thing())],
     ))
 }
 

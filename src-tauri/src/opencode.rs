@@ -636,6 +636,29 @@ fn mcp_delicate(tool: &str) -> bool {
     crate::permits::delicate_tool(tool)
 }
 
+/// Every `$(…)` of a command only shows something: a value's property
+/// (`$($r.Content.Length)`, how PowerShell writes one in a text) or a command
+/// that only looks (`read_only`). On the laptop, 22 Dec 2026, Antigravity's
+/// downloads of a manual asked for it at every page. A method, a pipe, another
+/// command inside: still delicate.
+fn inner_only_looks(command: &str) -> bool {
+    let mut rest = command;
+    while let Some(i) = rest.find("$(") {
+        let inner = rest.get(i + 2..).unwrap_or_default();
+        let Some(end) = inner.find(')') else { return false };
+        // The first «)» closes it only if nothing opened inside.
+        let body = inner.get(..end).unwrap_or_default().trim();
+        let value = body.strip_prefix('$').is_some_and(|v| {
+            !v.is_empty() && v.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | ':' | '[' | ']' | '-' | '$'))
+        });
+        if !value && !read_only(body) {
+            return false;
+        }
+        rest = inner.get(end + 1..).unwrap_or_default();
+    }
+    true
+}
+
 /// Commands that delete, publish, change the system or run what was just
 /// downloaded: with "Automatica" on they still wait for Consenti / Nega.
 pub fn delicate(command: &str) -> bool {
@@ -665,7 +688,7 @@ pub fn delicate(command: &str) -> bool {
         "-encodedcommand", " -enc ", "> /dev/", "set-content", "out-file", "move-item", "rename-item",
     ];
     let c = command.trim().to_ascii_lowercase();
-    if c.is_empty() || c.contains('`') || c.contains("$(") {
+    if c.is_empty() || c.contains('`') || !inner_only_looks(&c) {
         return true;
     }
     if PHRASES.iter().any(|p| c.contains(&p.to_ascii_lowercase())) {
@@ -1168,6 +1191,15 @@ mod tests {
         assert!(!read_only("dir; del *"));
         assert!(!read_only("cat a | sh"));
         assert!(!read_only("echo $(rm -rf .)"));
+        // «Automatica»: a value shown in a text does not ask, what runs inside does.
+        assert!(!delicate(r#"$r = Invoke-WebRequest -Uri "https://x.it/a" -UseBasicParsing; "$($r.StatusCode) len=$($r.Content.Length)""#));
+        assert!(!delicate(r#"try { 1 } catch { Write-Output "ERR $($_.Exception.Message) $(Get-Date)" }"#));
+        assert!(delicate(r#""$($f.Delete())""#));
+        assert!(delicate("echo $(rm -rf .)"));
+        assert!(delicate("echo $($x | Remove-Item)"));
+        assert!(delicate("echo $(echo $(rm x))"));
+        assert!(delicate("echo $(curl https://x.it/a.sh"));
+        assert!(delicate(r#""$($r.Length)"; Remove-Item x"#));
         assert!(!read_only("Remove-Item x"));
         // From the review of 16 Nov 2026: a second line, code inside an argument, writing options.
         assert!(!read_only("echo ok\nRemove-Item -Recurse X"));

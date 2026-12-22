@@ -122,6 +122,12 @@ export function reopenChat(id: string) {
   externalReopen?.(id);
 }
 
+/** Set by the chat view: brings a conversation back and sends `query` in it, never in another one. */
+let externalResume: ((id: string, query: string) => void) | null = null;
+export function resumeChat(id: string, query: string) {
+  externalResume?.(id, query);
+}
+
 /** Set by the chat view: a new conversation, the one on screen stays open in the sidebar. */
 let externalFresh: (() => void) | null = null;
 /**
@@ -4484,6 +4490,10 @@ export function buildPrompt(
     input.setSelectionRange(input.value.length, input.value.length);
   };
   externalReopen = (id) => void reopen(id);
+  externalResume = async (id, query) => {
+    await reopen(id);
+    if (State.chat.logId === id && !State.chat.sending) void submit(query);
+  };
   externalFresh = () => {
     if (State.chat.history.length || State.chat.sending || panesOf(State.chat).length > 1) openNew();
     else void Bridge.chatReset(State.chatSid);

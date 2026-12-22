@@ -40,7 +40,7 @@ import { applyStyleVars, lookClock, styleBackground } from "../views/island-look
 import * as MenuGroups from "../core/menu-groups";
 import { appBarItem, buildStrip, stripItem, type Strip, type StripActions, type StripItem } from "../views/strip";
 import { closeMenu, showMenu, type MenuItem } from "../views/ctxmenu";
-import { canPreview, chatPathAction, chatSideWidth, freshChat, onNextReply, reopenChat, sendToChat, windowLabel } from "../views/chat";
+import { canPreview, chatPathAction, chatSideWidth, freshChat, onNextReply, reopenChat, resumeChat, sendToChat, windowLabel } from "../views/chat";
 import { capturing, startCapture } from "./capture";
 import { addToCollection } from "../views/collect";
 import type { ApprovalInfo, Moment, Notice, QuickAction, Settings } from "../core/state";
@@ -473,6 +473,14 @@ export class Island {
       explainError: (text, note) => this.explainError(text, note),
       noteCall: (m) => this.noteCall(m),
       prepareTicket: (m) => void this.prepareTicket(m),
+      resumeChat: (id, go) => {
+        this.startChat("", null, false);
+        // As in startChat: the chat's view first.
+        window.setTimeout(() => {
+          if (go) resumeChat(id, t("EasyIsland si è chiusa mentre rispondevi. Controlla prima cosa è già stato fatto, senza rifarlo, poi riprendi da lì."));
+          else reopenChat(id);
+        }, 60);
+      },
       confirmRun: () => void this.startScript(),
       killRun: () => {
         if (State.run?.status === "running") void Bridge.actionKill(State.run.runId);

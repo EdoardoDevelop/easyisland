@@ -47,6 +47,7 @@ mod calendar;
 mod carry;
 mod claude;
 mod chat_log;
+mod closing;
 mod claude_cli;
 mod desktop;
 mod clipboard;
@@ -3059,6 +3060,12 @@ fn chat_reset(chats: State<'_, Chats>, sid: String) {
     chat.reset();
     chat.set_persona(None);
     opencode::forget(before);
+}
+
+/// The answers cut when EasyIsland stopped, for «Riprendi»: given once.
+#[tauri::command]
+fn chat_interrupted() -> Vec<chat_log::Interrupted> {
+    chat_log::take_interrupted()
 }
 
 /// The chat's history list, most recent first.
@@ -6766,6 +6773,7 @@ pub fn run() {
             chat_reset,
             chat_history_list,
             chat_history_open,
+            chat_interrupted,
             chat_claude_commands,
             terminal_open,
             terminal_shells,
@@ -7220,6 +7228,9 @@ pub fn run() {
             // Before the island's webview is ready: see create_settings_window.
             create_settings_window(&handle, webview_dir.as_deref());
             create_character_window(&handle, webview_dir.as_deref());
+            // Windows shutting down while the chat works, and what it cut last time.
+            closing::watch(&handle);
+            chat_log::note_interrupted();
             // «Barra fissa», when it is on: the character's window becomes the band (appbar.rs).
             appbar::apply(&handle);
             create_memory_window(&handle, webview_dir.as_deref());

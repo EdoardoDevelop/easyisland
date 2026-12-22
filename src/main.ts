@@ -19,7 +19,7 @@ import { installTooltips } from "./core/tooltip";
 import { registerHookHandlers } from "./island/hooks";
 import { Recap } from "./island/recap";
 import { Daily } from "./island/daily";
-import { registerMoments } from "./island/moments";
+import { offerInterrupted, registerMoments, type MomentHost } from "./island/moments";
 import { syncLanguage, t } from "./core/i18n";
 import { toolWords } from "./core/permits";
 import { refreshDone } from "./views/done";
@@ -261,12 +261,13 @@ async function main() {
 
   registerHookHandlers(island);
   registerIntegrationHandlers(island);
-  registerMoments({
+  const moments: MomentHost = {
     alert: (v) => island.alert(v),
     collapse: () => island.collapse(),
     holdOpen: (on) => island.setPinned(on),
     toast: (m) => island.toastMoment(m),
-  });
+  };
+  registerMoments(moments);
 
   linkCharacterWindow(island);
   try {
@@ -284,6 +285,8 @@ async function main() {
   if (boot?.launch) void island.onHotkey(boot.launch);
   // The Start menu's folder follows the integrations that are on.
   State.subscribe(() => watchStartMenu());
+  // An answer cut by the last shutdown: «Riprendi», once the greeting is over.
+  window.setTimeout(() => void offerInterrupted(moments), 8_000);
   // Monday from 8:00: last week's recap, once the greeting is over.
   window.setTimeout(() => void Recap.check(island), 12_000);
   // The morning and end-of-day recap: after the weekly one, then at its hours.

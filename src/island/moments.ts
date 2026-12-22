@@ -13,6 +13,7 @@ import type { IslandViewName } from "../core/layout";
 import { Sound } from "../core/sound";
 import { State, type Moment } from "../core/state";
 import * as Notices from "../notices/notices";
+import { t } from "../core/i18n";
 
 /** What the moments need from the island. */
 export interface MomentHost {
@@ -74,6 +75,11 @@ export function readMoment(raw: unknown): Moment | null {
       const url = str(m.url, 400);
       if (!id || !title || !/^https?:\/\//.test(url)) return null;
       return { kind: "ticket", id, title, url };
+    }
+    case "interrupted": {
+      const id = str(m.id, 80);
+      if (!id) return null;
+      return { kind: "interrupted", id, title: str(m.title, 200) || t("Conversazione"), more: Math.max(0, num(m.more)) };
     }
     case "card": {
       const id = str(m.id, 40);
@@ -240,6 +246,28 @@ function show(host: MomentHost, m: Moment) {
   if (!burst) Sound.play(m.kind === "card" ? (m.level === "error" ? "error" : m.level === "warn" ? "question" : "blip") : "blip");
   host.alert("moment");
   void Bridge.log(`moment ${m.kind}: shown`);
+}
+
+const OFFER_EVERY_MS = 60_000;
+const OFFER_TRIES = 60;
+
+/**
+ * The answers cut when EasyIsland stopped (the PC shut down, an update): offered
+ * once, when the island may show it (not in front of a client, not over
+ * something the user is doing), for an hour after the start.
+ */
+export async function offerInterrupted(host: MomentHost) {
+  const cut = await Bridge.chatInterrupted();
+  if (!Array.isArray(cut) || !cut.length) return;
+  const m: Moment = { kind: "interrupted", id: cut[0].id, title: cut[0].title, more: cut.length - 1 };
+  let tries = 0;
+  const offer = () => {
+    // Reopened by the user meanwhile: nothing to offer.
+    if (State.chats.some((c) => c.logId === m.id)) return;
+    if (allowed(m) && free()) return handleMoment(host, m);
+    if (++tries < OFFER_TRIES) window.setTimeout(offer, OFFER_EVERY_MS);
+  };
+  offer();
 }
 
 export function registerMoments(host: MomentHost) {
