@@ -2766,7 +2766,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             let host = host_of(&tb.target).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
             // Without an entry: the user's own saved logins for this page (logins.rs, 18 Dec 2026).
             let login = if let Some(password) = given.clone() {
-                // Written by the user in this conversation, allowed on a card with the site (chat_login.rs).
+                // Written by the user in this conversation, which is the permission to use it (chat_login.rs).
                 let user = s("user").trim().to_string();
                 crate::chat_login::ask(app, tb.id, &host, &user, &password).await?;
                 crate::dvc::WebLogin { name: user.clone(), url: String::new(), user, password }
@@ -2804,6 +2804,9 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 "user" => Ok(tf("Scritto l'utente di «{n}»: la pagina della password non è arrivata, guarda la scheda.", &[("n", &name)])),
                 _ => {
                     let still = asks_login(app, tb.id).await;
+                    if let Some(password) = given.as_deref() {
+                        crate::chat_login::used(&host, password, still);
+                    }
                     Ok(if still {
                         tf("Credenziali di «{n}» inserite su {h}, ma la pagina chiede ancora la password: forse sono sbagliate o serve un secondo fattore. Guarda la scheda.", &[("n", &name), ("h", &host)])
                     } else {

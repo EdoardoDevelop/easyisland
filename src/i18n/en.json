@@ -5559,6 +5559,7 @@
   "Entrare in {site} con l'utente «{user}» e la password che hai scritto in chat": "Sign in to {site} as “{user}” with the password you wrote in the chat",
   "Entrare in {site} con la password che hai scritto in chat": "Sign in to {site} with the password you wrote in the chat",
   "Questa password non l'ha scritta l'utente in questa conversazione (o EasyIsland è stata riavviata da allora): non la uso. Chiedi all'utente di scriverla qui, di salvarla in Impostazioni → Chat → Strumenti e lavoro o di entrare lui.": "The user did not write this password in this conversation (or EasyIsland was restarted since): not used. Ask the user to write it here, to save it in Settings → Chat → Tools and workspace, or to sign in themselves.",
+  "{s} ha già rifiutato due volte questo utente e password: non riprovare, potrebbe bloccare l'accesso. Dillo all'utente e chiedi se sono giusti.": "{s} has already refused this user and password twice: do not try again, it could lock the account. Tell the user and ask whether they are right.",
   "L'utente ha negato l'accesso: non riprovare.": "The user refused the sign-in: do not try again.",
   "Nessuna risposta alla richiesta di accesso: accesso non fatto.": "No answer to the sign-in request: not signed in.",
   "La pagina non è più su {s}: accesso non fatto.": "The page is no longer on {s}: not signed in.",
