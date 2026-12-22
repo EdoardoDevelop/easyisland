@@ -117,7 +117,16 @@ const ANTIGRAVITY_ASKS: &[&str] = &["ask_permission"];
 const ANTIGRAVITY_CHAT_FREE: &[&str] = &[
     "search_web", "read_url_content", "command_status", "wait", "wait_5_seconds", "finish", "ask_question",
     "list_permissions", "list_resources", "list_plugin_accounts", "search_marketplace",
+    // Its own to-do list and the title of what it is doing (21 Dec 2026: a card for each).
+    "update_steps", "update_focus",
 ];
+
+/// `manage_task` on its own background commands: looking at them and stopping
+/// them asks nothing. `send_input` writes into a running program: it asks.
+fn agy_own_task(tool: &str, args: &Value) -> bool {
+    let action = args.get("Action").or_else(|| args.get("action")).and_then(Value::as_str).unwrap_or_default();
+    tool == "manage_task" && matches!(action.trim_matches('"'), "status" | "list" | "kill")
+}
 
 /// Antigravity → Claude Code's events, fields and tool names.
 fn antigravity(map: &mut Map<String, Value>) {
@@ -137,12 +146,12 @@ fn antigravity(map: &mut Map<String, Value>) {
     if !tool.is_empty() {
         let (name, input) = match tool.as_str() {
             "run_command" => ("Bash".to_string(), json!({ "command": arg(&["CommandLine", "commandLine", "command"]), "cwd": arg(&["Cwd", "cwd"]) })),
-            "write_to_file" => ("Write".to_string(), json!({
-                "file_path": arg(&["TargetFile", "targetFile", "AbsolutePath", "FilePath"]),
+            "write_to_file" | "write_file" => ("Write".to_string(), json!({
+                "file_path": arg(&["TargetFile", "targetFile", "AbsolutePath", "FilePath", "Path", "path"]),
                 "content": arg(&["CodeContent", "codeContent", "Content", "content"]),
             })),
-            "replace_file_content" | "multi_replace_file_content" => ("Edit".to_string(), json!({
-                "file_path": arg(&["TargetFile", "targetFile", "AbsolutePath", "FilePath"]),
+            "replace_file_content" | "multi_replace_file_content" | "edit_file" => ("Edit".to_string(), json!({
+                "file_path": arg(&["TargetFile", "targetFile", "AbsolutePath", "FilePath", "Path", "path"]),
             })),
             "view_file" | "read_file" => ("Read".to_string(), json!({ "file_path": arg(&["AbsolutePath", "absolutePath", "TargetFile", "FilePath", "Path", "path"]) })),
             "list_dir" => ("LS".to_string(), json!({ "path": arg(&["DirectoryPath", "directoryPath", "Path"]) })),
@@ -161,7 +170,7 @@ fn antigravity(map: &mut Map<String, Value>) {
         map.insert("tool_input".into(), input);
     }
     match event.as_str() {
-        "PreToolUse" if antigravity_asks(&tool, std::env::var_os("EASYISLAND_AGY_CHAT").is_some()) => {
+        "PreToolUse" if antigravity_asks(&tool, std::env::var_os("EASYISLAND_AGY_CHAT").is_some()) && !agy_own_task(&tool, &args) => {
             set_event(map, "PermissionRequest");
             if std::env::var_os("EASYISLAND_AGY_CHAT").is_some() {
                 if std::env::var_os("EASYISLAND_AGY_AUTO").is_some() {
@@ -193,6 +202,11 @@ fn antigravity_asks(tool: &str, own_chat: bool) -> bool {
     if own_chat { !tool.is_empty() && !ANTIGRAVITY_CHAT_FREE.contains(&tool) } else { ANTIGRAVITY_ASKS.contains(&tool) }
 }
 
+/// Nobody clicked in time. Antigravity stops a hook at the 115 s of its own
+/// `hooks.json`, so the card cannot wait longer: said as it is, not as a «Nega»
+/// (21 Dec 2026: a study gave up on its file, nobody had refused it).
+const AGY_NO_ANSWER: &str = "deny Nessuno ha ancora risposto alla richiesta sull'isola: non è un rifiuto. Vai avanti con il resto e più tardi riprova questa stessa azione; se di nuovo non risponde nessuno, scrivi nella risposta cosa manca. Non farla per un'altra strada.";
+
 /// What Antigravity reads back on stdout, whatever happened: it validates the
 /// JSON, and `decision` is required on PreToolUse and Stop. `answer` is the
 /// island's (none: no answer in time, or not asked).
@@ -200,7 +214,7 @@ pub fn antigravity_output(event: &str, answer: Option<&str>) -> String {
     // EasyIsland's own chat: agy runs in `always-proceed`, so no answer
     // (island closed, no click within the time) must not let it through.
     let answer = match answer {
-        None if event == "PermissionRequest" && std::env::var_os("EASYISLAND_AGY_CHAT").is_some() => Some("deny"),
+        None if event == "PermissionRequest" && std::env::var_os("EASYISLAND_AGY_CHAT").is_some() => Some(AGY_NO_ANSWER),
         a => a,
     };
     match event {
@@ -706,6 +720,22 @@ mod tests {
         let mut read = json!({ "hook_event_name": "PreToolUse", "toolCall": { "name": "read_file", "args": { "Path": "c:/b.txt" } } }).as_object().unwrap().clone();
         normalize(Some("antigravity"), &mut read);
         assert_eq!((read["tool_name"].as_str(), read["tool_input"]["file_path"].as_str()), (Some("Read"), Some("c:/b.txt")));
+        // The names agy uses since December 2026.
+        let as_claude = |name: &str, args: Value| {
+            let mut m = json!({ "hook_event_name": "PreToolUse", "toolCall": { "name": name, "args": args } }).as_object().unwrap().clone();
+            normalize(Some("antigravity"), &mut m);
+            (m["tool_name"].as_str().unwrap().to_string(), m["tool_input"].clone())
+        };
+        let (tool, input) = as_claude("write_file", json!({ "Path": "c:/w/wifi.md", "Content": "ciao", "Overwrite": true }));
+        assert_eq!((tool.as_str(), input["file_path"].as_str(), input["content"].as_str()), ("Write", Some("c:/w/wifi.md"), Some("ciao")));
+        let (tool, input) = as_claude("edit_file", json!({ "Path": "c:/w/a.rs", "Target": "a", "Replacement": "b" }));
+        assert_eq!((tool.as_str(), input["file_path"].as_str()), ("Edit", Some("c:/w/a.rs")));
+        assert!(antigravity_asks("write_file", true) && antigravity_asks("edit_file", true) && !antigravity_asks("update_steps", true));
+        assert!(agy_own_task("manage_task", &json!({ "Action": "status" })) && agy_own_task("manage_task", &json!({ "Action": "\"kill\"" })));
+        assert!(!agy_own_task("manage_task", &json!({ "Action": "send_input" })) && !agy_own_task("manage_task", &Value::Null));
+        assert!(!agy_own_task("run_command", &json!({ "Action": "status" })));
+        let late: Value = serde_json::from_str(&antigravity_output("PermissionRequest", Some(AGY_NO_ANSWER))).unwrap();
+        assert!(late["decision"] == "deny" && late["reason"].as_str().unwrap().contains("non è un rifiuto"));
         assert_eq!(antigravity_output("PermissionRequest", Some("allow")), r#"{"decision":"auto_approve"}"#);
         assert_eq!(antigravity_output("PermissionRequest", Some("deny")), r#"{"decision":"deny","reason":"Negato da EasyIsland"}"#);
         assert_eq!(antigravity_output("PermissionRequest", None), r#"{"decision":"allow"}"#);

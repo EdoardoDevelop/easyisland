@@ -2,6 +2,9 @@
 
 Voci tolte da `HANDOFF.md` quando il Registro supera le 5 voci, la più recente in alto. Le voci fino al 6 ottobre 2026 sono anche in `HANDOFF-fino-al-6-ottobre.md`. Da leggere solo per ricostruire la storia di una modifica.
 
+### 17/12 — Anteprima più veloce a cliccare, moduli in un colpo solo
+- Edoardo: la chat nell'Anteprima è molto lenta. Misurate 285 chiamate del portatile: il tempo andava in attese, non nel motore (3CX: 3,5 s a clic perché la pagina non risulta mai caricata; pause alla cieca; un blocco su sei fermo a metà). Ora si riparte quando la pagina è ferma, le pause sono «al massimo», l'elemento che manca si aspetta, `preview_type` con `fields` compila un modulo e lo rilegge prima di inviarlo. `docs/chat.md` → Anteprima → Velocità.
+- Provato con l'app vera: stessi 10 passi da 29,4 a 5,8 s. Da rimisurare sulle chat vere tra qualche giorno.
 ### 16/12 — Devolutions Cloud: indirizzo delle voci ed «Elimina»
 - Edoardo, voce «ILO»: portale web senza indirizzo. La lettura guardava `Host` e `Url`, ma i portali usano `WebBrowserUrl` e SSH, iDRAC e VMware altri campi: `ADDRESS` in `dvc.rs`, provato in lettura sul vault vero (325 portali su 340, tutte le SSH; gli altri 15 non ce l'hanno nemmeno in Devolutions).
 - «Elimina» nei dettagli, con controllo delle voci collegate e conferma; mai per i motori. Provata nell'anteprima, nessuna voce vera eliminata. `docs/integrazioni.md`.

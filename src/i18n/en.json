@@ -7449,6 +7449,7 @@
   "Nessun utente di Zammad per «{q}»: prova con l'email, il cognome o l'azienda.": "No Zammad user for \"{q}\": try the email, the surname or the company.",
   "Manca customer o query.": "customer or query is missing.",
   "Nessun ticket per «{q}». Senza Elasticsearch Zammad cerca solo nel titolo e nel numero: per i ticket di una persona usa customer.": "No tickets for \"{q}\". Without Elasticsearch Zammad only searches the title and the number: for a person's tickets use customer.",
+  "Nessun ticket con il numero {n}: controllalo, o cercalo con ticket_search.": "No ticket with number {n}: check it, or look for it with ticket_search.",
   "Manca id (dal link …/#ticket/zoom/ID) o number del ticket.": "The ticket's id (from the link …/#ticket/zoom/ID) or number is missing.",
   "Altri ticket dello stesso cliente (leggili con ticket_read se servono):": "Other tickets of the same customer (read them with ticket_read if needed):",
   "Cerca nei ticket": "Searches the tickets",

@@ -32,6 +32,10 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 22/12 — Permessi di Antigravity, attesa delle card, ricerca dei ticket
+- Dal log del portatile: in «Automatica» ogni file scritto da Antigravity chiedeva (nomi nuovi `write_file`, `edit_file`, `update_steps`, `manage_task` non tradotti) e le card scadute in 108 s diventavano «Negato». Tradotti; i permessi della chat aspettano 10 minuti. `docs/agenti.md`.
+- La ricerca dei ticket (chat, scheda, ricerca dell'isola, «Prepara») non trovava niente sugli Zammad nuovi: risposta in un'altra forma. Provata sullo Zammad vero, in lettura. Log pieno tenuto in `easyisland.prima.log`.
+
 ### 21/12 — Zammad: rispondi a tutti, firma e testo formattato nelle email
 - Edoardo: rispondere a tutti, firma HTML, caratteri della risposta. Editor con barra del formato (`richedit.ts`), firma del gruppo o propria, dimensione e colore; ordine dell'elenco, bozze che restano, risposta nella stessa conversazione del cliente. `docs/integrazioni.md` → Email di Zammad.
 - La scheda diceva «Zammad aggiunge la firma», ma dall'API non succede: finora le email partivano senza.
@@ -48,6 +52,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 ### 17/12 — Password salvate e suggerite nell'Anteprima
 - Edoardo: salvare e gestire le password, suggerite nell'Anteprima. Come in un browser: domanda sopra la pagina dopo un accesso riuscito, elenco sotto il campo la volta dopo, gestione in Impostazioni → Chat → Strumenti e lavoro. `logins.rs`, `docs/chat.md` → Password dell'Anteprima.
 - I motori non le vedono e non le usano: `preview_login` resta solo con Devolutions. Prova dello script della pagina: `node scripts/anteprima-password.mjs`.
-### 17/12 — Anteprima più veloce a cliccare, moduli in un colpo solo
-- Edoardo: la chat nell'Anteprima è molto lenta. Misurate 285 chiamate del portatile: il tempo andava in attese, non nel motore (3CX: 3,5 s a clic perché la pagina non risulta mai caricata; pause alla cieca; un blocco su sei fermo a metà). Ora si riparte quando la pagina è ferma, le pause sono «al massimo», l'elemento che manca si aspetta, `preview_type` con `fields` compila un modulo e lo rilegge prima di inviarlo. `docs/chat.md` → Anteprima → Velocità.
-- Provato con l'app vera: stessi 10 passi da 29,4 a 5,8 s. Da rimisurare sulle chat vere tra qualche giorno.

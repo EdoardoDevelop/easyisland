@@ -198,9 +198,9 @@ fn tool_line(name: &str, p: &Value) -> String {
     let file = |s: String| Path::new(&s).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or(s);
     match name {
         "run_command" => format!("> ⚙ {} · `{}`", t("Esegue"), short(get(&["CommandLine", "commandLine"]))),
-        "write_to_file" => format!("> ⚙ {} · `{}`", t("Crea"), file(get(&["TargetFile", "targetFile"]))),
-        "replace_file_content" | "multi_replace_file_content" => format!("> ⚙ {} · `{}`", t("Modifica"), file(get(&["TargetFile", "targetFile"]))),
-        "view_file" => format!("> ⚙ {} · `{}`", t("Legge"), file(get(&["AbsolutePath", "absolutePath"]))),
+        "write_to_file" | "write_file" => format!("> ⚙ {} · `{}`", t("Crea"), file(get(&["TargetFile", "targetFile", "Path"]))),
+        "replace_file_content" | "multi_replace_file_content" | "edit_file" => format!("> ⚙ {} · `{}`", t("Modifica"), file(get(&["TargetFile", "targetFile", "Path"]))),
+        "view_file" | "read_file" => format!("> ⚙ {} · `{}`", t("Legge"), file(get(&["AbsolutePath", "absolutePath", "Path"]))),
         "search_web" => format!("> ⚙ {} · `{}`", t("Cerca sul web"), short(get(&["query", "Query"]))),
         "read_url_content" => format!("> ⚙ {} · `{}`", t("Apre"), short(get(&["Url", "url"]))),
         "call_mcp_tool" => crate::steps::mcp(&get(&["ServerName", "serverName"]), &get(&["ToolName", "toolName"]), p.get("Arguments").or_else(|| p.get("arguments")).unwrap_or(&Value::Null)),

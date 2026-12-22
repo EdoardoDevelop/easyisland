@@ -18,8 +18,10 @@
 // Claude Code expects lives in exactly one place.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::task::Poll;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -33,6 +35,10 @@ use crate::log;
 
 /// Slightly under easyisland-hook's own 110 s wait, so we always answer first.
 const DECISION_TIMEOUT: Duration = Duration::from_secs(108);
+/// A permission of the island's own chat waits longer (`easyisland_wait_secs`):
+/// with several engines at work the cards come one after the other, and in 108 s
+/// some went unseen (21 Dec 2026). Same as the relay's CHAT_WAIT_SECS.
+pub const CHAT_WAIT_SECS: u64 = 600;
 /// How long the island gets to say "the card is up". This is the whole of B4:
 /// without it, an island that is paused, hidden behind a crashed webview or
 /// simply not listening would leave Claude Code staring at a prompt nobody can
@@ -252,7 +258,19 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
     let held = if payload.get("easyisland_chat").is_some() && payload.get("easyisland_agent").is_some() { crate::team::gate(&payload).err() } else { None };
     let decision = match held {
         Some(why) => Some(format!("deny {}", why.replace('\n', " "))),
-        None => decide_routed(&app, &new_request_id(), payload).await,
+        None => {
+            let id = new_request_id();
+            // Only the chat's long wait: when its turn stops, the relay goes and so does the card.
+            let long = payload.get("easyisland_wait_secs").is_some();
+            let mut asked = std::pin::pin!(decide_routed(&app, &id, payload));
+            let mut gone = std::pin::pin!(relay_gone(&mut pipe));
+            std::future::poll_fn(|cx| match asked.as_mut().poll(cx) {
+                Poll::Ready(d) => Poll::Ready(d),
+                Poll::Pending if long && gone.as_mut().poll(cx).is_ready() => Poll::Ready(None),
+                Poll::Pending => Poll::Pending,
+            })
+            .await
+        }
     };
 
     // No decision: say nothing at all. easyisland-hook then writes nothing to stdout
@@ -262,6 +280,12 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
         let _ = pipe.flush().await;
     }
     let _ = pipe.disconnect();
+}
+
+/// Resolves when the other end closes the pipe (the relay sends nothing after its event).
+async fn relay_gone(pipe: &mut (impl tokio::io::AsyncRead + Unpin)) {
+    let mut rest = [0u8; 64];
+    while matches!(pipe.read(&mut rest).await, Ok(n) if n > 0) {}
 }
 
 /// A permission where its turn came from: a chat turn from Telegram asks
@@ -352,9 +376,25 @@ pub async fn request_decision_as(app: &AppHandle, id: &str, mut payload: Value) 
     crate::recap::note_request(&id, &payload);
     let _ = app.emit_to(WINDOW_LABEL, "hook", payload);
 
+    let guard = Asked { app, id: &id };
     let decision = wait_for_decision(&id, &mut rx, wait).await;
+    std::mem::forget(guard);
     app.state::<Pending>().0.lock().unwrap().remove(&id);
     decision
+}
+
+/// A request dropped before its answer (the turn was stopped, the relay went
+/// away): its card leaves the island too, now that it may wait ten minutes.
+struct Asked<'a> {
+    app: &'a AppHandle,
+    id: &'a str,
+}
+
+impl Drop for Asked<'_> {
+    fn drop(&mut self) {
+        release(self.app, self.id);
+        self.app.state::<Pending>().0.lock().unwrap_or_else(|e| e.into_inner()).remove(self.id);
+    }
 }
 
 /// Two waits: a short one for "the card is up", then the long one for a human.

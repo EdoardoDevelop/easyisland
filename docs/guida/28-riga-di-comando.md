@@ -63,4 +63,4 @@ $json | & "$env:LOCALAPPDATA\EasyIsland\bin\easyisland-hook.exe" SessionStart
 `easyisland-hook.exe mcp` è un server MCP (stdio) con gli strumenti di EasyIsland. La chat lo usa da sola; per Claude Code fuori dall'app si aggiunge da **Impostazioni → Agenti di codice → Strumenti di EasyIsland in Claude Code** (equivale a `claude mcp add --scope user easyisland -- …\easyisland-hook.exe mcp`). Fuori dall'app ha in più `show_card` (una card con pulsanti che aspetta la tua scelta) e `add_to_tray`.
 
 ## Il log
-`%LOCALAPPDATA%\EasyIsland\easyisland.log`: avvio, eventi degli hook, decisioni sui permessi, tempi dei turni della chat e degli strumenti, problemi dei controlli. Resta sul tuo PC.
+`%LOCALAPPDATA%\EasyIsland\easyisland.log`: avvio, eventi degli hook, decisioni sui permessi, tempi dei turni della chat e degli strumenti, problemi dei controlli. Resta sul tuo PC. Quando è pieno (2 MB) diventa `easyisland.prima.log`.

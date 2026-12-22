@@ -1,7 +1,7 @@
 # Agenti di programmazione e hook
 
 ## Relay (`hook/`)
-- `easyisland-hook.exe` passa gli hook all'app sulla named pipe (solo per l'utente dell'app); senza risposta entro il timeout esce con 0. `DECISION_TIMEOUT` = 108 s in `pipe.rs`: non accorciarlo.
+- `easyisland-hook.exe` passa gli hook all'app sulla named pipe (solo per l'utente dell'app); senza risposta entro il timeout esce con 0. `DECISION_TIMEOUT` = 108 s in `pipe.rs`: non accorciarlo. I permessi della chat (Claude Code, opencode, terminale interno) aspettano 10 minuti (`CHAT_WAIT_SECS`, uguale in `hook/src/main.rs`; viaggia in `easyisland_wait_secs`, 22/12): con più motori le card arrivano in fila e in 108 s qualcuna restava senza risposta. Turno fermato o relay chiuso = card via (`Asked`, `relay_gone`).
 - **Copia in `%LOCALAPPDATA%\EasyIsland\bin`** a ogni avvio (`hooks::ensure_hook_exe`). Se è in uso (server MCP `easyisland-hook mcp` accesi per ore) viene rinominata `easyisland-hook.old-<pid>.exe` e cancellata all'avvio dopo (prima la copia falliva in silenzio e la chat usava un relay vecchio).
 - `easyisland-hook notify …`: messaggio all'isola da qualsiasi script.
 - `easyisland-hook chiedi "…" [--motore id] [--conversazione relay-…] [--json]` (15/11): domanda alla chat dell'isola (evento `EasyIslandAsk` sulla pipe → `lib.rs` `relay_ask` → `chat_turn` con `Channel::Island`), risposta sulla stessa connessione a turno finito (max 15 min). Cronologia con «Relay · », permessi sempre con il clic nell'isola. Pipe solo dell'utente: va da script e da WinRM con lo stesso account (provato sul portatile), mai in rete. Serve anche per le prove dal vivo da qui (`docs/sviluppo.md`).
@@ -54,6 +54,8 @@
 - **Nella chat di EasyIsland** (`EASYISLAND_AGY_CHAT`, 17/11): agy gira in `--print`, dove non può chiedere e nega da sé ogni conferma («soft-deny»). Con gli hook gira in `always-proceed` (`antigravity.rs` `session_settings`); allora ogni strumento diventa PermissionRequest, tranne quelli che guardano o aspettano (`ANTIGRAVITY_CHAT_FREE`: `search_web`, `read_url_content`, `command_status`, `wait`…).
   - Senza card passano: le letture fuori dai posti delle chiavi (`permits::chat_read`, anche `LS`); in «Automatica» (`easyisland_auto`) i comandi non delicati, le modifiche ai file e gli strumenti MCP che non inviano né eliminano (`permits::agy_auto`); in «Accetta modifiche» (`easyisland_edits`) le modifiche ai file. Il resto chiede Consenti / Nega.
   - Nessuna risposta = `deny`, perché con `always-proceed` un `allow` lo lascerebbe fare.
+  - Antigravity chiude un hook ai 115 s del suo `hooks.json`, quindi qui si resta a 108 s; il rifiuto per tempo scaduto dice che non è un «Nega» e di riprovare dopo (`AGY_NO_ANSWER`, 22/12).
+  - I nomi degli strumenti cambiano con agy: `write_file` ed `edit_file` (dicembre 2026) sono Write ed Edit in `hook/src/agents.rs`, `update_steps`, `update_focus` e `manage_task` (status, list, kill) passano. Un nome non tradotto chiede sempre, anche in «Automatica», e salta il blocco dei file di `team.rs`: se tornano card di troppo, guardare lì.
   - Provato con agy 1.5.9: un `deny` del PreToolUse ferma il comando anche in `always-proceed` («tool call denied by pre-tool hook»). Senza `workspacePaths` niente `cwd` dalla cartella dell'hook (`~/.gemini/config`): la sessione si chiama «Antigravity». Le modifiche ai file le rivede Antigravity.
 - Strumenti di sola lettura di EasyIsland (`hook/src/mcp.rs`, tranne `show_card`) → `auto_approve` (`mcp::allowed_without_asking`), come `AGENT_READ_ONLY` per Claude Code e opencode.
 

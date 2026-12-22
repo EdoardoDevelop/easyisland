@@ -37,6 +37,10 @@ const CONNECT_TIMEOUT: Duration = Duration::from_millis(300);
 const FIRE_AND_FORGET_BUDGET: Duration = Duration::from_secs(2);
 /// How long a permission prompt may stay on screen before the terminal takes over.
 const DECISION_BUDGET: Duration = Duration::from_secs(110);
+/// The same for Claude Code in EasyIsland's own chat (no terminal takes over
+/// there): the app waits `CHAT_WAIT_SECS`, and tells this relay first. Under the
+/// hook's timeout in the chat's own settings (claude_cli.rs permission_hook).
+const CHAT_WAIT_SECS: u64 = 600;
 /// How long a change to a file waits to know if another engine is at it (team.rs).
 const HELD_BUDGET: Duration = Duration::from_secs(4);
 
@@ -190,7 +194,11 @@ fn main() {
     }
 
     let waits_for_answer = event == "PermissionRequest";
-    let budget = if waits_for_answer { DECISION_BUDGET } else { FIRE_AND_FORGET_BUDGET };
+    let budget = match (waits_for_answer, chat && !agy) {
+        (true, true) => Duration::from_secs(CHAT_WAIT_SECS + 5),
+        (true, false) => DECISION_BUDGET,
+        _ => FIRE_AND_FORGET_BUDGET,
+    };
 
     // The worker owns every blocking call. If it overruns the budget we simply
     // stop listening and exit: the process dying takes the pipe handle with it.
@@ -622,6 +630,10 @@ fn read_event() -> Option<Event> {
     map.insert("hook_event_name".into(), serde_json::Value::String(event.clone()));
     if std::env::args().any(|a| a == "--chat") || std::env::var_os("EASYISLAND_AGY_CHAT").is_some() {
         map.insert("easyisland_chat".into(), serde_json::Value::Bool(true));
+        // How long the card may wait (pipe.rs). Not with Antigravity: its hooks end at 115 s.
+        if std::env::args().any(|a| a == "--chat") {
+            map.insert("easyisland_wait_secs".into(), serde_json::Value::from(CHAT_WAIT_SECS));
+        }
         // Which conversation of the chat (preview.rs CONV).
         if let Ok(c) = std::env::var("EASYISLAND_CONV") {
             map.insert("conv".into(), serde_json::Value::String(c));
