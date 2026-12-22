@@ -2926,6 +2926,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             let stops = WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed);
             let stopped = || WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed) != stops;
             let until = std::time::Instant::now() + Duration::from_secs(secs);
+            // A message of the user ends it: as an error, so the steps after it do not run.
+            let talk = owner_now();
+            let heard = spoken(&talk);
+            let spoke = || spoken(&talk) != heard;
+            // A long wait on a sign-in page is a wait for the user: told once.
+            let mut to_tell = secs >= 30;
             if pause {
                 // Among the steps a pause in seconds is «at most»: it ends when
                 // the page is still and shows no work going on. `minutes` is kept whole.
@@ -2934,6 +2940,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 while std::time::Instant::now() < until {
                     if stopped() {
                         return Err(t("Attesa interrotta.").into());
+                    }
+                    if spoke() {
+                        return Err(user_wrote());
+                    }
+                    if to_tell && began.elapsed() >= SIGN_IN_AFTER {
+                        to_tell = !tell_sign_in(app, &tb).await;
                     }
                     if early && began.elapsed() >= calm && pending(tb.id, began.checked_sub(Duration::from_secs(5)).unwrap_or(began)).is_none() {
                         if still(app, tb.id).await.is_some_and(|p| p.quiet() && !p.busy && p.ms >= calm.as_millis() as f64) {
@@ -2962,6 +2974,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
                 if stopped() {
                     return Err(t("Attesa interrotta.").into());
+                }
+                if spoke() {
+                    return Err(user_wrote());
+                }
+                if to_tell && began.elapsed() >= SIGN_IN_AFTER {
+                    to_tell = !tell_sign_in(app, &tb).await;
                 }
                 if std::time::Instant::now() >= until {
                     return Err(tf("Non è successo entro {t}.", &[("t", &span(secs))]));
@@ -4300,6 +4318,48 @@ pub fn stop_waits() {
     WAIT_STOPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Messages written by the user into a turn going on, by conversation. Claude
+/// Code reads them only between two steps: on the laptop, 22 Dec 2026, one sat
+/// behind a ten-minute wait until the user stopped the turn.
+static SPOKEN: std::sync::LazyLock<Mutex<HashMap<String, u64>>> = std::sync::LazyLock::new(Default::default);
+
+/// A message went into the turn of this conversation (lib.rs chat_steer): its waits end.
+pub fn user_spoke(sid: &str) {
+    *SPOKEN.lock().unwrap_or_else(|e| e.into_inner()).entry(sid.to_string()).or_default() += 1;
+}
+
+pub(crate) fn spoken(sid: &str) -> u64 {
+    SPOKEN.lock().unwrap_or_else(|e| e.into_inner()).get(sid).copied().unwrap_or(0)
+}
+
+/// What a wait ended by the user's message gives back to the engine.
+pub(crate) fn user_wrote() -> String {
+    t("Attesa finita prima: l'utente ti ha scritto. Leggi il suo messaggio e rispondigli; ciò che aspettavi non è ancora successo, se serve aspetta di nuovo.").to_string()
+}
+
+/// How long a wait goes on before a sign-in page counts as waiting for the user.
+const SIGN_IN_AFTER: Duration = Duration::from_secs(5);
+
+/// A password field in sight and still empty. Only that comes back, never a value.
+const SIGN_IN: &str = r#"() => window.__eiDocs().some((x) => [...x.doc.querySelectorAll('input[type="password"]')].some((i) => !i.value && !i.disabled && i.getClientRects().length > 0))"#;
+
+/// The page asks for a sign-in while the engine waits: the user is told, once.
+/// On the laptop, 22 Dec 2026, a chat waited ten minutes for it without a word.
+async fn tell_sign_in(app: &AppHandle, tb: &Tab) -> bool {
+    if !eval(app, tb.id, &format!("{FRAMES}({SIGN_IN})()")).await.is_ok_and(|r| r.trim() == "true") {
+        return false;
+    }
+    let site = host_of(&tb.target).unwrap_or_else(|| tb.title.clone());
+    let text = if tb.chrome.is_some() {
+        tf("{s} chiede l'accesso: entra tu nella scheda di Chrome, poi la chat va avanti da sola.", &[("s", &site)])
+    } else {
+        tf("{s} chiede l'accesso: entra tu nell'Anteprima, poi la chat va avanti da sola.", &[("s", &site)])
+    };
+    crate::automations::notice(app, &t("La chat aspetta che tu acceda"), &text, "warn");
+    crate::log::line("anteprima: attesa su una pagina di accesso, avvisato l'utente".to_string());
+    true
+}
+
 /// «45 secondi», «3 minuti», «2 min 30 s».
 fn span(secs: u64) -> String {
     match (secs / 60, secs % 60) {
@@ -4547,5 +4607,13 @@ mod tests {
         // A conversation without tabs: none active.
         assert!(switch_scope(&mut s, "c"));
         assert_eq!(s.active, 0);
+    }
+
+    #[test]
+    fn a_message_ends_only_its_own_conversations_waits() {
+        let (mine, other) = (spoken("prova-a"), spoken("prova-b"));
+        user_spoke("prova-a");
+        assert_ne!(spoken("prova-a"), mine);
+        assert_eq!(spoken("prova-b"), other);
     }
 }

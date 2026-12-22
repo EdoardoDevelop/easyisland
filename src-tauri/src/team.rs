@@ -554,7 +554,12 @@ pub async fn tool_wait(args: &Value) -> Result<String, String> {
     let lead = caller(args)?;
     let engine = args.get("engine").and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let until = Instant::now() + WAIT_TIME;
+    let heard = crate::preview::spoken(&lead);
     loop {
+        // The user wrote meanwhile: read now, not when the others are done.
+        if crate::preview::spoken(&lead) != heard {
+            return Err(crate::preview::user_wrote());
+        }
         if let Some(out) = waited(&lead, &engine, Instant::now() >= until)? {
             return Ok(out);
         }

@@ -4612,6 +4612,7 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
     let Some(chat) = chats.find(&sid) else { return Ok(false) };
     let ok = claude_cli::steer(std::sync::Arc::as_ptr(&chat) as usize, &text).await;
     if ok {
+        preview::user_spoke(&sid);
         chat_log::steered(&chat, &text);
     }
     Ok(ok)

@@ -1069,7 +1069,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_wait",
-            "Aspetta nella pagina dell'Anteprima che compaia text, sparisca text_gone, ci sia selector (CSS) o, con changed true, che la pagina cambi; poi torna la pagina come preview_snapshot. Senza condizioni è una pausa. Quanto: timeout in secondi (di solito 10) o minutes, al massimo 10 minuti; EasyIsland controlla da solo ogni pochi secondi. Per un lavoro lungo (aggiornamento di firmware, riavvio, download, installazione) UNA chiamata con minutes e il testo atteso (es. text \"Complete\", text_gone \"In progress\", o changed), mai chiamate brevi ripetute né testi inventati per aspettare. «Ferma» la interrompe.",
+            "Aspetta nella pagina dell'Anteprima che compaia text, sparisca text_gone, ci sia selector (CSS) o, con changed true, che la pagina cambi; poi torna la pagina come preview_snapshot. Senza condizioni è una pausa. Quanto: timeout in secondi (di solito 10) o minutes, al massimo 10 minuti; EasyIsland controlla da solo ogni pochi secondi. Per un lavoro lungo (aggiornamento di firmware, riavvio, download, installazione) UNA chiamata con minutes e il testo atteso (es. text \"Complete\", text_gone \"In progress\", o changed), mai chiamate brevi ripetute né testi inventati per aspettare. Se aspetti qualcosa dall'utente (che acceda, confermi, scelga), PRIMA scrivigli in chat cosa deve fare e dove: durante l'attesa non vede altro. «Ferma» o un suo messaggio la interrompono.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "text": { "type": "string" },
