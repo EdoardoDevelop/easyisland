@@ -898,7 +898,7 @@ fn needs_ask(
                 }
             } else if ro {
                 Decision::Run
-            } else if auto && !crate::opencode::delicate(cmd) && !crate::opencode::secret_place(cmd) {
+            } else if auto && !crate::powershell::delicate(cmd) && !crate::powershell::touches_secrets(cmd) {
                 Decision::Run
             } else {
                 Decision::Ask

@@ -6,9 +6,14 @@
 // memory_search finds them and hands them to any engine.
 //
 // What counts as a password: a word with letters and digits and a capital or a
-// symbol, within a few words after «password», «pwd», «pass»… or after
-// «utente //»; or a key or token (moments::looks_secret). A password seen once
-// is masked everywhere after, until EasyIsland closes (kept in memory only).
+// symbol that is *said* to be one: «password: X», «la password è X», «pwd X»,
+// «utente // X», «root / X»; or that has a password's shape and comes a few
+// words after «password» in the same sentence; or a key or token
+// (moments::looks_secret). A password seen once is masked everywhere after,
+// until EasyIsland closes (kept in memory only): so a code taken for one is
+// lost in every page. 22 Dec 2026, on the laptop: any «X / Y» was a login and
+// its password, and «3CXBackupCmd / 3CXRestoreCmd», «*77* / *77*EXT*» and a
+// server's model became «••••••» in the memory.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -52,6 +57,39 @@ fn strong(word: &str) -> bool {
     alpha && digit && (symbol || (upper && lower && w.chars().all(char::is_alphanumeric)))
 }
 
+/// A code to dial or a placeholder («*77*EXT*», «#21#»), not a password.
+fn dial_code(word: &str) -> bool {
+    let w = word.trim_matches(|c: char| !matches!(c, '*' | '#') && !c.is_alphanumeric());
+    w.starts_with(['*', '#']) && w.chars().nth(1).is_some_and(|c| c.is_ascii_digit())
+        && w.chars().all(|c| matches!(c, '*' | '#') || c.is_ascii_digit() || c.is_ascii_uppercase())
+}
+
+/// The shape of a password also when nothing says it is one: a symbol in it, or
+/// digits at its end or in two places («Estate2026», «xK7mP2qa»). Not a
+/// model or a command («R740xd», «3CXRestoreCmd»).
+fn shaped(word: &str) -> bool {
+    let w = core(word);
+    if dial_code(word) {
+        return false;
+    }
+    if w.chars().any(|c| !c.is_alphanumeric()) {
+        return true;
+    }
+    let groups = w.split(|c: char| !c.is_ascii_digit()).filter(|g| !g.is_empty()).count();
+    let tail = w.chars().rev().take_while(char::is_ascii_digit).count();
+    (tail >= 2 && w.starts_with(char::is_alphabetic)) || (groups >= 2 && w.chars().count() >= 8)
+}
+
+/// The word before says that a password comes now: «password:», «è», «=».
+fn says_so(before: &str) -> bool {
+    keyword(before) || before.ends_with([':', '=']) || matches!(before.to_lowercase().as_str(), "è" | "e'" | "é" | "is" | "//")
+}
+
+/// A user's name, for «root / X».
+fn login_name(word: &str) -> bool {
+    matches!(core(word).to_lowercase().as_str(), "root" | "admin" | "administrator" | "amministratore" | "utente" | "user" | "username" | "login" | "sa" | "ubnt" | "calvin" | "guest" | "operator")
+}
+
 fn keyword(word: &str) -> bool {
     let w = core(word).to_lowercase();
     let w = w.trim_end_matches(['=', ':']);
@@ -71,15 +109,26 @@ fn found(text: &str) -> Vec<String> {
                 }
             }
             if keyword(w) {
+                let mut before = *w;
                 for x in words.iter().skip(i + 1).take(NEAR) {
-                    if strong(x) {
+                    if strong(x) && (says_so(before) || shaped(x)) {
                         out.push(core(x).to_string());
                     }
+                    // The sentence ends: what follows speaks of something else.
+                    if x.ends_with(['.', ';']) || x.ends_with(").") {
+                        break;
+                    }
+                    before = *x;
                 }
             }
             // "root // X", "admin / X": a login, then its password.
-            if matches!(*w, "//" | "/") && i > 0 {
-                if let Some(x) = words.get(i + 1).filter(|x| strong(x)) {
+            // A single «/» divides anything («3CXBackupCmd / 3CXRestoreCmd»): only
+            // after a user's name, or where a password is spoken of just before.
+            let login = i > 0 && (*w == "//" || (*w == "/" && words.get(..i).is_some_and(|b| {
+                b.last().is_some_and(|u| login_name(u)) || b.iter().rev().take(NEAR).any(|u| keyword(u))
+            })));
+            if login {
+                if let Some(x) = words.get(i + 1).filter(|x| strong(x) && !dial_code(x)) {
                     out.push(core(x).to_string());
                 }
             }
@@ -247,8 +296,20 @@ mod tests {
         assert_eq!(redact("riprova le pass: Lilium456!"), format!("riprova le pass: {MASK}"));
         // Seen once, masked elsewhere too.
         assert_eq!(redact("1: Lilium456! 2: DHCP"), format!("1: {MASK} 2: DHCP"));
+        for (text, secret) in [
+            ("la password del server è Passw0rdXy", "Passw0rdXy"), ("root / Tramonto77", "Tramonto77"), ("credenziali admin / Vento!88", "Vento!88"),
+            ("pwd=aB3dE5fG", "aB3dE5fG"), ("password del NAS in sede Estate2031", "Estate2031"), ("password: R750xa", "R750xa"), ("la pass `Sole*4433`", "Sole*4433"),
+        ] {
+            assert_eq!(redact(text), text.replace(secret, MASK), "{text}");
+        }
         // Not passwords: codes, versions, paths, addresses, plain words.
         for keep in [
+            "Linux `sudo -u phonesystem 3CXBackupCmd ...` / `3CXRestoreCmd ...`; `--pwd=`, `-l/--log=`",
+            "in conflitto con l'Hot Desking (`*77*EXT*` / `*77*5*`) e danno forbidden",
+            "- Login: primo tasto BLF, `*77*` / `*77*EXT*` (EXT = interno, poi PIN voicemail). Logout `*77*5*`",
+            "PIN della voicemail, poi `*77*EXT*`",
+            "non c'è una password salvata per il R740xd",
+            "una password. Il server R640xs2 è di prova",
             "la password di Windows la trovi in RDM",
             "il DDT-2026-002 per COM3-DC, versione 1.0.33",
             "password in C:\\Users\\Edoardo\\Desktop\\Rubrica2024.csv",
@@ -262,6 +323,48 @@ mod tests {
 
 #[cfg(test)]
 mod live {
+    /// What the rule finds in the .md files under EI_DIRS (`;` between them), and
+    /// what the one before 22 Dec 2026 found and this does not: shapes only
+    /// (A a 9), never the words. Read only.
+    /// EI_DIRS=… cargo test --lib redact::live::on_a_real_memory -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn on_a_real_memory() {
+        use super::*;
+        let before = |text: &str| -> Vec<(String, String)> {
+            let mut out = Vec::new();
+            for line in text.lines() {
+                let words: Vec<&str> = line.split_whitespace().collect();
+                for (i, w) in words.iter().enumerate() {
+                    if keyword(w) {
+                        out.extend(words.iter().skip(i + 1).take(NEAR).filter(|x| strong(x)).map(|x| (core(x).to_string(), "vicina".to_string())));
+                    }
+                    if matches!(*w, "//" | "/") && i > 0 {
+                        out.extend(words.get(i + 1).filter(|x| strong(x)).map(|x| (core(x).to_string(), format!("dopo {w}"))));
+                    }
+                }
+            }
+            out
+        };
+        let shape = |s: &str| s.chars().map(|c| if c.is_ascii_digit() { '9' } else if c.is_uppercase() { 'A' } else if c.is_alphabetic() { 'a' } else { c }).collect::<String>();
+        let (mut now, mut gone) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+        for dir in std::env::var("EI_DIRS").unwrap().split(';') {
+            for f in md_files(std::path::Path::new(dir)) {
+                let text = std::fs::read_to_string(&f).unwrap_or_default();
+                let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                let found = found(&text);
+                for (w, how) in before(&text) {
+                    if !found.contains(&w) {
+                        gone.insert((shape(&w), how, name.clone()));
+                    }
+                }
+                now.extend(found.iter().map(|w| (shape(w), name.clone())));
+            }
+        }
+        for (s, n) in &now { println!("COPERTA {s} · {n}") }
+        for (s, h, n) in &gone { println!("NON PIU' {s} · {h} · {n}") }
+    }
+
     /// `EI_TEXT=<file> EI_OUT=<file> cargo test --lib redact::live -- --ignored --nocapture`
     #[test]
     #[ignore]

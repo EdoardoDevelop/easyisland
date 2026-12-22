@@ -114,6 +114,7 @@ mod giornata;
 mod outlook;
 mod permits;
 mod pipe;
+mod powershell;
 mod presence;
 mod probes;
 mod wifi;

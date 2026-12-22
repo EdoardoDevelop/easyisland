@@ -177,7 +177,7 @@ pub fn agy_auto(payload: &Value) -> bool {
     match tool {
         "Bash" => {
             let c = text("command");
-            !c.trim().is_empty() && !crate::opencode::delicate(c) && !crate::opencode::secret_place(c)
+            !c.trim().is_empty() && !crate::powershell::delicate(c) && !crate::powershell::touches_secrets(c)
         }
         "Edit" | "Write" | "Read" => {
             let p = text("file_path");

@@ -771,34 +771,36 @@ fn inside_powershell(command: &str) -> Option<&str> {
     (!body.trim().is_empty()).then_some(body)
 }
 
+/// The commands that `delicate` and powershell.rs look for, and the phrases.
+pub(crate) const WORDS: &[&str] = &[
+    // deleting
+    "rm", "rmdir", "rd", "del", "erase", "remove-item", "clear-content", "cipher", "format", "format-volume",
+    "diskpart", "clear-disk", "remove-partition", "mkfs", "dd", "shred",
+    // the system, users, services, the registry, the network
+    "shutdown", "restart-computer", "stop-computer", "reg", "regedit", "bcdedit", "set-executionpolicy",
+    "net", "netsh", "sc", "sc.exe", "schtasks", "takeown", "icacls", "attrib", "runas", "sudo", "su",
+    "new-service", "set-service", "stop-service", "remove-service", "set-itemproperty", "new-itemproperty",
+    "remove-itemproperty", "set-netipaddress", "new-netipaddress", "disable-netadapter", "wsl", "setx",
+    // stopping programs
+    "taskkill", "stop-process", "kill", "pkill",
+    // running code from a string or the web
+    "iex", "invoke-expression", "start-process", "powershell", "pwsh", "cmd", "bash", "sh", "wscript", "cscript",
+    "mshta", "rundll32", "regsvr32", "certutil", "bitsadmin",
+    // installing
+    "winget", "choco", "scoop", "msiexec",
+];
+pub(crate) const PHRASES: &[&str] = &[
+    "git push", "git reset --hard", "git clean", "git checkout --", "git restore", "git branch -d", "git branch -D",
+    "git rebase", "git filter-branch", "git stash drop", "git tag -d", "git push --force",
+    "npm publish", "cargo publish", "npm uninstall", "pip uninstall", "npm i -g", "npm install -g",
+    "pip install", "cargo install", "gh release", "gh repo delete", "gh pr merge", "docker rm", "docker system prune",
+    "-verb runas", "| sh", "| bash", "| iex", "|iex", "| powershell", "downloadstring", "frombase64string",
+    "-encodedcommand", " -enc ", "> /dev/", "set-content", "out-file", "move-item", "rename-item",
+];
+
 /// Commands that delete, publish, change the system or run what was just
 /// downloaded: with "Automatica" on they still wait for Consenti / Nega.
 pub fn delicate(command: &str) -> bool {
-    const WORDS: &[&str] = &[
-        // deleting
-        "rm", "rmdir", "rd", "del", "erase", "remove-item", "clear-content", "cipher", "format", "format-volume",
-        "diskpart", "clear-disk", "remove-partition", "mkfs", "dd", "shred",
-        // the system, users, services, the registry, the network
-        "shutdown", "restart-computer", "stop-computer", "reg", "regedit", "bcdedit", "set-executionpolicy",
-        "net", "netsh", "sc", "sc.exe", "schtasks", "takeown", "icacls", "attrib", "runas", "sudo", "su",
-        "new-service", "set-service", "stop-service", "remove-service", "set-itemproperty", "new-itemproperty",
-        "remove-itemproperty", "set-netipaddress", "new-netipaddress", "disable-netadapter", "wsl", "setx",
-        // stopping programs
-        "taskkill", "stop-process", "kill", "pkill",
-        // running code from a string or the web
-        "iex", "invoke-expression", "start-process", "powershell", "pwsh", "cmd", "bash", "sh", "wscript", "cscript",
-        "mshta", "rundll32", "regsvr32", "certutil", "bitsadmin",
-        // installing
-        "winget", "choco", "scoop", "msiexec",
-    ];
-    const PHRASES: &[&str] = &[
-        "git push", "git reset --hard", "git clean", "git checkout --", "git restore", "git branch -d", "git branch -D",
-        "git rebase", "git filter-branch", "git stash drop", "git tag -d", "git push --force",
-        "npm publish", "cargo publish", "npm uninstall", "pip uninstall", "npm i -g", "npm install -g",
-        "pip install", "cargo install", "gh release", "gh repo delete", "gh pr merge", "docker rm", "docker system prune",
-        "-verb runas", "| sh", "| bash", "| iex", "|iex", "| powershell", "downloadstring", "frombase64string",
-        "-encodedcommand", " -enc ", "> /dev/", "set-content", "out-file", "move-item", "rename-item",
-    ];
     let c = command.trim().to_ascii_lowercase();
     if c.is_empty() || !harmless_backticks(&c) || !inner_only_looks(&c) {
         return true;
@@ -1413,20 +1415,6 @@ mod tests {
             assert!(!auto_ok(&json!({ "action": no, "resources": [] })), "{no}");
         }
         assert!(!auto_ok(&json!({ "action": "shell", "resources": [] })));
-    }
-
-    /// Which commands of a list would still ask, read only (one JSON text a line):
-    /// EI_COMMANDS=…\commands.jsonl cargo test still_asking -- --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn still_asking() {
-        let text = std::fs::read_to_string(std::env::var("EI_COMMANDS").unwrap()).unwrap();
-        let all: Vec<String> = text.lines().filter_map(|l| serde_json::from_str(l.trim_start_matches('\u{feff}')).ok()).collect();
-        let asks: Vec<&String> = all.iter().filter(|c| delicate(c)).collect();
-        println!("{} comandi, {} chiedono", all.len(), asks.len());
-        for c in asks {
-            println!("ASK {}", serde_json::to_string(c).unwrap());
-        }
     }
 
     #[test]
