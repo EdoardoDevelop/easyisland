@@ -36,6 +36,9 @@ pub struct QuickAnswer {
     /// procedure): the node of the Mappa («p:proxmox», «lavoro|p:proxmox»).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node: Option<String>,
+    /// The ability it is, when it is one: its «/command».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill: Option<String>,
 }
 
 /// The answer to a question typed in the search, if the memory has one.
@@ -45,13 +48,20 @@ pub async fn answer(app: &AppHandle, question: &str) -> Option<QuickAnswer> {
     if how == "off" || question.chars().count() < 6 {
         return None;
     }
+    // A procedure the user had saved as an ability: asked in any words, also with no «come».
+    let q = question.to_string();
+    let ability = tauri::async_runtime::spawn_blocking(move || by_ability(&q, &crate::skills::list())).await.ok().flatten();
+    if ability.is_some() {
+        crate::log::line("risposta rapida: abilità trovata".to_string());
+        return ability;
+    }
     // «come cambiare l'ip del proxmox?»: the section of a page that says how (17 Nov
     // 2026: the procedure was in the memory, the search answered nothing).
     if crate::memory_answer::is_procedure(question) {
         let q = question.to_string();
         let found = tauri::async_runtime::spawn_blocking(move || {
             let pages: Vec<(String, crate::brain::Page, Option<String>)> = crate::brain::pages().into_iter().map(|p| (format!("p:{}", p.slug), p, None)).collect();
-            procedure(&q, &pages, potion)
+            procedure(&q, &pages, potion).or_else(|| by_note(&q, &crate::memory::all_notes()))
         })
         .await
         .ok()
@@ -69,7 +79,7 @@ pub async fn answer(app: &AppHandle, question: &str) -> Option<QuickAnswer> {
     // Plain text in the search: no markdown bold.
     let shown: Vec<String> = lines.iter().map(|l| crate::memory_answer::shown(l).replace("**", "")).collect();
     let sources = lines.iter().map(|l| source_of(l)).collect();
-    let plain = QuickAnswer { text: shown.join("\n"), lines: shown.clone(), sources, by: "Potion".into(), node: None };
+    let plain = QuickAnswer { text: shown.join("\n"), lines: shown.clone(), sources, by: "Potion".into(), node: None, skill: None };
     let written = match how.as_str() {
         "local" => crate::local_model::compose(app, question, &lines).await,
         e if ENGINES.contains(&e) => by_engine(app, e, question, &lines).await,
@@ -81,6 +91,72 @@ pub async fn answer(app: &AppHandle, question: &str) -> Option<QuickAnswer> {
         None => plain,
     })
 }
+
+/// The words of a question that tell one procedure from another: without
+/// «aggiungere», «creare», «nuovo», «procedura», which everyone says differently.
+fn telling_words(question: &str) -> Vec<String> {
+    const SAID: &[&str] = &["creare", "crea", "creo", "crei", "create", "add", "new", "guida", "passi", "passaggi", "ricorda"];
+    const STEMS: &[&str] = &["aggiung", "nuov", "inseri", "procedur"];
+    crate::memory_answer::search_words(question)
+        .iter()
+        .map(|w| crate::brain::fold(w))
+        .filter(|w| !SAID.contains(&w.as_str()) && !STEMS.iter().any(|s| w.starts_with(s)))
+        .collect()
+}
+
+/// The word is in the text (folded): whole when short, by its root when long.
+fn has_word(hay: &str, w: &str) -> bool {
+    if w.chars().count() < 6 {
+        hay.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)
+    } else {
+        crate::memory_answer::roots(w).iter().any(|r| hay.contains(r.as_str()))
+    }
+}
+
+/// The user's ability a question is about. On the laptop, 22 Dec 2026: «new
+/// OpenVPN user on pfSense», saved by the chat as an ability the same day, was
+/// not found, as only the memory's pages were read. All the telling words in it,
+/// at least two in its name or description: a search of one word is not a question.
+fn by_ability(question: &str, all: &[crate::skills::Skill]) -> Option<QuickAnswer> {
+    let words = telling_words(question);
+    if words.len() < 2 {
+        return None;
+    }
+    let best = all
+        .iter()
+        .filter_map(|s| {
+            let head = crate::brain::fold(&format!("{} {} {}", s.name, s.id.replace('-', " "), s.description));
+            let text = crate::brain::fold(&s.body);
+            let named = words.iter().filter(|w| has_word(&head, w)).count();
+            (named >= 2 && words.iter().all(|w| has_word(&head, w) || has_word(&text, w))).then_some((named, s))
+        })
+        .max_by_key(|(n, _)| *n)?
+        .1;
+    let body: Vec<String> = best.body.lines().map(|l| l.trim().trim_start_matches('#').trim_start_matches('>').trim().to_string()).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<String> = body.iter().take(ABILITY_LINES).cloned().collect();
+    let mut text = format!("{}\n{}", if best.description.is_empty() { &best.name } else { &best.description }, lines.join("\n"));
+    if body.len() > ABILITY_LINES {
+        text.push_str(&format!("\n{}", t("… il resto nell'abilità.")));
+    }
+    Some(QuickAnswer { text, lines, sources: vec![tf("abilità /{id}", &[("id", &best.id)])], by: "Potion".into(), node: None, skill: Some(best.id.clone()) })
+}
+
+/// A how-to question no page answers: the newest note with all its telling words.
+fn by_note(question: &str, notes: &[String]) -> Option<QuickAnswer> {
+    let words = telling_words(question);
+    if words.len() < 2 {
+        return None;
+    }
+    let line = notes.iter().find(|n| {
+        let hay = crate::brain::fold(n);
+        words.iter().all(|w| has_word(&hay, w))
+    })?;
+    let shown = crate::memory_answer::shown(line).replace("**", "");
+    Some(QuickAnswer { text: shown.clone(), lines: vec![shown], sources: vec![source_of(line)], by: "Potion".into(), node: None, skill: None })
+}
+
+/// An ability is short and followed step by step: more of it than of a page.
+const ABILITY_LINES: usize = 24;
 
 /// The most lines of a procedure shown in the search (the page has the rest).
 const PROCEDURE_LINES: usize = 14;
@@ -175,7 +251,7 @@ fn procedure(question: &str, pages: &[(String, crate::brain::Page, Option<String
         Some(pc) => format!("{} ({pc})", page.title),
         None => page.title.clone(),
     };
-    Some(QuickAnswer { text, lines, sources: vec![source], by: "Potion".into(), node: Some(node.clone()) })
+    Some(QuickAnswer { text, lines, sources: vec![source], by: "Potion".into(), node: Some(node.clone()), skill: None })
 }
 
 /// The «## » sections of a page's text: (title, its lines without the empty ones).
@@ -283,6 +359,34 @@ mod tests {
         assert_eq!(source_of("- [[BEB]] - Backup: QNAP"), "BEB");
         assert_eq!(source_of("- 2026-11-14: FALCHI-DC ha 4 GB RAM"), "nota");
         assert_eq!(source_of("[[]] vuota"), "nota");
+    }
+
+    #[test]
+    fn an_ability_answers_in_any_words() {
+        let s = crate::skills::Skill {
+            id: "pfsense-utente-vpn".into(),
+            name: "pfsense-utente-vpn".into(),
+            description: "Creare un nuovo utente OpenVPN su pfSense con certificato e OTP.".into(),
+            body: "# Nuovo utente VPN su pfSense\n\n## 1. Certificato\n- **System → Certificates**\n\n## 2. FreeRADIUS\n- OTP".into(),
+            ..Default::default()
+        };
+        let all = vec![s];
+        for q in ["aggiungere nuovo utente openvpn pfsense", "come aggiungo un utente openvpn su pfsense?", "procedura utente vpn pfsense", "openvpn pfsense"] {
+            let a = by_ability(q, &all).unwrap_or_else(|| panic!("{q}"));
+            assert_eq!(a.skill.as_deref(), Some("pfsense-utente-vpn"));
+            assert!(a.text.contains("System → Certificates") && !a.text.contains('#'));
+        }
+        // One word only, or another thing altogether: the results are enough.
+        for q in ["pfsense", "aggiungere utente 3cx", "openvpn su mikrotik", "come cambiare ip di proxmox"] {
+            assert!(by_ability(q, &all).is_none(), "{q}");
+        }
+    }
+
+    #[test]
+    fn a_note_answers_when_no_page_does() {
+        let notes = vec!["- 2026-12-22: Riavvio del NAS: pannello, poi Alimentazione".to_string(), "- 2026-12-01: il NAS è nel rack".to_string()];
+        assert!(by_note("come riavviare il nas", &notes).unwrap().text.contains("Alimentazione"));
+        assert!(by_note("come spegnere il nas", &notes).is_none());
     }
 
     fn page(title: &str, aliases: &[&str], body: &str) -> crate::brain::Page {

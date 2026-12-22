@@ -62,6 +62,17 @@ fn short(text: &str, max: usize) -> String {
     format!("{}…", cut.trim_end())
 }
 
+/// Every note, the newest first: MEMORIA.md, then the archive.
+pub(crate) fn all_notes() -> Vec<String> {
+    let mut all: Vec<String> = notes().into_iter().rev().collect();
+    let archive = std::fs::read_to_string(dir().join("archivio.md")).unwrap_or_default();
+    all.extend(notes_of(&archive).into_iter().rev());
+    all
+}
+
+/// The most characters of a note: it goes in front of every conversation.
+pub(crate) const NOTE_CHARS: usize = 300;
+
 /// The notes of MEMORIA.md (its "- " lines).
 pub(crate) fn notes_of(text: &str) -> Vec<String> {
     text.lines().filter(|l| l.trim_start().starts_with("- ")).map(|l| l.trim().to_string()).collect()
@@ -136,7 +147,7 @@ fn same_thing() -> &'static str {
 /// kept once; past MAX_LINES the oldest go to archivio.md.
 pub fn note(text: &str) -> Result<String, String> {
     // Never a password in the memory (redact.rs): it would go to every engine.
-    let text = short(&crate::redact::redact(text), 300);
+    let text = short(&crate::redact::redact(text), NOTE_CHARS);
     if text.is_empty() {
         return Err(t("Nota vuota.").into());
     }

@@ -194,9 +194,7 @@ fn score(query: &[f32], v: &[i8]) -> f32 {
 
 /// The lines worth searching: notes, archive, page lines, newest first.
 fn corpus() -> Vec<String> {
-    let mut lines: Vec<String> = crate::memory::notes().into_iter().rev().collect();
-    let archive = std::fs::read_to_string(crate::memory::dir().join("archivio.md")).unwrap_or_default();
-    lines.extend(crate::memory::notes_of(&archive).into_iter().rev());
+    let mut lines: Vec<String> = crate::memory::all_notes();
     for p in crate::brain::pages() {
         // The page's summary, kept apart from its body: «chi è Falchi?» (memory_answer.rs).
         if p.summary.trim().chars().count() > 20 {

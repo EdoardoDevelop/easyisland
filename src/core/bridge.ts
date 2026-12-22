@@ -1470,6 +1470,8 @@ export interface QuickAnswer {
   by: string;
   /** A procedure: the page of the Mappa it is a section of («p:proxmox»). */
   node?: string;
+  /** The user's ability it is: its «/command». */
+  skill?: string;
 }
 
 export interface MemoryHit {

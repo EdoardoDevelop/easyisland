@@ -389,7 +389,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "memory_note",
-            "Salva una nota nella memoria della chat (MEMORIA.md), che arriva all'inizio di ogni conversazione: una riga breve su ciò che vale anche le prossime volte (preferenze, clienti, persone, come si fa una cosa). Non salvare password, chiavi o dati sensibili. text: la nota; notes: più note in una sola chiamata (raccoglile e salvale insieme alla fine del lavoro, non una per passo).",
+            "Salva una nota nella memoria della chat (MEMORIA.md), che arriva all'inizio di ogni conversazione: una riga breve su ciò che vale anche le prossime volte (preferenze, clienti, persone, come si fa una cosa). Al massimo 300 caratteri, il resto si taglia: una procedura a passi va in una pagina (memory_page_write, sezione «## …») o in un'abilità. Non salvare password, chiavi o dati sensibili. text: la nota; notes: più note in una sola chiamata (raccoglile e salvale insieme alla fine del lavoro, non una per passo).",
             json!({ "type": "object", "properties": {
                 "text": { "type": "string" },
                 "notes": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
