@@ -2273,7 +2273,7 @@ function zammadRows(): HTMLElement {
 
   const edit = richEdit("", { label: t("La mia firma"), placeholder: t("Scrivi la firma, o incollala da Outlook o da una pagina…"), colors: true, images: true, maxImage: 480,
     onInput: keep, onLost: (m) => { note.textContent = m; } });
-  edit.box.classList.add("mail-paper");
+  edit.box.classList.add("mail-paper", "on-theme");
   const code = h("textarea", { class: "mono", rows: "8", spellcheck: "false", "aria-label": t("Codice HTML della firma"), style: "display:none;width:100%" }) as HTMLTextAreaElement;
   code.addEventListener("input", () => keep(code.value));
   const flip = h("button", { text: t("Codice HTML") }) as HTMLButtonElement;

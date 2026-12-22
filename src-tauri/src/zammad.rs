@@ -213,6 +213,34 @@ pub struct TicketHit {
     pub url: String,
 }
 
+/// /api/v1/tickets/search, always as `{tickets: [ids], assets}`.
+async fn search_tickets(c: &reqwest::Client, base: &str, token: &str, query: &str, limit: usize) -> Result<Value, String> {
+    let url = reqwest::Url::parse_with_params(&format!("{base}/api/v1/tickets/search"), &[("query", query), ("limit", &limit.to_string()), ("full", "true")])
+        .map_err(|e| e.to_string())?;
+    Ok(found_shape(get_json(c, url.as_str(), token).await?))
+}
+
+/// The search answers in three shapes: `{tickets: [ids], assets}` (older
+/// Zammad), `{record_ids, assets}` (newer, with full=true) and a plain list of
+/// tickets (newer, without). Until 22 Dec 2026 only the first was read, and on
+/// a newer Zammad the search found nothing, without an error.
+fn found_shape(data: Value) -> Value {
+    if let Value::Array(list) = &data {
+        let ids: Vec<Value> = list.iter().filter_map(|t| t.get("id").cloned()).collect();
+        let assets: serde_json::Map<String, Value> = list.iter().filter_map(|t| Some((t.get("id")?.to_string(), t.clone()))).collect();
+        return serde_json::json!({ "tickets": ids, "assets": { "Ticket": assets } });
+    }
+    match data {
+        Value::Object(mut o) if !o.contains_key("tickets") => {
+            if let Some(ids) = o.remove("record_ids") {
+                o.insert("tickets".into(), ids);
+            }
+            Value::Object(o)
+        }
+        other => other,
+    }
+}
+
 /// The tickets Zammad finds for `query` (number, title, customer…), newest
 /// first. /api/v1/tickets/search works without Elasticsearch too, on fewer
 /// fields (title and number).
@@ -223,9 +251,7 @@ pub async fn search(query: &str, max: usize) -> Result<Vec<TicketHit>, String> {
     }
     let Some(token) = crate::secrets::get("zammad-token") else { return Ok(Vec::new()) };
     let Some(c) = client() else { return Ok(Vec::new()) };
-    let url = reqwest::Url::parse_with_params(&format!("{base}/api/v1/tickets/search"), &[("query", query), ("limit", &max.to_string())])
-        .map_err(|e| e.to_string())?;
-    let data = get_json(&c, url.as_str(), token.trim()).await?;
+    let data = search_tickets(&c, &base, token.trim(), query, max).await?;
     Ok(tickets_found(&data, &base, max))
 }
 
@@ -349,8 +375,7 @@ pub async fn prepare(id: i64) -> Result<TicketPrep, String> {
     let raw_title = ticket.get("title").and_then(Value::as_str).unwrap_or_default();
     let mut found = Vec::new();
     for w in keywords(raw_title) {
-        let Ok(url) = reqwest::Url::parse_with_params(&format!("{base}/api/v1/tickets/search"), &[("query", w.as_str()), ("limit", "10")]) else { continue };
-        if let Ok(data) = get_json(&c, url.as_str(), token).await {
+        if let Ok(data) = search_tickets(&c, &base, token, &w, 10).await {
             found.push(data.get("tickets").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default());
         }
     }
@@ -658,8 +683,7 @@ pub async fn find(query: &str) -> Result<Vec<TicketRow>, String> {
     }
     let z = Conn::open()?;
     let m = meta(&z).await;
-    let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", q.as_str()), ("limit", "50")]).map_err(|e| e.to_string())?;
-    let data = get_json(&z.c, url.as_str(), &z.token).await?;
+    let data = search_tickets(&z.c, &z.base, &z.token, &q, 50).await?;
     Ok(rows(&data, &z.base, &m.states, &m.priorities))
 }
 
@@ -1826,6 +1850,12 @@ mod tests {
         assert_eq!(hits[0].url, "https://help.x.it/#ticket/zoom/7");
         assert_eq!(hits[1].title, "#10003 VPN — Anna Bianchi");
         assert!(tickets_found(&json!({}), "https://x", 5).is_empty());
+        // A newer Zammad: `record_ids`, or a plain list.
+        let full = found_shape(json!({ "record_ids": [7], "assets": { "Ticket": { "7": { "id": 7, "number": "10007", "title": "VPN" } } }, "total_count": 1 }));
+        assert_eq!(tickets_found(&full, "https://x", 5)[0].title, "#10007 VPN");
+        let list = found_shape(json!([{ "id": 7, "number": "10007", "title": "VPN" }]));
+        assert_eq!(tickets_found(&list, "https://x", 5)[0].url, "https://x/#ticket/zoom/7");
+        assert_eq!(found_shape(data.clone()), data);
     }
 
     #[test]
@@ -2088,8 +2118,7 @@ async fn customer_tickets(z: &Conn, customer: i64) -> Vec<i64> {
         }
     }
     let query = format!("customer_id:{customer}");
-    let Ok(url) = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", query.as_str()), ("limit", "50")]) else { return Vec::new() };
-    get_json(&z.c, url.as_str(), &z.token).await.map(|v| ids(&v, "tickets")).unwrap_or_default()
+    search_tickets(&z.c, &z.base, &z.token, &query, 50).await.map(|v| ids(&v, "tickets")).unwrap_or_default()
 }
 
 /// One line per ticket for the engine: number, title, who, state, day, id, link.
@@ -2139,8 +2168,8 @@ pub async fn tool_search(args: &Value) -> Result<String, String> {
     if query.is_empty() {
         return Err(t("Manca customer o query.").into());
     }
-    let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", query.as_str()), ("limit", "30")]).map_err(|e| e.to_string())?;
-    let data = get_json(&z.c, url.as_str(), &z.token).await?;
+    // The number as people write it, «#715628».
+    let data = search_tickets(&z.c, &z.base, &z.token, query.trim_start_matches('#'), 30).await?;
     let ids: Vec<i64> = data.get("tickets").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
     let lines = ticket_lines(&z, ids, max).await;
     Ok(if lines.is_empty() {
@@ -2158,11 +2187,13 @@ pub async fn tool_read(args: &Value) -> Result<String, String> {
     let number = args.get("number").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
     let number = number.trim().trim_start_matches('#').to_string();
     if id <= 0 && !number.is_empty() {
-        let url = reqwest::Url::parse_with_params(&format!("{}/api/v1/tickets/search", z.base), &[("query", number.as_str()), ("limit", "10")]).map_err(|e| e.to_string())?;
-        let data = get_json(&z.c, url.as_str(), &z.token).await?;
+        let data = search_tickets(&z.c, &z.base, &z.token, &number, 10).await?;
         id = data.get("tickets").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64)
             .find(|i| data.pointer(&format!("/assets/Ticket/{i}/number")).and_then(Value::as_str) == Some(number.as_str()))
             .unwrap_or(0);
+    }
+    if id <= 0 && !number.is_empty() {
+        return Err(tf("Nessun ticket con il numero {n}: controllalo, o cercalo con ticket_search.", &[("n", &number)]));
     }
     if id <= 0 {
         return Err(t("Manca id (dal link …/#ticket/zoom/ID) o number del ticket.").into());
@@ -2183,4 +2214,28 @@ pub async fn tool_read(args: &Value) -> Result<String, String> {
         .collect();
     let story: String = messages.join("\n---\n").chars().take(14_000).collect();
     Ok(format!("{}\n\n{story}", ticket_line(&z.base, id, &ticket)))
+}
+
+#[cfg(test)]
+mod live {
+    use super::*;
+    use serde_json::json;
+
+    /// The user's own Zammad, read only: a ticket found by its number from the
+    /// chat's tools and from the card's search. `cargo test --lib zammad::live -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn a_real_ticket_by_number() {
+        tauri::async_runtime::block_on(async {
+            let z = Conn::open().unwrap();
+            let some = z.get("/api/v1/tickets?per_page=1&page=1").await.unwrap();
+            let number = some.pointer("/0/number").and_then(Value::as_str).unwrap().to_string();
+            assert!(tool_read(&json!({ "number": number })).await.unwrap().contains(&number));
+            assert!(tool_search(&json!({ "query": format!("#{number}") })).await.unwrap().contains(&number));
+            assert!(search(&number, 5).await.unwrap().iter().any(|h| h.title.contains(&number)));
+            let data = search_tickets(&z.c, &z.base, &z.token, &number, 50).await.unwrap();
+            assert!(!rows(&data, &z.base, &[], &[]).is_empty());
+            println!("{}", tool_read(&json!({ "number": "1" })).await.unwrap_err());
+        });
+    }
 }

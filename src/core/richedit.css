@@ -26,6 +26,16 @@ html[data-scheme="light"] .re { --re-line: rgba(15, 23, 42, 0.16); --re-bg: #fff
 
 /* What an email looks like on the other side: white paper, Zammad's own letters. */
 .mail-paper { background: #ffffff; color: #1f2329; color-scheme: light; font: 400 12px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; user-select: text; overflow-wrap: anywhere; }
+/* Where one writes (the reply, one's own signature) and the signature under it follow the
+   theme; the previews of what the customer gets stay white. On the dark theme the whole
+   paper is turned over, so dark letters and the colours of a pasted signature stay readable;
+   pictures are turned back, on white (logos are often dark on nothing). Only on screen:
+   what is sent does not change. */
+.mail-paper.on-theme { background: transparent; }
+html:not([data-scheme="light"]) .mail-paper.on-theme,
+html:not([data-scheme="light"]) .mail-paper.on-theme img { filter: invert(1) hue-rotate(180deg); }
+html:not([data-scheme="light"]) .mail-paper.on-theme { color: #14161a; }
+html:not([data-scheme="light"]) .mail-paper.on-theme img { background: #ffffff; border-radius: 3px; }
 .re-box, .mail-paper { text-align: left; }
 .re-box p, .mail-paper p { margin: 0; }
 .re-box ul, .re-box ol, .mail-paper ul, .mail-paper ol { margin: 4px 0; padding-left: 24px; }

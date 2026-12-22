@@ -456,7 +456,7 @@ fn permission_hook(matcher: &str) -> String {
                 "hooks": [{
                     "type": "command",
                     "command": format!("\"{exe}\" PermissionRequest --chat"),
-                    "timeout": 130
+                    "timeout": crate::pipe::CHAT_WAIT_SECS + 20
                 }]
             }],
             // Più motori (team.rs): a file another engine is changing is refused, in every mode.
@@ -1871,10 +1871,10 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
         // Claude Code asks here and runs the PermissionRequest hook at the same
         // time, first answer wins: refused at once, a card still up in the
         // island lost to it (1 Dec 2026, desktop_type in «Automatica»). So this
-        // waits for the hook (its card, DECISION_BUDGET 110 s), which makes
+        // waits for the hook (its card, CHAT_WAIT_SECS), which makes
         // Claude Code cancel this one; with no answer there, refused as before.
         BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).push((chat, id.to_string()));
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(115);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(crate::pipe::CHAT_WAIT_SECS + 10);
         while std::time::Instant::now() < until {
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
             if !BEHIND_HOOK.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|(c, r)| *c == chat && r == id) {
@@ -1902,8 +1902,8 @@ async fn control_answer(chat: usize, id: &str, request: &Value) -> Result<Value,
     if !channel.is_empty() {
         payload["easyisland_channel"] = Value::String(channel.to_string());
     }
-    // A question or a plan is read and answered, often by writing: not the 108 s of
-    // a permission (2 Dec 2026, the card went away while Edoardo was typing). Up to
+    // A question or a plan is read and answered, often by writing: not the time
+    // of a permission (2 Dec 2026, the card went away while Edoardo was typing). Up to
     // the turn's own limit; «Ferma» and the end of the turn still take it away.
     payload["easyisland_wait_secs"] = Value::from(TIMEOUT_TERMINAL.as_secs());
     let card = crate::pipe::new_request_id();

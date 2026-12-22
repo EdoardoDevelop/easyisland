@@ -18,14 +18,26 @@ pub fn line(message: impl AsRef<str>) {
         return;
     }
     let path = dir.join("easyisland.log");
-    // Keep it from growing forever: start fresh past ~1 MB.
-    if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
-        let _ = std::fs::remove_file(&path);
-    }
+    turn_over(&path, MAX_LOG);
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         // One write per line: writeln! on a File writes in pieces, and two threads
         // mixed their lines ("10:44:312026-11-30 10:44:31 ...", laptop log, 30 Nov 2026).
         let _ = file.write_all(format!("{stamp} {}\n", mask(message.as_ref())).as_bytes());
+    }
+}
+
+/// Past this the log becomes `easyisland.prima.log` and a new one starts: before
+/// 22 Dec 2026 it was deleted, and a day of work with several engines left hours.
+const MAX_LOG: u64 = 2_000_000;
+
+/// Keeps the log from growing forever: the full one takes the place of the previous one.
+fn turn_over(path: &std::path::Path, max: u64) {
+    if !std::fs::metadata(path).is_ok_and(|m| m.len() > max) {
+        return;
+    }
+    // Held by another program: start fresh rather than grow.
+    if std::fs::rename(path, path.with_file_name("easyisland.prima.log")).is_err() {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -146,6 +158,22 @@ mod tests {
         assert_eq!(waits, [10, 20, 40, 60, 60]);
         r.ok("prova");
         assert_eq!(r.failed("prova", "rete").as_secs(), 10);
+    }
+
+    #[test]
+    fn a_full_log_is_kept_once() {
+        let dir = std::env::temp_dir().join(format!("easyisland-log-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, before) = (dir.join("easyisland.log"), dir.join("easyisland.prima.log"));
+        for text in ["primo giorno", "secondo giorno"] {
+            std::fs::write(&log, text).unwrap();
+            super::turn_over(&log, 1000);
+            assert!(log.exists(), "sotto il limite resta");
+            super::turn_over(&log, 5);
+            assert!(!log.exists());
+            assert_eq!(std::fs::read_to_string(&before).unwrap(), text);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

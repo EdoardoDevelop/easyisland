@@ -571,6 +571,7 @@ pub fn permission_payload(data: &Value, terminal: bool) -> (Value, bool) {
     let mut payload = json!({
         "hook_event_name": "PermissionRequest",
         "easyisland_chat": true,
+        "easyisland_wait_secs": crate::pipe::CHAT_WAIT_SECS,
         "easyisland_engine": "opencode",
         "session_id": data.get("sessionID").cloned().unwrap_or(Value::Null),
         "tool_name": tool,

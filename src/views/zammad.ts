@@ -1472,6 +1472,7 @@ function composer(d: ZammadTicket): HTMLElement {
   text.classList.toggle("note", x.kind === "note");
   text.classList.toggle("mail", mail);
   box.classList.toggle("mail-paper", mail);
+  box.classList.toggle("on-theme", mail);
   box.style.fontSize = mail && sizeOf(x) ? `${sizeOf(x)}px` : "";
   box.style.color = mail ? State.settings.integrationConfig.zammadColor ?? "" : "";
   box.dataset.placeholder = x.kind === "note" ? t("Nota visibile solo ai collaboratori…") : mail ? t("Risposta al cliente…") : t("Cosa vi siete detti al telefono…");
@@ -1587,7 +1588,7 @@ function mailLook(d: ZammadTicket, x: Draft): HTMLElement {
       pick("sign", t("Firma"), kind, [["zammad", t("Del gruppo in Zammad")], ["mine", t("La mia")], ["none", t("Senza firma")]], (v) => { x.sign = v; }),
       settings),
     kind === "none" ? null
-      : html ? h("div", { class: "mail-paper zm-sign-paper", html })
+      : html ? h("div", { class: "mail-paper on-theme zm-sign-paper", html })
       : h("p", { class: "zm-muted", text: zm.signs?.err ? t("Firma non letta: {e}", { e: zm.signs.err })
         : !signs ? t("Leggo la firma…")
         : kind === "mine" ? t("Non hai ancora scritto la tua firma: aprila da «Firma e caratteri…».")

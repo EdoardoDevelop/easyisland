@@ -973,6 +973,7 @@ fn permission_payload_for(tool: &str, args: &Value, folder: &Path) -> (Value, St
     let payload = json!({
         "hook_event_name": "PermissionRequest",
         "easyisland_chat": true,
+        "easyisland_wait_secs": crate::pipe::CHAT_WAIT_SECS,
         "easyisland_engine": "local",
         "tool_name": tool_name,
         "tool_input": tool_input,

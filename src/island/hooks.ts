@@ -41,6 +41,8 @@ interface HookPayload {
   tool_input?: Record<string, unknown>;
   /** Set by easyisland-hook.exe --chat: a connector call from the character's own chat. */
   easyisland_chat?: boolean;
+  /** How long the app waits for the click, in seconds (pipe.rs); absent = DECISION_MS. */
+  easyisland_wait_secs?: number;
   /** The chat engine asking (opencode.rs sends "opencode"); absent = Claude Code. */
   easyisland_engine?: string;
   /** A click in EasyIsland's preview: the site «Sempre» would allow for the conversation (permits.rs). */
@@ -424,6 +426,8 @@ function connectorTarget(tool: string, input: Record<string, unknown>): string {
  */
 /** How long the app waits for a click before the relay gives up (pipe.rs, DECISION_TIMEOUT). */
 const DECISION_MS = 108_000;
+const waitMs = (p: HookPayload): number =>
+  typeof p.easyisland_wait_secs === "number" && p.easyisland_wait_secs > 0 ? p.easyisland_wait_secs * 1000 : DECISION_MS;
 
 /**
  * Requests of the chat that came while another was on screen (several engines
@@ -444,7 +448,7 @@ function nextInLine() {
       return;
     }
     // Too late for a click: the relay is about to give up on it anyway.
-    if (Date.now() - next.at > DECISION_MS - 5_000) {
+    if (Date.now() - next.at > waitMs(next.payload) - 5_000) {
       if (next.payload.request_id) void Bridge.approvalDecline(next.payload.request_id);
       continue;
     }
@@ -497,7 +501,7 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
         ? alwaysLabel(payload.permission_suggestions) ?? undefined
         : terminal ? alwaysLabel(payload.permission_suggestions) ?? sessionAlways(raw, input) ?? undefined : undefined,
     permit,
-    deadline: at + DECISION_MS,
+    deadline: at + waitMs(payload),
     // Which open conversation asks: the one working when only one is, then by its engine session.
     // Its hook or its turn says which (`conv`).
     chatSid: conv ?? (State.chats.filter((c) => c.sending).length === 1 ? State.chats.find((c) => c.sending)?.sid : undefined),
@@ -535,14 +539,13 @@ function showChatPermission(island: Island, payload: HookPayload, at: number) {
     else island.peek();
   }
   State.notify();
-  // The relay gives up after ~110 s and the call is refused; the card must not
-  // outlive it.
+  // Then the app gives up and the call is refused; the card must not outlive it.
   window.setTimeout(() => {
     const req = State.pendingApproval;
     if (req?.requestId !== requestId) return;
     island.settleApproval(req);
     State.notify();
-  }, Math.max(1_000, at + 110_000 - Date.now()));
+  }, Math.max(1_000, at + waitMs(payload) + 2_000 - Date.now()));
 }
 
 const PROJECT_ALIASES: Record<string, string> = {
