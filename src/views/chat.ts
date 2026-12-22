@@ -14,7 +14,7 @@ import { editCard } from "../core/md-diff";
 import type { ViewHost } from "./views";
 import { remoteData, toggleRemoteLink } from "./remote";
 import { isPopped } from "../island/popout";
-import { TypeLine, splitStatus } from "./typeline";
+import { TypeLine, splitStatus, stepStart } from "./typeline";
 import { ChatEmpty, emptyArt } from "./chat-empty";
 import { ChatTerm } from "./chat-terminal";
 import { docsPanel } from "./chat-docs";
@@ -1689,6 +1689,7 @@ export function buildPrompt(
     if (!from) await said(c, query);
     c.streamed = "";
     c.streamCut = "";
+    c.step = undefined;
     const engine = engineOf(c);
     // «Solo EasyIsland»: no engine, but «Chiedi al motore» sends this one question to it.
     const sent = c.onlyEasy && !c.engineOnce ? "easyisland" : engine;
@@ -2485,6 +2486,7 @@ export function buildPrompt(
     State.notify();
     onHeightChange();
     c.streamed = "";
+    c.step = undefined;
     try {
       const text = await Bridge.chatSecond(c.sid, engine, target.engine, target.question, target.answer);
       c.history.push({ id: nextId++, role: "assistant", content: text, reviewer: name });
@@ -4073,6 +4075,7 @@ export function buildPrompt(
     const c = State.chats.find((x) => x.sid === p.sid);
     if (!c?.sending) return;
     c.streamed = p.text;
+    stepStart(c);
     if (c === State.chat) State.notify();
     else if (State.view === "prompt" || isPopped("chat")) panes.live(c);
   });
@@ -4407,6 +4410,7 @@ export function buildPrompt(
     if (!c || c.sending) return;
     c.working = p.text != null;
     c.streamed = p.text ?? "";
+    stepStart(c);
     if (c.working) State.stateOverride = "thinking";
     else if (!State.chats.some((x) => x.sending || x.working)) State.stateOverride = null;
     if (!c.working) renderedCount = -1;
@@ -4925,7 +4929,7 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       }
       if (!thinking) flowIn.reset();
       // What it is doing now types itself under the reply.
-      if (thinking) typeLine.set(streamed ? status : null);
+      if (thinking) typeLine.set(streamed ? status : null, stepStart(State.chat));
       else typeLine.reset();
       // The waiting permission, always the last thing in the conversation.
       const req = State.pendingApproval?.source === "chat" && (!State.pendingApproval.chatSid || State.pendingApproval.chatSid === State.chatSid)

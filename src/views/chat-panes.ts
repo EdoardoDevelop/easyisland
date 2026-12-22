@@ -12,7 +12,7 @@ import { ICONS } from "./icons";
 import { Bridge } from "../core/bridge";
 import { t } from "../core/i18n";
 import { CHAT_ENGINES, State, type ChatEngine, type ChatMessage, type ChatSessionState } from "../core/state";
-import { TypeLine, splitStatus } from "./typeline";
+import { TypeLine, splitStatus, stepStart } from "./typeline";
 import { ReplyBlocks } from "./chat-live";
 import type { MarkdownHooks } from "../core/markdown";
 import "./chat-panes.css";
@@ -274,7 +274,7 @@ export class ChatPanes {
       p.stream.replaceChildren(...(body ? [...this.host.row({ id: 0, role: "assistant", content: body }, true, p.blocks).childNodes] : []));
       if (p.stick) p.body.scrollTop = p.body.scrollHeight;
     }
-    p.line.set(c.streamed ? status : null);
+    p.line.set(c.streamed ? status : null, stepStart(c));
   }
 }
 

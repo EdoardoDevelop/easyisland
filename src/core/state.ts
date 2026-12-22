@@ -536,6 +536,8 @@ export interface ChatSessionState {
   sending: boolean;
   stopping: boolean;
   streamed: string;
+  /** The step going on and since when (typeline.ts stepStart): its clock goes on while another conversation is on screen. */
+  step?: { key: string; at: number };
   /**
    * The reply as shown when a message joined the turn («Invia subito», Claude
    * Code): that part already stands above the message; only what follows shows.
