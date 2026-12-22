@@ -32,7 +32,12 @@ pub async fn call(app: &AppHandle, tool: &str, args: &Value) -> Value {
     };
     let size = out.as_ref().map_or_else(|e| e.chars().count(), |t| t.chars().count());
     crate::log::line(format!("agent {tool} {} ms, {size} caratteri{}", start.elapsed().as_millis(), if out.is_err() { ", errore" } else { "" }));
-    crate::recipes::saw(tool, args, out.is_ok());
+    // A password given to preview_login stays out of the recipes, kept on disk.
+    let mut seen = args.clone();
+    if tool == "preview_login" {
+        crate::chat_login::mask(&mut seen);
+    }
+    crate::recipes::saw(tool, &seen, out.is_ok());
     match out {
         // A screenshot of the Anteprima or of a window rides as an image (easyisland-hook mcp).
         Ok(text) if tool.starts_with("preview_") || tool.starts_with("desktop_") => match crate::preview::take_shot(&text) {

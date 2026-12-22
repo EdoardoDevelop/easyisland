@@ -396,6 +396,10 @@ pub fn allowed_now(app: &AppHandle, payload: &Value) -> bool {
         crate::log::line(format!("permessi: {tool} consentito senza chiedere (solo lettura)"));
         return true;
     }
+    // With a password written in the chat the tool asks by itself, with the site on the card (chat_login.rs).
+    if tool_of(payload) == Some("preview_login") && payload.get("tool_input").is_some_and(|a| crate::chat_login::given(a).is_some()) {
+        return true;
+    }
     // Nothing to sign in with: the tool says so by itself, no click for it.
     if tool_of(payload) == Some("preview_login") && payload.get("tool_input").is_some_and(crate::preview::login_refused) {
         crate::log::line("permessi: preview_login senza card, non c'è una password per quella pagina".to_string());

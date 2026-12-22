@@ -47,6 +47,7 @@ mod calendar;
 mod carry;
 mod claude;
 mod chat_log;
+mod chat_login;
 mod closing;
 mod claude_cli;
 mod desktop;
@@ -2152,6 +2153,7 @@ fn chat_close(app: AppHandle, chats: State<'_, Chats>, sid: String) {
     // Its Anteprima tabs go with it, as in Claude Desktop.
     preview::forget_owner(&app, &sid);
     team::closed(&sid);
+    chat_login::forget(&sid);
     let Some(chat) = chats.0.lock().unwrap().remove(&sid) else { return };
     chat.stop.notify_waiters();
     checkpoints::forget(std::sync::Arc::as_ptr(&chat) as usize);
@@ -4632,6 +4634,12 @@ async fn chat_context_usage(chats: State<'_, Chats>, sid: String, engine: String
     })
 }
 
+/// A message the user typed in the conversation, told before it is sent (chat_login.rs).
+#[tauri::command]
+fn chat_words(sid: String, text: String) {
+    chat_login::user_wrote(&sid, &text);
+}
+
 /// Messages written into the turn and not read yet (claude_cli::steer_waiting).
 #[tauri::command]
 fn chat_steer_waiting(chats: State<'_, Chats>, sid: String) -> usize {
@@ -6775,6 +6783,7 @@ pub fn run() {
             chat_history_list,
             chat_history_open,
             chat_interrupted,
+            chat_words,
             chat_claude_commands,
             terminal_open,
             terminal_shells,

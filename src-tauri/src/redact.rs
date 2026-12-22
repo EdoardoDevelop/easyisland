@@ -107,8 +107,61 @@ pub fn learn(text: &str) {
     known.get_or_insert_with(HashSet::new).extend(seen.into_iter().chain(stems));
 }
 
+/// Weak passwords the user gave for a sign-in (chat_login.rs), with their user:
+/// a plain word («calvin»), so masked only as a whole word and only in a text
+/// that speaks of a password or of that user, or any note with the word would lose it.
+static WEAK: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// A password known for certain: the user wrote it and it is used to sign in.
+pub fn learn_given(password: &str, user: &str) {
+    if strong(password) && password.chars().count() >= 8 {
+        KNOWN.lock().unwrap().get_or_insert_with(HashSet::new).insert(password.to_string());
+        return;
+    }
+    let mut weak = WEAK.lock().unwrap();
+    let pair = (password.to_string(), user.to_string());
+    if !password.is_empty() && !weak.contains(&pair) {
+        weak.push(pair);
+    }
+}
+
+fn mask_weak(text: String) -> String {
+    let weak = WEAK.lock().unwrap();
+    let mut out = text;
+    for (password, user) in weak.iter() {
+        if !out.contains(password.as_str()) {
+            continue;
+        }
+        let about = out.split(|c: char| c.is_whitespace() || matches!(c, ':' | '=' | '/' | ',')).any(|w| {
+            let w = core(w);
+            keyword(w) || (w == user && user != password && !user.is_empty())
+                || matches!(w.to_lowercase().as_str(), "utente" | "user" | "username" | "login" | "accesso")
+        });
+        if !about {
+            continue;
+        }
+        let mut masked = String::with_capacity(out.len());
+        let mut from = 0;
+        for (i, m) in out.match_indices(password.as_str()) {
+            let end = i + m.len();
+            let inside = out.get(..i).and_then(|s| s.chars().next_back()).is_some_and(char::is_alphanumeric)
+                || out.get(end..).and_then(|s| s.chars().next()).is_some_and(char::is_alphanumeric);
+            masked.push_str(out.get(from..i).unwrap_or_default());
+            masked.push_str(if inside { m } else { MASK });
+            from = end;
+        }
+        masked.push_str(out.get(from..).unwrap_or_default());
+        out = masked;
+    }
+    out
+}
+
 /// `text` with its passwords, and the ones seen before, as "••••••".
 pub fn redact(text: &str) -> String {
+    mask_weak(redact_known(text))
+}
+
+fn redact_known(text: &str) -> String {
     learn(text);
     let known = KNOWN.lock().unwrap();
     let Some(known) = known.as_ref().filter(|k| !k.is_empty()) else { return text.to_string() };
@@ -173,6 +226,18 @@ fn md_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_weak_password_given_for_a_sign_in_goes_too() {
+        let text = "se chiede l'accesso: utente capo, password di default: girasole";
+        assert_eq!(redact(text), text);
+        learn_given("girasole", "capo");
+        assert_eq!(redact(text), format!("se chiede l'accesso: utente capo, password di default: {MASK}"));
+        assert_eq!(redact("capo girasole"), format!("capo {MASK}"));
+        // The word elsewhere, or inside another one, stays.
+        assert_eq!(redact("olio di girasole"), "olio di girasole");
+        assert_eq!(redact("password: girasoleX"), "password: girasoleX");
+    }
 
     #[test]
     fn passwords_go_words_stay() {

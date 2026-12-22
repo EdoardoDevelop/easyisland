@@ -1595,6 +1595,13 @@ export function buildPrompt(
     if (helpPanel.style.display !== "none" && !helpPanel.contains(e.target as Node) && e.target !== helpBtn) toggleHelp(false);
   });
 
+  /** Requests of another engine waiting in a queue: not the user's words. */
+  const engineAsks = new Set<string>();
+  /** The user's own words, for a sign-in with what they wrote (chat_login.rs). */
+  async function said(c: ChatSessionState, text: string) {
+    if (!engineAsks.delete(text)) await Bridge.chatWords(c.sid, text);
+  }
+
   /** `from`: asked by another engine of the conversation (chat-panes.ts), by its name. */
   async function submit(override?: string, target?: ChatSessionState, from?: string) {
     const raw = override ?? input.value;
@@ -1679,6 +1686,7 @@ export function buildPrompt(
       textAttach = null;
     }
 
+    if (!from) await said(c, query);
     c.streamed = "";
     c.streamCut = "";
     const engine = engineOf(c);
@@ -1945,7 +1953,7 @@ export function buildPrompt(
     }
     // Claude Code reads it between two steps of the turn in progress, with no stop.
     if (canSteer(c)) {
-      void Promise.resolve(Bridge.chatSteer(c.sid, text)).then((ok) => {
+      void said(c, text).then(() => Bridge.chatSteer(c.sid, text)).then((ok) => {
         if (ok && c.sending) steered(c, text);
         // The turn ended meanwhile (its queue already went on): this one goes now.
         else if (!c.sending) void submit(text, c);
@@ -4429,7 +4437,10 @@ export function buildPrompt(
       c.role = p.role;
       void syncMates(lead);
     }
-    if (c.sending) c.queue.push(p.task);
+    if (c.sending) {
+      engineAsks.add(p.task);
+      c.queue.push(p.task);
+    }
     else void submit(p.task, c, paneName(lead));
     State.notify();
     onHeightChange();

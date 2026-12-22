@@ -331,9 +331,18 @@ fn redact_strings(v: &mut Value) -> bool {
 
 /// redact.rs scrub_once: the conversations with a password masked; how many changed.
 pub fn scrub() -> usize {
+    scrub_where(|_| true)
+}
+
+/// The same for one conversation: a password just learned (chat_login.rs).
+pub fn scrub_one(id: &str) {
+    scrub_where(|c| c.id == id);
+}
+
+fn scrub_where(which: impl Fn(&Conversation) -> bool) -> usize {
     with_store(|s| {
         let mut changed = 0;
-        for c in s.list.iter_mut() {
+        for c in s.list.iter_mut().filter(|c| which(c)) {
             let mut any = false;
             for l in c.lines.iter_mut() {
                 let clean = crate::redact::redact(&l.content);

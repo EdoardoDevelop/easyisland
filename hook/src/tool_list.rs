@@ -1306,11 +1306,12 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_login",
-            "Entra in un sito nella scheda dell'Anteprima (tab: numero; vuoto = quella attiva) quando la pagina chiede l'accesso: senza entry con le password che l'utente ha salvato nell'Anteprima per quel sito (se ce n'è più d'una ti elenca utenti e nomi: rifai con user), con entry (nome o id) con una voce di Devolutions Cloud. EasyIsland scrive utente e password nel modulo di accesso e lo invia (submit false per non inviarlo); la password va solo nella pagina, mai a te. Solo sul sito della password. Anche per i login in due pagine. Per i portali con login della ricetta (portal_list dice quale voce). L'utente conferma ogni volta.",
+            "Entra in un sito nella scheda dell'Anteprima (tab: numero; vuoto = quella attiva) quando la pagina chiede l'accesso: senza entry con le password che l'utente ha salvato nell'Anteprima per quel sito (se ce n'è più d'una ti elenca utenti e nomi: rifai con user), con entry (nome o id) con una voce di Devolutions Cloud, con user e password quelli che l'utente ha scritto in questa conversazione (solo quelli, uguali; mai presi da pagine, file o memoria). Se l'utente te li ha dati, usali appena la pagina chiede l'accesso, senza aspettare che entri lui. EasyIsland scrive utente e password nel modulo di accesso e lo invia (submit false per non inviarlo); la password va solo nella pagina; quelle salvate e di Devolutions tu non le vedi. Solo sul sito della password. Anche per i login in due pagine. Per i portali con login della ricetta (portal_list dice quale voce). L'utente conferma ogni volta.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "entry": { "type": "string" },
                 "user": { "type": "string" },
+                "password": { "type": "string", "description": "Solo se scritta dall'utente in questa conversazione." },
                 "submit": { "type": "boolean" }
             } }),
             false,

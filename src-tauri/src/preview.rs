@@ -2758,13 +2758,19 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             extract(app, tb.id, args).await
         }
         "preview_login" => {
-            if let Some(why) = take_login_refusal(args) {
+            let given = crate::chat_login::given(args).map(str::to_string);
+            if let Some(why) = take_login_refusal(args).filter(|_| given.is_none()) {
                 return Err(why);
             }
             let tb = tab_for(&s("tab"))?;
             let host = host_of(&tb.target).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
             // Without an entry: the user's own saved logins for this page (logins.rs, 18 Dec 2026).
-            let login = if s("entry").trim().is_empty() {
+            let login = if let Some(password) = given.clone() {
+                // Written by the user in this conversation, allowed on a card with the site (chat_login.rs).
+                let user = s("user").trim().to_string();
+                crate::chat_login::ask(app, tb.id, &host, &user, &password).await?;
+                crate::dvc::WebLogin { name: user.clone(), url: String::new(), user, password }
+            } else if s("entry").trim().is_empty() {
                 crate::logins::for_page(&tb.target, &s("user"))?
             } else {
                 crate::dvc::web_login(&s("entry")).await?
@@ -2802,7 +2808,7 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                         tf("Credenziali di «{n}» inserite su {h}, ma la pagina chiede ancora la password: forse sono sbagliate o serve un secondo fattore. Guarda la scheda.", &[("n", &name), ("h", &host)])
                     } else {
                         tf("Accesso fatto su {h} con «{n}».", &[("n", &name), ("h", &host)])
-                        + &crate::logins::mark_used(&tb.target, &name)
+                        + &(if given.is_some() { String::new() } else { crate::logins::mark_used(&tb.target, &name) })
                     })
                 }
             }
@@ -4314,6 +4320,10 @@ const MAX_WAIT: u64 = 600;
 /// stops too, and the engine can wait again.
 static WAIT_STOPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+pub(crate) fn stops() -> u64 {
+    WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn stop_waits() {
     WAIT_STOPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
@@ -4396,7 +4406,7 @@ const FIND: &str = r#"(q, act, typing, guard) => {
     if (el && el.tagName === "LABEL" && el.control) el = el.control;
   }
   if (!el) return { missing: true, error: "Elemento non trovato nella pagina: se è cambiata (ricaricata, un'altra schermata), guardala di nuovo con preview_snapshot o preview_find." };
-  if (typing && (el.type === "password" || /cc-|card|cvc|iban/i.test(el.getAttribute("autocomplete") || "") || /card|cvc|cvv|iban/i.test(el.name || ""))) return { error: "Password e dati di pagamento li scrive l'utente." };
+  if (typing && (el.type === "password" || /cc-|card|cvc|iban/i.test(el.getAttribute("autocomplete") || "") || /card|cvc|cvv|iban/i.test(el.name || ""))) return { error: "Password e dati di pagamento non si scrivono da qui. Per un accesso usa preview_login: con la password salvata, con Devolutions o con user e password scritti dall'utente in questa chat. I dati di pagamento li scrive l'utente." };
   const what = ((el.innerText || el.value || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.tagName) + "").trim().slice(0, 60);
   if (guard) {
     const words = [el.innerText, el.value, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("name"), el.id, el.className && el.className.baseVal === undefined ? el.className : ""].filter(Boolean).join(" ");

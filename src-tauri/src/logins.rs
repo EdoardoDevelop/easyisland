@@ -252,7 +252,7 @@ pub(crate) fn saved_for(url: &str, want: &str) -> Result<Login, String> {
     match picked.as_slice() {
         [one] => Ok((*one).clone()),
         [] if all.is_empty() => {
-            Err(tf("Nessuna password salvata per {s} nell'Anteprima: usa entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui. Per le prossime volte la può aggiungere in Impostazioni → Chat → Strumenti e lavoro.", &[("s", &shown(&site))]))
+            Err(tf("Nessuna password salvata per {s} nell'Anteprima: usa user e password se l'utente li ha scritti in questa chat, entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui. Per le prossime volte la può aggiungere in Impostazioni → Chat → Strumenti e lavoro.", &[("s", &shown(&site))]))
         }
         [] => Err(tf("Nessun accesso «{w}» per {s}. Salvati: {list}. Rifai con user.", &[("w", &want), ("s", &shown(&site)), ("list", &all.iter().map(label).collect::<Vec<_>>().join("; "))])),
         many => Err(tf("Più accessi salvati per {s}: {list}. Rifai con user (l'utente o il nome); se non sai quale, chiedilo all'utente.", &[("s", &shown(&site)), ("list", &many.iter().map(|l| label(l)).collect::<Vec<_>>().join("; "))])),

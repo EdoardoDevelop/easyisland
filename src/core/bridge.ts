@@ -654,6 +654,8 @@ export const Bridge = {
   /** «Manda alla chat» in the preview's «Modifiche»: the comments go to the chat on screen. */
   previewToChat: (text: string) => call<void>("preview_to_chat", { text }),
   /** Written while Claude Code answers: into the turn in progress (false: queue it). */
+  /** What the user typed, told before it is sent: only a password written there may sign in (chat_login.rs). */
+  chatWords: (sid: string, text: string) => call<void>("chat_words", { sid, text }),
   chatSteer: (sid: string, text: string) => call<boolean>("chat_steer", { sid, text }),
   chatSteerWaiting: async (sid: string) => (await call<number>("chat_steer_waiting", { sid })) ?? 0,
   /** What fills a conversation's context (Claude Code's parts, or an estimate); null when unknown. */

@@ -33,7 +33,7 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
 ### 22/12 — Dalla giornata sul portatile: accessi, `$(…)`, motori, memoria, spegnimento
-- Edoardo: «correggi tutti i punti». Niente Consenti per accessi senza password, comandi con `$(…)` di sola lettura senza card in «Automatica», limite di 3 motori detto prima, note di memoria non date per scontate, avviso di Windows allo spegnimento e «Riprendi» all'avvio. Un messaggio chiude l'attesa in corso; avviso quando la chat aspetta un accesso. `docs/chat.md` (in fondo), `docs/agenti.md`.
+- Edoardo: «correggi tutti i punti». Niente Consenti per accessi senza password, comandi con `$(…)` di sola lettura senza card in «Automatica», limite di 3 motori detto prima, note di memoria non date per scontate, avviso di Windows allo spegnimento e «Riprendi» all'avvio. Un messaggio chiude l'attesa in corso; avviso quando la chat aspetta un accesso; accesso con utente e password scritti in chat (`chat_login.rs`). `docs/chat.md` (in fondo), `docs/agenti.md`.
 - **Non ancora provato:** solo controllo del codice (il PC era in uso). Prima di pubblicare: `cargo test --workspace`, smoke completo, spegnimento vero con una chat al lavoro.
 
 ### 22/12 — Permessi di Antigravity, attesa delle card, ricerca dei ticket

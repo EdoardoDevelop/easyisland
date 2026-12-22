@@ -166,9 +166,15 @@ async fn handle(app: AppHandle, mut pipe: NamedPipeServer) {
         Some(i) => &buf[..i],
         None => &buf[..],
     };
-    let Ok(payload) = serde_json::from_slice::<Value>(line) else { return };
+    let Ok(mut payload) = serde_json::from_slice::<Value>(line) else { return };
     if !payload.is_object() {
         return;
+    }
+    // Before anything shows or keeps it: the password of a sign-in (chat_login.rs).
+    if crate::permits::tool_of(&payload) == Some("preview_login") {
+        if let Some(args) = payload.get_mut("tool_input") {
+            crate::chat_login::mask(args);
+        }
     }
 
     let event = payload
