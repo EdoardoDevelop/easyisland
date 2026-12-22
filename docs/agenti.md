@@ -56,6 +56,7 @@
   - Nessuna risposta = `deny`, perché con `always-proceed` un `allow` lo lascerebbe fare.
   - Antigravity chiude un hook ai 115 s del suo `hooks.json`, quindi qui si resta a 108 s; il rifiuto per tempo scaduto dice che non è un «Nega» e di riprovare dopo (`AGY_NO_ANSWER`, 22/12).
   - I nomi degli strumenti cambiano con agy: `write_file` ed `edit_file` (dicembre 2026) sono Write ed Edit in `hook/src/agents.rs`, `update_steps`, `update_focus` e `manage_task` (status, list, kill) passano. Un nome non tradotto chiede sempre, anche in «Automatica», e salta il blocco dei file di `team.rs`: se tornano card di troppo, guardare lì.
+  - `powershell -Command "…"` (22/12): vale ciò che contiene (`opencode::inside_powershell`); con `-File`, `-ExecutionPolicy`, `-enc` o in una catena chiede.
   - «Automatica» e `$(…)` (Edoardo, 22/12): passa se dentro c'è solo una proprietà (`$($r.Content.Length)`) o un comando di sola lettura (`opencode::inner_only_looks`, vale anche per opencode e terminale interno); metodi, pipe e altri comandi dentro chiedono.
   - Provato con agy 1.5.9: un `deny` del PreToolUse ferma il comando anche in `always-proceed` («tool call denied by pre-tool hook»). Senza `workspacePaths` niente `cwd` dalla cartella dell'hook (`~/.gemini/config`): la sessione si chiama «Antigravity». Le modifiche ai file le rivede Antigravity.
 - Strumenti di sola lettura di EasyIsland (`hook/src/mcp.rs`, tranne `show_card`) → `auto_approve` (`mcp::allowed_without_asking`), come `AGENT_READ_ONLY` per Claude Code e opencode.
