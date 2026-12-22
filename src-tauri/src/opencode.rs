@@ -645,6 +645,11 @@ fn inner_only_looks(command: &str) -> bool {
     let mut rest = command;
     while let Some(i) = rest.find("$(") {
         let inner = rest.get(i + 2..).unwrap_or_default();
+        // An expression with calls inside («$([regex]::Match($t, 'x').Value)»).
+        if let Some(end) = closing(inner).filter(|&e| inner.get(..e).is_some_and(|b| only_computes(b) || property_of_a_look(b))) {
+            rest = inner.get(end + 1..).unwrap_or_default();
+            continue;
+        }
         let Some(end) = inner.find(')') else { return false };
         // The first «)» closes it only if nothing opened inside.
         let body = inner.get(..end).unwrap_or_default().trim();
@@ -657,6 +662,90 @@ fn inner_only_looks(command: &str) -> bool {
         rest = inner.get(end + 1..).unwrap_or_default();
     }
     true
+}
+
+/// Where the «)» that closes an already open «(» is, quotes skipped.
+fn closing(text: &str) -> Option<usize> {
+    let (mut depth, mut quote) = (0usize, None);
+    for (i, ch) in text.char_indices() {
+        match (quote, ch) {
+            (Some(q), _) => if ch == q { quote = None },
+            (None, '"' | '\'') => quote = Some(ch),
+            (None, '(') => depth += 1,
+            (None, ')') if depth == 0 => return Some(i),
+            (None, ')') => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A PowerShell expression that only works on values: it starts with a variable
+/// or a type, runs no command, and calls only methods that change nothing
+/// outside. Lower case. Anything not recognised: false.
+fn only_computes(body: &str) -> bool {
+    const CALLS: &[&str] = &[
+        "match", "matches", "ismatch", "replace", "substring", "trim", "trimstart", "trimend", "split", "join", "concat", "tostring",
+        "toupper", "tolower", "min", "max", "round", "floor", "ceiling", "abs", "padleft", "padright", "indexof", "lastindexof",
+        "contains", "startswith", "endswith", "isnullorempty", "isnullorwhitespace", "htmldecode", "htmlencode", "urldecode",
+        "urlencode", "unescapedatastring", "escapedatastring", "getstring", "getbytes", "format", "parse", "adddays", "addhours",
+    ];
+    let body = body.trim();
+    if !body.starts_with(['$', '[']) || body.contains("$(") || body.contains('`') {
+        return false;
+    }
+    // Without what is written between quotes (a quote mark stays in its place).
+    let (mut bare, mut quote) = (String::new(), None);
+    for ch in body.chars() {
+        match quote {
+            Some(q) => if ch == q { quote = None; bare.push('"') },
+            None if ch == '"' || ch == '\'' => quote = Some(ch),
+            None => bare.push(ch),
+        }
+    }
+    if quote.is_some() || bare.contains([';', '|', '&', '{', '}', '\n', '=', '<', '>']) {
+        return false;
+    }
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    bare.char_indices().filter(|(_, c)| *c == '(').all(|(i, _)| {
+        let before = bare.get(..i).unwrap_or_default();
+        let after = bare.get(i + 1..).unwrap_or_default().trim_start();
+        let head = before.trim_end_matches(word);
+        let name = before.get(head.len()..).unwrap_or_default();
+        if name.is_empty() {
+            // Only a group: of a value, never of a command.
+            return before.ends_with([' ', '(', ',']) && !after.starts_with(|c: char| c.is_alphabetic());
+        }
+        (head.ends_with('.') || head.ends_with("::")) && CALLS.contains(&name)
+    })
+}
+
+/// A property of what a looking command gives: «(Get-Item $p).Length».
+fn property_of_a_look(body: &str) -> bool {
+    let Some(inner) = body.trim().strip_prefix('(') else { return false };
+    let Some(end) = closing(inner) else { return false };
+    let after = inner.get(end + 1..).unwrap_or_default();
+    inner.get(..end).is_some_and(read_only) && after.starts_with('.') && after.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_'))
+}
+
+/// Every backtick is PowerShell's new line or tab in a text («"`n"») or a line
+/// that goes on below. One before a letter or a word may hide a command
+/// («r`m») or be the shell's `command`: false. 22 Dec 2026, on the laptop:
+/// Antigravity split a page into lines and «Automatica» asked for it.
+fn harmless_backticks(command: &str) -> bool {
+    command.match_indices('`').all(|(i, _)| {
+        let after = command.get(i + 1..).unwrap_or_default();
+        if after.starts_with('\n') || after.starts_with("\r\n") {
+            return command.get(..i).is_some_and(|b| b.ends_with([' ', '\t']));
+        }
+        // The group of a -replace kept for later («"<`$1>"»).
+        if let Some(group) = after.strip_prefix('$') {
+            let left = group.trim_start_matches(|c: char| c.is_ascii_digit());
+            return left.len() < group.len() && left.starts_with(['#', '<', '>', ']']);
+        }
+        let mut next = after.chars();
+        matches!(next.next(), Some('n' | 'r' | 't')) && !next.next().is_some_and(|c| c.is_alphanumeric() || c == ' ' || c == '`')
+    })
 }
 
 /// `powershell -NoProfile -Command "…"` → the command inside, to be judged as if
@@ -711,7 +800,7 @@ pub fn delicate(command: &str) -> bool {
         "-encodedcommand", " -enc ", "> /dev/", "set-content", "out-file", "move-item", "rename-item",
     ];
     let c = command.trim().to_ascii_lowercase();
-    if c.is_empty() || c.contains('`') || !inner_only_looks(&c) {
+    if c.is_empty() || !harmless_backticks(&c) || !inner_only_looks(&c) {
         return true;
     }
     if PHRASES.iter().any(|p| c.contains(&p.to_ascii_lowercase())) {
@@ -1221,6 +1310,20 @@ mod tests {
         assert!(!delicate(r#"$r = Invoke-WebRequest -Uri "https://x.it/a" -UseBasicParsing; "$($r.StatusCode) len=$($r.Content.Length)""#));
         assert!(!delicate(r#"try { 1 } catch { Write-Output "ERR $($_.Exception.Message) $(Get-Date)" }"#));
         assert!(delicate(r#""$($f.Delete())""#));
+        // New lines in a text, and expressions that only compute.
+        assert!(!delicate("$c = (Invoke-WebRequest -Uri 'https://x.it/a').Content\n$c -split \"`n\" | Where-Object { $_ -match 'a|b' } | Select-Object -First 5"));
+        assert!(!delicate("$t -replace '<li>', \"`n- \" -replace '<h2>', \"`n## \""));
+        assert!(!delicate("Invoke-WebRequest -Uri https://x.it `\n  -UseBasicParsing"));
+        assert!(!delicate(r#"Write-Output "$($r.StatusCode) | $([regex]::Match($r.Content, '<title>(.*?)</title>', 'Singleline').Groups[1].Value.Trim())""#));
+        assert!(!delicate(r#""$([math]::Round($f.Length / 1MB, 2)) MB""#));
+        assert!(!delicate(r#""Bytes: $((Get-Item $p).Length)""#));
+        assert!(!delicate("$b -replace '<h([1-6])>', \"`n#H`$1# \""));
+        for no in ["echo `$1 rm x`", "echo `$1rm x`", "echo `$x`", r#""$((Remove-Item $p).Length)""#, r#""$((Get-Item $p).Delete())""#, r#""$((Get-Item $p; del x).Length)""#,
+            "r`m x", "echo `rm x`", "echo `n x`", "i`ex $c", "echo a`\nb", "echo `whoami`", "Get-Date `\nRemove-Item x",
+            r#""$([IO.File]::Delete('x'))""#, r#""$($f.$min())""#, r#""$($f."Delete"())""#, r#""$([regex]::Match((del x), 'a'))""#,
+            r#""$([regex]::Match($a, 'b'); rm x)""#, r#""$($p.Kill().ToString())""#, r#""$([regex]::Match($a, "$(rm x)"))""#] {
+            assert!(delicate(no), "{no}");
+        }
         // PowerShell called with a command: what is inside decides.
         assert!(!delicate(r#"powershell -Command "$ProgressPreference='SilentlyContinue'; try { $r = Invoke-WebRequest -Uri 'https://x.it/a' -UseBasicParsing; Write-Host $r.StatusCode; $r.Content.Substring(0, [Math]::Min(1500, $r.Content.Length)) } catch { Write-Host $_.Exception.Message }""#));
         assert!(!delicate("pwsh.exe -NoProfile -c 'Get-Date'"));
@@ -1310,6 +1413,20 @@ mod tests {
             assert!(!auto_ok(&json!({ "action": no, "resources": [] })), "{no}");
         }
         assert!(!auto_ok(&json!({ "action": "shell", "resources": [] })));
+    }
+
+    /// Which commands of a list would still ask, read only (one JSON text a line):
+    /// EI_COMMANDS=…\commands.jsonl cargo test still_asking -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn still_asking() {
+        let text = std::fs::read_to_string(std::env::var("EI_COMMANDS").unwrap()).unwrap();
+        let all: Vec<String> = text.lines().filter_map(|l| serde_json::from_str(l.trim_start_matches('\u{feff}')).ok()).collect();
+        let asks: Vec<&String> = all.iter().filter(|c| delicate(c)).collect();
+        println!("{} comandi, {} chiedono", all.len(), asks.len());
+        for c in asks {
+            println!("ASK {}", serde_json::to_string(c).unwrap());
+        }
     }
 
     #[test]
