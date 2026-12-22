@@ -85,6 +85,7 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.77** — Antigravity in «Automatica» **senza card di troppo**; permessi della chat che **aspettano 10 minuti**; ricerca dei ticket con gli **Zammad recenti** e campo della risposta **chiaro o scuro** come il tema.
 - **1.0.76** — Zammad: **rispondi a tutti**, **firma HTML** e **testo formattato** nelle email; la chat **non perde più la tastiera** mentre lavora.
 - **1.0.75** — la chat **entra davvero con le password salvate**; l'elenco di Windows non copre più i suggerimenti dell'Anteprima; Consenti ogni volta.
 - **1.0.74** — la chat sa di poter **entrare nei siti con le password salvate** nell'Anteprima.

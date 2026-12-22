@@ -8150,7 +8150,7 @@ textarea.zm-input { height: auto; padding: 8px 10px; line-height: 1.5; resize: v
 .zm-looks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .zm-look { display: inline-flex; align-items: center; gap: 7px; font: 400 calc(11.5px + var(--fs-up, 0px)) var(--font); color: var(--dim-2); }
 .zm-look .zm-input { width: auto; height: 26px; }
-.zm-sign-paper { max-height: 180px; overflow: auto; padding: 9px 11px; border-radius: 8px; }
+.zm-sign-paper { border: 1px solid rgba(20, 22, 26, 0.14); max-height: 180px; overflow: auto; padding: 9px 11px; border-radius: 8px; }
 .zm-mail-preview { max-height: 340px; overflow: auto; padding: 14px 16px; border-radius: 8px; }
 .zm-list-top { display: flex; justify-content: flex-end; padding: 6px 8px 0; }
 .zm-sort { width: auto; height: 26px; }
