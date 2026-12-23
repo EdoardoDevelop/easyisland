@@ -625,6 +625,8 @@ export const Bridge = {
   /** The chat history (chat_log.rs): list, reopen in place of the current conversation, delete. */
   chatHistoryList: () => call<ChatSummary[]>("chat_history_list"),
   chatHistoryOpen: (sid: string, id: string) => callOrThrow<{ engine: string; folder: string; lines: { role: "user" | "assistant"; content: string; files?: string[] }[]; context: [number, number] | null; alts?: ChatAlt[]; updated?: number }>("chat_history_open", { sid, id }),
+  /** The conversations whose answer was cut when EasyIsland stopped, newest first; given once. */
+  chatInterrupted: () => call<{ id: string; title: string }[]>("chat_interrupted"),
   /** Three lines on where a conversation was, by its engine (lib.rs chat_recap). */
   chatRecap: (engine: string, lines: { role: string; content: string }[]) => callOrThrow<string>("chat_recap", { engine, lines }),
   /** The versions of the questions changed with «Modifica», saved with the conversation. */
@@ -652,6 +654,8 @@ export const Bridge = {
   /** «Manda alla chat» in the preview's «Modifiche»: the comments go to the chat on screen. */
   previewToChat: (text: string) => call<void>("preview_to_chat", { text }),
   /** Written while Claude Code answers: into the turn in progress (false: queue it). */
+  /** What the user typed, told before it is sent: only a password written there may sign in (chat_login.rs). */
+  chatWords: (sid: string, text: string) => call<void>("chat_words", { sid, text }),
   chatSteer: (sid: string, text: string) => call<boolean>("chat_steer", { sid, text }),
   chatSteerWaiting: async (sid: string) => (await call<number>("chat_steer_waiting", { sid })) ?? 0,
   /** What fills a conversation's context (Claude Code's parts, or an estimate); null when unknown. */
@@ -1466,6 +1470,8 @@ export interface QuickAnswer {
   by: string;
   /** A procedure: the page of the Mappa it is a section of («p:proxmox»). */
   node?: string;
+  /** The user's ability it is: its «/command». */
+  skill?: string;
 }
 
 export interface MemoryHit {
@@ -1950,13 +1956,13 @@ export interface CaptureZone {
 export interface LocalModelStatus {
   runtime: boolean;
   runtimeSize: number;
-  models: { id: string; name: string; size: number; installed: boolean; partial: number; fit: "ok" | "tight" | "no" }[];
+  models: { id: string; name: string; size: number; installed: boolean; partial: number; fit: "ok" | "tight" | "no"; npu?: boolean }[];
   /** The model the server has loaded now (catalog id or path), null when off. */
   running: string | null;
   runningGpu: boolean;
   downloading: string | null;
   modelsDir: string;
-  hardware: { gpus: { name: string; vendor: string; dedicatedMb: number; sharedMb: number; discrete: boolean }[]; ramMb: number; vulkan: boolean };
+  hardware: { gpus: { name: string; vendor: string; dedicatedMb: number; sharedMb: number; discrete: boolean }[]; ramMb: number; vulkan: boolean; npu?: boolean };
   /** Where a model runs here: "gpu" (a card of its own), "igpu" (integrated), "cpu". */
   place: "gpu" | "igpu" | "cpu";
   recommended: string;

@@ -32,7 +32,12 @@ pub async fn call(app: &AppHandle, tool: &str, args: &Value) -> Value {
     };
     let size = out.as_ref().map_or_else(|e| e.chars().count(), |t| t.chars().count());
     crate::log::line(format!("agent {tool} {} ms, {size} caratteri{}", start.elapsed().as_millis(), if out.is_err() { ", errore" } else { "" }));
-    crate::recipes::saw(tool, args, out.is_ok());
+    // A password given to preview_login stays out of the recipes, kept on disk.
+    let mut seen = args.clone();
+    if tool == "preview_login" {
+        crate::chat_login::mask(&mut seen);
+    }
+    crate::recipes::saw(tool, &seen, out.is_ok());
     match out {
         // A screenshot of the Anteprima or of a window rides as an image (easyisland-hook mcp).
         Ok(text) if tool.starts_with("preview_") || tool.starts_with("desktop_") => match crate::preview::take_shot(&text) {
@@ -221,7 +226,12 @@ async fn run(app: &AppHandle, tool: &str, args: &Value) -> Result<String, String
         "memory_note" => {
             let r = crate::brain::changed(app, crate::memory::note(arg(args, "text")));
             crate::easymemory_condivisa::saved_note(app, &r);
-            r
+            // Never cut without a word: the end of a procedure was lost (22 Dec 2026).
+            if arg(args, "text").split_whitespace().collect::<Vec<_>>().join(" ").chars().count() > crate::memory::NOTE_CHARS {
+                r.map(|said| format!("{said} {}", crate::i18n::tf("Ma era più lunga di {n} caratteri ed è stata tagliata: salva il testo intero in una pagina (memory_page_write, una sezione «## …» per procedura) o in un'abilità (skill_save).", &[("n", &crate::memory::NOTE_CHARS)])))
+            } else {
+                r
+            }
         }
         "memory_page" if args.get("brief").and_then(Value::as_bool) == Some(true) => crate::brain::tool_brief(arg(args, "title")),
         "memory_page" => crate::brain::tool_read(arg(args, "title"))

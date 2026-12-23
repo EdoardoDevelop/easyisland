@@ -17,6 +17,13 @@
 // random key per start. It starts when asked and stops after IDLE: at rest
 // nothing runs, no timer either.
 //
+// On a PC with an AMD XDNA2 NPU (Ryzen AI 300 and 400) the catalog also has a
+// model for it, run by FastFlowLM (`flm.exe`, MIT, the same care: pinned,
+// SHA-256, its own folder). Measured on the laptop on 23 Dec 2026 (Ryzen AI 5
+// PRO 440, 16 GB on one channel), Qwen 3.5 4B with 10,000 characters to read:
+// 28 s on the Radeon 840M (170 tokens/s read, 10 written), 5.5 s on the NPU
+// (2,000 and 14), the same answers.
+//
 // Used by: the chat (engine "local", openai.rs), the Modalità terminale
 // (local_agent.rs, internal loop without opencode) and the answers from the
 // memory (`compose`, router.rs: Potion finds the lines, the model writes them).
@@ -40,8 +47,24 @@ const RUNTIME_URL: &str = "https://github.com/ggml-org/llama.cpp/releases/downlo
 const RUNTIME_SIZE: u64 = 37_155_235;
 const RUNTIME_SHA256: &str = "e090b3f6a91a2facf80b443883484b24b0e74bea89175a18404feaedaeb5f15a";
 
+/// FastFlowLM, for the NPU: its Windows package, nothing installed.
+const NPU_BUILD: &str = "1.0.17";
+const NPU_URL: &str = "https://github.com/ROCm/FastFlowLM/releases/download/v1.0.17/fastflowlm_1.0.17_windows_amd64.zip";
+const NPU_SIZE: u64 = 67_482_834;
+const NPU_SHA256: &str = "1cfa27b8663189ec5f3e51fef097b007dc8401fed9a3e6db4c1a86eb9b6f7ec5";
+/// XDNA2 on the PCI bus (Strix, Strix Halo, Krackan, Gorgon Point). The older
+/// XDNA (1502) cannot run these models.
+const NPU_PCI: &str = "VEN_1022&DEV_17F0";
+/// What the NPU's server may keep of prompts already read (its default is 4 GB:
+/// too much for a laptop): an agent's next step reads only what is new.
+const NPU_CACHE_MB: &str = "768";
+const NPU_CACHE_SLOTS: &str = "3";
+
 /// No request for this long: the server stops and gives its memory back.
 const IDLE: Duration = Duration::from_secs(5 * 60);
+/// The NPU's takes 25 s to start (it prepares the part for pictures too, which
+/// it cannot leave out): it stays on longer.
+const NPU_IDLE: Duration = Duration::from_secs(15 * 60);
 /// How often a running server is looked at (only while it runs).
 const IDLE_CHECK: Duration = Duration::from_secs(30);
 /// Loading a big model from a slow disk takes a while.
@@ -61,6 +84,17 @@ pub struct CatalogModel {
     pub url: &'static str,
     pub size: u64,
     pub sha256: &'static str,
+    /// A model for the NPU: a folder of files, `file` being the biggest.
+    pub npu: Option<&'static NpuModel>,
+}
+
+pub struct NpuModel {
+    /// How FastFlowLM calls it.
+    pub tag: &'static str,
+    /// Where the files are, at a fixed revision.
+    pub base: &'static str,
+    /// Name, size and SHA-256 of each.
+    pub files: &'static [(&'static str, u64, &'static str)],
 }
 
 /// From the simplest to the best: `recommend` takes the last that fits.
@@ -72,6 +106,7 @@ pub const CATALOG: &[CatalogModel] = &[
         url: "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q8_0.gguf",
         size: 833_592_096,
         sha256: "37ae482d336108d23516fa35e8e0c4126688d81018b87178a18d752a1357814f",
+        npu: None,
     },
     CatalogModel {
         id: "gemma-4-e2b",
@@ -80,6 +115,7 @@ pub const CATALOG: &[CatalogModel] = &[
         url: "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_0.gguf",
         size: 2_841_481_184,
         sha256: "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+        npu: None,
     },
     CatalogModel {
         id: "qwen3.5-4b",
@@ -88,6 +124,7 @@ pub const CATALOG: &[CatalogModel] = &[
         url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
         size: 2_740_937_888,
         sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        npu: None,
     },
     CatalogModel {
         id: "gemma-4-e4b",
@@ -96,6 +133,7 @@ pub const CATALOG: &[CatalogModel] = &[
         url: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf",
         size: 4_590_807_392,
         sha256: "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+        npu: None,
     },
     CatalogModel {
         id: "qwen3.5-9b",
@@ -104,8 +142,35 @@ pub const CATALOG: &[CatalogModel] = &[
         url: "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
         size: 5_680_522_464,
         sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+        npu: None,
+    },
+    CatalogModel {
+        id: "qwen3.5-4b-npu",
+        name: "Qwen 3.5 4B (NPU)",
+        file: r"npu\models\Qwen3.5-4B-NPU2\model.q4nx",
+        url: "https://huggingface.co/FastFlowLM/Qwen3.5-4B-NPU2/resolve/45e11c1cfd76f83d49e4124ea3188e1826e58285/model.q4nx",
+        size: 3_430_457_203,
+        sha256: "a7d2d49a589d5cff79d48838d2bab4b0745e30e86189aec98ad1e51dff49ffe2",
+        npu: Some(&NpuModel {
+            tag: "qwen3.5:4b",
+            base: "https://huggingface.co/FastFlowLM/Qwen3.5-4B-NPU2/resolve/45e11c1cfd76f83d49e4124ea3188e1826e58285/",
+            // The one for pictures too: FastFlowLM wants the folder whole, or downloads it again itself.
+            files: &[
+                ("chat_template.jinja", 7_545, "0537aa8f59cf80f23dfd42253649959caf944d50f4214ce6b3efb766ce0bd079"),
+                ("config.json", 3_189, "4881ce2c76fceafbcdb78df3f71e558f9f9203ea10f0d4b519163b08ec2a029b"),
+                ("tokenizer.json", 12_807_982, "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"),
+                ("tokenizer_config.json", 16_791, "613f1afe2956c1288f548c052476a936fd6d908da9e0f98a07f48e55e662e232"),
+                ("vision_weight.q4nx", 667_061_544, "d98ef088a39a63553a06f34f3a557d98980f72892c84d2b77eff4667c4aa9ea4"),
+                ("model.q4nx", 2_750_560_152, "a7d2d49a589d5cff79d48838d2bab4b0745e30e86189aec98ad1e51dff49ffe2"),
+            ],
+        }),
     },
 ];
+
+/// The setting names a model for the NPU.
+fn npu_model(model: &str) -> Option<&'static NpuModel> {
+    catalog(model.trim()).and_then(|m| m.npu)
+}
 
 pub fn catalog(id: &str) -> Option<&'static CatalogModel> {
     CATALOG.iter().find(|m| m.id == id)
@@ -134,6 +199,23 @@ pub struct Hardware {
     pub ram_mb: u64,
     /// vulkan-1.dll is there: the graphics card's driver speaks Vulkan.
     pub vulkan: bool,
+    /// An NPU that runs the models made for it (NPU_PCI).
+    pub npu: bool,
+}
+
+fn has_npu() -> bool {
+    use crate::probes::reg::{Key, HKEY_LOCAL_MACHINE};
+    Key::open(HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Enum\PCI").is_some_and(|k| k.subkeys().iter().any(|s| s.to_uppercase().starts_with(NPU_PCI)))
+}
+
+/// A card of its own, or part of the processor. The memory alone does not say:
+/// the BIOS may set 2 GB or more aside for an integrated Radeon, and the
+/// laptop's 840M passed for a card with 2 GB (the smallest model advised, 23
+/// Dec 2026). Those are called «AMD Radeon(TM) 840M Graphics», the cards «Radeon RX/Pro …».
+fn own_card(name: &str, vendor: &str, dedicated_mb: u64) -> bool {
+    let n = name.to_lowercase();
+    let inside = vendor == "amd" && n.contains("graphics") && !n.contains(" rx ") && !n.contains(" pro w");
+    dedicated_mb >= 1024 && !inside
 }
 
 /// The graphics cards (DXGI, as Task Manager counts their memory: past 4 GB
@@ -160,25 +242,26 @@ pub fn hardware() -> Hardware {
                     _ => "",
                 };
                 let dedicated_mb = (d.DedicatedVideoMemory as u64) / (1024 * 1024);
+                let discrete = own_card(&name, vendor, dedicated_mb);
                 gpus.push(Gpu {
                     name,
                     vendor: vendor.into(),
                     dedicated_mb,
                     shared_mb: (d.SharedSystemMemory as u64) / (1024 * 1024),
-                    discrete: dedicated_mb >= 1024,
+                    discrete,
                 });
             }
         }
     }
-    // The card with the most memory of its own first.
-    gpus.sort_by(|a, b| b.dedicated_mb.cmp(&a.dedicated_mb));
+    // A card of its own first, the one with the most memory.
+    gpus.sort_by_key(|g| std::cmp::Reverse((g.discrete, g.dedicated_mb)));
     let ram_mb = unsafe {
         use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
         let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
         if GlobalMemoryStatusEx(&mut m).is_ok() { m.ullTotalPhys / (1024 * 1024) } else { 0 }
     };
     let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    Hardware { gpus, ram_mb, vulkan: system.join(r"System32\vulkan-1.dll").is_file() }
+    Hardware { gpus, ram_mb, vulkan: system.join(r"System32\vulkan-1.dll").is_file(), npu: has_npu() }
 }
 
 /// How much a model may take on this PC, MB, and where: a card's own memory
@@ -208,11 +291,13 @@ fn need_mb(m: &CatalogModel) -> u64 {
 const IGPU_BEST: &str = "gemma-4-e2b";
 
 /// The best model of the catalog that fits (CATALOG goes from the simplest to
-/// the best, not by file size); the smallest when none does.
+/// the best, not by file size); the smallest when none does. A card of its own
+/// beats the NPU: bigger models, faster.
 pub fn recommend(hw: &Hardware) -> &'static str {
+    let card = budget(hw).1 == "gpu";
     CATALOG
         .iter()
-        .filter(|m| fit(hw, m) == "ok")
+        .filter(|m| fit(hw, m) == "ok" && !(card && m.npu.is_some()))
         .last()
         .map(|m| m.id)
         .unwrap_or(CATALOG[0].id)
@@ -226,6 +311,10 @@ fn past_igpu_best(m: &CatalogModel) -> bool {
 /// "ok" fits, "tight" fits in system memory only (slow), "no" does not fit.
 fn fit(hw: &Hardware, m: &CatalogModel) -> &'static str {
     let (room, place) = budget(hw);
+    if m.npu.is_some() {
+        // The NPU works in the system memory (5 GB in use on the laptop).
+        return if hw.npu && need_mb(m) <= hw.ram_mb / 2 { "ok" } else { "no" };
+    }
     if place == "igpu" && past_igpu_best(m) && need_mb(m) <= room {
         return "tight";
     }
@@ -316,6 +405,9 @@ static GPU_CRASHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// A catalog model's file is there and as big as it should be (a cut or
 /// mixed file is not a model).
 fn whole(path: &Path, m: &CatalogModel) -> bool {
+    if let Some(n) = m.npu {
+        return n.files.iter().all(|(name, size, _)| std::fs::metadata(path.with_file_name(name)).is_ok_and(|x| x.is_file() && x.len() == *size));
+    }
     std::fs::metadata(path).is_ok_and(|x| x.is_file() && x.len() == m.size)
 }
 
@@ -334,6 +426,25 @@ pub fn models_dir() -> PathBuf {
 fn server_exe() -> Option<PathBuf> {
     let exe = runtime_dir().join("llama-server.exe");
     exe.is_file().then_some(exe)
+}
+
+fn npu_dir() -> PathBuf {
+    crate::settings::local_dir().join("npu")
+}
+
+fn npu_exe() -> Option<PathBuf> {
+    let exe = npu_dir().join(NPU_BUILD).join("flm.exe");
+    exe.is_file().then_some(exe)
+}
+
+/// The engine that runs `model`.
+fn engine_exe(model: &str) -> Option<PathBuf> {
+    if npu_model(model).is_some() { npu_exe() } else { server_exe() }
+}
+
+/// `model` goes on the graphics card (the NPU's never does).
+async fn on_gpu(model: &str) -> bool {
+    npu_model(model).is_none() && use_gpu().await
 }
 
 fn log_path() -> PathBuf {
@@ -365,7 +476,7 @@ pub fn model_path(model: &str) -> Result<PathBuf, String> {
 
 /// The engine and the model's file are on this PC.
 pub fn ready(model: &str) -> bool {
-    server_exe().is_some() && model_path(model).is_ok()
+    engine_exe(model).is_some() && model_path(model).is_ok()
 }
 
 /// How the chat names a model: the catalog's name, or the file's.
@@ -388,6 +499,8 @@ pub struct ModelStatus {
     pub partial: u64,
     /// On this PC: "ok", "tight" (slow, in system memory) or "no".
     pub fit: &'static str,
+    /// It runs on the NPU.
+    pub npu: bool,
 }
 
 #[derive(Serialize)]
@@ -422,6 +535,8 @@ pub fn status() -> Status {
         runtime_size: RUNTIME_SIZE,
         models: CATALOG
             .iter()
+            // Without that NPU the model is not offered at all.
+            .filter(|m| m.npu.is_none() || hw.npu)
             .map(|m| ModelStatus {
                 id: m.id,
                 name: m.name,
@@ -429,6 +544,7 @@ pub fn status() -> Status {
                 installed: whole(&dir.join(m.file), m),
                 partial: std::fs::metadata(part_path(&dir.join(m.file))).map(|x| x.len()).unwrap_or(0),
                 fit: fit(&hw, m),
+                npu: m.npu.is_some(),
             })
             .collect(),
         running,
@@ -626,23 +742,7 @@ async fn install_runtime(app: &AppHandle, cancel: &AtomicBool) -> Result<(), Str
         fetch(RUNTIME_URL, &zip, RUNTIME_SIZE, RUNTIME_SHA256, cancel, &emitter(app, "runtime", RUNTIME_SIZE)).await?;
     }
     let tmp = dir.join(format!("{RUNTIME_BUILD}.tmp"));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let tar = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows")).join(r"System32\tar.exe");
-    let out = tokio::process::Command::new(tar)
-        .arg("-xf")
-        .arg(&zip)
-        .arg("-C")
-        .arg(&tmp)
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .await
-        .map_err(|e| tf("Non riesco a estrarre il motore: {e}", &[("e", &e)]))?;
-    if !out.status.success() || !tmp.join("llama-server.exe").is_file() {
-        let _ = std::fs::remove_dir_all(&tmp);
-        let _ = std::fs::remove_file(&zip);
-        return Err(t("Non riesco a estrarre il motore del modello sul PC. Riprova.").into());
-    }
+    unpack(&zip, &tmp, "llama-server.exe").await?;
     // The other tools of the package are not needed.
     for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
         let p = e.path();
@@ -665,6 +765,87 @@ async fn install_runtime(app: &AppHandle, cancel: &AtomicBool) -> Result<(), Str
     devices().await;
     Ok(())
 }
+/// `zip` into the new folder `to`, where `exe` must be.
+async fn unpack(zip: &Path, to: &Path, exe: &str) -> Result<(), String> {
+    let _ = std::fs::remove_dir_all(to);
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    let tar = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows")).join(r"System32\tar.exe");
+    let out = tokio::process::Command::new(tar)
+        .arg("-xf")
+        .arg(zip)
+        .arg("-C")
+        .arg(to)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .await
+        .map_err(|e| tf("Non riesco a estrarre il motore: {e}", &[("e", &e)]))?;
+    if !out.status.success() || !to.join(exe).is_file() {
+        let _ = std::fs::remove_dir_all(to);
+        let _ = std::fs::remove_file(zip);
+        return Err(t("Non riesco a estrarre il motore del modello sul PC. Riprova.").into());
+    }
+    Ok(())
+}
+
+/// FastFlowLM, and whether the NPU's driver is one it works with.
+async fn install_npu(app: &AppHandle, cancel: &AtomicBool) -> Result<(), String> {
+    if npu_exe().is_none() {
+        let dir = npu_dir();
+        let zip = dir.join(format!("flm-{NPU_BUILD}.zip"));
+        if !zip.is_file() {
+            fetch(NPU_URL, &zip, NPU_SIZE, NPU_SHA256, cancel, &emitter(app, "runtime", NPU_SIZE)).await?;
+        }
+        let tmp = dir.join(format!("{NPU_BUILD}.tmp"));
+        unpack(&zip, &tmp, "flm.exe").await?;
+        let _ = std::fs::remove_dir_all(dir.join(NPU_BUILD));
+        std::fs::rename(&tmp, dir.join(NPU_BUILD)).map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&zip);
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            if e.path().is_dir() && e.file_name().to_string_lossy() != NPU_BUILD {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+        crate::log::line(format!("modello sul PC: motore per la NPU {NPU_BUILD} installato"));
+    }
+    let exe = npu_exe().ok_or(t("Non riesco a estrarre il motore del modello sul PC. Riprova."))?;
+    let out = tokio::process::Command::new(&exe)
+        .args(["validate", "--json"])
+        .env("FLM_DISABLE_UPDATE_CHECK", "1")
+        .stdin(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .kill_on_drop(true)
+        .output();
+    let said = match tokio::time::timeout(Duration::from_secs(30), out).await {
+        Ok(Ok(o)) => String::from_utf8_lossy(&o.stdout).into_owned(),
+        _ => String::new(),
+    };
+    if npu_ready(&said) {
+        return Ok(());
+    }
+    crate::log::line(format!("modello sul PC: la NPU non è pronta: {}", said.split_whitespace().collect::<Vec<_>>().join(" ")));
+    Err(t("La NPU di questo PC non è pronta: aggiorna il suo driver (Windows Update o il sito del produttore del PC) e riprova.").into())
+}
+
+/// What `flm validate --json` answers.
+fn npu_ready(said: &str) -> bool {
+    serde_json::from_str::<Value>(said).ok().and_then(|v| v.get("ready").and_then(Value::as_bool)).unwrap_or(false)
+}
+
+/// The files of a model for the NPU, one after the other under one bar.
+async fn fetch_npu(app: &AppHandle, m: &CatalogModel, n: &NpuModel, cancel: &AtomicBool) -> Result<(), String> {
+    let main = models_dir().join(m.file);
+    let show = emitter(app, m.id, m.size);
+    let mut before = 0u64;
+    for (name, size, sha256) in n.files {
+        let dest = main.with_file_name(name);
+        if !std::fs::metadata(&dest).is_ok_and(|x| x.len() == *size) {
+            fetch(&format!("{}{name}", n.base), &dest, *size, sha256, cancel, &|done| show(before + done)).await?;
+        }
+        before += size;
+        show(before);
+    }
+    Ok(())
+}
 
 /// "Scarica": the engine when missing, then the model (`id` "runtime" = only the engine).
 pub async fn download(app: &AppHandle, id: &str) -> Result<(), String> {
@@ -678,6 +859,12 @@ pub async fn download(app: &AppHandle, id: &str) -> Result<(), String> {
         *active = Some((id.to_string(), cancel.clone()));
     }
     let result = async {
+        if let Some((m, n)) = model.and_then(|m| m.npu.map(|n| (m, n))) {
+            install_npu(app, &cancel).await?;
+            fetch_npu(app, m, n, &cancel).await?;
+            crate::log::line(format!("modello sul PC: scaricato {}", m.name));
+            return Ok(());
+        }
         if server_exe().is_none() {
             install_runtime(app, &cancel).await?;
         }
@@ -714,6 +901,11 @@ pub fn delete(id: &str) -> Result<(), String> {
             }
             *s = None;
         }
+    }
+    if m.npu.is_some() {
+        // Its folder is only its own.
+        let Some(dir) = path.parent().filter(|d| d.is_dir()) else { return Ok(()) };
+        return std::fs::remove_dir_all(dir).map_err(|e| tf("Non riesco a eliminare il modello: {e}", &[("e", &e)]));
     }
     let _ = std::fs::remove_file(part_path(&path));
     match std::fs::remove_file(&path) {
@@ -827,6 +1019,8 @@ impl Drop for Job {
 pub struct Lease {
     pub base: String,
     pub key: String,
+    /// The name the server knows its model by.
+    pub model: String,
     port: u16,
 }
 
@@ -842,7 +1036,7 @@ impl Drop for Lease {
 fn lease(s: &mut Server) -> Lease {
     s.busy += 1;
     s.last_used = Instant::now();
-    Lease { base: format!("http://127.0.0.1:{}/v1", s.port), key: s.key.clone(), port: s.port }
+    Lease { base: format!("http://127.0.0.1:{}/v1", s.port), key: s.key.clone(), model: npu_model(&s.model).map_or("easyisland", |n| n.tag).to_string(), port: s.port }
 }
 
 /// The last lines of the server's log: why it did not start.
@@ -857,7 +1051,7 @@ fn log_tail() -> String {
 pub async fn ensure(model: &str, min_context: u32) -> Result<Lease, String> {
     let path = model_path(model)?;
     let _one = STARTING.lock().await;
-    let gpu = use_gpu().await;
+    let gpu = on_gpu(model).await;
     match start(model, &path, min_context, gpu).await {
         // Out at once on the graphics card: once more on the processor.
         Err(Start::Crashed(e)) if gpu => {
@@ -893,7 +1087,8 @@ impl From<&str> for Start {
 async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<Lease, Start> {
     let path = path.to_path_buf();
     let hw = hardware_cached();
-    let context = context_for(&hw, &path, gpu);
+    let npu = npu_model(model);
+    let context = if npu.is_some() { TERMINAL_CONTEXT } else { context_for(&hw, &path, gpu) };
     if context < min_context {
         return Err(t("Per la Modalità terminale il modello sul PC deve stare sulla scheda grafica (serve più spazio per gli strumenti). Su questo PC usalo per la chat, o scegli un modello più piccolo.").into());
     }
@@ -914,13 +1109,21 @@ async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<
         }
         *s = None;
     }
-    let exe = server_exe().ok_or(t("Il motore del modello sul PC non è scaricato: Impostazioni → Chat → Modello sul PC."))?;
+    let exe = engine_exe(model).ok_or(t("Il motore del modello sul PC non è scaricato: Impostazioni → Chat → Modello sul PC."))?;
     let port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port()).map_err(|e| e.to_string())?;
     let key: String = crate::msgraph::random(16).iter().map(|b| format!("{b:02x}")).collect();
     std::fs::create_dir_all(llama_dir()).map_err(|e| e.to_string())?;
     let log = std::fs::File::create(log_path()).map_err(|e| e.to_string())?;
     let log2 = log.try_clone().map_err(|e| e.to_string())?;
     let mut cmd = tokio::process::Command::new(&exe);
+    if let Some(n) = npu {
+        // It has no key: like llama-server only this PC reaches it, and it
+        // refuses web pages of other sites. Everything is on the disk already.
+        cmd.args(["serve", n.tag, "--host", "127.0.0.1", "--port", &port.to_string(), "--ctx-len", &context.to_string()])
+            .args(["--prefix-cache-mb", NPU_CACHE_MB, "--prefix-slots", NPU_CACHE_SLOTS])
+            .env("FLM_MODEL_PATH", models_dir().join("npu"))
+            .env("FLM_DISABLE_UPDATE_CHECK", "1");
+    } else {
     cmd.arg("-m")
         .arg(&path)
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
@@ -931,8 +1134,9 @@ async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<
         .args(["-ngl", if gpu { "99" } else { "0" }])
         .args(if gpu { vec!["-ub", if budget(&hw).1 == "gpu" { "2048" } else { "1024" }] } else { Vec::new() })
         // The key goes in the environment, not on the command line other programs can read.
-        .env("LLAMA_API_KEY", &key)
-        .current_dir(runtime_dir())
+        .env("LLAMA_API_KEY", &key);
+    }
+    cmd.current_dir(exe.parent().unwrap_or(Path::new(".")))
         .stdin(std::process::Stdio::null())
         .stdout(log)
         .stderr(log2)
@@ -940,9 +1144,11 @@ async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     let mut child = cmd.spawn().map_err(|e| tf("Impossibile avviare il modello sul PC: {e}", &[("e", &e)]))?;
     let job = child.raw_handle().and_then(Job::for_process);
-    crate::log::line(format!("modello sul PC: avvio di {} sulla porta {port} ({}, {context} token)", display_name(model), if gpu { "scheda grafica" } else { "processore" }));
+    crate::log::line(format!("modello sul PC: avvio di {} sulla porta {port} ({}, {context} token)", display_name(model), place_name(model, gpu)));
 
-    // Ready when /health says 200 (503 while the model loads).
+    // Ready when /health says 200 (503 while the model loads); the NPU's server
+    // answers only once the model is loaded.
+    let health = if npu.is_some() { "v1/models" } else { "health" };
     let client = reqwest::Client::builder().timeout(Duration::from_secs(2)).build().map_err(|e| e.to_string())?;
     let started = Instant::now();
     loop {
@@ -955,7 +1161,7 @@ async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<
                 tf("Il modello sul PC si è chiuso all'avvio:\n{tail}", &[("tail", &tail)])
             }));
         }
-        if let Ok(r) = client.get(format!("http://127.0.0.1:{port}/health")).send().await {
+        if let Ok(r) = client.get(format!("http://127.0.0.1:{port}/{health}")).send().await {
             if r.status().is_success() {
                 break;
             }
@@ -971,6 +1177,11 @@ async fn start(model: &str, path: &Path, min_context: u32, gpu: bool) -> Result<
     *SERVER.lock().unwrap() = Some(server);
     watch();
     Ok(l)
+}
+
+/// Where it runs, for the log.
+fn place_name(model: &str, gpu: bool) -> &'static str {
+    if npu_model(model).is_some() { "NPU" } else if gpu { "scheda grafica" } else { "processore" }
 }
 
 /// The key of the running server, for openai.rs.
@@ -989,7 +1200,7 @@ fn watch() {
             let mut s = SERVER.lock().unwrap();
             let stop = match s.as_mut() {
                 None => true,
-                Some(sv) => !matches!(sv.child.try_wait(), Ok(None)) || (sv.busy == 0 && sv.last_used.elapsed() >= IDLE),
+                Some(sv) => !matches!(sv.child.try_wait(), Ok(None)) || (sv.busy == 0 && sv.last_used.elapsed() >= if npu_model(&sv.model).is_some() { NPU_IDLE } else { IDLE }),
             };
             if stop {
                 *s = None;
@@ -1006,7 +1217,7 @@ fn watch() {
 async fn complete(model: &str, messages: Value, max_tokens: u32, timeout: Duration) -> Result<(String, Value), String> {
     let lease = ensure(model, 0).await?;
     let client = reqwest::Client::builder().timeout(timeout).build().map_err(|e| e.to_string())?;
-    let body = json!({ "model": "easyisland", "messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "stream": false });
+    let body = json!({ "model": lease.model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "stream": false, "think": false });
     let response = client
         .post(format!("{}/chat/completions", lease.base))
         .bearer_auth(&lease.key)
@@ -1021,7 +1232,16 @@ async fn complete(model: &str, messages: Value, max_tokens: u32, timeout: Durati
         return Err(format!("{status} {why}"));
     }
     let text = v.pointer("/choices/0/message/content").and_then(Value::as_str).unwrap_or("").to_string();
-    Ok((without_thinking(&text), v.get("timings").cloned().unwrap_or(Value::Null)))
+    Ok((without_thinking(&text), timings(&v)))
+}
+
+/// How fast, as llama-server says it («timings»); the NPU's server says it in «usage».
+fn timings(v: &Value) -> Value {
+    if let Some(x) = v.get("timings") {
+        return x.clone();
+    }
+    let n = |k: &str| v.get("usage").and_then(|u| u.get(k)).cloned().unwrap_or(Value::Null);
+    json!({ "predicted_per_second": n("decoding_speed_tps"), "prompt_per_second": n("prefill_speed_tps") })
 }
 
 pub(crate) fn without_thinking(text: &str) -> String {
@@ -1058,7 +1278,7 @@ pub async fn bench(model: &str) -> Result<Bench, String> {
     let n = |k: &str| timings.get(k).and_then(Value::as_f64).unwrap_or(0.0);
     let gpu = SERVER.lock().unwrap().as_ref().is_some_and(|s| s.gpu);
     let b = Bench { write_tps: n("predicted_per_second"), read_tps: n("prompt_per_second"), ms: started.elapsed().as_millis() as u64, gpu, sample: text };
-    crate::log::line(format!("modello sul PC: prova di {}: {:.0} token/s scritti, {:.0} letti, {} ms, {}", display_name(model), b.write_tps, b.read_tps, b.ms, if gpu { "scheda grafica" } else { "processore" }));
+    crate::log::line(format!("modello sul PC: prova di {}: {:.0} token/s scritti, {:.0} letti, {} ms, {}", display_name(model), b.write_tps, b.read_tps, b.ms, place_name(model, gpu)));
     Ok(b)
 }
 
@@ -1111,12 +1331,12 @@ pub async fn compose(app: &AppHandle, question: &str, lines: &[String]) -> Optio
         s.engine_models.get("local").cloned().unwrap_or_default()
     };
     let path = model_path(&model).ok()?;
-    server_exe()?;
+    engine_exe(&model)?;
     // Only with the server already up: loading the model takes up to
     // START_TIMEOUT, and the answer from the memory must not wait for it
     // (review of 16 Nov 2026). The first time the lines go as they are and the
     // model loads meanwhile, for the next one.
-    if !running(&path, use_gpu().await) {
+    if !running(&path, on_gpu(&model).await) {
         if STARTING.try_lock().is_ok() {
             let model = model.clone();
             tauri::async_runtime::spawn(async move {
@@ -1168,6 +1388,13 @@ fn running(path: &Path, gpu: bool) -> bool {
     SERVER.lock().unwrap_or_else(|e| e.into_inner()).as_mut().is_some_and(|s| s.path == path && s.gpu == gpu && matches!(s.child.try_wait(), Ok(None)))
 }
 
+/// What the chat says while `model` starts, when that takes a while.
+pub fn starting_note(model: &str) -> Option<String> {
+    npu_model(model)?;
+    let on = SERVER.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.model == model.trim());
+    (!on).then(|| format!("> ⏳ {}", t("Carico il modello sulla NPU: circa mezzo minuto, poi resta pronto per 15 minuti.")))
+}
+
 /// "Spegni ora", and when the engine or the model changes.
 pub fn stop() {
     *SERVER.lock().unwrap() = None;
@@ -1184,8 +1411,14 @@ mod tests {
         for m in CATALOG {
             assert_eq!(m.sha256.len(), 64, "{}", m.id);
             assert!(m.sha256.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()), "{}", m.id);
-            assert!(m.url.starts_with("https://huggingface.co/") && m.url.ends_with(m.file), "{}", m.id);
-            assert!(m.file.ends_with(".gguf") && m.size > 100_000_000, "{}", m.id);
+            assert!(m.url.starts_with("https://huggingface.co/"), "{}", m.id);
+            if let Some(n) = m.npu {
+                assert_eq!(n.files.iter().map(|f| f.1).sum::<u64>(), m.size, "{}", m.id);
+                assert!(n.files.iter().all(|f| f.2.len() == 64) && m.url.starts_with(n.base) && m.file.starts_with(r"npu\models\"), "{}", m.id);
+                assert_eq!(n.files.last().map(|f| f.2), Some(m.sha256));
+                continue;
+            }
+            assert!(m.url.ends_with(m.file) && m.file.ends_with(".gguf") && m.size > 100_000_000, "{}", m.id);
         }
         let mut ids: Vec<&str> = CATALOG.iter().map(|m| m.id).collect();
         ids.dedup();
@@ -1264,7 +1497,7 @@ mod tests {
     }
 
     fn pc(gpus: Vec<Gpu>, ram_gb: u64) -> Hardware {
-        Hardware { gpus, ram_mb: ram_gb * 1024, vulkan: true }
+        Hardware { gpus, ram_mb: ram_gb * 1024, vulkan: true, npu: false }
     }
 
     #[test]
@@ -1280,9 +1513,51 @@ mod tests {
         assert_eq!(fit(&igpu, catalog("qwen3.5-4b").unwrap()), "tight");
         assert_eq!(fit(&igpu, catalog("qwen3.5-9b").unwrap()), "tight");
         // No card, little memory: the smallest, on the processor.
-        let cpu = Hardware { gpus: vec![], ram_mb: 8 * 1024, vulkan: false };
+        let cpu = Hardware { gpus: vec![], ram_mb: 8 * 1024, vulkan: false, npu: false };
         assert_eq!(budget(&cpu).1, "cpu");
         assert_eq!(recommend(&cpu), "qwen3.5-0.8b");
+    }
+
+    #[test]
+    fn the_npu_has_its_model_only_where_there_is_one() {
+        let amd = || vec![Gpu { name: "AMD Radeon(TM) 840M Graphics".into(), vendor: "amd".into(), dedicated_mb: 512, shared_mb: 7_000, discrete: false }];
+        let mut laptop = pc(amd(), 14);
+        assert_eq!(fit(&laptop, catalog("qwen3.5-4b-npu").unwrap()), "no");
+        laptop.npu = true;
+        assert_eq!(recommend(&laptop), "qwen3.5-4b-npu");
+        // Too little memory; a card of its own.
+        let small = Hardware { npu: true, ..pc(amd(), 8) };
+        assert_ne!(recommend(&small), "qwen3.5-4b-npu");
+        // 2 GB set aside for the integrated Radeon do not make it a card.
+        assert!(!own_card("AMD Radeon(TM) 840M Graphics", "amd", 2_048) && !own_card("AMD Radeon(TM) Graphics", "amd", 4_096));
+        assert!(own_card("AMD Radeon RX 7600", "amd", 8_192) && own_card("NVIDIA GeForce RTX 3070", "nvidia", 8_192) && !own_card("Intel(R) UHD Graphics", "intel", 128));
+        let card = Hardware { npu: true, ..pc(vec![Gpu { name: "RTX".into(), vendor: "nvidia".into(), dedicated_mb: 8_192, shared_mb: 0, discrete: true }], 32) };
+        assert_eq!(recommend(&card), "qwen3.5-9b");
+        assert!(npu_model("qwen3.5-4b-npu").is_some() && npu_model("qwen3.5-4b").is_none());
+        assert!(npu_ready("{ \"npu_driver_ok\": true, \"ready\": true }") && !npu_ready("{ \"ready\": false }") && !npu_ready(""));
+        let v = json!({ "usage": { "decoding_speed_tps": 14.0, "prefill_speed_tps": 2000.0 } });
+        assert_eq!(timings(&v)["predicted_per_second"], 14.0);
+    }
+
+    /// The whole road on a PC with the NPU, with the files where the app keeps
+    /// them (LOCALAPPDATA of the test): start, a question, a tool, the speed, stop.
+    /// cargo test --lib local_model::tests::on_the_npu -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn on_the_npu() {
+        run(async {
+            let model = "qwen3.5-4b-npu";
+            println!("npu: {} · consigliato: {}", hardware().npu, recommend(&hardware()));
+            assert!(ready(model));
+            let started = Instant::now();
+            let l = ensure(model, TERMINAL_CONTEXT).await.unwrap();
+            println!("pronto in {:.1} s come {}", started.elapsed().as_secs_f64(), l.model);
+            let b = bench(model).await.unwrap();
+            println!("scrive {:.1} legge {:.0}: {}", b.write_tps, b.read_tps, b.sample);
+            assert!(b.write_tps > 1.0 && !b.gpu);
+            drop(l);
+            stop();
+        });
     }
 
     #[test]

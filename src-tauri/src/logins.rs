@@ -233,21 +233,30 @@ pub async fn copy(id: &str) -> Result<(), String> {
 /// password goes into the page and nowhere else. `want` = a user or a name,
 /// when the site has more than one.
 pub(crate) fn for_page(url: &str, want: &str) -> Result<crate::dvc::WebLogin, String> {
+    let l = saved_for(url, want)?;
+    let password = crate::secrets::get(&key(&l.id)).ok_or_else(|| t("La password non è più in Gestione credenziali di Windows.").to_string())?;
+    Ok(crate::dvc::WebLogin { name: label(&l), url: l.site.clone(), user: l.user.clone(), password })
+}
+
+fn label(l: &Login) -> String {
+    if l.name.is_empty() { l.user.clone() } else { format!("{} ({})", l.user, l.name) }
+}
+
+/// Which saved login `for_page` would use, its password not read: also asked
+/// before the card, so nobody clicks Consenti for a sign-in that cannot be.
+pub(crate) fn saved_for(url: &str, want: &str) -> Result<Login, String> {
     let site = origin(url).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
     let all: Vec<Login> = with_book(|b| b.logins.iter().filter(|l| fits(&l.site, &site)).cloned().collect())?;
     let want = want.trim().to_lowercase();
     let picked: Vec<&Login> = if want.is_empty() { all.iter().collect() } else { all.iter().filter(|l| l.user.to_lowercase() == want || l.name.to_lowercase() == want).collect() };
-    let label = |l: &Login| if l.name.is_empty() { l.user.clone() } else { format!("{} ({})", l.user, l.name) };
-    let l = match picked.as_slice() {
-        [one] => (*one).clone(),
+    match picked.as_slice() {
+        [one] => Ok((*one).clone()),
         [] if all.is_empty() => {
-            return Err(tf("Nessuna password salvata per {s} nell'Anteprima: usa entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui (poi EasyIsland gli propone di salvarla).", &[("s", &shown(&site))]))
+            Err(tf("Nessuna password salvata per {s} nell'Anteprima: usa user e password se l'utente li ha scritti in questa chat, entry con una voce di Devolutions, oppure chiedi all'utente di entrare lui. Per le prossime volte la può aggiungere in Impostazioni → Chat → Strumenti e lavoro.", &[("s", &shown(&site))]))
         }
-        [] => return Err(tf("Nessun accesso «{w}» per {s}. Salvati: {list}. Rifai con user.", &[("w", &want), ("s", &shown(&site)), ("list", &all.iter().map(label).collect::<Vec<_>>().join("; "))])),
-        many => return Err(tf("Più accessi salvati per {s}: {list}. Rifai con user (l'utente o il nome); se non sai quale, chiedilo all'utente.", &[("s", &shown(&site)), ("list", &many.iter().map(|l| label(l)).collect::<Vec<_>>().join("; "))])),
-    };
-    let password = crate::secrets::get(&key(&l.id)).ok_or_else(|| t("La password non è più in Gestione credenziali di Windows.").to_string())?;
-    Ok(crate::dvc::WebLogin { name: label(&l), url: l.site.clone(), user: l.user.clone(), password })
+        [] => Err(tf("Nessun accesso «{w}» per {s}. Salvati: {list}. Rifai con user.", &[("w", &want), ("s", &shown(&site)), ("list", &all.iter().map(label).collect::<Vec<_>>().join("; "))])),
+        many => Err(tf("Più accessi salvati per {s}: {list}. Rifai con user (l'utente o il nome); se non sai quale, chiedilo all'utente.", &[("s", &shown(&site)), ("list", &many.iter().map(|l| label(l)).collect::<Vec<_>>().join("; "))])),
+    }
 }
 
 /// After a sign-in with a saved login: its last use. Nothing to tell the chat.

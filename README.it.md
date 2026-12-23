@@ -85,11 +85,11 @@ Guida i tuoi agenti di programmazione (Claude Code, Codex, opencode, Antigravity
 
 ## Ultime versioni
 
+- **1.0.78** — **fino a 9 motori nella stessa chat**, in riquadri a griglia; Modello sul PC **sulla NPU** dei Ryzen AI; «Automatica» chiede **solo per le azioni delicate**; accessi ai siti con **le password scritte in chat**; Claude Code **mai chiuso mentre rinnova l'accesso**.
 - **1.0.77** — Antigravity in «Automatica» **senza card di troppo**; permessi della chat che **aspettano 10 minuti**; ricerca dei ticket con gli **Zammad recenti** e campo della risposta **chiaro o scuro** come il tema.
 - **1.0.76** — Zammad: **rispondi a tutti**, **firma HTML** e **testo formattato** nelle email; la chat **non perde più la tastiera** mentre lavora.
 - **1.0.75** — la chat **entra davvero con le password salvate**; l'elenco di Windows non copre più i suggerimenti dell'Anteprima; Consenti ogni volta.
 - **1.0.74** — la chat sa di poter **entrare nei siti con le password salvate** nell'Anteprima.
-- **1.0.73** — l'**Anteprima si vede di nuovo** (vuota nella 1.0.72); la **chat entra nei siti con le password salvate**, dopo Consenti e senza vederle.
 - **1.0.72** — **password salvate e suggerite nell'Anteprima**, solo in Gestione credenziali e mai alla chat; Anteprima **più veloce** a cliccare e a compilare i moduli; Devolutions legge l'indirizzo dei portali ed elimina una voce con conferma.
 - **1.0.66** — motore **«Server»**: la chat con l'agente sul server di easymemory, con il tuo account e la tua memoria, anche a PC spento; **riquadro Contesto** sull'anello con cosa occupa il contesto e «Compatta ora»; conferme dei siti e nuove finestre nell'Anteprima come in un browser.
 Tutte le versioni, con i dettagli: [CHANGELOG.md](CHANGELOG.md).

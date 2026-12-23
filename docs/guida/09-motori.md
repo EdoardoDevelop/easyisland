@@ -63,11 +63,12 @@ Nel pannello, pagina **Agente**, trovi le stesse conversazioni e in più:
 Un modello di intelligenza artificiale che gira **dentro EasyIsland**, senza programmi da installare e senza che niente esca dal PC. Nella card **Modello sul PC**:
 - in alto EasyIsland dice che **scheda grafica** hai e quanta memoria ha; il modello adatto al tuo PC ha l'etichetta **Consigliato per questo PC**, quelli troppo grandi o lenti lo dicono;
 - **Scarica** prende il modello (e, la prima volta, il motore llama.cpp, 37 MB); ogni file viene controllato prima dell'uso. Puoi anche usare un file **GGUF** che hai già;
+- se il PC ha un processore per l'IA (**NPU** AMD, Ryzen AI 300 e 400) compare anche **Qwen 3.5 4B (NPU)**: legge i testi lunghi molto più in fretta della scheda grafica integrata e consuma poco. La prima volta scarica anche il suo motore, [FastFlowLM](https://github.com/ROCm/FastFlowLM) (67 MB); se il driver della NPU è vecchio, EasyIsland lo dice;
 - **Prova la velocità** dice quanti token al secondo scrive e se lavora sulla scheda grafica (da 15 in su la chat è scorrevole);
 - **Scheda grafica**: acceso, il modello lavora sulla scheda (NVIDIA, AMD o Intel); spento, solo sul processore;
 - **Risposte dalla memoria**: quando EasyIsland risponde dalla memoria, il modello scrive la risposta con le righe trovate; le righe restano sotto, e se il modello nomina qualcosa che non c'è si vedono solo le righe.
 
-Il modello si avvia quando serve e si spegne da solo dopo 5 minuti senza domande, liberando memoria e scheda grafica. Con la **modalità terminale** esegue comandi e modifica file da solo, dopo il tuo permesso, senza altri programmi, se sta sulla scheda grafica.
+Il modello si avvia quando serve e si spegne da solo dopo 5 minuti senza domande, liberando memoria e scheda grafica. Quello sulla NPU impiega circa mezzo minuto a partire, quindi resta acceso 15 minuti. Con la **modalità terminale** esegue comandi e modifica file da solo, dopo il tuo permesso, senza altri programmi, se sta sulla scheda grafica o sulla NPU.
 
 ## Ollama e LM Studio
 Con la **modalità terminale**, come il Modello sul PC e OpenRouter, usano il terminale interno di EasyIsland: comandi e file dopo il tuo permesso, senza opencode. Serve un modello che sappia usare gli strumenti.

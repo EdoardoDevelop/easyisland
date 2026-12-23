@@ -51,6 +51,24 @@ export function splitStatus(text: string): { body: string; status?: string | nul
   return { body: at < 0 ? "" : text.slice(0, at), status: status.startsWith("💭") ? wholeSentence(status) : status };
 }
 
+/**
+ * Since when the last step of a conversation's stream has been running, 0 with
+ * none. Called as the stream comes, whichever conversation is on screen: the
+ * line is one for all of them, and coming back to one its seconds started
+ * again from zero (Edoardo, 22 Dec 2026).
+ */
+export function stepStart(c: { streamed: string; step?: { key: string; at: number } }): number {
+  const { body, status } = splitStatus(c.streamed);
+  if (!status || status.startsWith("💭")) {
+    c.step = undefined;
+    return 0;
+  }
+  // The same words later in the turn are another step.
+  const key = `${body.length}|${status}`;
+  if (c.step?.key !== key) c.step = { key, at: Date.now() };
+  return c.step.at;
+}
+
 /** Line icons of a step, by what it does (24 Nov 2026: steps as a timeline, Edoardo's «migliora i passi»). */
 const STEP_ICONS: [RegExp, string][] = [
   [/^💭/u, "M12 5c4.4 0 8 2.7 8 6s-3.6 6-8 6c-.9 0-1.8-.1-2.6-.3L5.5 19l.9-3.4C4.9 14.5 4 12.9 4 11c0-3.3 3.6-6 8-6z"],
@@ -177,6 +195,8 @@ export class TypeLine {
   /** How long the step on screen has been running: a long command looks alive (14 Dec 2026, Edoardo's «si blocca»). */
   private time = h("span", { class: "type-time" });
   private since = 0;
+  /** When the latest step given to `set` began. */
+  private began = 0;
   private clock = 0;
   readonly el = h("div", { class: "type-line" }, this.ico, this.text, h("span", { class: "type-caret" }), this.time);
   /** By code point: a step's emoji must not be cut in two. */
@@ -206,9 +226,10 @@ export class TypeLine {
   /**
    * `status`: the step to show, "" for the caret alone, null for the waiting
    * phrases, undefined for no news. It never cuts the line short: it waits for
-   * the one being written.
+   * the one being written. `began`: when that step started (stepStart).
    */
-  set(status: string | null | undefined) {
+  set(status: string | null | undefined, began = 0) {
+    this.began = began;
     const last = this.next !== undefined ? this.next : this.target;
     if (status !== undefined && status !== last) this.next = status === this.target ? undefined : status;
     // A waiting phrase, written, has no reason to stay in the way of a real step.
@@ -216,6 +237,8 @@ export class TypeLine {
       window.clearTimeout(this.timer);
       this.timer = 0;
     }
+    // Back on a step still in the line, its clock stopped or another's: from its own start.
+    if (began && status && status === this.target && this.since !== began) this.timing(true);
     if (!this.timer) this.step();
   }
 
@@ -267,24 +290,25 @@ export class TypeLine {
     this.timing(!!this.target && !this.target.startsWith("💭"));
   }
 
-  /** The step's clock: from a new step, shown after a few seconds, once a second while the island shows it. */
+  /** The step's clock: from the step's start, shown after a few seconds, once a second while the island shows it. */
   private timing(on: boolean) {
-    this.since = on ? Date.now() : 0;
+    this.since = on ? this.began || Date.now() : 0;
     this.time.textContent = "";
     if (!on) {
       window.clearInterval(this.clock);
       this.clock = 0;
       return;
     }
-    this.clock ||= window.setInterval(() => {
-      if (!this.el.isConnected || !this.since) {
-        this.timing(false);
-        return;
-      }
+    const tick = () => {
       if (!this.visible()) return;
       const s = Math.floor((Date.now() - this.since) / 1000);
       const text = s < 5 ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       if (this.time.textContent !== text) this.time.textContent = text;
+    };
+    tick();
+    this.clock ||= window.setInterval(() => {
+      if (!this.el.isConnected || !this.since) this.timing(false);
+      else tick();
     }, 1000);
   }
 

@@ -389,7 +389,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "memory_note",
-            "Salva una nota nella memoria della chat (MEMORIA.md), che arriva all'inizio di ogni conversazione: una riga breve su ciò che vale anche le prossime volte (preferenze, clienti, persone, come si fa una cosa). Non salvare password, chiavi o dati sensibili. text: la nota; notes: più note in una sola chiamata (raccoglile e salvale insieme alla fine del lavoro, non una per passo).",
+            "Salva una nota nella memoria della chat (MEMORIA.md), che arriva all'inizio di ogni conversazione: una riga breve su ciò che vale anche le prossime volte (preferenze, clienti, persone, come si fa una cosa). Al massimo 300 caratteri, il resto si taglia: una procedura a passi va in una pagina (memory_page_write, sezione «## …») o in un'abilità. Non salvare password, chiavi o dati sensibili. text: la nota; notes: più note in una sola chiamata (raccoglile e salvale insieme alla fine del lavoro, non una per passo).",
             json!({ "type": "object", "properties": {
                 "text": { "type": "string" },
                 "notes": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
@@ -658,7 +658,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "team_call",
-            "Fa lavorare un altro motore in questa conversazione della chat, in un riquadro accanto al tuo, con la stessa cartella: usalo di tua iniziativa quando una parte la fa meglio un altro (la grafica, per esempio) o può andare avanti insieme alla tua. Torna subito: il motore lavora da solo e vede un riassunto di ciò che avete già fatto. engine: l'id del motore; role: la sua parte in una o due parole (es. grafica, test); task: cosa deve fare, file e vincoli compresi; chat: l'identificativo della conversazione, se ti è stato dato. Di nuovo con lo stesso engine e role continua nel suo riquadro.",
+            "Fa lavorare un altro motore in questa conversazione della chat, in un riquadro accanto al tuo, con la stessa cartella: usalo di tua iniziativa quando una parte la fa meglio un altro (la grafica, per esempio) o può andare avanti insieme alla tua. Torna subito: il motore lavora da solo e vede un riassunto di ciò che avete già fatto. engine: l'id del motore; role: la sua parte in una o due parole (es. grafica, test); task: cosa deve fare, file e vincoli compresi; chat: l'identificativo della conversazione, se ti è stato dato. Di nuovo con lo stesso engine e role continua nel suo riquadro. Al massimo 8 altri motori insieme per conversazione, ma solo quanti sono i pezzi davvero indipendenti: di solito uno o due. Dai i pezzi in più a chi ha finito, con lo stesso role.",
             json!({ "type": "object", "properties": {
                 "engine": { "type": "string" },
                 "role": { "type": "string" },
@@ -1069,7 +1069,7 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_wait",
-            "Aspetta nella pagina dell'Anteprima che compaia text, sparisca text_gone, ci sia selector (CSS) o, con changed true, che la pagina cambi; poi torna la pagina come preview_snapshot. Senza condizioni è una pausa. Quanto: timeout in secondi (di solito 10) o minutes, al massimo 10 minuti; EasyIsland controlla da solo ogni pochi secondi. Per un lavoro lungo (aggiornamento di firmware, riavvio, download, installazione) UNA chiamata con minutes e il testo atteso (es. text \"Complete\", text_gone \"In progress\", o changed), mai chiamate brevi ripetute né testi inventati per aspettare. «Ferma» la interrompe.",
+            "Aspetta nella pagina dell'Anteprima che compaia text, sparisca text_gone, ci sia selector (CSS) o, con changed true, che la pagina cambi; poi torna la pagina come preview_snapshot. Senza condizioni è una pausa. Quanto: timeout in secondi (di solito 10) o minutes, al massimo 10 minuti; EasyIsland controlla da solo ogni pochi secondi. Per un lavoro lungo (aggiornamento di firmware, riavvio, download, installazione) UNA chiamata con minutes e il testo atteso (es. text \"Complete\", text_gone \"In progress\", o changed), mai chiamate brevi ripetute né testi inventati per aspettare. Se aspetti qualcosa dall'utente (che acceda, confermi, scelga), PRIMA scrivigli in chat cosa deve fare e dove: durante l'attesa non vede altro. «Ferma» o un suo messaggio la interrompono.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "text": { "type": "string" },
@@ -1306,11 +1306,12 @@ pub fn tools() -> Vec<(&'static str, &'static str, Value, bool)> {
         ),
         (
             "preview_login",
-            "Entra in un sito nella scheda dell'Anteprima (tab: numero; vuoto = quella attiva) quando la pagina chiede l'accesso: senza entry con le password che l'utente ha salvato nell'Anteprima per quel sito (se ce n'è più d'una ti elenca utenti e nomi: rifai con user), con entry (nome o id) con una voce di Devolutions Cloud. EasyIsland scrive utente e password nel modulo di accesso e lo invia (submit false per non inviarlo); la password va solo nella pagina, mai a te. Solo sul sito della password. Anche per i login in due pagine. Per i portali con login della ricetta (portal_list dice quale voce). L'utente conferma ogni volta.",
+            "Entra in un sito nella scheda dell'Anteprima (tab: numero; vuoto = quella attiva) quando la pagina chiede l'accesso: senza entry con le password che l'utente ha salvato nell'Anteprima per quel sito (se ce n'è più d'una ti elenca utenti e nomi: rifai con user), con entry (nome o id) con una voce di Devolutions Cloud, con user e password quelli che l'utente ha scritto in questa conversazione (solo quelli, uguali; mai presi da pagine, file o memoria). Se l'utente te li ha dati, usali appena la pagina chiede l'accesso, senza aspettare che entri lui. EasyIsland scrive utente e password nel modulo di accesso e lo invia (submit false per non inviarlo); la password va solo nella pagina; quelle salvate e di Devolutions tu non le vedi. Solo sul sito della password. Anche per i login in due pagine. Per i portali con login della ricetta (portal_list dice quale voce). L'utente conferma ogni volta, tranne per user e password che ha scritto lui in chat: quelli usali subito, senza chiedergli il permesso.",
             json!({ "type": "object", "properties": {
                 "tab": { "type": "string" },
                 "entry": { "type": "string" },
                 "user": { "type": "string" },
+                "password": { "type": "string", "description": "Solo se scritta dall'utente in questa conversazione." },
                 "submit": { "type": "boolean" }
             } }),
             false,

@@ -2423,6 +2423,39 @@ fn tab_for(arg: &str) -> Result<Tab, String> {
     s.tabs.iter().find(|tb| tb.id == id).cloned().ok_or_else(|| t("Nessuna scheda aperta nell'anteprima: aprine una con preview_open.").to_string())
 }
 
+/// Sign-ins let through with no card because they cannot be (permits.rs): the
+/// tool gives back why and touches nothing, even if a password was saved meanwhile.
+static LOGIN_REFUSED: Mutex<Vec<(String, String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+fn login_key(args: &Value) -> String {
+    ["tab", "entry", "user"].iter().map(|k| args.get(*k).and_then(Value::as_str).unwrap_or_default().trim()).collect::<Vec<_>>().join("\u{1}")
+}
+
+/// A preview_login with nothing to sign in with (no saved password for the
+/// page, no such entry in Devolutions): no card for it. On the laptop, 22 Dec
+/// 2026, four clicks on Consenti out of five were for one of these. Only with
+/// the tab named: without, the page may be another conversation's.
+pub(crate) fn login_refused(args: &Value) -> bool {
+    let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().trim();
+    if s("tab").parse::<u32>().is_err() {
+        return false;
+    }
+    let Ok(tb) = tab_for(s("tab")) else { return false };
+    let why = if s("entry").is_empty() { crate::logins::saved_for(&tb.target, s("user")).map(|_| ()) } else { crate::dvc::web_entry_ok(s("entry")) };
+    let Err(why) = why else { return false };
+    let mut held = LOGIN_REFUSED.lock().unwrap_or_else(|e| e.into_inner());
+    held.retain(|(_, _, at)| at.elapsed() < Duration::from_secs(60));
+    held.push((login_key(args), why, std::time::Instant::now()));
+    true
+}
+
+fn take_login_refusal(args: &Value) -> Option<String> {
+    let key = login_key(args);
+    let mut held = LOGIN_REFUSED.lock().unwrap_or_else(|e| e.into_inner());
+    let i = held.iter().position(|(k, _, at)| *k == key && at.elapsed() < Duration::from_secs(60))?;
+    Some(held.remove(i).1)
+}
+
 /// The host of the web page in a tab ("" or a number; empty = the active one),
 /// lower case: what «Sempre» on a click allows (permits.rs).
 pub(crate) fn site_of(tab_arg: &str) -> Option<String> {
@@ -2725,10 +2758,19 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             extract(app, tb.id, args).await
         }
         "preview_login" => {
+            let given = crate::chat_login::given(args).map(str::to_string);
+            if let Some(why) = take_login_refusal(args).filter(|_| given.is_none()) {
+                return Err(why);
+            }
             let tb = tab_for(&s("tab"))?;
             let host = host_of(&tb.target).ok_or_else(|| t("La scheda non è una pagina web.").to_string())?;
             // Without an entry: the user's own saved logins for this page (logins.rs, 18 Dec 2026).
-            let login = if s("entry").trim().is_empty() {
+            let login = if let Some(password) = given.clone() {
+                // Written by the user in this conversation, which is the permission to use it (chat_login.rs).
+                let user = s("user").trim().to_string();
+                crate::chat_login::ask(app, tb.id, &host, &user, &password).await?;
+                crate::dvc::WebLogin { name: user.clone(), url: String::new(), user, password }
+            } else if s("entry").trim().is_empty() {
                 crate::logins::for_page(&tb.target, &s("user"))?
             } else {
                 crate::dvc::web_login(&s("entry")).await?
@@ -2762,11 +2804,14 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 "user" => Ok(tf("Scritto l'utente di «{n}»: la pagina della password non è arrivata, guarda la scheda.", &[("n", &name)])),
                 _ => {
                     let still = asks_login(app, tb.id).await;
+                    if let Some(password) = given.as_deref() {
+                        crate::chat_login::used(&host, password, still);
+                    }
                     Ok(if still {
                         tf("Credenziali di «{n}» inserite su {h}, ma la pagina chiede ancora la password: forse sono sbagliate o serve un secondo fattore. Guarda la scheda.", &[("n", &name), ("h", &host)])
                     } else {
                         tf("Accesso fatto su {h} con «{n}».", &[("n", &name), ("h", &host)])
-                        + &crate::logins::mark_used(&tb.target, &name)
+                        + &(if given.is_some() { String::new() } else { crate::logins::mark_used(&tb.target, &name) })
                     })
                 }
             }
@@ -2890,6 +2935,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
             let stops = WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed);
             let stopped = || WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed) != stops;
             let until = std::time::Instant::now() + Duration::from_secs(secs);
+            // A message of the user ends it: as an error, so the steps after it do not run.
+            let talk = owner_now();
+            let heard = spoken(&talk);
+            let spoke = || spoken(&talk) != heard;
+            // A long wait on a sign-in page is a wait for the user: told once.
+            let mut to_tell = secs >= 30;
             if pause {
                 // Among the steps a pause in seconds is «at most»: it ends when
                 // the page is still and shows no work going on. `minutes` is kept whole.
@@ -2898,6 +2949,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 while std::time::Instant::now() < until {
                     if stopped() {
                         return Err(t("Attesa interrotta.").into());
+                    }
+                    if spoke() {
+                        return Err(user_wrote());
+                    }
+                    if to_tell && began.elapsed() >= SIGN_IN_AFTER {
+                        to_tell = !tell_sign_in(app, &tb).await;
                     }
                     if early && began.elapsed() >= calm && pending(tb.id, began.checked_sub(Duration::from_secs(5)).unwrap_or(began)).is_none() {
                         if still(app, tb.id).await.is_some_and(|p| p.quiet() && !p.busy && p.ms >= calm.as_millis() as f64) {
@@ -2926,6 +2983,12 @@ async fn run_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, S
                 }
                 if stopped() {
                     return Err(t("Attesa interrotta.").into());
+                }
+                if spoke() {
+                    return Err(user_wrote());
+                }
+                if to_tell && began.elapsed() >= SIGN_IN_AFTER {
+                    to_tell = !tell_sign_in(app, &tb).await;
                 }
                 if std::time::Instant::now() >= until {
                     return Err(tf("Non è successo entro {t}.", &[("t", &span(secs))]));
@@ -4260,8 +4323,54 @@ const MAX_WAIT: u64 = 600;
 /// stops too, and the engine can wait again.
 static WAIT_STOPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+pub(crate) fn stops() -> u64 {
+    WAIT_STOPS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn stop_waits() {
     WAIT_STOPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Messages written by the user into a turn going on, by conversation. Claude
+/// Code reads them only between two steps: on the laptop, 22 Dec 2026, one sat
+/// behind a ten-minute wait until the user stopped the turn.
+static SPOKEN: std::sync::LazyLock<Mutex<HashMap<String, u64>>> = std::sync::LazyLock::new(Default::default);
+
+/// A message went into the turn of this conversation (lib.rs chat_steer): its waits end.
+pub fn user_spoke(sid: &str) {
+    *SPOKEN.lock().unwrap_or_else(|e| e.into_inner()).entry(sid.to_string()).or_default() += 1;
+}
+
+pub(crate) fn spoken(sid: &str) -> u64 {
+    SPOKEN.lock().unwrap_or_else(|e| e.into_inner()).get(sid).copied().unwrap_or(0)
+}
+
+/// What a wait ended by the user's message gives back to the engine.
+pub(crate) fn user_wrote() -> String {
+    t("Attesa finita prima: l'utente ti ha scritto. Leggi il suo messaggio e rispondigli; ciò che aspettavi non è ancora successo, se serve aspetta di nuovo.").to_string()
+}
+
+/// How long a wait goes on before a sign-in page counts as waiting for the user.
+const SIGN_IN_AFTER: Duration = Duration::from_secs(5);
+
+/// A password field in sight and still empty. Only that comes back, never a value.
+const SIGN_IN: &str = r#"() => window.__eiDocs().some((x) => [...x.doc.querySelectorAll('input[type="password"]')].some((i) => !i.value && !i.disabled && i.getClientRects().length > 0))"#;
+
+/// The page asks for a sign-in while the engine waits: the user is told, once.
+/// On the laptop, 22 Dec 2026, a chat waited ten minutes for it without a word.
+async fn tell_sign_in(app: &AppHandle, tb: &Tab) -> bool {
+    if !eval(app, tb.id, &format!("{FRAMES}({SIGN_IN})()")).await.is_ok_and(|r| r.trim() == "true") {
+        return false;
+    }
+    let site = host_of(&tb.target).unwrap_or_else(|| tb.title.clone());
+    let text = if tb.chrome.is_some() {
+        tf("{s} chiede l'accesso: entra tu nella scheda di Chrome, poi la chat va avanti da sola.", &[("s", &site)])
+    } else {
+        tf("{s} chiede l'accesso: entra tu nell'Anteprima, poi la chat va avanti da sola.", &[("s", &site)])
+    };
+    crate::automations::notice(app, &t("La chat aspetta che tu acceda"), &text, "warn");
+    crate::log::line("anteprima: attesa su una pagina di accesso, avvisato l'utente".to_string());
+    true
 }
 
 /// «45 secondi», «3 minuti», «2 min 30 s».
@@ -4300,7 +4409,7 @@ const FIND: &str = r#"(q, act, typing, guard) => {
     if (el && el.tagName === "LABEL" && el.control) el = el.control;
   }
   if (!el) return { missing: true, error: "Elemento non trovato nella pagina: se è cambiata (ricaricata, un'altra schermata), guardala di nuovo con preview_snapshot o preview_find." };
-  if (typing && (el.type === "password" || /cc-|card|cvc|iban/i.test(el.getAttribute("autocomplete") || "") || /card|cvc|cvv|iban/i.test(el.name || ""))) return { error: "Password e dati di pagamento li scrive l'utente." };
+  if (typing && (el.type === "password" || /cc-|card|cvc|iban/i.test(el.getAttribute("autocomplete") || "") || /card|cvc|cvv|iban/i.test(el.name || ""))) return { error: "Password e dati di pagamento non si scrivono da qui. Per un accesso usa preview_login: con la password salvata, con Devolutions o con user e password scritti dall'utente in questa chat. I dati di pagamento li scrive l'utente." };
   const what = ((el.innerText || el.value || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.tagName) + "").trim().slice(0, 60);
   if (guard) {
     const words = [el.innerText, el.value, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("name"), el.id, el.className && el.className.baseVal === undefined ? el.className : ""].filter(Boolean).join(" ");
@@ -4511,5 +4620,13 @@ mod tests {
         // A conversation without tabs: none active.
         assert!(switch_scope(&mut s, "c"));
         assert_eq!(s.active, 0);
+    }
+
+    #[test]
+    fn a_message_ends_only_its_own_conversations_waits() {
+        let (mine, other) = (spoken("prova-a"), spoken("prova-b"));
+        user_spoke("prova-a");
+        assert_ne!(spoken("prova-a"), mine);
+        assert_eq!(spoken("prova-b"), other);
     }
 }

@@ -19,6 +19,8 @@ export interface MomentActions {
   noteCall(m: Extract<Moment, { kind: "call" }>): void;
   /** «Prepara» on a ticket: the chat with the customer, similar tickets and a draft. */
   prepareTicket(m: Extract<Moment, { kind: "ticket" }>): void;
+  /** An answer cut when EasyIsland stopped: its conversation in the chat, going on (`go`) or just open. */
+  resumeChat(id: string, go: boolean): void;
 }
 
 function btn(label: string, kind: "primary" | "secondary", onClick: () => void, title = ""): HTMLElement {
@@ -46,6 +48,7 @@ export function momentHeadline(m: Moment): [string, string] {
     case "server": return [t("Server di sviluppo avviato."), `localhost:${m.port}`];
     case "call": return [m.incoming ? t("Chiamata ricevuta.") : t("Chiamata fatta."), m.name || m.number];
     case "ticket": return [t("Ticket assegnato a te."), m.title];
+    case "interrupted": return [t("Risposta interrotta."), m.title];
     case "card": {
       const head = m.level === "error" ? t("Claude Code segnala un problema.")
         : m.level === "warn" ? t("Claude Code chiede attenzione.") : t("Claude Code ti scrive.");
@@ -138,6 +141,19 @@ export function buildMoment(actions: ViewActions & MomentActions): ViewHost {
           row: [
             btn(t("Prepara"), "primary", () => { State.moment = null; actions.prepareTicket(m); }),
             btn(t("Apri"), "secondary", () => { actions.openUrl(m.url); done(); }),
+            btn(t("Non ora"), "secondary", done),
+          ],
+        };
+      case "interrupted":
+        return {
+          who: t("Risposta interrotta"),
+          title: m.title,
+          text: m.more
+            ? t("EasyIsland si è chiusa mentre la chat rispondeva. Interrotte anche altre {n} conversazioni: sono nella cronologia.", { n: m.more })
+            : t("EasyIsland si è chiusa mentre la chat rispondeva. Vuoi che riprenda da dov'era?"),
+          row: [
+            btn(t("Riprendi"), "primary", () => { State.moment = null; actions.resumeChat(m.id, true); }, t("Prima controlla cosa è già stato fatto")),
+            btn(t("Apri"), "secondary", () => { State.moment = null; actions.resumeChat(m.id, false); }),
             btn(t("Non ora"), "secondary", done),
           ],
         };

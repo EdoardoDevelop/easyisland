@@ -115,9 +115,13 @@ pub async fn send(
     let provider = crate::openai::provider(engine).ok_or(t("Motore della chat sconosciuto."))?;
     let name = provider.name.to_string();
     let (lease, base, key, wire_model) = if engine == "local" {
+        if let Some(note) = crate::local_model::starting_note(model) {
+            on_text(&note);
+        }
         let l = crate::local_model::ensure(model, crate::local_model::TERMINAL_CONTEXT).await?;
         let (b, k) = (l.base.clone(), l.key.clone());
-        (Some(l), b, k, "easyisland".to_string())
+        let m = l.model.clone();
+        (Some(l), b, k, m)
     } else {
         if model.trim().is_empty() {
             return Err(tf("Scegli un modello di {name} nelle impostazioni (Chat).", &[("name", &name)]));
@@ -417,7 +421,7 @@ async fn post_completion(
 ) -> Result<Value, String> {
     let mut retried = false;
     loop {
-        let body = json!({
+        let mut body = json!({
             "model": model,
             "messages": messages,
             "tools": tools,
@@ -426,6 +430,10 @@ async fn post_completion(
             "temperature": 0.3,
             "max_tokens": 2048,
         });
+        // Our own server: the answer, without the reasoning before it.
+        if !key.is_empty() && crate::local_model::key().as_deref() == Some(key) {
+            body["think"] = json!(false);
+        }
         let mut req = client.post(format!("{base}/chat/completions")).json(&body);
         if !key.is_empty() {
             req = req.bearer_auth(key);
@@ -898,7 +906,7 @@ fn needs_ask(
                 }
             } else if ro {
                 Decision::Run
-            } else if auto && !crate::opencode::delicate(cmd) && !crate::opencode::secret_place(cmd) {
+            } else if auto && !crate::powershell::delicate(cmd) && !crate::powershell::touches_secrets(cmd) {
                 Decision::Run
             } else {
                 Decision::Ask

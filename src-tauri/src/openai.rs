@@ -244,6 +244,9 @@ pub async fn send(
         return Err(tf("Scegli un modello di {name} nelle impostazioni (Chat).", &[("name", &p.name)]));
     }
     // The model on this PC: its server, started (or kept) for this turn.
+    if let Some(note) = (engine == "local").then(|| crate::local_model::starting_note(model)).flatten() {
+        on_text(&note);
+    }
     let lease = if engine == "local" { Some(crate::local_model::ensure(model, 0).await?) } else { None };
     let base = match &lease {
         Some(l) => l.base.clone(),
@@ -256,8 +259,11 @@ pub async fn send(
     let mut messages = vec![json!({ "role": "system", "content": format!("{}{}", crate::i18n::prompt(SYSTEM_PROMPT), crate::claude_cli::REPLY_FORM) })];
 
     messages.extend(chat.snapshot());
-    // llama-server knows its model by the alias it was started with.
-    let mut body = json!({ "model": if engine == "local" { "easyisland" } else { model.trim() }, "messages": messages, "stream": true });
+    // Our server knows its model by the name it was started with.
+    let mut body = json!({ "model": lease.as_ref().map_or(model.trim(), |l| l.model.as_str()), "messages": messages, "stream": true });
+    if engine == "local" {
+        body["think"] = json!(false);
+    }
     // The tokens (and OpenRouter's cost) in the last chunk, for «Consumo»: only
     // where the service is known to take it; the others are estimated.
     if matches!(engine, "openrouter" | "openai") {

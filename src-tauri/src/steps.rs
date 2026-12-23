@@ -119,7 +119,7 @@ fn phrase(tool: &str) -> Option<&'static str> {
         "preview_scroll" => t("Scorre la pagina"),
         "preview_find" => t("Cerca nella pagina"),
         "preview_save_images" => t("Scarica le foto nel Vassoio"),
-        "preview_login" => t("Entra nel sito con una password salvata"),
+        "preview_login" => t("Entra nel sito"),
         "portal_list" => t("Guarda i portali dei fornitori"),
         "portal_save" => t("Impara un portale"),
         "portal_search" => t("Cerca nei portali dei fornitori"),

@@ -666,6 +666,11 @@ export async function runScene(island: Island, scene: string) {
           const art = mate("antigravity", "grafica", "Disegna la schermata degli ordini in `stile.css` e `index.html`: colori da gelateria, pulsanti grandi per il tablet al banco.",
             "Parto dai colori: crema, pistacchio e amarena.\n\n> ⚙ Scrive · `stile.css`\n\nI gusti diventano schede grandi, due per riga sul tablet.\n\n> ⚙ Modifica · `index.html`",
             "> ⚙ Scrive · `stile.css`\n\n> ⚙ Modifica · `index.html`\n\nGrafica fatta: schede grandi per i gusti, totale sempre in vista. File toccati: `stile.css`, `index.html`.");
+          // =squadra-sei, =squadra-nove: the grid.
+          const many = pensa === "squadra-sei" ? 4 : pensa === "squadra-nove" ? 7 : 0;
+          for (const role of ["test", "testi", "database", "stampa", "sicurezza", "guida", "controllo"].slice(0, many)) {
+            mate("opencode", role, `Occupati della parte «${role}».`, `Comincio dalla parte ${role}.\n\n> ⚙ Legge · \`${role}.md\``, "");
+          }
           if (pensa === "squadra-tre") mate("opencode", "test", "Prova gli ordini con più gusti e il resto.", "> ⚙ Esegue · `npm test`", "");
           if (pensa === "squadra-chiede") {
             State.pendingApproval = { requestId: "demo-mate", sessionId: "", tool: "Bash", command: "Bash · npm install sharp", source: "chat", chatSid: art.sid, deadline: Date.now() + 100_000 };
@@ -2319,6 +2324,7 @@ export async function runScene(island: Island, scene: string) {
         recording: { kind: "recording", name: "Registrazione 2026-10-16 15.30.12.m4a", path: "C:/x/Registrazione.m4a", size: 1_240_000, seconds: 312 },
         call: { kind: "call", name: "Mario Rossi", number: "+39 02 1234567", incoming: true, seconds: 252 },
         ticket: { kind: "ticket", id: 342, title: "#10342 Stampante dell'ufficio non stampa — Rossi Srl", url: "https://help.example.it/#ticket/zoom/342" },
+        interrotta: { kind: "interrupted", id: "c1", title: "Aggiorna il firmware del server", more: 0 },
         sito: { kind: "card", id: "card2", title: "Il sito chiede una conferma", text: "192.168.0.214 (Anteprima): «You are about to execute a server control action. Are you sure you want to continue?»", level: "warn", buttons: ["OK", "Annulla"] },
         card: { kind: "card", id: "card1", title: "Build finita: 3 test falliti", text: "Vuoi che li corregga adesso o preferisci guardarli tu?", level: "warn", buttons: ["Correggi", "Li guardo io"] },
       };

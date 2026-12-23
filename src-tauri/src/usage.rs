@@ -570,6 +570,7 @@ fn plan_problem() -> Option<&'static str> {
             Some(t("l'accesso di Claude Code è scaduto e Claude Code non l'ha rinnovato: riprovo tra mezz'ora, o premi Aggiorna"))
         }
         "expired" => Some(t("l'accesso di Claude Code è scaduto: lo rinnovo con Claude Code")),
+        "HTTP 401" => Some(t("l'accesso di Claude Code non è più valido: apri un terminale e scrivi «claude auth login»")),
         "no-login" => Some(t("Claude Code non ha un accesso su questo PC")),
         _ => Some(t("Anthropic non risponde")),
     }

@@ -1298,6 +1298,7 @@ const LOCAL_HINTS: Record<string, string> = {
   "qwen3.5-4b": t("Equilibrato tra qualità e velocità."),
   "gemma-4-e4b": t("Più bravo; vuole una scheda grafica."),
   "qwen3.5-9b": t("Il migliore del catalogo: serve una scheda grafica con 8 GB."),
+  "qwen3.5-4b-npu": t("Gira sul processore per l'IA (NPU): legge i testi lunghi molto più in fretta della scheda grafica integrata, consuma poco e usa bene gli strumenti."),
 };
 
 function sizeLabel(bytes: number): string {
@@ -1393,6 +1394,9 @@ function localModelBlock(changed: () => void): HTMLElement {
     const downloading = busy || s.downloading || "";
     // This PC first: what fits is chosen from it.
     el.append(h("div", { class: "notice", text: hardwareLine(s) }));
+    if (s.hardware.npu) {
+      el.append(h("div", { class: "hint", text: t("Questo PC ha un processore per l'IA (NPU): il modello con «NPU» nel nome lo usa, con il motore FastFlowLM scaricato insieme.") }));
+    }
     if (s.devices) {
       el.append(h("div", { class: "hint", text: s.devices.length
         ? t("llama.cpp vede: {d}", { d: s.devices.join(" · ") })
@@ -1498,7 +1502,9 @@ function localModelBlock(changed: () => void): HTMLElement {
     const state = h("span", { class: "hint", style: "flex:1 1 auto;min-width:0" });
     const stateRow = h("div", { class: "row" }, state);
     if (s.running) {
-      state.textContent = s.runningGpu
+      state.textContent = s.models.some((m) => m.npu && m.id === s.running)
+        ? t("Acceso con {name} sulla NPU: si spegne da solo dopo 15 minuti senza domande.", { name: localName(s, s.running) })
+        : s.runningGpu
         ? t("Acceso con {name} sulla scheda grafica: si spegne da solo dopo 5 minuti senza domande.", { name: localName(s, s.running) })
         : t("Acceso con {name} sul processore: si spegne da solo dopo 5 minuti senza domande.", { name: localName(s, s.running) });
       const off = h("button", { text: t("Spegni ora") });
@@ -1510,14 +1516,14 @@ function localModelBlock(changed: () => void): HTMLElement {
     } else {
       state.textContent = t("Spento: non usa memoria, processore né scheda grafica.");
     }
-    if (current && s.runtime && (s.models.some((m) => m.id === current && m.installed) || own)) {
+    if (current && (s.models.some((m) => m.id === current && m.installed && (s.runtime || m.npu)) || (own && s.runtime))) {
       const test = h("button", { text: t("Prova la velocità") }) as HTMLButtonElement;
       test.addEventListener("click", async () => {
         test.disabled = true;
         test.textContent = t("Prova in corso…");
         try {
           const b = await Bridge.localModelBench(current);
-          const where = b.gpu ? t("sulla scheda grafica") : t("sul processore");
+          const where = s.models.some((m) => m.npu && m.id === current) ? t("sulla NPU") : b.gpu ? t("sulla scheda grafica") : t("sul processore");
           bench = t("{n} token al secondo {where} (risposta in {s} s, caricamento compreso). Da 15 in su la chat è scorrevole. «{sample}»", {
             n: Math.round(b.writeTps), where, s: (b.ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }), sample: b.sample.slice(0, 160),
           });

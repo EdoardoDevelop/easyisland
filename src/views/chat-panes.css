@@ -6,7 +6,11 @@
 .chat-panes.split {
   flex: 1 1 auto;
   min-height: 0;
-  display: flex;
+  display: grid;
+  /* As many columns as chat-panes.ts says; low rows scroll. */
+  grid-auto-rows: minmax(160px, 1fr);
+  overflow-y: auto;
+  scrollbar-width: thin;
   gap: 8px;
 }
 .chat-panes.split > .chat-pane {
@@ -107,7 +111,7 @@ html[data-anim="spente"] .pane-dot { animation: none; }
 
 /* Too narrow to stand side by side: stacked, only the chosen one open; the
    others say in their head what they are doing. */
-.chat-panes.split.narrow { flex-direction: column; gap: 5px; }
+.chat-panes.split.narrow { display: flex; flex-direction: column; gap: 5px; }
 .chat-panes.split.narrow > .chat-pane:not(.on) { flex: 0 0 30px; }
 .chat-panes.split.narrow > .chat-pane:not(.on) > .pane-head { border-bottom-color: transparent; }
 .chat-panes.split.narrow > .chat-pane:not(.on) > .pane-body { display: none; }

@@ -352,11 +352,11 @@ export function buildSearch(actions: SearchActions): SearchHost {
     answerBox.append(
       h("div", { class: "search-answer-head" },
         svg(ICONS.memory, 12, { stroke: 1.8 }),
-        h("span", { text: written ? t("Risposta rapida · scritta da {by}", { by: a.by }) : t("Risposta rapida dalla memoria") })),
+        h("span", { text: written ? t("Risposta rapida · scritta da {by}", { by: a.by }) : a.skill ? t("Risposta rapida dalle tue abilità") : t("Risposta rapida dalla memoria") })),
       // Line by line, with `code`, **bold** and links as in the chat (17 Nov 2026:
       // the procedure's commands showed their backticks). A procedure's title in bold.
       h("div", { class: "search-answer-text md" }, ...a.text.split("\n").map((l, i) => {
-        const line = h("div", { class: i === 0 && a.node ? "search-answer-title" : "" });
+        const line = h("div", { class: i === 0 && (a.node || a.skill) ? "search-answer-title" : "" });
         line.append(...inline(l, { openUrl: (url) => void Bridge.openUrl(url) }));
         return line;
       })),
@@ -368,6 +368,8 @@ export function buildSearch(actions: SearchActions): SearchHost {
           onclick: () => { void navigator.clipboard.writeText(plainText(a.text)).then(() => Sound.play("finish")).catch(() => {}); } }),
         ...(a.node ? [h("button", { type: "button", class: "search-answer-btn", text: t("Apri la pagina"),
           onclick: () => { const id = a.node!; reset(true); input.blur(); void Bridge.memoryWindowSelect(id); } })] : []),
+        ...(a.skill ? [h("button", { type: "button", class: "search-answer-btn", text: t("Falla fare alla chat"),
+          onclick: () => { const id = a.skill!; reset(true); input.blur(); void Bridge.skillPrompt(id, typed).then((p) => actions.ask(p)).catch(() => actions.ask(typed)); } })] : []),
         h("button", { type: "button", class: "search-answer-btn", text: t("Chiedi alla chat"),
           onclick: () => { reset(true); input.blur(); actions.ask(typed); } })),
     );

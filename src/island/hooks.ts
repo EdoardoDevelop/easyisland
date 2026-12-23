@@ -258,6 +258,12 @@ function easyislandTarget(name: string, input: Record<string, unknown>): string 
   const s = (k: string) => String(input[k] ?? "").trim();
   const short = (x: string, n = 160) => (x.length > n ? `${x.slice(0, n)}…` : x);
   switch (name) {
+    // With what the user wrote in the chat (chat_login.rs): the site and the user, never the password.
+    case "preview_login":
+      if (input.from_chat !== true) return null;
+      return s("user")
+        ? t("Entrare in {site} con l'utente «{user}» e la password che hai scritto in chat", { site: s("site"), user: s("user") })
+        : t("Entrare in {site} con la password che hai scritto in chat", { site: s("site") });
     case "open_app":
       return t("Aprire {target}", { target: `${s("target")}${s("args") ? ` ${s("args")}` : ""}` });
     case "open_url":
@@ -629,6 +635,8 @@ function sessionAlways(tool: string, input: Record<string, unknown>): string | n
   switch (tool) {
     case "AskUserQuestion":
     case "ExitPlanMode":
+    // It asks every time (CLAUDE.md).
+    case "mcp__easyisland__preview_login":
       return null;
     case "Bash":
     case "PowerShell": {

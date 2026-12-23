@@ -390,6 +390,8 @@ export type Moment =
   | { kind: "ticket"; id: number; title: string; url: string;
       /** From the Zammad card: «Consiglio IA» (its first reply kept as the advice) or a talk about the advice. */
       mode?: "advice" | "talk"; advice?: string }
+  /** Answers cut when EasyIsland stopped (chat_log.rs `note_interrupted`): the newest, and how many more. */
+  | { kind: "interrupted"; id: string; title: string; more: number }
   /** A card from Claude Code (`show_card`): waits for a button. */
   | { kind: "card"; id: string; title: string; text: string; level: "ok" | "warn" | "error" | "info"; buttons: string[] };
 
@@ -534,6 +536,8 @@ export interface ChatSessionState {
   sending: boolean;
   stopping: boolean;
   streamed: string;
+  /** The step going on and since when (typeline.ts stepStart): its clock goes on while another conversation is on screen. */
+  step?: { key: string; at: number };
   /**
    * The reply as shown when a message joined the turn («Invia subito», Claude
    * Code): that part already stands above the message; only what follows shows.

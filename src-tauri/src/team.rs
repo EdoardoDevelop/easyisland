@@ -36,10 +36,11 @@ const MAX_QUESTION: usize = 4_000;
 const MAX_STORY: usize = 8_000;
 /// What the others are told of a turn nobody of them asked for.
 const MAX_NEWS: usize = 1_500;
-/// Engines in one conversation, the first included.
-const MAX_MATES: usize = 4;
+/// Engines in one conversation, the first included (team_call's text in
+/// hook/src/tool_list.rs says one less: the others).
+const MAX_MATES: usize = 9;
 /// Calls of the first engine for each request of the user.
-const MAX_CALLS: usize = 8;
+const MAX_CALLS: usize = 16;
 /// Within the MCP call's 330 s (hook mcp.rs CALL_BUDGET).
 const WAIT_TIME: Duration = Duration::from_secs(290);
 /// A file stays with the engine that changes it this long after its last change, while it works.
@@ -92,6 +93,11 @@ static ENDED: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify:
 
 fn groups() -> std::sync::MutexGuard<'static, Vec<Group>> {
     GROUPS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Conversations of the chat with a turn going on, the panes included (closing.rs).
+pub(crate) fn running_count() -> usize {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner()).len()
 }
 
 fn running(sid: &str) -> bool {
@@ -250,7 +256,9 @@ fn listed(engines: &[(String, String)]) -> String {
 /// (laptop, 15 Dec 2026: a whole day without a call).
 pub(crate) fn front(app: &AppHandle, sid: &str, engine: &str, fresh: bool, tools: bool) -> Option<String> {
     let mut engines = if tools { callable(app) } else { Vec::new() };
-    engines.retain(|(id, _)| id != engine);
+    // Its own engine only when there is another of it in the conversation («+ Motore»).
+    let twin = groups().iter().find(|g| g.has(sid)).is_some_and(|g| g.mates.iter().any(|m| m.sid != sid && m.engine == engine));
+    engines.retain(|(id, _)| id != engine || twin);
     let first = {
         let all = groups();
         all.iter().find(|g| g.has(sid)).and_then(|g| g.mates.first()).map(|m| m.sid.clone())
@@ -280,7 +288,7 @@ pub(crate) fn front(app: &AppHandle, sid: &str, engine: &str, fresh: bool, tools
 /// «if another does it better you may» called nobody, this one hands over a part
 /// of a page and of an app and stays alone for a question and a short mail.
 fn invite(sid: &str, engines: &[(String, String)]) -> Option<String> {
-    (!engines.is_empty()).then(|| tf("[Non lavori da solo: hai con te altri motori, che lavorano in un riquadro accanto al tuo con lo strumento di EasyIsland team_call (chat: \"{sid}\"). Motori: {list}. Chiamali di tua iniziativa, senza chiedere. Quando la richiesta fa produrre o cambiare qualcosa in più passi (un documento, una pagina, un programma, una configurazione, un preventivo, una ricerca), prima di cominciare affida a un altro una parte vera e fai tu il resto: l'aspetto e la grafica, una ricerca, un pezzo indipendente; se non c'è niente da dividere, la verifica del risultato prima di consegnarlo. Un motore nominato dall'utente va chiamato. Da solo solo per domande, spiegazioni e azioni di pochi passi.]", &[("sid", &sid), ("list", &listed(engines))]))
+    (!engines.is_empty()).then(|| tf("[Non lavori da solo: hai con te altri motori, che lavorano in un riquadro accanto al tuo con lo strumento di EasyIsland team_call (chat: \"{sid}\"). Motori: {list}. Chiamali di tua iniziativa, senza chiedere. Quando la richiesta fa produrre o cambiare qualcosa in più passi (un documento, una pagina, un programma, una configurazione, un preventivo, una ricerca), prima di cominciare affida a un altro una parte vera e fai tu il resto: l'aspetto e la grafica, una ricerca, un pezzo indipendente; se non c'è niente da dividere, la verifica del risultato prima di consegnarlo. Al massimo {n} insieme, anche dello stesso motore, ma solo quanti sono i pezzi davvero indipendenti (di solito uno o due); i pezzi in più dalli dopo, a chi ha finito. Un motore nominato dall'utente va chiamato. Da solo solo per domande, spiegazioni e azioni di pochi passi.]", &[("sid", &sid), ("n", &(MAX_MATES - 1)), ("list", &listed(engines))]))
 }
 
 /// The text of `front`, and from now on `sid` knows it.
@@ -492,7 +500,7 @@ fn pane(g: &Group, engine: &str, role: &str) -> Result<Option<String>, String> {
     match found {
         Some(m) if m.busy => Err(tf("{who} sta ancora lavorando: aspetta il risultato con team_wait.", &[("who", &m.who)])),
         Some(m) => Ok(Some(m.sid.clone())),
-        None if g.mates.len() >= MAX_MATES => Err(tf("Ci sono già {n} motori in questa conversazione: affida il lavoro a uno di loro.", &[("n", &MAX_MATES)])),
+        None if g.mates.len() >= MAX_MATES => Err(tf("Ci sono già {n} motori in questa conversazione: non aprirne altri. Appena uno finisce (team_wait), dai a lui il pezzo dopo: team_call con lo stesso engine e lo stesso role.", &[("n", &MAX_MATES)])),
         None => Ok(None),
     }
 }
@@ -548,7 +556,12 @@ pub async fn tool_wait(args: &Value) -> Result<String, String> {
     let lead = caller(args)?;
     let engine = args.get("engine").and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let until = Instant::now() + WAIT_TIME;
+    let heard = crate::preview::spoken(&lead);
     loop {
+        // The user wrote meanwhile: read now, not when the others are done.
+        if crate::preview::spoken(&lead) != heard {
+            return Err(crate::preview::user_wrote());
+        }
         if let Some(out) = waited(&lead, &engine, Instant::now() >= until)? {
             return Ok(out);
         }

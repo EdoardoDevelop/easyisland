@@ -63,11 +63,12 @@ In the panel, page **Agent**, you find the same conversations and also:
 An AI model that runs **inside EasyIsland**, with nothing to install and nothing leaving the PC. In the **Model on this PC** card:
 - at the top EasyIsland tells you which **graphics card** you have and how much memory it has; the model that suits your PC is labelled **Recommended for this PC**, and the ones too big or slow say so;
 - **Download** gets the model (and, the first time, the llama.cpp engine, 37 MB); every file is checked before use. You can also use a **GGUF** file you already have;
+- if the PC has an AI processor (AMD **NPU**, Ryzen AI 300 and 400) there is also **Qwen 3.5 4B (NPU)**: it reads long texts much faster than the integrated graphics card and uses little power. The first time it also downloads its engine, [FastFlowLM](https://github.com/ROCm/FastFlowLM) (67 MB); if the NPU driver is old, EasyIsland says so;
 - **Test the speed** tells how many tokens per second it writes and whether it works on the graphics card (from 15 up the chat flows);
 - **Graphics card**: on, the model works on the card (NVIDIA, AMD or Intel); off, only on the processor;
 - **Answers from the memory**: when EasyIsland answers from the memory, the model writes the answer from the lines found; the lines stay under it, and if the model names something that is not there only the lines show.
 
-The model starts when needed and stops by itself after 5 minutes with no questions, freeing memory and graphics card. With **terminal mode** it runs commands and modifies files on its own, after your permission and with no external programs, when it runs on the graphics card.
+The model starts when needed and stops by itself after 5 minutes with no questions, freeing memory and graphics card. The one on the NPU takes about half a minute to start, so it stays on for 15 minutes. With **terminal mode** it runs commands and modifies files on its own, after your permission and with no external programs, when it runs on the graphics card or the NPU.
 
 ## Ollama and LM Studio
 With **terminal mode**, like the Model on this PC and OpenRouter, they use EasyIsland's internal terminal: commands and files after your permission, without opencode. It needs a model that can use tools.

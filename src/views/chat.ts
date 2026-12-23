@@ -14,7 +14,7 @@ import { editCard } from "../core/md-diff";
 import type { ViewHost } from "./views";
 import { remoteData, toggleRemoteLink } from "./remote";
 import { isPopped } from "../island/popout";
-import { TypeLine, splitStatus } from "./typeline";
+import { TypeLine, splitStatus, stepStart } from "./typeline";
 import { ChatEmpty, emptyArt } from "./chat-empty";
 import { ChatTerm } from "./chat-terminal";
 import { docsPanel } from "./chat-docs";
@@ -120,6 +120,12 @@ function takeReplyHook() {
 let externalReopen: ((id: string) => void) | null = null;
 export function reopenChat(id: string) {
   externalReopen?.(id);
+}
+
+/** Set by the chat view: brings a conversation back and sends `query` in it, never in another one. */
+let externalResume: ((id: string, query: string) => void) | null = null;
+export function resumeChat(id: string, query: string) {
+  externalResume?.(id, query);
 }
 
 /** Set by the chat view: a new conversation, the one on screen stays open in the sidebar. */
@@ -1240,10 +1246,9 @@ export function buildPrompt(
     },
   });
   const mates = mateMenu(async () => {
-    const here = panesOf(State.chat).map((c) => engineOf(c));
     const chosen: string[] = State.settings.chatMates ?? USUAL_MATES;
-    return (await readyEngines()).map((e) => e.id).filter((id) => chosen.includes(id) && !here.includes(id));
-  }, (engine) => {
+    return (await readyEngines()).map((e) => e.id).filter((id) => chosen.includes(id));
+  }, () => panesOf(State.chat).map((c) => engineOf(c)), (engine) => {
     const lead = leadOf(State.chat);
     const c = addMate(lead, engine, "");
     Sound.play("blip");
@@ -1589,6 +1594,13 @@ export function buildPrompt(
     if (helpPanel.style.display !== "none" && !helpPanel.contains(e.target as Node) && e.target !== helpBtn) toggleHelp(false);
   });
 
+  /** Requests of another engine waiting in a queue: not the user's words. */
+  const engineAsks = new Set<string>();
+  /** The user's own words, for a sign-in with what they wrote (chat_login.rs). */
+  async function said(c: ChatSessionState, text: string) {
+    if (!engineAsks.delete(text)) await Bridge.chatWords(c.sid, text);
+  }
+
   /** `from`: asked by another engine of the conversation (chat-panes.ts), by its name. */
   async function submit(override?: string, target?: ChatSessionState, from?: string) {
     const raw = override ?? input.value;
@@ -1673,8 +1685,10 @@ export function buildPrompt(
       textAttach = null;
     }
 
+    if (!from) await said(c, query);
     c.streamed = "";
     c.streamCut = "";
+    c.step = undefined;
     const engine = engineOf(c);
     // «Solo EasyIsland»: no engine, but «Chiedi al motore» sends this one question to it.
     const sent = c.onlyEasy && !c.engineOnce ? "easyisland" : engine;
@@ -1939,7 +1953,7 @@ export function buildPrompt(
     }
     // Claude Code reads it between two steps of the turn in progress, with no stop.
     if (canSteer(c)) {
-      void Promise.resolve(Bridge.chatSteer(c.sid, text)).then((ok) => {
+      void said(c, text).then(() => Bridge.chatSteer(c.sid, text)).then((ok) => {
         if (ok && c.sending) steered(c, text);
         // The turn ended meanwhile (its queue already went on): this one goes now.
         else if (!c.sending) void submit(text, c);
@@ -2471,6 +2485,7 @@ export function buildPrompt(
     State.notify();
     onHeightChange();
     c.streamed = "";
+    c.step = undefined;
     try {
       const text = await Bridge.chatSecond(c.sid, engine, target.engine, target.question, target.answer);
       c.history.push({ id: nextId++, role: "assistant", content: text, reviewer: name });
@@ -4059,6 +4074,7 @@ export function buildPrompt(
     const c = State.chats.find((x) => x.sid === p.sid);
     if (!c?.sending) return;
     c.streamed = p.text;
+    stepStart(c);
     if (c === State.chat) State.notify();
     else if (State.view === "prompt" || isPopped("chat")) panes.live(c);
   });
@@ -4393,6 +4409,7 @@ export function buildPrompt(
     if (!c || c.sending) return;
     c.working = p.text != null;
     c.streamed = p.text ?? "";
+    stepStart(c);
     if (c.working) State.stateOverride = "thinking";
     else if (!State.chats.some((x) => x.sending || x.working)) State.stateOverride = null;
     if (!c.working) renderedCount = -1;
@@ -4423,7 +4440,10 @@ export function buildPrompt(
       c.role = p.role;
       void syncMates(lead);
     }
-    if (c.sending) c.queue.push(p.task);
+    if (c.sending) {
+      engineAsks.add(p.task);
+      c.queue.push(p.task);
+    }
     else void submit(p.task, c, paneName(lead));
     State.notify();
     onHeightChange();
@@ -4484,6 +4504,10 @@ export function buildPrompt(
     input.setSelectionRange(input.value.length, input.value.length);
   };
   externalReopen = (id) => void reopen(id);
+  externalResume = async (id, query) => {
+    await reopen(id);
+    if (State.chat.logId === id && !State.chat.sending) void submit(query);
+  };
   externalFresh = () => {
     if (State.chat.history.length || State.chat.sending || panesOf(State.chat).length > 1) openNew();
     else void Bridge.chatReset(State.chatSid);
@@ -4904,7 +4928,7 @@ ${heavy ? t("Ogni passo rilegge tutto il contesto: clic per vedere cosa lo riemp
       }
       if (!thinking) flowIn.reset();
       // What it is doing now types itself under the reply.
-      if (thinking) typeLine.set(streamed ? status : null);
+      if (thinking) typeLine.set(streamed ? status : null, stepStart(State.chat));
       else typeLine.reset();
       // The waiting permission, always the last thing in the conversation.
       const req = State.pendingApproval?.source === "chat" && (!State.pendingApproval.chatSid || State.pendingApproval.chatSid === State.chatSid)

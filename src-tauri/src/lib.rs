@@ -47,6 +47,8 @@ mod calendar;
 mod carry;
 mod claude;
 mod chat_log;
+mod chat_login;
+mod closing;
 mod claude_cli;
 mod desktop;
 mod clipboard;
@@ -112,6 +114,7 @@ mod giornata;
 mod outlook;
 mod permits;
 mod pipe;
+mod powershell;
 mod presence;
 mod probes;
 mod wifi;
@@ -2151,6 +2154,7 @@ fn chat_close(app: AppHandle, chats: State<'_, Chats>, sid: String) {
     // Its Anteprima tabs go with it, as in Claude Desktop.
     preview::forget_owner(&app, &sid);
     team::closed(&sid);
+    chat_login::forget(&sid);
     let Some(chat) = chats.0.lock().unwrap().remove(&sid) else { return };
     chat.stop.notify_waiters();
     checkpoints::forget(std::sync::Arc::as_ptr(&chat) as usize);
@@ -3059,6 +3063,12 @@ fn chat_reset(chats: State<'_, Chats>, sid: String) {
     chat.reset();
     chat.set_persona(None);
     opencode::forget(before);
+}
+
+/// The answers cut when EasyIsland stopped, for «Riprendi»: given once.
+#[tauri::command]
+fn chat_interrupted() -> Vec<chat_log::Interrupted> {
+    chat_log::take_interrupted()
 }
 
 /// The chat's history list, most recent first.
@@ -4605,6 +4615,7 @@ async fn chat_steer(chats: State<'_, Chats>, sid: String, text: String) -> Resul
     let Some(chat) = chats.find(&sid) else { return Ok(false) };
     let ok = claude_cli::steer(std::sync::Arc::as_ptr(&chat) as usize, &text).await;
     if ok {
+        preview::user_spoke(&sid);
         chat_log::steered(&chat, &text);
     }
     Ok(ok)
@@ -4622,6 +4633,12 @@ async fn chat_context_usage(chats: State<'_, Chats>, sid: String, engine: String
         e if local_agent::ENGINES.contains(&e) || openai::ENGINES.contains(&e) => engine_usage::parts(id),
         _ => None,
     })
+}
+
+/// A message the user typed in the conversation, told before it is sent (chat_login.rs).
+#[tauri::command]
+fn chat_words(sid: String, text: String) {
+    chat_login::user_wrote(&sid, &text);
 }
 
 /// Messages written into the turn and not read yet (claude_cli::steer_waiting).
@@ -6766,6 +6783,8 @@ pub fn run() {
             chat_reset,
             chat_history_list,
             chat_history_open,
+            chat_interrupted,
+            chat_words,
             chat_claude_commands,
             terminal_open,
             terminal_shells,
@@ -7220,6 +7239,9 @@ pub fn run() {
             // Before the island's webview is ready: see create_settings_window.
             create_settings_window(&handle, webview_dir.as_deref());
             create_character_window(&handle, webview_dir.as_deref());
+            // Windows shutting down while the chat works, and what it cut last time.
+            closing::watch(&handle);
+            chat_log::note_interrupted();
             // «Barra fissa», when it is on: the character's window becomes the band (appbar.rs).
             appbar::apply(&handle);
             create_memory_window(&handle, webview_dir.as_deref());
