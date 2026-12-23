@@ -7949,5 +7949,11 @@
   "Oggetto: {o}": "Subject: {o}",
   "Allegati: {n}": "Attachments: {n}",
   "Con la firma": "With the signature",
-  "Firma troppo grande: usa immagini più piccole (al massimo 2 MB in tutto)": "Signature too big: use smaller pictures (2 MB in all at most)"
+  "Firma troppo grande: usa immagini più piccole (al massimo 2 MB in tutto)": "Signature too big: use smaller pictures (2 MB in all at most)",
+  "Gira sul processore per l'IA (NPU): legge i testi lunghi molto più in fretta della scheda grafica integrata, consuma poco e usa bene gli strumenti.": "Runs on the AI processor (NPU): it reads long texts much faster than the integrated graphics card, uses little power and handles tools well.",
+  "Questo PC ha un processore per l'IA (NPU): il modello con «NPU» nel nome lo usa, con il motore FastFlowLM scaricato insieme.": "This PC has an AI processor (NPU): the model with “NPU” in its name uses it, through the FastFlowLM engine downloaded with it.",
+  "Acceso con {name} sulla NPU: si spegne da solo dopo 15 minuti senza domande.": "On with {name} on the NPU: it turns itself off after 15 minutes without questions.",
+  "Carico il modello sulla NPU: circa mezzo minuto, poi resta pronto per 15 minuti.": "Loading the model on the NPU: about half a minute, then it stays ready for 15 minutes.",
+  "sulla NPU": "on the NPU",
+  "La NPU di questo PC non è pronta: aggiorna il suo driver (Windows Update o il sito del produttore del PC) e riprova.": "This PC's NPU is not ready: update its driver (Windows Update or the PC maker's site) and try again."
 }

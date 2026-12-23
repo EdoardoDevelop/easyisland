@@ -53,7 +53,7 @@ const ENTRIES: &[Entry] = &[
     Entry { key: "engineModels.gemini", section: CHAT, what: "modello di Gemini", kind: Kind::Text },
     Entry { key: "engineModels.ollama", section: CHAT, what: "modello di Ollama", kind: Kind::Text },
     Entry { key: "engineModels.lmstudio", section: CHAT, what: "modello di LM Studio", kind: Kind::Text },
-    Entry { key: "engineModels.local", section: CHAT, what: "modello sul PC: id del catalogo (qwen3.5-0.8b, gemma-4-e2b, qwen3.5-4b, gemma-4-e4b, qwen3.5-9b) o percorso di un file .gguf", kind: Kind::Text },
+    Entry { key: "engineModels.local", section: CHAT, what: "modello sul PC: id del catalogo (qwen3.5-0.8b, gemma-4-e2b, qwen3.5-4b, gemma-4-e4b, qwen3.5-9b, qwen3.5-4b-npu solo con la NPU AMD) o percorso di un file .gguf", kind: Kind::Text },
     Entry { key: "localCompose", section: CHAT, what: "il modello sul PC scrive le risposte dalla memoria con le righe trovate (true/false)", kind: Kind::Bool },
     Entry { key: "chatHistory", section: CHAT, what: "tenere le conversazioni su questo PC per riaprirle", kind: Kind::Bool },
     Entry { key: "contextActions", section: CHAT, what: "scheda ⚡ con le azioni per l'app in primo piano", kind: Kind::Bool },

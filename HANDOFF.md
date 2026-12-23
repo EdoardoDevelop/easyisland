@@ -32,6 +32,11 @@ Solo lo stato attuale; il funzionamento sta in `docs/` (indice in `CLAUDE.md`). 
 ## Registro
 Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 
+### 23/12 — Modello sul PC sulla NPU
+- Edoardo: il motore interno con Qwen non va bene sul portatile, «se il pc supporta NPU allora possa sfruttarlo». Con una NPU XDNA2 il catalogo offre Qwen 3.5 4B su FastFlowLM: nel caso che si bloccava da 28 a 5,5 s, provato con il codice dell'app sul portatile. `docs/chat.md` → Modello sul PC → NPU.
+- Consigliava lo 0.8B: la Radeon integrata con 2 GB riservati passava per dedicata (`own_card`).
+- Test sul portatile: 713 passati, i 2 soliti falliti. Prima di pubblicare: smoke completo.
+
 ### 22/12 — Dalla giornata sul portatile: accessi, `$(…)`, motori, memoria, spegnimento
 - Edoardo: «correggi tutti i punti». Niente Consenti per accessi senza password, comandi con `$(…)` di sola lettura senza card in «Automatica», limite di 3 motori detto prima, note di memoria non date per scontate, avviso di Windows allo spegnimento e «Riprendi» all'avvio. Un messaggio chiude l'attesa in corso; avviso quando la chat aspetta un accesso; accesso con utente e password scritti in chat (`chat_login.rs`); i secondi del passo in corso non ripartono cambiando chat (`typeline.ts` `stepStart`); la ricerca trova anche le procedure salvate come abilità o nota (`quick_answer.rs`); in «Automatica» i comandi PowerShell passano tranne un elenco di azioni (`powershell.rs`, non più ciò che non si riconosce); codici come `3CXRestoreCmd` non più presi per password (`redact.rs`). `docs/chat.md` (in fondo), `docs/agenti.md`.
 - **Test:** 709 su 711 passati sul portatile via WinRM (i 2 falliti: cartella utente finta, serve un desktop). Prima di pubblicare: smoke completo, spegnimento vero con una chat al lavoro.
@@ -49,8 +54,3 @@ Max 5 voci, la più recente in alto; le vecchie in `docs/archivio/registro.md`.
 - Edoardo: mentre una chat lavora non riesce a scrivere, soprattutto in una nuova. Misurato sull'app vera (`GetGUIThreadInfo`): ogni pagina web aperta dalla chat, anche nella finestra nascosta, si prendeva la tastiera (wry la dà alle pagine nuove): `.focused(false)` in `preview.rs`.
 - Aprire o chiudere un pannello spostava il campo nella pagina e gli toglieva il cursore: `dock.ts` `sync` lo rimette dov'era. A fine risposta il campo prende il cursore solo se non si sta scrivendo altrove (`focusIfFree`).
 - Tastiera ferma sulla finestra al primo avvio, senza arrivare alla pagina: `keys_to_page` in `island.rs` la ridà.
-### 18/12 — La chat usa le password salvate
-- Edoardo: «la chat non utilizza le password salvate». `preview_login` senza `entry` entra con quelle dell'Anteprima per il sito della scheda; con più accessi elenca utenti e nomi. Password solo nella pagina, Consenti/Nega ogni volta. `docs/chat.md` → Password dell'Anteprima.
-- Anteprima vuota nella 1.0.72 (Edoardo): con la barra «Salvare la password?» nascosta la pagina finiva in una riga alta 0 px e il + non si vedeva. Ogni parte ha ora la sua riga (`grid-row` in `preview.css`); le prove guardavano solo il caso con la barra.
-- Nelle 1.0.73–1.0.74 la chat continuava a dire di non poterle usare: la presentazione di EasyIsland al motore (`claude_cli.rs`) parlava solo di Devolutions e `toolhint.rs` non caricava `preview_login` per «accedi/login». Provato su questo PC con un sito locale: la chat apre la pagina e chiama `preview_login` da sola. Card senza «Sempre» (valeva per tutta la sessione) e WebView2 senza il suo elenco di password sopra il nostro.
-- Disco C: pieno (54 MB liberi): tolta la cache incrementale di `EasyIsland_file/target/debug` (35 GB). Restano `EasyIsland_memoria/target` (31 GB) e `EasyIsland_0.2.0/target` (28 GB).

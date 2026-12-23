@@ -1956,13 +1956,13 @@ export interface CaptureZone {
 export interface LocalModelStatus {
   runtime: boolean;
   runtimeSize: number;
-  models: { id: string; name: string; size: number; installed: boolean; partial: number; fit: "ok" | "tight" | "no" }[];
+  models: { id: string; name: string; size: number; installed: boolean; partial: number; fit: "ok" | "tight" | "no"; npu?: boolean }[];
   /** The model the server has loaded now (catalog id or path), null when off. */
   running: string | null;
   runningGpu: boolean;
   downloading: string | null;
   modelsDir: string;
-  hardware: { gpus: { name: string; vendor: string; dedicatedMb: number; sharedMb: number; discrete: boolean }[]; ramMb: number; vulkan: boolean };
+  hardware: { gpus: { name: string; vendor: string; dedicatedMb: number; sharedMb: number; discrete: boolean }[]; ramMb: number; vulkan: boolean; npu?: boolean };
   /** Where a model runs here: "gpu" (a card of its own), "igpu" (integrated), "cpu". */
   place: "gpu" | "igpu" | "cpu";
   recommended: string;
