@@ -6,9 +6,15 @@
 // costs plan. A `/usage` typed in a terminal did (12 October 2026). So, with
 // the login expired, EasyIsland starts `claude` as a terminal would, in a
 // pseudo console (ConPTY) nobody sees, in a folder Claude Code already trusts,
-// types `/usage`, and closes it as soon as the file is renewed, or after the
+// types `/usage`, and closes it once the file is renewed, or after the
 // timeout. No prompt is sent, so nothing goes through the model. EasyIsland
 // still only reads the file; Claude Code is the one that writes it.
+//
+// It is never ended while it renews: each renewal voids the login before it, so
+// a Claude Code killed between Anthropic's answer and the file leaves on disk a
+// login that is no longer good (23 December 2026: renewed at 06:20:17, killed at
+// once, 401 in the same second, then signed out). So: the file still for a few
+// seconds, no `.oauth_refresh.lock`, Ctrl+C twice, and only then the job.
 //
 // The process tree runs in a job object that kills it when closed, so neither
 // `cmd` (npm's claude.cmd) nor node outlives the attempt. Hooks are off for it
@@ -19,6 +25,35 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+
+/// How long the login file must stay as it is before Claude Code is closed.
+const SETTLED: Duration = Duration::from_secs(6);
+/// The longest wait for a renewal under way.
+pub const REFRESH_MAX: Duration = Duration::from_secs(20);
+
+fn claude_dir() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join(".claude"))
+}
+
+/// Some Claude Code on this PC is renewing the login right now: its lock is
+/// there and fresh (one left behind by a crash does not count).
+pub fn refreshing() -> bool {
+    claude_dir().is_some_and(|d| lock_fresh(&d.join(".oauth_refresh.lock")))
+}
+
+fn lock_fresh(lock: &Path) -> bool {
+    std::fs::metadata(lock)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < Duration::from_secs(60)))
+}
+
+/// Blocks while a renewal is under way, `max` at most.
+pub fn wait_refresh(max: Duration) {
+    let start = Instant::now();
+    while refreshing() && start.elapsed() < max {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
 
 /// A folder where Claude Code's "Do you trust the files in this folder?" was
 /// already answered (~/.claude.json, read only): elsewhere the dialog would
@@ -68,14 +103,23 @@ fn command_line(exe: &Path, settings: &Path) -> String {
 /// waits until `done()` (the login is valid again) or `timeout`. True when
 /// `done()` came true. Blocking: call from a blocking thread.
 pub fn renew(exe: &Path, timeout: Duration, done: impl Fn() -> bool) -> bool {
+    let (renewed, clean) = renew_and_close(exe, timeout, done);
+    if !clean {
+        crate::log::line("limiti del piano: Claude Code non si è chiuso da solo, chiuso da EasyIsland".to_string());
+    }
+    renewed
+}
+
+/// Whether it was renewed, and whether Claude Code closed by itself.
+fn renew_and_close(exe: &Path, timeout: Duration, done: impl Fn() -> bool) -> (bool, bool) {
     let trusted = trusted_folder();
     let Some(cwd) = trusted.clone().or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from)) else {
-        return false;
+        return (false, true);
     };
     let type_usage = trusted.is_some();
     let settings = crate::settings::local_dir().join("renew-settings.json");
     if std::fs::write(&settings, br#"{"disableAllHooks":true}"#).is_err() {
-        return false;
+        return (false, true);
     }
     #[cfg(windows)]
     {
@@ -84,7 +128,7 @@ pub fn renew(exe: &Path, timeout: Duration, done: impl Fn() -> bool) -> bool {
     #[cfg(not(windows))]
     {
         let _ = (cwd, type_usage, timeout, done);
-        false
+        (false, true)
     }
 }
 
@@ -142,18 +186,18 @@ mod win {
         }
     }
 
-    pub fn run(cmdline: &str, cwd: &Path, type_usage: bool, timeout: Duration, done: impl Fn() -> bool) -> bool {
+    pub fn run(cmdline: &str, cwd: &Path, type_usage: bool, timeout: Duration, done: impl Fn() -> bool) -> (bool, bool) {
         unsafe {
             // in: we write → the console reads; out: the console writes → we read.
             let (mut in_read, mut in_write, mut out_read, mut out_write) =
                 (HANDLE::default(), HANDLE::default(), HANDLE::default(), HANDLE::default());
             if CreatePipe(&mut in_read, &mut in_write, None, 0).is_err() {
-                return false;
+                return (false, true);
             }
             if CreatePipe(&mut out_read, &mut out_write, None, 0).is_err() {
                 let _ = CloseHandle(in_read);
                 let _ = CloseHandle(in_write);
-                return false;
+                return (false, true);
             }
             let pc: HPCON = match CreatePseudoConsole(COORD { X: 120, Y: 30 }, in_read, out_write, 0) {
                 Ok(pc) => pc,
@@ -161,7 +205,7 @@ mod win {
                     for h in [in_read, in_write, out_read, out_write] {
                         let _ = CloseHandle(h);
                     }
-                    return false;
+                    return (false, true);
                 }
             };
             // The console holds its own copies.
@@ -199,13 +243,13 @@ mod win {
         type_usage: bool,
         timeout: Duration,
         done: &dyn Fn() -> bool,
-    ) -> bool {
+    ) -> (bool, bool) {
         let mut size = 0usize;
         let _ = InitializeProcThreadAttributeList(None, 1, None, &mut size);
         let mut list_buf = vec![0u8; size.max(64)];
         let list = LPPROC_THREAD_ATTRIBUTE_LIST(list_buf.as_mut_ptr() as *mut c_void);
         if InitializeProcThreadAttributeList(Some(list), 1, None, &mut size).is_err() {
-            return false;
+            return (false, true);
         }
         let ok = UpdateProcThreadAttribute(
             list,
@@ -218,7 +262,7 @@ mod win {
         );
         if ok.is_err() {
             DeleteProcThreadAttributeList(list);
-            return false;
+            return (false, true);
         }
         let mut si = STARTUPINFOEXW::default();
         si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
@@ -231,7 +275,7 @@ mod win {
             Ok(j) => j,
             Err(_) => {
                 DeleteProcThreadAttributeList(list);
-                return false;
+                return (false, true);
             }
         };
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -262,12 +306,12 @@ mod win {
         );
         DeleteProcThreadAttributeList(list);
         if started.is_err() {
-            return false;
+            return (false, true);
         }
         let process = Owned(vec![pi.hProcess, pi.hThread]);
         if AssignProcessToJobObject(job.0[0], pi.hProcess).is_err() {
             let _ = windows::Win32::System::Threading::TerminateProcess(pi.hProcess, 1);
-            return false;
+            return (false, true);
         }
         ResumeThread(pi.hThread);
 
@@ -296,11 +340,37 @@ mod win {
             }
             std::thread::sleep(Duration::from_millis(500));
         };
+        // Renewed, or out of time: a renewal may still be under way (the first of
+        // two, another process's), and it must reach the file before the end.
+        let stamp = || claude_dir().and_then(|d| std::fs::metadata(d.join(".credentials.json")).and_then(|m| m.modified()).ok());
+        let closing = Instant::now();
+        let (mut last, mut still) = (stamp(), Instant::now());
+        while still.elapsed() < SETTLED && closing.elapsed() < REFRESH_MAX + SETTLED {
+            std::thread::sleep(Duration::from_millis(200));
+            let now = stamp();
+            if now != last || refreshing() {
+                (last, still) = (now, Instant::now());
+            }
+        }
+        // Ctrl+C twice leaves from any screen, and chooses nothing in one.
+        let mut clean = false;
+        for _ in 0..3 {
+            write(b"\x03");
+            std::thread::sleep(Duration::from_millis(300));
+            write(b"\x03");
+            if WaitForSingleObject(pi.hProcess, 3_000) == WAIT_OBJECT_0 {
+                clean = true;
+                break;
+            }
+        }
+        if !clean {
+            wait_refresh(REFRESH_MAX);
+        }
         // Closing the job ends cmd, node and anything they started.
         let _ = TerminateJobObject(job.0[0], 0);
         drop(process);
         drop(job);
-        renewed
+        (renewed, clean)
     }
 }
 
@@ -326,10 +396,25 @@ mod tests {
     fn starts_and_closes_claude() {
         let exe = crate::claude_cli::find_claude().expect("claude");
         let start = Instant::now();
-        let renewed = renew(&exe, Duration::from_secs(12), || false);
-        // Still running when the timeout came: it started and was closed.
-        assert!(!renewed);
+        let (renewed, clean) = renew_and_close(&exe, Duration::from_secs(12), || false);
+        println!("chiuso da solo: {clean}, in {:.1} s", start.elapsed().as_secs_f32());
+        // Still running when the timeout came: it started and closed by itself.
+        assert!(!renewed && clean);
         assert!(start.elapsed() >= Duration::from_secs(12), "Claude Code exited at once");
+    }
+
+    #[test]
+    fn only_a_fresh_lock_is_a_renewal() {
+        let dir = std::env::temp_dir().join(format!("ei-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join("lock");
+        assert!(!lock_fresh(&lock));
+        std::fs::write(&lock, b"").unwrap();
+        assert!(lock_fresh(&lock));
+        let old = std::time::SystemTime::now() - Duration::from_secs(600);
+        std::fs::File::options().write(true).open(&lock).unwrap().set_modified(old).unwrap();
+        assert!(!lock_fresh(&lock));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

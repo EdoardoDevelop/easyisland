@@ -1358,8 +1358,8 @@ async fn read_stream(
     let mut lines = tokio::io::BufReader::new(stdout).lines();
     let (last, shown, _, _) = match read_lines(&mut lines, on_text, on_session, on_context, &|_| {}, limit, late, false, &[], chat).await {
         Ok(r) => r,
+        // The caller lets the process go (`Held`).
         Err(e) => {
-            let _ = child.start_kill();
             return Err(e);
         }
     };
@@ -1379,8 +1379,38 @@ async fn read_stream(
 // process that died is replaced with `--resume`, so nothing is lost. Ferma
 // drops the turn, and with it the process (kill_on_drop).
 
+/// A Claude Code of the chat: let go, it ends (kill_on_drop), but never in the
+/// middle of renewing the login, which would sign the user out (renew.rs).
+struct Held(Option<tokio::process::Child>);
+
+impl Held {
+    fn new(child: tokio::process::Child) -> Self {
+        Held(Some(child))
+    }
+    fn get(&mut self) -> &mut tokio::process::Child {
+        self.0.as_mut().expect("taken only on drop")
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let Some(mut child) = self.0.take() else { return };
+        if !crate::renew::refreshing() || !matches!(child.try_wait(), Ok(None)) {
+            return;
+        }
+        crate::log::line("claude: sta rinnovando l'accesso, lo chiudo appena ha finito".to_string());
+        tauri::async_runtime::spawn(async move {
+            let start = std::time::Instant::now();
+            while crate::renew::refreshing() && start.elapsed() < crate::renew::REFRESH_MAX {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            drop(child);
+        });
+    }
+}
+
 struct Live {
-    child: tokio::process::Child,
+    child: Held,
     stdin: std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>,
     lines: OutLines,
     stderr: std::sync::Arc<std::sync::Mutex<String>>,
@@ -1441,19 +1471,18 @@ fn put_live(live: Live) {
 pub(crate) fn drop_live(chat: &Chat) {
     let id = chat as *const Chat as usize;
     stop_background(id);
-    let mut all = LIVE.lock().unwrap();
-    for l in all.iter_mut().filter(|l| l.chat == id) {
-        let _ = l.child.start_kill();
-    }
-    all.retain(|l| l.chat != id);
+    LIVE.lock().unwrap().retain(|l| l.chat != id);
 }
 
 /// At the app's exit (lib.rs): the kept processes go with it.
 pub fn shutdown() {
     stop_background(0);
     let mut all = LIVE.lock().unwrap();
+    if !all.is_empty() {
+        crate::renew::wait_refresh(Duration::from_secs(5));
+    }
     for l in all.iter_mut() {
-        let _ = l.child.start_kill();
+        let _ = l.child.get().start_kill();
     }
     all.clear();
 }
@@ -1484,7 +1513,7 @@ fn spawn_live(mut cmd: Command, chat: usize, print: String) -> Result<Live, Stri
         });
     }
     let stdin = std::sync::Arc::new(tokio::sync::Mutex::new(stdin));
-    Ok(Live { child, stdin, lines: tokio::io::BufReader::new(stdout).lines(), stderr, chat, print, session: String::new(), used: std::time::Instant::now() })
+    Ok(Live { child: Held::new(child), stdin, lines: tokio::io::BufReader::new(stdout).lines(), stderr, chat, print, session: String::new(), used: std::time::Instant::now() })
 }
 
 /// One message to a kept process. Err(None): the process was gone (start another).
@@ -2070,7 +2099,7 @@ async fn through(
 /// written meanwhile goes to this same process (`through`). Back among the
 /// kept processes once nothing runs and nobody waits.
 fn follow(live: Live, later: Option<Later>, on_tasks: Option<OnTasks>, on_working: Option<OnWorking>, tasks: Vec<BgTask>) {
-    let Live { mut child, stdin, mut lines, stderr: _, chat, print, session, used: _ } = live;
+    let Live { child, stdin, mut lines, stderr: _, chat, print, session, used: _ } = live;
     let kill = std::sync::Arc::new(tokio::sync::Notify::new());
     let context = std::sync::Arc::new(std::sync::Mutex::new(None));
     FOLLOWING.lock().unwrap().push(Following { chat, print: print.clone(), session: session.clone(), stdin: stdin.clone(), waiting: None, kill: kill.clone(), context: context.clone() });
@@ -2085,6 +2114,8 @@ fn follow(live: Live, later: Option<Later>, on_tasks: Option<OnTasks>, on_workin
         }
     };
     tauri::async_runtime::spawn(async move {
+        // Moved in here: let go outside, the process would end at once.
+        let _held = child;
         let start = std::time::Instant::now();
         let mut tasks = tasks;
         let mut queued: u64;
@@ -2105,7 +2136,6 @@ fn follow(live: Live, later: Option<Later>, on_tasks: Option<OnTasks>, on_workin
             // a late report still reaches the chat (and messages go `through`).
             let left = if idle { Some(LIVE_IDLE) } else { FOLLOW_MAX.checked_sub(start.elapsed()) };
             let Some(left) = left else {
-                let _ = child.start_kill();
                 if let Some(w) = waiting(true) {
                     let _ = w.send(Ev::Done(Err(None)));
                 }
@@ -2143,7 +2173,6 @@ fn follow(live: Live, later: Option<Later>, on_tasks: Option<OnTasks>, on_workin
             .await;
             match outcome {
                 None => {
-                    let _ = child.start_kill();
                     if let Some(w) = waiting(true) {
                         let _ = w.send(Ev::Done(Err(Some(crate::stopped_text()))));
                     }
@@ -2170,7 +2199,6 @@ fn follow(live: Live, later: Option<Later>, on_tasks: Option<OnTasks>, on_workin
                     }
                 }
                 Some(r) => {
-                    let _ = child.start_kill();
                     if let Some(w) = waiting(true) {
                         let _ = w.send(Ev::Done(Err(None)));
                     }
@@ -2492,7 +2520,7 @@ async fn send_mode(
                     let detail = live.stderr.lock().unwrap().clone();
                     crate::log::line(format!("claude: processo tenuto chiuso, ne parte un altro{}", if detail.trim().is_empty() { String::new() } else { format!(" ({})", detail.trim().chars().take(200).collect::<String>()) }));
                     if needs_login(&detail) {
-                        return Err(LOGIN_HELP.into());
+                        return Err(login_help());
                     }
                 }
             }
@@ -2524,7 +2552,7 @@ async fn send_mode(
                 .map_err(|e| e.to_string())?;
             // Dropping stdin closes it: that is what tells `claude -p` the prompt is complete.
         }
-        let (last, shown, stderr, ok) = read_stream(&mut child, on_text, &on_session, &on_context, limit, late, chat as *const Chat as usize).await?;
+        let (last, shown, stderr, ok) = read_stream(Held::new(child).get(), on_text, &on_session, &on_context, limit, late, chat as *const Chat as usize).await?;
         (last, if terminal.is_some() { shown } else { String::new() }, stderr, ok)
     };
 
@@ -2544,7 +2572,7 @@ fn finish(chat: &Chat, stdout: String, shown: String, stderr: String, success: b
         // A broken session id would fail every later turn the same way.
         chat.set_cli_session(None);
         if needs_login(&detail) {
-            return Err(LOGIN_HELP.into());
+            return Err(login_help());
         }
         return Err(if detail.is_empty() {
             t("Claude Code ha restituito un errore.").to_string()
@@ -2557,7 +2585,7 @@ fn finish(chat: &Chat, stdout: String, shown: String, stderr: String, success: b
     if outcome.is_error || !success {
         chat.set_cli_session(None);
         if needs_login(&outcome.text) {
-            return Err(LOGIN_HELP.into());
+            return Err(login_help());
         }
         return Err(if outcome.text.is_empty() {
             t("Claude Code ha restituito un errore.").into()
@@ -2578,7 +2606,9 @@ fn finish(chat: &Chat, stdout: String, shown: String, stderr: String, success: b
 }
 
 /// What the chat says when Claude Code has no login of its own.
-const LOGIN_HELP: &str = "Il login di Claude Code manca o è scaduto. Apri un terminale, scrivi «claude», poi «/login» e accedi con il tuo account Claude (Pro o Max); quindi riprova. Se «claude» non viene trovato, installalo come spiega Impostazioni → Chat.";
+fn login_help() -> String {
+    t("L'accesso di Claude Code manca o è scaduto. Apri un terminale, scrivi «claude auth login» e accedi con il tuo account Claude; poi riprova qui. Se «claude» non viene trovato, installalo come spiega Impostazioni → Chat.").to_string()
+}
 
 /// Claude Code's own ways of saying "nobody is signed in".
 fn needs_login(text: &str) -> bool {
@@ -2719,13 +2749,13 @@ pub async fn session_ask(session: String, fork: Option<String>, cwd: String, que
         let stderr = String::from_utf8_lossy(&output.stderr);
         let detail: String = stderr.trim().chars().take(300).collect();
         if needs_login(&detail) {
-            return Err(LOGIN_HELP.into());
+            return Err(login_help());
         }
         return Err(if detail.is_empty() { t("Claude Code ha restituito un errore.").into() } else { format!("Claude Code: {detail}") });
     };
     if outcome.is_error || !output.status.success() {
         if needs_login(&outcome.text) {
-            return Err(LOGIN_HELP.into());
+            return Err(login_help());
         }
         return Err(if outcome.text.is_empty() { t("Claude Code ha restituito un errore.").into() } else { format!("Claude Code: {}", outcome.text) });
     }
@@ -3034,7 +3064,7 @@ mod tests {
             // The process dies: the next message starts another on the same conversation.
             {
                 let mut all = super::LIVE.lock().unwrap();
-                let _ = all[0].child.start_kill();
+                let _ = all[0].child.get().start_kill();
             }
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             let r = ask("Quale parola ti ho chiesto di ricordare? Solo quella.").await.expect("after a death");

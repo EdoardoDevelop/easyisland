@@ -7954,6 +7954,8 @@
   "Questo PC ha un processore per l'IA (NPU): il modello con «NPU» nel nome lo usa, con il motore FastFlowLM scaricato insieme.": "This PC has an AI processor (NPU): the model with “NPU” in its name uses it, through the FastFlowLM engine downloaded with it.",
   "Acceso con {name} sulla NPU: si spegne da solo dopo 15 minuti senza domande.": "On with {name} on the NPU: it turns itself off after 15 minutes without questions.",
   "Carico il modello sulla NPU: circa mezzo minuto, poi resta pronto per 15 minuti.": "Loading the model on the NPU: about half a minute, then it stays ready for 15 minutes.",
+  "L'accesso di Claude Code manca o è scaduto. Apri un terminale, scrivi «claude auth login» e accedi con il tuo account Claude; poi riprova qui. Se «claude» non viene trovato, installalo come spiega Impostazioni → Chat.": "Claude Code's sign-in is missing or has expired. Open a terminal, type «claude auth login» and sign in with your Claude account; then try again here. If «claude» is not found, install it as explained in Settings → Chat.",
+  "l'accesso di Claude Code non è più valido: apri un terminale e scrivi «claude auth login»": "Claude Code's sign-in is no longer valid: open a terminal and type «claude auth login»",
   "sulla NPU": "on the NPU",
   "La NPU di questo PC non è pronta: aggiorna il suo driver (Windows Update o il sito del produttore del PC) e riprova.": "This PC's NPU is not ready: update its driver (Windows Update or the PC maker's site) and try again."
 }
