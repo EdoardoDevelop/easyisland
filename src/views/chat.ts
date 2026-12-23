@@ -1246,10 +1246,9 @@ export function buildPrompt(
     },
   });
   const mates = mateMenu(async () => {
-    const here = panesOf(State.chat).map((c) => engineOf(c));
     const chosen: string[] = State.settings.chatMates ?? USUAL_MATES;
-    return (await readyEngines()).map((e) => e.id).filter((id) => chosen.includes(id) && !here.includes(id));
-  }, (engine) => {
+    return (await readyEngines()).map((e) => e.id).filter((id) => chosen.includes(id));
+  }, () => panesOf(State.chat).map((c) => engineOf(c)), (engine) => {
     const lead = leadOf(State.chat);
     const c = addMate(lead, engine, "");
     Sound.play("blip");

@@ -82,7 +82,7 @@ It drives your coding agents (Claude Code, Codex, opencode, Antigravity), carrie
 
 ## Latest versions
 
-- **1.0.78** — the model on this PC **on the NPU** of Ryzen AI; "Automatic" asks **only for delicate actions**; sign-ins with **the passwords written in the chat**; Claude Code **never closed while it renews its sign-in**.
+- **1.0.78** — **up to 9 engines in the same chat**, in a grid of panes; the model on this PC **on the NPU** of Ryzen AI; "Automatic" asks **only for delicate actions**; sign-ins with **the passwords written in the chat**; Claude Code **never closed while it renews its sign-in**.
 - **1.0.77** — Antigravity on "Automatic" **without needless cards**; chat permissions that **wait 10 minutes**; ticket search with **recent Zammad** versions and a reply field **light or dark** like the theme.
 - **1.0.76** — Zammad: **reply all**, **HTML signature** and **formatted text** in emails; the chat **no longer loses the keyboard** while it works.
 - **1.0.75** — the chat **really signs in with the saved passwords**; Windows' list no longer covers the Preview's suggestions; Allow every time.

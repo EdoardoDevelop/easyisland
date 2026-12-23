@@ -666,6 +666,11 @@ export async function runScene(island: Island, scene: string) {
           const art = mate("antigravity", "grafica", "Disegna la schermata degli ordini in `stile.css` e `index.html`: colori da gelateria, pulsanti grandi per il tablet al banco.",
             "Parto dai colori: crema, pistacchio e amarena.\n\n> ⚙ Scrive · `stile.css`\n\nI gusti diventano schede grandi, due per riga sul tablet.\n\n> ⚙ Modifica · `index.html`",
             "> ⚙ Scrive · `stile.css`\n\n> ⚙ Modifica · `index.html`\n\nGrafica fatta: schede grandi per i gusti, totale sempre in vista. File toccati: `stile.css`, `index.html`.");
+          // =squadra-sei, =squadra-nove: the grid.
+          const many = pensa === "squadra-sei" ? 4 : pensa === "squadra-nove" ? 7 : 0;
+          for (const role of ["test", "testi", "database", "stampa", "sicurezza", "guida", "controllo"].slice(0, many)) {
+            mate("opencode", role, `Occupati della parte «${role}».`, `Comincio dalla parte ${role}.\n\n> ⚙ Legge · \`${role}.md\``, "");
+          }
           if (pensa === "squadra-tre") mate("opencode", "test", "Prova gli ordini con più gusti e il resto.", "> ⚙ Esegue · `npm test`", "");
           if (pensa === "squadra-chiede") {
             State.pendingApproval = { requestId: "demo-mate", sessionId: "", tool: "Bash", command: "Bash · npm install sharp", source: "chat", chatSid: art.sid, deadline: Date.now() + 100_000 };

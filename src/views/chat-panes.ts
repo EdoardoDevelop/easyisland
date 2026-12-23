@@ -18,9 +18,35 @@ import type { MarkdownHooks } from "../core/markdown";
 import "./chat-panes.css";
 
 /** Engines in one conversation, the first included (team.rs MAX_MATES). */
-export const MAX_MATES = 4;
-/** A pane narrower than this is no use: then they stack, only the one on screen open. */
+export const MAX_MATES = 9;
+/** A pane narrower than this is no use: when not even two fit side by side they stack, only the one on screen open. */
 const MIN_PANE = 250;
+/** Lower than this the grid scrolls instead of squeezing them. */
+const MIN_ROW = 160;
+const GAP = 8;
+
+/**
+ * How `n` panes stand in `w`×`h`: side by side while they are wide enough, then
+ * in a grid (23 Dec 2026, Edoardo: «le colonne si possono mettere in riquadri»).
+ * 0 = stacked.
+ */
+export function paneColumns(n: number, w: number, h: number): number {
+  let best = 0;
+  let score = -1;
+  for (let cols = n; cols >= 2; cols--) {
+    const rows = Math.ceil(n / cols);
+    const cw = (w - GAP * (cols - 1)) / cols;
+    if (cw < MIN_PANE) continue;
+    const ch = Math.max(MIN_ROW, (h - GAP * (rows - 1)) / rows);
+    const over = rows * ch + GAP * (rows - 1) > h + 1;
+    // Wide and tall enough is enough; full rows before a lone pane in the last
+    // one; to scroll only when nothing holds them all, and then with as many
+    // columns as fit.
+    const s = over ? -1 : Math.min(1, cw / 420, ch / 280) - 0.15 * ((rows * cols - n) / n);
+    if (best === 0 || s > score + 0.001) { score = s; best = cols; }
+  }
+  return best;
+}
 /** Messages drawn in a pane that is not on screen. */
 const LAST = 30;
 
@@ -83,22 +109,38 @@ export class ChatPanes {
   narrow = false;
   private main: HTMLElement;
   private panes = new Map<string, Pane>();
+  /** The pane last brought in sight. */
+  private seen = "";
 
   constructor(private readonly log: HTMLElement, private readonly host: PanesHost) {
     this.main = h("div", { class: "chat-pane on" }, log);
     this.el = h("div", { class: "chat-panes" }, this.main);
     new ResizeObserver(() => {
-      const n = this.el.childElementCount;
-      const narrow = this.el.classList.contains("split") && this.el.clientWidth / n < MIN_PANE;
-      if (narrow === this.narrow) return;
-      this.narrow = narrow;
-      this.el.classList.toggle("narrow", narrow);
-      State.notify();
+      if (this.split && this.arrange(this.el.childElementCount)) State.notify();
     }).observe(this.el);
   }
 
   get split(): boolean {
     return this.el.classList.contains("split");
+  }
+
+  /** The grid for `n` panes; true when they go from stacked to grid or back. */
+  private arrange(n: number): boolean {
+    const { clientWidth: w, clientHeight: hh } = this.el;
+    if (!w) return false;
+    const cols = paneColumns(n, w, hh);
+    const narrow = cols === 0;
+    const was = this.narrow;
+    this.narrow = narrow;
+    this.el.classList.toggle("narrow", narrow);
+    // The last row may hold fewer: they share it all (tracks divisible by both).
+    const last = cols ? n - cols * (Math.ceil(n / cols) - 1) : 1;
+    this.el.style.gridTemplateColumns = narrow ? "" : `repeat(${cols * last}, minmax(0, 1fr))`;
+    for (const el of this.el.children as HTMLCollectionOf<HTMLElement>) {
+      const i = Number(el.style.order) || 0;
+      el.style.gridColumn = narrow ? "" : `span ${i >= n - last ? cols : last}`;
+    }
+    return was !== narrow;
   }
 
   /** The panes as the conversations are now. */
@@ -114,6 +156,8 @@ export class ChatPanes {
       }
       if (!split) {
         this.el.classList.remove("narrow");
+        this.el.style.gridTemplateColumns = "";
+        this.main.style.gridColumn = "";
         this.narrow = false;
         return;
       }
@@ -123,10 +167,6 @@ export class ChatPanes {
       p.line.reset();
       p.el.remove();
       this.panes.delete(sid);
-    }
-    if (!this.narrow && this.el.clientWidth && this.el.clientWidth / group.length < MIN_PANE) {
-      this.narrow = true;
-      this.el.classList.add("narrow");
     }
     group.forEach((c, i) => {
       const on = c === active;
@@ -144,8 +184,17 @@ export class ChatPanes {
         if (p.el.parentElement !== this.el) this.el.append(p.el);
         p.el.style.order = String(i);
       }
-      this.state(c, p, on, i === 0);
-      if (!on) this.messages(c, p);
+    });
+    this.arrange(group.length);
+    if (this.seen !== active.sid) {
+      this.seen = active.sid;
+      if (!this.narrow && this.el.scrollHeight > this.el.clientHeight + 1) this.main.scrollIntoView({ block: "nearest" });
+    }
+    group.forEach((c, i) => {
+      const p = this.panes.get(c.sid);
+      if (!p) return;
+      this.state(c, p, c === active, i === 0);
+      if (c !== active) this.messages(c, p);
     });
   }
 
@@ -283,11 +332,11 @@ function set(el: HTMLElement, text: string): void {
 }
 
 /**
- * «+ Motore»: the engines chosen in Impostazioni that are not here yet. One
- * only: it comes in at once; more: a row of names, a click and it is in.
+ * «+ Motore»: the engines chosen in Impostazioni, those already here too (two
+ * Claudes on two parts). One only: it comes in at once; more: a row of names, a click and it is in.
  * No form (Edoardo, 15 Dec 2026): what it does is told by the first engine.
  */
-export function mateMenu(engines: () => Promise<ChatEngine[]>, join: (engine: ChatEngine) => void): { el: HTMLElement; toggle(): void } {
+export function mateMenu(engines: () => Promise<ChatEngine[]>, here: () => ChatEngine[], join: (engine: ChatEngine) => void): { el: HTMLElement; toggle(): void } {
   const picks = h("div", { class: "mate-picks" });
   const el = h("div", { class: "mate-form" }, picks);
   el.style.display = "none";
@@ -299,7 +348,7 @@ export function mateMenu(engines: () => Promise<ChatEngine[]>, join: (engine: Ch
       if (list.length === 1) return join(list[0]!);
       picks.replaceChildren(
         h("span", { class: "engine-note", text: list.length ? t("Chi lavora con te?") : t("Nessun altro motore scelto in Impostazioni → Chat → Più motori.") }),
-        ...list.map((id) => h("button", { class: "mate-pick", text: CHAT_ENGINES.find((x) => x.id === id)?.name ?? id, onclick: () => { close(); join(id); } })),
+        ...list.map((id) => h("button", { class: "mate-pick", text: here().includes(id) ? t("Un altro {name}", { name: engineName(id) }) : CHAT_ENGINES.find((x) => x.id === id)?.name ?? id, onclick: () => { close(); join(id); } })),
         setup());
       el.style.display = "";
     });
